@@ -1,6 +1,6 @@
 # BEAST: plan
 
-Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code layer brought forward after the PZ2QoL inventory, 2.16–2.20 and section 4B; storage design, 2.21–2.24 and 4.12; PZ2Guardian as evidence only, 2.25, 1.3a; unsupported page-swapping mods, 1.3b, 4.5).
+Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code layer brought forward after the PZ2QoL inventory, 2.16–2.20 and section 4B; storage design, 2.21–2.24 and 4.12; PZ2Guardian as evidence only, 2.25, 1.3a; unsupported page-swapping mods, 1.3b, 4.5; option D mod-owned pages, 4.9a; mods working together and speed, 4C, 5.4, X13–X17; other games, 3.4 and 9).
 
 ## 1. Bottom line
 
@@ -9,7 +9,7 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 1.2. The same problem exists one layer down. PZ2QoL patches about a dozen game scripts through its own copy of ACSE's patch hook, and borrows the same game functions several times for per-frame work (2.16–2.18). Split into separate mods, each would carry its own hook and wrap the same functions.
 
 1.3. BEAST owns both layers:
-- **Pages** (4A): one page swap; mods register scripts and stylesheets; BEAST loads them all.
+- **Pages** (4A): one page swap; mods register scripts and stylesheets; BEAST loads them all. Mods may also open pages of their own (4.9a).
 - **Game code** (4B): one patch hook for game scripts, a park tick and a hub tick, and shared save storage in the player profile: a slot and budget per mod, crash-safe writes and copy/paste backup (4.12).
 
 1.3a. Other authors already work around 1.1 by hand: PZ2Guardian keeps a fixed list of five neighbour mods whose HUD pages it may replace and whose scripts it loads, and fakes its page's address for one of them (2.25). It is a kludge: it works only for mods that know each other, every new mod means updating every other mod's list, and it depends on other mods' private details. It shows the problem is real; BEAST takes nothing else from it.
@@ -61,6 +61,7 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 | A. Loader mod (chosen) | A separate pack owns the page swaps and the game-code hooks; mods register | One owner of each shared hook; one place for the overlay shutdown fix; mods stay small. ACSE shows players accept a required shared mod | Players install one more mod |
 | B. Embedded loader | Each mod carries the same loader code; the first to start owns the hooks | Nothing extra to install | Copies drift apart; the oldest copy decides; hard to debug |
 | C. Replace single game files | A mod's overlay ships a fixed copy of one game file | No page swap | Unknown if it works (X5); two mods can't fix one file; breaks when the game changes the file |
+| D. Mod-owned pages (with A, not instead) | A mod opens its own separate page (`api.ui2.CreateView`, as PZ2QoL's probe page does) for a window of its own | Additive, like ACSE's own debug window: nobody else owns the page, no conflict | Can't change the game's screens; gets game data only through Lua; showing it on screen with mouse input is untested (X13) |
 
 ### 3.1. Ideas taken from ACSE
 
@@ -76,6 +77,18 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 3.2. Licence: ACSE is GPL-3.0. BEAST takes ideas only; no ACSE code is copied (BEAST is MIT).
 
 3.3. If ACSE is released for Planet Zoo 2, BEAST's game-code layer (4B) should defer to it rather than compete; the page layer (4A) stays BEAST's.
+
+### 3.4. Ideas taken from other games (section 9)
+
+| Idea | Seen in | BEAST | Where |
+|---|---|---|---|
+| A manifest per mod: version, dependencies, optional and incompatible mods; load order follows dependencies | World of Warcraft `.toc`, Factorio `info.json`, Don't Starve `modinfo.lua` | `AddBEASTMod` carries `depends`, `optional`, `incompatible`; BEAST orders mods by them | 4.14 |
+| Hooks add, never replace; each hook named, so it can be listed and removed | WoW `hooksecurefunc`, Garry's Mod `hook.Add(event, name, fn)`, Don't Starve post-init hooks, Payday 2 SuperBLT hooks | Every page and game-code hook is wrap-and-call-the-original, registered under the mod's name | 4.10, 4.14 |
+| Mods talk through declared APIs, not each other's files | Factorio `remote.add_interface` / `remote.call` | GeneLens publishes its genetics maths as an API through BEAST; other mods call it | 4.15 |
+| Settings declared by the mod; the game draws the settings page | Factorio mod settings, Don't Starve `configuration_options` | Mods declare options; BEAST draws one settings page and stores the values (4.12) | 4.16 |
+| Saved data per mod, written by the platform | WoW `SavedVariables`, Factorio per-mod `storage` | Same: 4.12 | 4.12 |
+| Additive own windows are safe; replacing game files conflicts | Civilization V/VI UI add-ins vs `ReplaceUIScript`; Garry's Mod and Flight Simulator file overrides | Option D allowed; option C only as a test (X5) | 3, X5 |
+| Communities settle on one shared loader | ACSE (Frontier games), HookUI (Cities: Skylines II), CQUI / EUI (Civilization) | BEAST's role | 1.3b |
 
 ## 4A. Design: pages
 
@@ -114,6 +127,8 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 
 4.9. Install rule (readme and Nexus page). One `BEAST` folder in `ovldata`; a newer BEAST replaces the old one; never two copies. Mods say "needs BEAST 0.1 or newer".
 
+4.9a. Mod-owned pages (option D, owner 2026-12-01: "mods totally should be able to add their own pages"). A mod declares a page in `AddBEASTMod` (`pages = { { name = "SpeciesBoard", html = "…" } }`); BEAST creates the view, loads the shared helpers and the page's script into it, shows and hides it, and passes it the mod's Lua data. For windows that don't need to change the game's screens: boards, planners, the BEAST Debug window. Showing a page over the game and giving it mouse input is X13.
+
 ## 4B. Design: game code
 
 4.10. Patch hook. A mod defines `AddBEASTHooks(fnAdd)` and adds `{ module = "Managers.ParkLoadSaveManager", patch = fn }`. BEAST alone wraps `require`, `tryrequire`, `Environment._LoadManagerModule` and `ModeHelper.SetModes` (2.16), applies every mod's patches once when the module loads, each in its own `pcall`, and logs which mod patched what. Two mods patching the same function are chained in a stated order (registration order, then name) and both logged.
@@ -138,6 +153,20 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 
 4.13. Game-world events BEAST passes on, so mods need not patch for them: park opened and closed, hub opened and closed, game shutting down.
 
+## 4C. Design: mods working together
+
+4.14. Manifest. `AddBEASTMod` also carries `depends` (with minimum versions), `optional` and `incompatible`. BEAST loads mods in dependency order, skips a mod whose dependency is missing or too old, and refuses to load two incompatible mods, saying why.
+
+4.15. APIs between mods. A mod publishes functions under its name (`beast.provide("GeneLens", api)`); another calls `beast.use("GeneLens")`, available only if GeneLens declared it and loaded. The shared genetics maths (8.1) lives in GeneLens and is reached this way, never by importing GeneLens's files.
+
+4.16. Declared settings. A mod lists its options (name, type, default, range, help text); BEAST draws one settings page for all mods and stores the values (4.12). No mod builds its own settings form.
+
+4.17. Data and speed. BEAST owns the data mods share, so the game is asked once, not once per mod:
+- a **shared data layer** per page: animals on screen (from the page's DataStore) and animals off screen (from Lua), cached, with change notices; mods subscribe instead of re-reading on every redraw;
+- Lua work runs in the tick with a time budget, spread over frames (as Kin's scan does);
+- the Lua-to-page transfer uses the cheapest format X15 finds (JSON text today; Lua tables may avoid the 7.5 ms encode spike, 5.4);
+- no mod work in the game's row redraw beyond attaching its element (4.7); targets in 5.4.
+
 ## 5. Experiments before building
 
 | # | Question | How | Pass |
@@ -153,19 +182,29 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 | X9 | Two dummy mods patch the same game function and both tick | Both register `AddBEASTHooks` and a park tick | Both patches run, in the stated order; both ticks run |
 | X10 | Can a mod write a file through the untried writable game paths (`/usr/save/<id>/`, `/usr/data/Config_Local/`, `/usr/docs/`)? Low odds: the same call failed everywhere else (2.21) | A dummy pack writes a small file to each and reads it back; look for it on disk | A file appears and reads back after a restart |
 | X11 | How much mod text can the player profile hold? | Back up `Saves\player` first. A dummy pack writes 64 KB, then 256 KB, then 1 MB under its own key; restart after each and read back; then remove the key | Reads back exactly; the game loads the profile normally; file size and load time noted |
+| X13 | Can a mod's own page show over the game and take mouse input (option D)? | A dummy pack creates a view with a button and a text box, in the hub and in a park | It shows above the game's UI, clicks and typing reach it, and the game's own input works when it is hidden |
+| X14 | Is it faster to read data from the screen (DataStore) or from Lua? | A dummy mod reads the same fields for 50, 250 and 1,000 animals both ways (Storage rows; park Animals list), 20 times each | Median and worst time to the data, and the longest frame during the read, for each way and size |
+| X15 | Which Lua-to-page format is cheapest? | The same payload (10 KB, 100 KB, 1 MB) sent as one JSON string, as 12 KB JSON chunks (PZ2QoL today) and as a Lua table through `TriggerEventAtNextAdvance` (the game itself sends tables this way; pz2-modding `lua-runtime.md`) | Lua encode time, page receive time and the longest frame, per format and size |
+| X16 | What does a page refresh cost with mods on it? | Open Storage with 250 animals, switch tabs, sort, scroll, page the Market; vanilla, then PZ2QoL, then BEAST with GeneLens badges | The longest gap between page frames and the count of frames over 33 ms, per action and setup |
+| X17 | Where does PZ2QoL spend its time today around refreshes? (baseline; runs now, nothing to install) | PZ2QoL's own script profiler (Ctrl+Shift+P) in the owner's largest zoo, through the X16 actions | Its top rows and spikes, written here; the starting point for 5.4 |
 
+5.1. Installs only with the owner's approval, game closed, after backing up the mods already in `ovldata` (AGENTS.md 2.1). Every page-swapping mod out for each test session: PZ2QoL (1.6) and PZ2Guardian (it takes the park HUD, 2.25); except X16's PZ2QoL run and X17, which need it in.
 
-5.1. Installs only with the owner's approval, game closed, after backing up the mods already in `ovldata` (AGENTS.md 2.1). Every page-swapping mod out for each test session: PZ2QoL (1.6) and PZ2Guardian (it takes the park HUD, 2.25).
+5.2. X1, X2, X7 and X9 can share the same two dummy packs and one install; so can X13–X15.
 
 5.3. X11 writes to the owner's real player profile. Before it: a copy of `Saves\player` kept outside the Saves folder, and the owner's approval for the test and for restoring the copy if anything looks wrong. Stop at the first size that fails.
 
-5.2. X1, X2, X7 and X9 can share the same two dummy packs and one install.
+5.4. Performance targets for BEAST and its mods (to confirm after X14–X17). Known today (proven 2026-10-19, large Franchise zoo): a frame takes 23.4 ms, 89% of it the game's native work; all game Lua 2.4 ms; PZ2QoL's Lua 0.16 ms a frame; rare spikes from PZ2QoL: Kin encode 7.5 ms, a Kin chunk on the page 6 ms; the game's list redraws can't be timed from inside, only as gaps between page frames.
+- a. In steady play, BEAST plus all its mods add under 0.5 ms a frame.
+- b. No single frame gets more than 5 ms of mod work (spread work over frames instead).
+- c. A page refresh with mods takes no more than 10% longer than vanilla (X16).
+- d. Data a screen already shows is read from the screen; Lua is used for what the screen doesn't have, unless X14 shows otherwise.
 
 ## 6. Phases
 
 | Phase | Output | Done when |
 |---|---|---|
-| 0 | Experiments X1–X11 | Results written here |
+| 0 | Experiments X1–X11 and X13–X17 (X17 first: it needs no install) | Results written here; 5.4 targets confirmed |
 | 1 | BEAST v0: pages (4A), versions, BEAST Debug; HistoryColorsFix | Both load beside a dummy third mod |
 | 2 | BEAST game layer (4B): patch hook, ticks, save storage, world events; GeneLens step 1 (gene badges on Trading and Storage rows) | Two dummy mods share a patched function and a tick; badges show beside HistoryColorsFix |
 | 3 | First game-logic mod: the zoo helpers (Autosave, stuck aquarium animals, crash guard; section 8) | Works with PZ2QoL removed; its PZ2QoL features switched off |
@@ -186,6 +225,8 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 | h | Mod split (section 8) and the names of the market, breeding and helpers mods | Open |
 | i | Storage design (4.12) and experiments X10, X11 | Owner 2026-12-01 |
 | j | Mods that swap pages themselves | Not supported; BEAST is the integration point (owner 2026-12-01; 1.3b, 4.5) |
+| k | Mod-owned pages (option D, 4.9a, X13) | Yes, owner 2026-12-01 |
+| l | Performance tests and targets (4.17, X14–X17, 5.4) | Asked for by the owner 2026-12-01; targets to confirm after the tests |
 
 ## 8. PZ2QoL inventory (proposed split)
 
@@ -210,3 +251,22 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 | Debug log, script profiler, checkpoint trace | infrastructure | BEAST Debug (4.8) | — |
 
 8.1. Shared genetics maths (gene scores, strands, the chance of a 100% young) is used by GeneLens, the breeding mod and Market picks. Proposed: GeneLens owns it and the others require GeneLens.
+
+## 9. How other games load many mods
+
+9.1. Bottom line: games with a Lua (or web) front end that handle many mods well all give mods one shared, additive way in: a manifest, named hooks that wrap rather than replace, an API between mods, and saved data per mod. Where mods instead replace the game's files, they fight over load order. Where the game gave no shared way in, the community built one loader and settled on it. BEAST is that loader for Planet Zoo 2 (3.4).
+
+| Game | Front end | How mods share it | Lesson for BEAST | Source |
+|---|---|---|---|---|
+| World of Warcraft | Lua + XML, built-in add-on loader | A `.toc` manifest per add-on (dependencies, optional dependencies, saved variables); `hooksecurefunc` post-hooks that never replace the game's function; events per frame; shared libraries through LibStub (versioned; the newest copy wins); per-add-on saved variables written by the game | Manifest, additive hooks, saved data per mod; versioned shared code | known (not re-checked) |
+| Factorio | Lua, built-in mod manager | `info.json` with versioned, optional and incompatible dependencies; load stages (`data`, `data-updates`, `data-final-fixes`); each mod in its own Lua state at run time; mods talk through `remote.add_interface` / `remote.call`; per-mod settings and saved storage | Dependencies and incompatibilities; APIs between mods; declared settings | known (not re-checked) |
+| Garry's Mod | Lua | `hook.Add(event, uniqueName, fn)`: many named listeners per event; add-ons mounted over one file system, where the same path means one wins | Named, removable hooks; file overrides conflict | known (not re-checked) |
+| Don't Starve Together | Lua | `modinfo.lua` with configuration options the game draws; `modmain.lua`; `AddClassPostConstruct`, `AddPrefabPostInit` post-init hooks; a load priority | Post-init hooks on named classes; declared settings | known (not re-checked) |
+| Noita | Lua | `ModLuaFileAppend(gameFile, modFile)` appends mod code to a game script, so many mods extend one file; `ModTextFileSetContent` replaces a file and conflicts | Appending to the game's code is the additive form of a file swap, as BEAST appends scripts to a page | known (not re-checked) |
+| Payday 2 (SuperBLT) | Lua, loader injected by a DLL | `mod.txt` maps a game script to a mod script that runs after it loads; shared menus and key bindings | Hooks keyed by game script name = `AddBEASTHooks` | known (not re-checked) |
+| Civilization V / VI | Lua + XML UI "contexts" | Mods add their own UI contexts (safe) or replace a game UI file (`ReplaceUIScript`), and two replacements conflict; big UI mods (EUI, CQUI) became platforms others integrate with | Our exact problem; own windows are safe, replacements fight, one integration mod wins | known (not re-checked) |
+| Cities: Skylines II | Coherent web UI, as PZ2 | Before official tools, the community loader **HookUI** took over the UI folder and let mods register UI components; players asked for "a single interface extensibility project" | The closest match: BEAST is PZ2's HookUI | web, 2026-12-01: thunderstore.io/c/cities-skylines-ii/p/Cities2Modding/HookUI; forum.paradoxplaza.com thread 847226 |
+| Microsoft Flight Simulator | Coherent web UI for panels | Packages mounted over a virtual file system; the same path means the last mounted package wins, ordered by an order hint and then alphabetically; players reorder by hand | File overlays (option C) end in load-order fights | web, 2026-12-01: docs.flightsimulator.com "Virtual File System Information" |
+| Planet Zoo, Planet Coaster, Jurassic World Evolution | Lua; Flash UI | ACSE (3.1, 2.11–2.12) | Named registration functions; one shared patch hook | web, 2026-12-01: github.com/OpenNaja/ACSE |
+
+9.2. "Known" rows are from general knowledge of those games' public modding documentation, not re-checked for this plan; check before relying on a detail.
