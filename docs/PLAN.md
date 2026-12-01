@@ -28,7 +28,7 @@ Status: planning. Nothing built. Updated: 2026-12-01.
 | 2.6 | A mod overlay still mapped at shutdown crashed the game; unmap before `OnPrepareToShutdown` | proven | Kit `GUIDE.md` 4 step 5 |
 | 2.7 | Lua cannot write files (no `io`; the file API is stubbed) | proven | Kit `GUIDE.md` 3 |
 | 2.8 | Inside a page each tab is its own component; several scripts can patch different tabs | proven (PZ2QoL patches Trading, Storage and others separately) | PZ2QoL |
-| 2.9 | A plain stylesheet fix works when loaded on the hub page | proven (History colors, 2026-12-01) | PZ2QoL e7ac8d3 |
+| 2.9 | A plain stylesheet fix works when loaded on the hub page | proven (History colors, 2026-12-01) | PZ2QoL a2f0f56 |
 | 2.10 | No Planet Zoo 2 mod loader found (two web searches, thin). Prior art on Planet Zoo 1: ACSE, a shared script extender | web | Nexus Planet Zoo pages |
 
 ## 3. Options (decided: A)
