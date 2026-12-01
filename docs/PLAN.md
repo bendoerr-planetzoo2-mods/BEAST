@@ -1,25 +1,24 @@
 # BEAST: plan
 
-Status: planning. Nothing built. Updated: 2026-12-01 (ideas from ACSE folded in: 3.1, 4).
+Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code layer brought forward after the PZ2QoL inventory, 2.16–2.20 and section 4B).
 
 ## 1. Bottom line
 
 1.1. Today only one mod can add code to a game page (the hub's `Frontend.html`, the park's `HUD.html`). Each UI mod swaps the whole page for its own copy, and the last one to hook in wins (2.3).
 
-1.2. BEAST owns the page swap. Other mods register their scripts and stylesheets with it, and it loads all of them. Each mod still changes whichever tab or panel it likes.
+1.2. The same problem exists one layer down. PZ2QoL patches about a dozen game scripts through its own copy of ACSE's patch hook, and borrows the same game functions several times for per-frame work (2.16–2.18). Split into separate mods, each would carry its own hook and wrap the same functions.
 
-1.3. BEAST follows ACSE, the shared extender for Planet Zoo 1 and other Frontier games (3.1):
-- mods register by defining named functions, which BEAST collects from every installed mod through the game's own loader, so load order does not matter (4.1);
-- BEAST also owns the shared patch points for game code, so mods don't each wrap the same game functions (4.7);
-- a version check, a loaded-mods line and a separate BEAST Debug pack for development (4.6, 4.8).
+1.3. BEAST owns both layers:
+- **Pages** (4A): one page swap; mods register scripts and stylesheets; BEAST loads them all.
+- **Game code** (4B): one patch hook for game scripts, a park tick and a hub tick, and shared save storage in the player profile.
 
-1.4. A mod that finds no BEAST may swap the page itself, as today (4.5). This keeps BEAST optional for other authors' mods.
+1.4. BEAST follows ACSE, the shared extender for Planet Zoo 1 and other Frontier games (3.1): mods register by defining named functions that BEAST collects from every installed mod, so load order does not matter.
 
-1.5. First mods: HistoryColorsFix (style only, the simplest test), then GeneLens (gene badges on Trading and Storage rows).
+1.5. The game-code layer is needed early. Only HistoryColorsFix and Gene Lens's first badges are page-only; every other PZ2QoL feature needs 4B before it can stand alone (section 8).
 
-1.6. PZ2QoL is uninstalled while it is split into separate mods (owner, 2026-12-01). It swaps the same hub page, so BEAST can't be tested in game beside it anyway.
+1.6. PZ2QoL leaves while it is split into separate mods (owner, 2026-12-01). It swaps the same hub page, so BEAST can't be tested in game beside it. Proposed: take it out only for BEAST test sessions and put it back between them, so Auto mode keeps running until the breeding mod replaces it (7g).
 
-1.7. Next step: the experiments in section 5, before any design is fixed.
+1.7. Next step: the experiments in section 5.
 
 ## 2. Facts
 
@@ -37,32 +36,39 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ideas from ACSE folded in:
 | 2.10 | No Planet Zoo 2 mod loader found (two web searches, thin) | web | Nexus Planet Zoo pages |
 | 2.11 | ACSE (Advanced Cobra Script Extender, OpenNaja/Inaki; GPL-3.0) supports Jurassic World Evolution 1 and 2, Planet Coaster and Planet Zoo, not Planet Zoo 2. It extends game Lua only; those games' UI was not Gameface | web (repo read 2026-12-01) | github.com/OpenNaja/ACSE |
 | 2.12 | ACSE's registration: each mod's LuaDatabase defines functions with agreed names (`AddLuaHooks`, `AddParkManagers`, `AddLuaPrefabs`, `AddLuaCommands`…); ACSE calls `Main.CallOnContent("<name>", fnAdd)` and collects what every mod adds | web (code read) | ACSE `database.acseluadatabase.lua` |
-| 2.13 | Planet Zoo 2's `Database.Main` has the same routines: `CallOnContent`, `CallOnContentEx`, `AddContentToCall`, `InitContentToCall`, and `GetLoadedContentPackDebugNames` | offline (names in the compiled `database.main.lua`, game unpacked 2026-12-01); how they behave is to confirm (X7) | GameMain `Main.ovl` |
+| 2.13 | Planet Zoo 2's `Database.Main` has the same routines: `CallOnContent`, `CallOnContentEx`, `AddContentToCall`, `InitContentToCall`, and `GetLoadedContentPackDebugNames` | offline (names in the compiled `database.main.lua`, game unpacked 2026-12-01); behaviour to confirm (X7) | GameMain `Main.ovl` |
 | 2.14 | The kit's template mod wraps `require`, `Environment._LoadManagerModule` and `GameHelpers.ModeHelper.SetModes` itself ("ACSE style"). Two mods built from it each wrap the same functions | offline (code read) | Kit `template/MyMod/Main/mymod.core.lua` |
 | 2.15 | The kit's UI unpack tool fails on the current cobra-tools (UI files stored as base64); the same bug stops PZ2QoL's build check | proven (PZ2QoL builds 2026-11-30, 2026-12-01) | Kit `tools/ppuipkg_unpack.py` |
+| 2.16 | PZ2QoL's core wraps `require`, `tryrequire`, `Environment._LoadManagerModule` and `ModeHelper.SetModes` to patch game scripts as they load (`Core:AddModulePatch`), as in 2.14 | offline (code read) | PZ2QoL `pz2qol.core.lua` |
+| 2.17 | PZ2QoL patches these game scripts: `Managers.HeatMapManager`, `Managers.ParkLoadSaveManager`, `Worlds.DarwinWorld`, `Editors.Select.SelectMode`, `Editors.Shared.BaseUIMode`, `Editors.Animal.AnimalMovementEditMode`, `StartScreen.Globe.AnimalStorageHubMode`, `StartScreen.Shared.StartScreenHUD`, `Windows.SaveAgent`, `Game.GameScript`, `UI.Controllers.FrontEndUI`, `UI.Controllers.HUDUI` | offline (code read) | PZ2QoL `Main/*.lua` |
+| 2.18 | It has no tick of its own. In parks it wraps `HeatMapManager.Advance` (runs every frame) three times (Autosave, Kin, a debug trace); in the hub it wraps `AnimalStorageHubMode.Advance` three times (Kin, the lister, market prices); `SelectMode.Advance` twice | offline (code read) | PZ2QoL `autosave`, `kin`, `boxtrace`, `lister`, `marketpeek`, `boxrelease`, `storagesend` |
+| 2.19 | PZ2QoL keeps its data in its own entry of the player profile save (`Saves\player`, `tData.PZ2QoL`, size-capped), Franchise included; nothing goes into park or online saves. A park-save client stays registered only to read data old builds left in offline parks | proven (player store, 2026-10-16); offline (code read) | PZ2QoL `pz2qol.playerstore.lua`, `pz2qol.kin.lua`, README "Uninstall" |
+| 2.20 | PZ2QoL changes the game's behaviour, not only its screens: extra autosaves, unboxing stuck aquarium animals, a crash guard on the Move screen, a changed Send to Zoo flow, moving animals and sending them to the trade centre (Auto mode), listing animals on the Franchise market | offline (code read) | PZ2QoL `Main/*.lua` headers |
 
 ## 3. Options (decided: A)
 
 | Option | How | For | Against |
 |---|---|---|---|
-| A. Loader mod (chosen) | A separate pack owns the page swaps; mods register; BEAST `import()`s each script and loads each stylesheet | One owner of the page; one place for the overlay shutdown fix; mods stay small. ACSE shows players accept a required shared mod | Players install one more mod |
-| B. Embedded loader | Each mod carries the same loader code; the first to start owns the page | Nothing extra to install | Copies drift apart; the oldest copy decides; hard to debug |
+| A. Loader mod (chosen) | A separate pack owns the page swaps and the game-code hooks; mods register | One owner of each shared hook; one place for the overlay shutdown fix; mods stay small. ACSE shows players accept a required shared mod | Players install one more mod |
+| B. Embedded loader | Each mod carries the same loader code; the first to start owns the hooks | Nothing extra to install | Copies drift apart; the oldest copy decides; hard to debug |
 | C. Replace single game files | A mod's overlay ships a fixed copy of one game file | No page swap | Unknown if it works (X5); two mods can't fix one file; breaks when the game changes the file |
 
 ### 3.1. Ideas taken from ACSE
 
 | ACSE | BEAST | Where |
 |---|---|---|
-| Mods define named functions; ACSE collects them from every mod with `CallOnContent` | Same: `AddBEASTMod` (pages, overlay), later `AddBEASTHooks` (game code) | 4.1, 4.7 |
-| One shared `require` hook applies every mod's patches once, when a game module loads | BEAST owns the patch points the kit's template wraps per mod (2.14) | 4.7 |
-| Manager injection points (`AddManagers`, `AddParkManagers`, `AddStartScreenManagers`) | Same idea, for PZ2 park managers and modes | 4.7 |
+| Mods define named functions; ACSE collects them from every mod with `CallOnContent` | Same: `AddBEASTMod` (pages, overlay), `AddBEASTHooks` (game code) | 4.1, 4.10 |
+| One shared `require` hook applies every mod's patches once, when a game module loads | BEAST owns the patch points PZ2QoL and the kit wrap per mod (2.14, 2.16) | 4.10 |
+| Manager injection points (`AddManagers`, `AddParkManagers`, `AddStartScreenManagers`) | A park tick and a hub tick; a real injected manager if PZ2 allows it (X8) | 4.11 |
 | Version API (`api.acse.versionNumber`) and mods listed in the game's version string | `api.beast.version`; mods name a minimum version; a loaded-mods line | 4.6 |
 | ACSEDebug: a separate pack with a debug window, shell commands and tweakables | BEAST Debug: a separate pack for us, never needed by players | 4.8 |
 | One folder; a new version replaces the old; a player page "a mod asked you to install ACSE" | Same install rule and page | 4.9 |
 
 3.2. Licence: ACSE is GPL-3.0. BEAST takes ideas only; no ACSE code is copied (BEAST is MIT).
 
-## 4. Design sketch
+3.3. If ACSE is released for Planet Zoo 2, BEAST's game-code layer (4B) should defer to it rather than compete; the page layer (4A) stays BEAST's.
+
+## 4A. Design: pages
 
 4.1. Registration (Lua), ACSE style. Each mod's LuaDatabase defines one function:
 
@@ -93,11 +99,24 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 - A loaded-mods line, e.g. "BEAST 0.1: GeneLens 0.1, HistoryColorsFix 0.1", in the hub (where: guess; the game's version-string spot is to find).
 - The log lists each mod: loaded, skipped (why) or failed (error).
 
-4.7. Shared patch points (phase 3, for the game-code side of PZ2QoL's features). A mod defines `AddBEASTHooks(fnAdd)` and adds `{ module = "Managers.XManager", patch = fn }` or a park-manager or mode patch. BEAST alone wraps `require`, `Environment._LoadManagerModule` and `GameHelpers.ModeHelper.SetModes` (2.14), and runs each mod's patch in its own `pcall`.
+4.7. Shared page helpers, taken from PZ2QoL: the row-badge helpers (attach a mod's element to a game row so it survives the game's row recycling), the error banner, and the "field kit" stylesheet, so several mods can badge the same rows and look alike.
 
-4.8. BEAST Debug. A separate pack, installed only while developing: the kit's checkpoint log (`dbg\trace.log`), the full mod list from `GetLoadedContentPackDebugNames` (2.13), and later a small in-game panel. Players never need it.
+4.8. BEAST Debug. A separate pack, installed only while developing: the kit's checkpoint log (`dbg\trace.log`), the full pack list from `GetLoadedContentPackDebugNames` (2.13), the script profiler, and later a small in-game panel. Players never need it.
 
 4.9. Install rule (readme and Nexus page). One `BEAST` folder in `ovldata`; a newer BEAST replaces the old one; never two copies. Mods say "needs BEAST 0.1 or newer".
+
+## 4B. Design: game code
+
+4.10. Patch hook. A mod defines `AddBEASTHooks(fnAdd)` and adds `{ module = "Managers.ParkLoadSaveManager", patch = fn }`. BEAST alone wraps `require`, `tryrequire`, `Environment._LoadManagerModule` and `ModeHelper.SetModes` (2.16), applies every mod's patches once when the module loads, each in its own `pcall`, and logs which mod patched what. Two mods patching the same function are chained in a stated order (registration order, then name) and both logged.
+
+4.11. Ticks. Mods ask for a park tick or a hub tick instead of wrapping game functions:
+- park: BEAST wraps `HeatMapManager.Advance` once and calls each mod's tick (2.18), or injects its own park manager if PZ2 allows it (X8);
+- hub: BEAST wraps `AnimalStorageHubMode.Advance` once;
+- each call has a time budget and its own `pcall`; a mod that keeps failing is switched off and reported.
+
+4.12. Save storage. Each mod gets its own slot in the player profile save under BEAST's entry (`tData.BEAST.<mod>`), size-capped, saved through one `RequestSaveMainPlayer` path (2.19). No mod data goes into park or online saves. A mod's slot stays when the mod is removed and is never read by the game.
+
+4.13. Game-world events BEAST passes on, so mods need not patch for them: park opened and closed, hub opened and closed, game shutting down.
 
 ## 5. Experiments before building
 
@@ -110,20 +129,23 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 | X5 | Can an overlay replace a game file (option C)? | A dummy pack ships a changed `MarketPriceTag.css` | The change shows in game |
 | X6 | Exit to menu and quit with two mapped mod overlays | Both dummy packs installed | No crash over 3 exits |
 | X7 | Does `Main.CallOnContent("AddBEASTMod", …)` reach every pack's database, and from when (BEAST's `Init`, `AddContentToCall`)? | Decompile `database.main.lua` (offline); then two dummy packs each define `AddBEASTMod` | Both registrations arrive on every start |
+| X8 | Can a mod add its own park manager (ACSE's `AddParkManagers`) instead of borrowing `HeatMapManager.Advance`? | Read the game's environment and manager loading (offline); then a dummy manager that counts frames | The manager ticks every frame in a park |
+| X9 | Two dummy mods patch the same game function and both tick | Both register `AddBEASTHooks` and a park tick | Both patches run, in the stated order; both ticks run |
 
-5.1. Installs only with the owner's approval, game closed, after backing up the mods already in `ovldata` (AGENTS.md 2.1). PZ2QoL out first (1.6).
+5.1. Installs only with the owner's approval, game closed, after backing up the mods already in `ovldata` (AGENTS.md 2.1). PZ2QoL out for each test session (1.6).
 
-5.2. X2, X7 and X1 can share the same two dummy packs and one install.
+5.2. X1, X2, X7 and X9 can share the same two dummy packs and one install.
 
 ## 6. Phases
 
 | Phase | Output | Done when |
 |---|---|---|
-| 0 | Experiments X1–X7 | Results written here |
-| 1 | BEAST v0 (registration 4.1, pages, overlays, versions 4.6) and BEAST Debug (4.8); HistoryColorsFix as its first mod | Both load beside a dummy third mod |
-| 2 | GeneLens: gene badges on Trading and Storage rows | Badges show with HistoryColorsFix also loaded |
-| 3 | Shared patch points (4.7); more PZ2QoL features split into their own mods | Owner's choice, one at a time |
-| 4 | Share | Owner's call (Nexus; tell Mike) |
+| 0 | Experiments X1–X9 | Results written here |
+| 1 | BEAST v0: pages (4A), versions, BEAST Debug; HistoryColorsFix | Both load beside a dummy third mod |
+| 2 | BEAST game layer (4B): patch hook, ticks, save storage, world events; GeneLens step 1 (gene badges on Trading and Storage rows) | Two dummy mods share a patched function and a tick; badges show beside HistoryColorsFix |
+| 3 | First game-logic mod: the zoo helpers (Autosave, stuck aquarium animals, crash guard; section 8) | Works with PZ2QoL removed; its PZ2QoL features switched off |
+| 4 | Market mod, then the breeding mod (Kin, Species board, Auto mode); PZ2QoL retired when the breeding mod works | Owner's daily play runs without PZ2QoL |
+| 5 | Share | Owner's call (Nexus; tell Mike) |
 
 ## 7. Decisions
 
@@ -134,3 +156,30 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 | c | Where they live | Own repos: `bendoerr/BEAST`, `bendoerr/GeneLens`, `bendoerr/HistoryColorsFix` (private to start) |
 | d | Licence | MIT, with `ACKNOWLEDGMENTS.md` crediting Mike's Studios; PZ2QoL code may be copied or rewritten; if Mike objects, the mod comes down |
 | e | Follow ACSE's design (3.1) | Owner 2026-12-01: fold the ideas in |
+| f | Game-code layer early (4B, phase 2) | Owner 2026-12-01 |
+| g | PZ2QoL out for good, or only during BEAST tests (1.6) | Open; proposed: only during tests until the breeding mod works |
+| h | Mod split (section 8) and the names of the market, breeding and helpers mods | Open |
+
+## 8. PZ2QoL inventory (proposed split)
+
+| Feature | Layer | Proposed mod | BEAST needs |
+|---|---|---|---|
+| Score badges on Trading and Storage rows | page | GeneLens | 4A |
+| ▲Vit6 / ▲Long6 better-strand marks | page plus herd data from the Kin scan | GeneLens (after the breeding mod's scan) | 4A, 4B |
+| Gene names (rename stored animals) | page plus hub Lua | GeneLens | 4A, 4B |
+| History colors fix | page | HistoryColorsFix | 4A |
+| Kin: badges in zoo management, info panels, Compare Mates, Genealogy, Storage; planner; alerts | page plus park scan | breeding mod | 4A, 4B ticks |
+| Species board, Breeding programme, Thin out, habitat assignments, Breeding window, Auto mode | page plus park moves and save data | breeding mod | 4A, 4B ticks, save |
+| Market quick filters, storage filters, select-all guard, toolbars | page | market mod | 4A |
+| Market picks, price book | page plus saved data | market mod | 4A, 4B save |
+| Market lister and desk; check market prices | page plus hub Lua (lists on the Franchise market) | market mod | 4A, 4B hub tick |
+| Trade shortcuts, Bring to the trade centre, Find a habitat | page plus park and hub Lua | market mod | 4A, 4B patches |
+| Zoo animal filters, park launcher, pause sliders | page | helpers mod | 4A |
+| Boxed-animal alerts, stuck aquarium animals, quarantine notices | page plus park Lua | helpers mod | 4A, 4B patches, ticks |
+| Crash guard (Move screen) | game code | helpers mod | 4B patches |
+| Autosave | game code | helpers mod | 4B patches, ticks, save |
+| Page swap, overlays, error banner, styles, row-badge helpers | infrastructure | BEAST (4A) | — |
+| Player profile store, game clock, patch hook | infrastructure | BEAST (4B) | — |
+| Debug log, script profiler, checkpoint trace | infrastructure | BEAST Debug (4.8) | — |
+
+8.1. Shared genetics maths (gene scores, strands, the chance of a 100% young) is used by GeneLens, the breeding mod and Market picks. Proposed: GeneLens owns it and the others require GeneLens.
