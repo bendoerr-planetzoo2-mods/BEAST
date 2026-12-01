@@ -1,6 +1,6 @@
 # BEAST: initial spec (2026-12-01)
 
-Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code layer brought forward after the PZ2QoL inventory, 2.16–2.20 and section 4B; storage design, 2.21–2.24 and 4.12; PZ2Guardian as evidence only, 2.25, 1.3a; unsupported page-swapping mods, 1.3b, 4.5; option D mod-owned pages, 4.9a; mods working together and speed, 4C, 5.4, X13–X17; other games, 3.4 and 9; review corrections from the owner's agents: game hooks and save merging, 2.28–2.34, 4.11, 4.11a, 4.12a–d, X8, X18; review defects B1–B3, 2.35–2.37, 4.1, 4.10a, 4.11, X7–X9; Lilith's review, 2.38–2.42, 4.3, 4.5, 4.10, 4.11, 4.13–4.15, 4.18, 4.19, 5.6; options C and E rejected).
+Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code layer brought forward after the PZ2QoL inventory, 2.16–2.20 and section 4B; storage design, 2.21–2.24 and 4.12; PZ2Guardian as evidence only, 2.25, 1.3a; unsupported page-swapping mods, 1.3b, 4.5; option D mod-owned pages, 4.9a; mods working together and speed, 4C, 5.4, X13–X17; other games, 3.4 and 9; review corrections from the owner's agents: game hooks and save merging, 2.28–2.34, 4.11, 4.11a, 4.12a–d, X8, X18; review defects B1–B3, 2.35–2.37, 4.1, 4.10a, 4.11, X7–X9; Lilith's review, 2.38–2.42, 4.3, 4.5, 4.10, 4.11, 4.13–4.15, 4.18, 4.19, 5.6; options C and E rejected; kitten's review, 2.43, 4.1, 4.3, 4.11, 4.12c, X3, X11, phase 4).
 
 ## 1. Bottom line
 
@@ -20,7 +20,7 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 
 1.5. The game-code layer is needed early. Only HistoryColorsFix and Gene Lens's first badges are page-only; every other PZ2QoL feature needs 4B before it can stand alone (section 8).
 
-1.6. PZ2QoL leaves while it is split into separate mods (owner, 2026-12-01). It swaps the same hub page, so BEAST can't be tested in game beside it. Proposed: take it out only for BEAST test sessions and put it back between them, so Auto mode keeps running until the breeding mod replaces it (7g).
+1.6. PZ2QoL leaves while it is split into separate mods (owner, 2026-12-01). It swaps the same hub page, so BEAST can't be tested in game beside it. Proposed: take it out only for BEAST test sessions and put it back between them, so Auto mode keeps running until the breeding mod replaces it (7g). PZ2Guardian leaves with PZ2QoL for good (owner, 2026-12-01).
 
 1.7. Next step: the experiments in section 5.
 
@@ -70,6 +70,7 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 | 2.40 | An environment builds each phase's call list the first time the phase runs and caches it; each entry captures the manager's function at that moment (`local fnPhase = tManager[_sPhase]`). A patch to a manager's per-frame function made after that never runs in that environment. The game-wide environment builds its lists before mods load | offline (read) | `environment.environment.lua` 118–131, 759–816 |
 | 2.41 | The game calls pack hooks without `self` (`value[sMethod](...)`). A hook that returns `true` counts as "expensive"; after more than three, `CallOnContent` yields (or warns when not on a coroutine) | offline (read) | `database.main.lua` 74–95 |
 | 2.42 | Both game apps load six debug modules on every start, release builds included, before their debug-player check (`Frontend.js` 55, `HUDApp.js` 79, `DebugToolImports.js`); `RenderVisualiser.js` has one export and no other importer. Recorded because it was proposed as a way in (option E) and rejected | offline (read) | game UI |
+| 2.43 | Every game page opens through the base class `ViewWrapper`: `Init` stores `sViewAddress` and calls `self:Load()`, and `Load` calls `api.ui2.ViewLoad(view, self.sViewAddress)`. Page controllers such as `HUDUI` subclass it without a `Load` of their own. Game Lua opens 14 page addresses: `Frontend`, `HUD`, `Widgets`, `WidgetLabels`, `HabitatWidgets`, `EcosystemZoneWidgets`, `AdvancedMoveWidgets`, `FilterNetworkWidgets`, `GlobeMarkers`, `ZooMarkers`, `LoadingScreen`, `Legal`, `Workshop`, `FrontierAccountSignUpFlow`. That a patch to `ViewWrapper.Load` reaches the subclasses is inferred (inheritance through the class table; PZ2Guardian wraps `HUDUI`'s inherited `Load`) | offline (read; review by kitten) | `ui2.viewwrapper.lua` 15–35, 99–105; `ui.controllers.hudui.lua` 12 |
 
 ## 3. Options (decided: A)
 
@@ -110,29 +111,33 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 
 ## 4A. Design: pages
 
-4.1. Registration (Lua), ACSE style. Each mod's LuaDatabase adds itself to the game's list of modules to call (2.35) and defines one function:
+4.1. Registration (Lua), ACSE style. Each mod's LuaDatabase adds a small registration table to the game's list of modules to call (2.35):
 
 ```lua
-HistoryColorsFixLuaDatabase.AddContentToCall = function(t)
-    table.insert(t, HistoryColorsFixLuaDatabase)   -- without this the game never calls our hooks
-end
+local BEASTEntry = {                  -- only BEAST's names: never the whole LuaDatabase
+    AddBEASTMod = function(fnAdd)
+        fnAdd({
+            name = "HistoryColorsFix",
+            version = "0.1.0",
+            needsBEAST = "0.1",
+            overlay = "HistoryColorsFix/UI/HistoryColorsFixUI",
+            hub = { css = { "css/mods/historycolorsfix" } },
+        })
+    end,
+}
 
-HistoryColorsFixLuaDatabase.AddBEASTMod = function(fnAdd)
-    fnAdd({
-        name = "HistoryColorsFix",
-        version = "0.1.0",
-        needsBEAST = "0.1",
-        overlay = "HistoryColorsFix/UI/HistoryColorsFixUI",
-        hub = { css = { "css/mods/historycolorsfix" } },
-    })
+HistoryColorsFixLuaDatabase.AddContentToCall = function(t)
+    table.insert(t, BEASTEntry)       -- without this the game never calls our hooks
 end
 ```
+
+Whatever goes into that list receives every hook name the game calls (2.28, about 30: `Init`, `Setup`, `SavePlayer` …), so a mod inserts a table holding only BEAST's names. A whole LuaDatabase that happened to define `Init` or `Setup` would be called by the game by surprise. BEAST reserves the names that start with `AddBEAST` and documents them.
 
 BEAST adds its own module to the list the same way, and calls `Main.CallOnContent("AddBEASTMod", fnAdd)` from its `Setup` hook. The game runs `Setup` only after every pack has joined the list (2.35), so load order does not matter. Collecting earlier, inside BEAST's own `AddContentToCall`, would miss every pack that loads after BEAST. Hooks are called without `self` and should return nothing: a hook that returns `true` counts as expensive, and more than three make the game pause and spread the calls (2.41).
 
 4.2. Overlays. BEAST loads and maps each registered overlay, probes it, and unmaps all of them at shutdown (2.6). A mod whose overlay fails is skipped and logged; the others still load.
 
-4.3. Pages: the launcher swap. The game opens each page by loading a two-line launcher, `Frontend.html` (hub) or `HUD.html` (park): Coherent's support script and the game's entry script (`Frontend.js` or `HUDApp.js`). BEAST's Lua points the page at BEAST's own launcher instead: the same two script tags plus `beast.js`. Nothing of Frontier's is copied, and it breaks on a game update only if Frontier renames an entry script (caught by 4.19).
+4.3. Pages: the launcher swap. The game opens each page by loading a two-line launcher, `Frontend.html` (hub) or `HUD.html` (park): Coherent's support script and the game's entry script (`Frontend.js` or `HUDApp.js`). BEAST's Lua points the page at BEAST's own launcher instead: the same two script tags plus `beast.js`. BEAST hooks the base page loader, `ViewWrapper.Load`, through which every game page opens (2.43), not each page's controller, and keeps the pages it serves as data: a list of game launcher → BEAST launcher (v0: `Frontend.html`, `HUD.html`). A mod that needs another page (e.g. `Widgets.html` or `ZooMarkers.html`, the in-world labels) is then a list entry, not a BEAST code change. Nothing of Frontier's is copied, and it breaks on a game update only if Frontier renames an entry script (caught by 4.19).
 
 4.4. `beast.js` gets the list from Lua (one event), then for each mod loads its stylesheets and `import()`s its script, each in its own try/catch.
 
@@ -161,6 +166,7 @@ BEAST adds its own module to the list the same way, and calls `Main.CallOnConten
 - **one game-wide tick:** BEAST patches the empty `GameScript.OnAdvance` (2.37), which the game's main loop calls every frame in the hub and in parks and looks up by name, so the patch reaches the running game. BEAST calls each mod's tick with where the player is (hub or park). Nothing of the game's runs in that function, so the patch can't disturb it;
 - not usable: the empty `NextWorldDataManager.Advance` (2.32): the game-wide environment caches its per-frame list before mods load, so a patch to it never runs (2.40);
 - not used: `AnimalStorageHubMode.Advance` runs only on the Storage screen (2.36), so hub mods would go silent on every other hub screen; `HeatMapManager.Advance` does real work and runs in parks only (2.18);
+- BEAST's own tick code runs inside one `pcall` as well as each mod's: the game calls `OnAdvance` unguarded (2.37), so an error in BEAST's own code there would break the game's frame, not just BEAST;
 - each tick is timed. Lua can't interrupt a running call, so budgets are cooperative: mods spread their own work over ticks, and a mod that keeps overrunning or failing is switched off and reported.
 
 4.11a. Game hooks first. Where the game already calls a named hook on every pack (2.28), BEAST uses it rather than a patch: `SavePlayer` / `LoadPlayer` for storage (4.12), `Setup` / `Shutdown` for lifecycle (4.13). Patches (4.10) are for what the game offers no hook for. All of these need BEAST's module in the game's list (2.35, 4.1).
@@ -168,7 +174,7 @@ BEAST adds its own module to the list the same way, and calls `Main.CallOnConten
 4.12. Save storage. The player profile save is the only proven store (2.19, 2.21); BEAST makes it safe to share and harder to fill.
 - a. **One BEAST area, a slot per mod:** `tData.BEAST.<mod>`, with a separate area per zoo where a mod needs one (zoo key as in PZ2QoL: planet hub and zoo GUIDs, or the park name). Mods never touch the game's own keys or each other's slots. No mod data goes into park or online saves. **Why `tData` and not BEAST's own `saver` key (2.29):** `tData` round-trips whole, so the data survives when BEAST is removed (for troubleshooting, say) and comes back with it; a `saver.BEAST` key would vanish at the first save without BEAST, taking every mod's data with it.
 - b. **Budgets per mod,** declared at registration and enforced by BEAST, so one mod's history can't push out another's settings (2.23). The total stays well under the limit found by X11.
-- c. **Integrity check, not two copies.** The A/B copies first proposed here can't help: Lua never writes the file, one engine save writes the whole profile, so a damaged file loses both copies together, and the game then recreates the store empty (2.31). Each slot carries a data version and a checksum, only to catch BEAST's own bugs (a half-done migration, a mod writing garbage); a bad slot is set aside and reported, not loaded. The real backup is copying the data out (h).
+- c. **Integrity check, not two copies.** The A/B copies first proposed here can't help: Lua never writes the file, one engine save writes the whole profile, so a damaged file loses both copies together, and the game then recreates the store empty (2.31). Each slot carries a data version and a checksum, only to catch BEAST's own bugs (a half-done migration, a mod writing garbage); a bad slot is set aside and reported, not loaded. The real backup is copying the data out (h). Rule: update a mod's slot in one Lua call and never yield partway through a multi-part write, so a save can never catch it half-done.
 - d. **Save on change; the game merges.** A change updates the mod's slot in memory at once and BEAST calls `RequestSaveMainPlayer`. The game merges requests itself: one save at a time, and everything asked for during a save becomes one follow-up save (2.30). BEAST also implements the `SavePlayer` hook (2.28): the game calls it right before every profile save, and BEAST copies each mod's in-memory data into `tData.BEAST` there, so the profile always holds the latest data and BEAST needs no save timing of its own. A debounce or tick check is added only if X18 shows that a burst (an Auto mode run) still costs many saves; each save rewrites the whole file and Steam Cloud uploads it again. (PZ2QoL instead checks on the park tick only, so changes made in the hub wait until the next park.)
 - e. **Compression: only if X11 finds a tight limit on the text itself.** The game already compresses the player file (2.24), so compressing our text first saves nothing on disk and may even grow the file (compressed text written as printable ASCII squeezes badly a second time). It would only help if the limit is on the uncompressed text, e.g. a cap on one string's length. Otherwise BEAST stores plain text and relies on budgets (b).
 - f. **Versioned data:** each mod states a data version and a migration, so an update converts old data instead of losing it.
@@ -204,7 +210,7 @@ BEAST adds its own module to the list the same way, and calls `Main.CallOnConten
 |---|---|---|---|
 | X1 | Can two mod overlays be mapped at once? | Two dummy packs, each with one file; both probed | Both files serve |
 | X2 | In what order do packs' Lua files start? Is it stable? | Each dummy pack logs a checkpoint | Order logged over 3 starts |
-| X3 | Can one page load two mods' scripts with `import()`? | BEAST page plus two dummy scripts that each mark the page | Both marks present |
+| X3 | Does the launcher swap work, and can one page load two mods' scripts with `import()`? | BEAST's hook on `ViewWrapper.Load` (2.43) swaps the hub and park launchers; BEAST page plus two dummy scripts that each mark the page | The hook fires for both pages; both marks present |
 | X4 | Does the mod list reach the page before it is needed? | Lua to JS event at the view's ready callback | List received on every start |
 | X5 | Dropped (owner 2026-12-01): file replacement (options C and E) is too easy to break | — | — |
 | X6 | Exit to menu and quit with two mapped mod overlays | Both dummy packs installed | No crash over 3 exits |
@@ -212,7 +218,7 @@ BEAST adds its own module to the list the same way, and calls `Main.CallOnConten
 | X8 | Does the tick work? (a) Is the patched `GameScript.OnAdvance` called every frame on the globe, on every hub screen (Market, Storage, History, Rewards) and in a park (2.37)? (b) Does a patch made before an environment's first frame run, and one made after it not (2.40)? (c) Only if (a) fails or a mod needs a real manager: can a manager be added through the environment prototype (2.39)? | A dummy pack counts calls per second in each place, and patches a test manager before and after a park's first frame | (a) and (b) as expected |
 | X9 | Two dummy mods patch the same game function and both tick; one of them throws | Both register `AddBEASTHooks` and a tick; one patch raises an error on every call | Both patches run in the stated order; both ticks run; the throwing patch is switched off after 3 errors and reported, the other mod and the game carry on (4.10a) |
 | X10 | Can a mod write a file through the untried writable game paths (`/usr/save/<id>/`, `/usr/data/Config_Local/`, `/usr/docs/`)? Low odds: the same call failed everywhere else (2.21), and no game Lua uses these paths (2.34). Run last | A dummy pack writes a small file to each and reads it back; look for it on disk | A file appears and reads back after a restart |
-| X11 | How much mod text can the player profile hold? | Back up `Saves\player` first. A dummy pack writes 64 KB, then 256 KB, then 1 MB under its own key; restart after each and read back; then remove the key | Reads back exactly; the game loads the profile normally; file size and load time noted |
+| X11 | How much mod text can the player profile hold? | Back up `Saves\player` first. A dummy pack writes 64 KB, then 256 KB, then 1 MB under its own key; restart after each and read back; then remove the key. Then the removal check (4.12a, 4.12j): remove BEAST, let the game save the profile, reinstall BEAST | Reads back exactly; the game loads the profile normally; file size and load time noted; every mod's data is still there after the removal and reinstall |
 | X13 | Can a mod's own page show over the game and take mouse input (option D)? | A dummy pack creates a view with a button and a text box, in the hub and in a park | It shows above the game's UI, clicks and typing reach it, and the game's own input works when it is hidden |
 | X14 | Is it faster to read data from the screen (DataStore) or from Lua? | A dummy mod reads the same fields for 50, 250 and 1,000 animals both ways (Storage rows; park Animals list), 20 times each | Median and worst time to the data, and the longest frame during the read, for each way and size |
 | X15 | Which Lua-to-page format is cheapest? | The same payload (10 KB, 100 KB, 1 MB) sent as one JSON string, as 12 KB JSON chunks (PZ2QoL today) and as a Lua table through `TriggerEventAtNextAdvance` (the game itself sends tables this way; pz2-modding `lua-runtime.md`) | Lua encode time, page receive time and the longest frame, per format and size |
@@ -270,7 +276,7 @@ BEAST adds its own module to the list the same way, and calls `Main.CallOnConten
 | 1 | BEAST v0: pages (4A), versions, BEAST Debug, the fail-safe (4.18) and the update check (4.19); HistoryColorsFix | Both load beside a dummy third mod |
 | 2 | BEAST game layer (4B): patch hook, ticks, save storage, world events; GeneLens step 1 (gene badges on Trading and Storage rows) | Two dummy mods share a patched function and a tick; badges show beside HistoryColorsFix |
 | 3 | First game-logic mod: the zoo helpers (Autosave, stuck aquarium animals, crash guard; section 8) | Works with PZ2QoL removed; its PZ2QoL features switched off |
-| 4 | Market mod, then the breeding mod (Kin, Species board, Auto mode); PZ2QoL retired when the breeding mod works | Owner's daily play runs without PZ2QoL |
+| 4 | Market mod, then the breeding mod (Kin, Species board, Auto mode); PZ2QoL and PZ2Guardian retired when the breeding mod works | Owner's daily play runs without PZ2QoL and without PZ2Guardian |
 | 5 | Share | Owner's call (Nexus; tell Mike) |
 
 ## 7. Decisions
@@ -292,6 +298,7 @@ BEAST adds its own module to the list the same way, and calls `Main.CallOnConten
 | m | Review corrections (2.28–2.34): use the game's own pack hooks, one game-wide tick, keep data in `tData`, drop the A/B copies, let the game merge saves | Owner 2026-12-01: fold them in; open points tested by X8 and X18 |
 | n | Review defects B1–B3 (2.35–2.37): mods insert themselves in `AddContentToCall` and BEAST collects in `Setup`; the tick is `GameScript.OnAdvance`; patches are wrapped against run-time errors | Owner 2026-12-01: fold them in; confirmed by X7–X9 |
 | o | Lilith's review, the rest (2.38–2.42): patch order and timing, cooperative budgets, call conventions, on-screen conflict line, incompatibility rule, both-sided APIs, fail-safe, update check, test order | Owner 2026-12-01: fold it in |
+| q | Kitten's review: base page hook (2.43, 4.3, X3), PZ2Guardian leaves with PZ2QoL (1.6, phase 4), BEAST's own tick guarded (4.11), one-call slot updates and the removal check (4.12c, X11), a small registration table (4.1) | Owner 2026-12-01: fold in. Skipped for now: the game's shared Lua function table (`AddDatabaseFunctions`, for 4.15's Lua side in phase 4), scheduling 4C, re-init guards. Not adopted: a tick through injected managers (the `OnAdvance` tick is simpler; X8(c) keeps the route) and BEAST's own `saver` key (it would vanish without BEAST, 2.29) |
 | p | Ways in that replace game files: option C (any game file) and option E (the debug-module seam) | Rejected, owner 2026-12-01: too easy to break; X5 dropped. The launcher swap (4.3) stays |
 
 ## 8. PZ2QoL inventory (proposed split)
