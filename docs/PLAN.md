@@ -1,6 +1,6 @@
 # BEAST: plan
 
-Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code layer brought forward after the PZ2QoL inventory, 2.16–2.20 and section 4B).
+Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code layer brought forward after the PZ2QoL inventory, 2.16–2.20 and section 4B; storage design, 2.21–2.24 and 4.12).
 
 ## 1. Bottom line
 
@@ -10,7 +10,7 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 
 1.3. BEAST owns both layers:
 - **Pages** (4A): one page swap; mods register scripts and stylesheets; BEAST loads them all.
-- **Game code** (4B): one patch hook for game scripts, a park tick and a hub tick, and shared save storage in the player profile.
+- **Game code** (4B): one patch hook for game scripts, a park tick and a hub tick, and shared save storage in the player profile: a slot and budget per mod, crash-safe writes, compression and copy/paste backup (4.12).
 
 1.4. BEAST follows ACSE, the shared extender for Planet Zoo 1 and other Frontier games (3.1): mods register by defining named functions that BEAST collects from every installed mod, so load order does not matter.
 
@@ -44,6 +44,10 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 | 2.18 | It has no tick of its own. In parks it wraps `HeatMapManager.Advance` (runs every frame) three times (Autosave, Kin, a debug trace); in the hub it wraps `AnimalStorageHubMode.Advance` three times (Kin, the lister, market prices); `SelectMode.Advance` twice | offline (code read) | PZ2QoL `autosave`, `kin`, `boxtrace`, `lister`, `marketpeek`, `boxrelease`, `storagesend` |
 | 2.19 | PZ2QoL keeps its data in its own entry of the player profile save (`Saves\player`, `tData.PZ2QoL`, size-capped), Franchise included; nothing goes into park or online saves. A park-save client stays registered only to read data old builds left in offline parks | proven (player store, 2026-10-16); offline (code read) | PZ2QoL `pz2qol.playerstore.lua`, `pz2qol.kin.lua`, README "Uninstall" |
 | 2.20 | PZ2QoL changes the game's behaviour, not only its screens: extra autosaves, unboxing stuck aquarium animals, a crash guard on the Move screen, a changed Send to Zoo flow, moving animals and sending them to the trade centre (Auto mode), listing animals on the Franchise market | offline (code read) | PZ2QoL `Main/*.lua` headers |
+| 2.21 | Places a mod could keep data, tried 2026-10-16/17: `api.debug.WriteStringToFile` returns false for every path tried (`/run/`, `/tmp/`, OS paths) and writes nothing; the page's `localStorage` is memory only; the UI layer has no network access; the clipboard works (copy out). Untried: the writable game paths named in the exe, `/usr/save/<id>/`, `/usr/data/Config_Local/`, `/usr/docs/` (X10). The park save works in offline parks; untested in Franchise and after a mod is removed. A native DLL was rejected (no way back into Lua; antivirus, Nexus, crash reports) | proven, except as stated | pz2-modding `lua-runtime.md`; `RESEARCH-native-helper.md`; Helix `docs/experiments/2026-10-17_probe-localhost-plan.md` 1.5 |
+| 2.22 | PZ2QoL's caps in the player profile are its own guesses, not game limits: 64 KB over all zoos (oldest zoos dropped first), 60 KB a zoo, 4,000-character parts, 4,000 characters of player-wide settings, and Auto mode's saved history 12,000 characters (`kinautoledger.js` `SAVE_BUDGET`) | offline (code read) | pz2-modding `lua-runtime.md`; PZ2QoL |
+| 2.23 | The caps cost data: on 2026-10-28 a reload lost a wild dog run's moves and an animal's cooldown; the store held 61 of 64 KB, 37 KB of it habitat assignments, and Auto mode's log went first | proven (owner) | pz2-modding `changelog.md` 2026-10-28 |
+| 2.24 | Steam Auto-Cloud syncs the whole `Saves` folder (app 3219030: 50 files, 261 MB, zoo saves 7–11 MB each), so Steam is not the limit. The `player` file is Frontier's own compressed format (one `gamedata` entry) and is 19 KB on disk while holding PZ2QoL's data; its real limits are undocumented (X11) | offline (Steam `remotecache.vdf`, file sizes, 2026-12-01) | Steam `userdata\<id>\3219030` |
 
 ## 3. Options (decided: A)
 
@@ -114,7 +118,18 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 - hub: BEAST wraps `AnimalStorageHubMode.Advance` once;
 - each call has a time budget and its own `pcall`; a mod that keeps failing is switched off and reported.
 
-4.12. Save storage. Each mod gets its own slot in the player profile save under BEAST's entry (`tData.BEAST.<mod>`), size-capped, saved through one `RequestSaveMainPlayer` path (2.19). No mod data goes into park or online saves. A mod's slot stays when the mod is removed and is never read by the game.
+4.12. Save storage. The player profile save is the only proven store (2.19, 2.21); BEAST makes it safe to share and harder to fill.
+- a. **One BEAST area, a slot per mod:** `tData.BEAST.<mod>`, with a separate area per zoo where a mod needs one (zoo key as in PZ2QoL: planet hub and zoo GUIDs, or the park name). Mods never touch the game's own keys or each other's slots. No mod data goes into park or online saves.
+- b. **Budgets per mod,** declared at registration and enforced by BEAST, so one mod's history can't push out another's settings (2.23). The total stays well under the limit found by X11.
+- c. **Crash-safe writes:** two copies (A and B) with a checksum and a write sequence; a new copy replaces the old one only once it is fully written and its checksum matches. A torn save loses at most the latest change.
+- d. **One save scheduler:** writes are debounced and flushed through `RequestSaveMainPlayer` on park close, hub exit and game shutdown as well as on the park tick (PZ2QoL flushes only on the park tick, so hub changes wait).
+- e. **Compression** on the page side (a small text compressor whose output stays printable ASCII), typically 3–5 times smaller for this kind of data.
+- f. **Versioned data:** each mod states a data version and a migration, so an update converts old data instead of losing it.
+- g. **Two tiers for history:** the save keeps a trimmed history within budget; the full session history can be copied out.
+- h. **Copy and paste:** "Copy my mod data" puts a mod's (or all of BEAST's) data on the clipboard; pasting it into a box restores it. For backups, moving between PCs without Steam Cloud, and reading in Helix.
+- i. **Store only choices:** settings, assignments, pins and short logs. Anything the game can give again (Kin data, genes, lineage) is recomputed, not stored.
+- j. **Removal:** a mod's slot stays when the mod is removed and the game never reads it; BEAST offers "Forget this mod's data".
+- k. **Files instead, if X10 works:** each mod gets its own file in the save folder and stays out of the player profile.
 
 4.13. Game-world events BEAST passes on, so mods need not patch for them: park opened and closed, hub opened and closed, game shutting down.
 
@@ -131,8 +146,12 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 | X7 | Does `Main.CallOnContent("AddBEASTMod", …)` reach every pack's database, and from when (BEAST's `Init`, `AddContentToCall`)? | Decompile `database.main.lua` (offline); then two dummy packs each define `AddBEASTMod` | Both registrations arrive on every start |
 | X8 | Can a mod add its own park manager (ACSE's `AddParkManagers`) instead of borrowing `HeatMapManager.Advance`? | Read the game's environment and manager loading (offline); then a dummy manager that counts frames | The manager ticks every frame in a park |
 | X9 | Two dummy mods patch the same game function and both tick | Both register `AddBEASTHooks` and a park tick | Both patches run, in the stated order; both ticks run |
+| X10 | Can a mod write a file through the untried writable game paths (`/usr/save/<id>/`, `/usr/data/Config_Local/`, `/usr/docs/`)? Low odds: the same call failed everywhere else (2.21) | A dummy pack writes a small file to each and reads it back; look for it on disk | A file appears and reads back after a restart |
+| X11 | How much mod text can the player profile hold? | Back up `Saves\player` first. A dummy pack writes 64 KB, then 256 KB, then 1 MB under its own key; restart after each and read back; then remove the key | Reads back exactly; the game loads the profile normally; file size and load time noted |
 
 5.1. Installs only with the owner's approval, game closed, after backing up the mods already in `ovldata` (AGENTS.md 2.1). PZ2QoL out for each test session (1.6).
+
+5.3. X11 writes to the owner's real player profile. Before it: a copy of `Saves\player` kept outside the Saves folder, and the owner's approval for the test and for restoring the copy if anything looks wrong. Stop at the first size that fails.
 
 5.2. X1, X2, X7 and X9 can share the same two dummy packs and one install.
 
@@ -140,7 +159,7 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 
 | Phase | Output | Done when |
 |---|---|---|
-| 0 | Experiments X1–X9 | Results written here |
+| 0 | Experiments X1–X11 | Results written here |
 | 1 | BEAST v0: pages (4A), versions, BEAST Debug; HistoryColorsFix | Both load beside a dummy third mod |
 | 2 | BEAST game layer (4B): patch hook, ticks, save storage, world events; GeneLens step 1 (gene badges on Trading and Storage rows) | Two dummy mods share a patched function and a tick; badges show beside HistoryColorsFix |
 | 3 | First game-logic mod: the zoo helpers (Autosave, stuck aquarium animals, crash guard; section 8) | Works with PZ2QoL removed; its PZ2QoL features switched off |
@@ -159,6 +178,7 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 | f | Game-code layer early (4B, phase 2) | Owner 2026-12-01 |
 | g | PZ2QoL out for good, or only during BEAST tests (1.6) | Open; proposed: only during tests until the breeding mod works |
 | h | Mod split (section 8) and the names of the market, breeding and helpers mods | Open |
+| i | Storage design (4.12) and experiments X10, X11 | Owner 2026-12-01 |
 
 ## 8. PZ2QoL inventory (proposed split)
 
