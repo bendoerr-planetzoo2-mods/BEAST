@@ -1,6 +1,6 @@
 # BEAST: plan
 
-Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code layer brought forward after the PZ2QoL inventory, 2.16–2.20 and section 4B; storage design, 2.21–2.24 and 4.12).
+Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code layer brought forward after the PZ2QoL inventory, 2.16–2.20 and section 4B; storage design, 2.21–2.24 and 4.12; PZ2Guardian prior art, 2.25, 1.3a, 4.5, X12).
 
 ## 1. Bottom line
 
@@ -11,6 +11,8 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 1.3. BEAST owns both layers:
 - **Pages** (4A): one page swap; mods register scripts and stylesheets; BEAST loads them all.
 - **Game code** (4B): one patch hook for game scripts, a park tick and a hub tick, and shared save storage in the player profile: a slot and budget per mod, crash-safe writes, compression and copy/paste backup (4.12).
+
+1.3a. Other authors already work around 1.1 by hand: PZ2Guardian keeps a fixed list of five neighbour mods whose HUD pages it may replace and whose scripts it loads (2.25). That works only for mods that know each other, and every new mod means updating every other mod's list. BEAST turns the list into registration, and stays compatible with mods that keep doing it by hand (4.5).
 
 1.4. BEAST follows ACSE, the shared extender for Planet Zoo 1 and other Frontier games (3.1): mods register by defining named functions that BEAST collects from every installed mod, so load order does not matter.
 
@@ -26,7 +28,7 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 |---|---|---|---|
 | 2.1 | Every content pack's Lua starts from `Database.<Pack>LuaDatabase`; `AddContentToCall` runs on the startup coroutine and can yield | proven | Modding Kit `GUIDE.md` 3 |
 | 2.2 | A mod's UI files reach the game through its overlay: `api.ui2.LoadOverlay`, then `MapResources`; the files appear under `coui://UIGameface/` | proven | Kit `GUIDE.md` 4; PZ2QoL `pz2qol.hub.lua` |
-| 2.3 | A mod gets its script onto a page by wrapping the view's `Init` and rewriting `sViewAddress` only when it equals the vanilla page. A second mod then sees the first mod's address, does nothing, and its UI never loads | offline (code read: PZ2QoL `pz2qol.hub.lua`, HelixStorage, kit `GUIDE.md` 4 step 4); not tried in game | |
+| 2.3 | A mod gets its script onto a page by wrapping the view's `Init` and rewriting `sViewAddress` only when it equals the vanilla page. A second mod then sees the first mod's address, does nothing, and its UI never loads, unless the mods know each other (2.25) | offline (code read: PZ2QoL `pz2qol.hub.lua`, HelixStorage, kit `GUIDE.md` 4 step 4); not tried in game | |
 | 2.4 | Dynamic `import()` works in Gameface | proven (PZ2QoL loads the Breeding window and the board this way) | PZ2QoL `hudlauncher.js`, `breedwin.js` |
 | 2.5 | Several UI overlays are mapped at once in normal play (the game's Content0 UI overlays; PZ2QoL loads its own the same way) | offline | `pz2qol.hub.lua` |
 | 2.6 | A mod overlay still mapped at shutdown crashed the game; unmap before `OnPrepareToShutdown` | proven | Kit `GUIDE.md` 4 step 5 |
@@ -48,6 +50,7 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 | 2.22 | PZ2QoL's caps in the player profile are its own guesses, not game limits: 64 KB over all zoos (oldest zoos dropped first), 60 KB a zoo, 4,000-character parts, 4,000 characters of player-wide settings, and Auto mode's saved history 12,000 characters (`kinautoledger.js` `SAVE_BUDGET`) | offline (code read) | pz2-modding `lua-runtime.md`; PZ2QoL |
 | 2.23 | The caps cost data: on 2026-10-28 a reload lost a wild dog run's moves and an animal's cooldown; the store held 61 of 64 KB, 37 KB of it habitat assignments, and Auto mode's log went first | proven (owner) | pz2-modding `changelog.md` 2026-10-28 |
 | 2.24 | Steam Auto-Cloud syncs the whole `Saves` folder (app 3219030: 50 files, 261 MB, zoo saves 7–11 MB each), so Steam is not the limit. The `player` file is Frontier's own compressed format (one `gamedata` entry) and is 19 KB on disk while holding PZ2QoL's data; its real limits are undocumented (X11) | offline (Steam `remotecache.vdf`, file sizes, 2026-12-01) | Steam `userdata\<id>\3219030` |
+| 2.25 | Prior art in the owner's install: **PZ2Guardian 1.2.2** (third-party, installed 2026-10-28; no author or licence in its files) shares the park HUD with a fixed list of known mods. It wraps `UI.Controllers.HUDUI`'s `Load` (not `Init`), treats the game's `HUD.html` and five other mods' HUD pages (PZ2QoL, PZ2AutoHub, PZ2TimeWarp, PZ2BreedAdvisor, PZ2Studbook) as replaceable, and its page `import()`s each of their `main.js` (failing quietly when absent). For PZ2QoL it renames the page path to `PZ2QoLHUD.html` first, so PZ2QoL's script finds its launcher. The hub page is not covered. Its notes say PZ2Studbook does the same | offline (installed mod's Lua and UI read 2026-12-01); running together with PZ2QoL since 2026-10-28 | `ovldata\PZ2Guardian` |
 
 ## 3. Options (decided: A)
 
@@ -96,7 +99,7 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 
 4.4. `beast.js` gets the list from Lua (one event), then for each mod loads its stylesheets and `import()`s its script, each in its own try/catch.
 
-4.5. Fallback for other authors' mods. A mod checks for BEAST at `AddContentToCall`: present, it registers; absent, it swaps the page itself.
+4.5. Fallback for other authors' mods. A mod checks for BEAST at `AddContentToCall`: present, it registers; absent, it swaps the page itself. For mods that never register, BEAST does what PZ2Guardian does (2.25): it treats the known mods' pages as replaceable and imports their scripts, from a list kept as data (updated without code changes). Which of BEAST and such a mod wraps the view last decides whose page shows; both lists must include each other (X12).
 
 4.6. Versions and diagnostics.
 - `api.beast.version`. A mod that needs a newer BEAST is skipped, with the reason in the log and on screen.
@@ -149,6 +152,8 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 | X10 | Can a mod write a file through the untried writable game paths (`/usr/save/<id>/`, `/usr/data/Config_Local/`, `/usr/docs/`)? Low odds: the same call failed everywhere else (2.21) | A dummy pack writes a small file to each and reads it back; look for it on disk | A file appears and reads back after a restart |
 | X11 | How much mod text can the player profile hold? | Back up `Saves\player` first. A dummy pack writes 64 KB, then 256 KB, then 1 MB under its own key; restart after each and read back; then remove the key | Reads back exactly; the game loads the profile normally; file size and load time noted |
 
+| X12 | Do BEAST and PZ2Guardian both load in the park HUD, in either order? | BEAST's known-pages list includes `PZ2GuardianHUD.html` and imports its script; install both | Guardian's pause-menu UI and a BEAST dummy mod both show; no double loads |
+
 5.1. Installs only with the owner's approval, game closed, after backing up the mods already in `ovldata` (AGENTS.md 2.1). PZ2QoL out for each test session (1.6).
 
 5.3. X11 writes to the owner's real player profile. Before it: a copy of `Saves\player` kept outside the Saves folder, and the owner's approval for the test and for restoring the copy if anything looks wrong. Stop at the first size that fails.
@@ -159,7 +164,7 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 
 | Phase | Output | Done when |
 |---|---|---|
-| 0 | Experiments X1–X11 | Results written here |
+| 0 | Experiments X1–X12 | Results written here |
 | 1 | BEAST v0: pages (4A), versions, BEAST Debug; HistoryColorsFix | Both load beside a dummy third mod |
 | 2 | BEAST game layer (4B): patch hook, ticks, save storage, world events; GeneLens step 1 (gene badges on Trading and Storage rows) | Two dummy mods share a patched function and a tick; badges show beside HistoryColorsFix |
 | 3 | First game-logic mod: the zoo helpers (Autosave, stuck aquarium animals, crash guard; section 8) | Works with PZ2QoL removed; its PZ2QoL features switched off |
