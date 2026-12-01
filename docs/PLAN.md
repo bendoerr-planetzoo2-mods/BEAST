@@ -123,7 +123,7 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 - b. **Budgets per mod,** declared at registration and enforced by BEAST, so one mod's history can't push out another's settings (2.23). The total stays well under the limit found by X11.
 - c. **Crash-safe writes:** two copies (A and B) with a checksum and a write sequence; a new copy replaces the old one only once it is fully written and its checksum matches. A torn save loses at most the latest change.
 - d. **One save scheduler:** writes are debounced and flushed through `RequestSaveMainPlayer` on park close, hub exit and game shutdown as well as on the park tick (PZ2QoL flushes only on the park tick, so hub changes wait).
-- e. **Compression** on the page side (a small text compressor whose output stays printable ASCII), typically 3–5 times smaller for this kind of data.
+- e. **Compression: only if X11 finds a tight limit on the text itself.** The game already compresses the player file (2.24), so compressing our text first saves nothing on disk and may even grow the file (compressed text written as printable ASCII squeezes badly a second time). It would only help if the limit is on the uncompressed text, e.g. a cap on one string's length. Otherwise BEAST stores plain text and relies on budgets (b).
 - f. **Versioned data:** each mod states a data version and a migration, so an update converts old data instead of losing it.
 - g. **Two tiers for history:** the save keeps a trimmed history within budget; the full session history can be copied out.
 - h. **Copy and paste:** "Copy my mod data" puts a mod's (or all of BEAST's) data on the clipboard; pasting it into a box restores it. For backups, moving between PCs without Steam Cloud, and reading in Helix.
