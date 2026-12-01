@@ -1,0 +1,194 @@
+-----------------------------------------------------------------------
+--  Offline test of the BEAST lab pack's Lua, with stand-ins for the game.
+--
+--  Run with a Lua 5.3 interpreter from the repo root, e.g. the one bundled
+--  with cobra-tools:
+--    <cobra-tools>\modules\formats\utils\luadec\lua.exe lab\tests\test_lab.lua
+--
+--  Proves the code runs and follows the flow the game drives (boot, the
+--  overlay wait on the startup coroutine, the check page, the view swap,
+--  page events, the clipboard copy, shutdown). It cannot prove the game's
+--  own behaviour; that is what the in-game session is for. Grade: offline.
+-----------------------------------------------------------------------
+local MAIN = "lab/BEASTLab/Main/"
+local nFailed, nPassed = 0, 0
+
+local function check(bOk, sWhat)
+	if bOk then
+		nPassed = nPassed + 1
+	else
+		nFailed = nFailed + 1
+		print("FAIL: " .. sWhat)
+	end
+end
+
+-- the game's module(...) and its case-insensitive module loader
+function module(sName)
+	local t = {}
+	package.loaded[string.lower(sName)] = t
+	return t
+end
+table.insert(package.searchers, 2, function(sName)
+	local sFile = MAIN .. string.lower(sName) .. ".lua"
+	local f = io.open(sFile, "r")
+	if not f then
+		return "\n\tno file " .. sFile
+	end
+	f:close()
+	return function(...)
+		local fn = assert(loadfile(sFile))
+		local t = fn(...)
+		return t or package.loaded[string.lower(sName)]
+	end
+end)
+local fnGameRequire = require
+require = function(sName)
+	local sKey = string.lower(sName)
+	if package.loaded[sKey] ~= nil then
+		return package.loaded[sKey]
+	end
+	local t = fnGameRequire(sName)
+	package.loaded[sKey] = t
+	return t
+end
+tryrequire = function(sName)
+	local bOk, t = pcall(require, sName)
+	return bOk and t or nil
+end
+
+-- api stand-ins
+local tOverlay = { bLoaded = false, bMapped = false, bUnloaded = false }
+local sClipboard = nil
+local nTime = 0
+api = {
+	debug = { Trace = function() end },
+	time = { GetTotalTimeUnscaled = function() return nTime end },
+	content = { GetLoadedContentPackDebugNames = function() return { "Content0", "BEASTLab" } end },
+	ui2 = {
+		LoadOverlay = function(sName, sPath)
+			assert(sName == "BEASTLabUI" and sPath == "BEASTLab/UI/BEASTLabUI")
+		end,
+		IsOverlayLoaded = function() return tOverlay.bLoaded end,
+		MapResources = function() tOverlay.bMapped = true end,
+		UnmapResources = function() tOverlay.bMapped = false end,
+		AreResourcesUnmapped = function() return not tOverlay.bMapped end,
+		UnloadOverlay = function() tOverlay.bUnloaded = true end,
+	},
+	input = {
+		CopyToClipboard = function(s) sClipboard = string.gsub(s, "\n", "\r\n") end,
+		GetFromClipboard = function() return sClipboard end,
+	},
+}
+
+-- game modules loaded before mods
+local tViewsMade = {}
+local ViewWrapper = {
+	new = function(self)
+		local o = { bShut = false }
+		function o:Init(t) self.t = t; tViewsMade[#tViewsMade + 1] = self end
+		function o:Shutdown() self.bShut = true end
+		return o
+	end,
+}
+package.loaded["ui2.viewwrapper"] = ViewWrapper
+local nManagerLoads, nSetModes, nShutdowns = 0, 0, 0
+package.loaded["environment.environment"] = { _LoadManagerModule = function() nManagerLoads = nManagerLoads + 1; return {} end }
+package.loaded["gamehelpers.modehelper"] = { SetModes = function() nSetModes = nSetModes + 1 end }
+package.loaded["game.gamescript"] = { OnPrepareToShutdown = function() nShutdowns = nShutdowns + 1 end }
+
+-- 1. boot: the game tryrequires the pack's database module
+local Lab = require("Database.BEASTLabLuaDatabase")
+local Results = package.loaded["beastlab.results"]
+check(type(Lab) == "table" and type(Lab.AddContentToCall) == "function", "database module loads")
+check(type(Results) == "table", "results store loads")
+local function line(sCheck)
+	for s in string.gmatch(Results.PageText() .. "\n", "([^\n]*)\n") do
+		local _, sTest, sC, sStatus, _, sDetail = string.match(s, "^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$")
+		if sTest == "lab" and sC == sCheck then
+			return sStatus, sDetail
+		end
+	end
+end
+check(line("boot") == "ok", "boot ok")
+check(select(2, line("content packs")) == "2 in load order: Content0, BEASTLab", "pack list reported")
+check(line("patch game.gamescript") == "ok", "GameScript patched at boot")
+
+-- 2. the startup coroutine: overlay loads after 3 frames, check page ready after 2
+local co = coroutine.create(function() Lab.AddContentToCall({}) end)
+local nFrames = 0
+while coroutine.status(co) ~= "dead" and nFrames < 1000 do
+	assert(coroutine.resume(co))
+	nFrames = nFrames + 1
+	if nFrames == 3 then tOverlay.bLoaded = true end
+	if nFrames == 6 and tViewsMade[1] then tViewsMade[1].t.fnOnReadyCallback() end
+end
+check(tOverlay.bMapped, "overlay mapped")
+check(tViewsMade[1] and tViewsMade[1].t.sViewAddress == "coui://UIGameface/BEASTLab/check.html", "check page opened")
+check(tViewsMade[1] and tViewsMade[1].bShut, "check page closed from the coroutine")
+check(line("overlay") == "ok", "overlay reported ok")
+
+-- 3. the hub view controller loads later, through the hooked require
+local tInitArgs = nil
+package.preload["UI.Controllers.FrontEndUI"] = function()
+	return { Init = function(oUI, t) tInitArgs = t end }
+end
+local FrontEndUI = require("UI.Controllers.FrontEndUI")
+check(line("patch ui.controllers.frontendui") == "ok", "FrontEndUI patched via require")
+local tListeners, tSent = {}, {}
+local oUI = {
+	AddEventListener = function(self, sName, nArgs, fn, arg)
+		tListeners[sName] = function(v) fn(arg, v) end
+	end,
+	TriggerEventAtNextAdvance = function(self, sName, v) tSent[#tSent + 1] = { sName, v } end,
+}
+local bGameReady = false
+FrontEndUI.Init(oUI, { sViewName = "FrontEnd", sViewAddress = "coui://UIGameface/Frontend.html", fnOnReadyCallback = function() bGameReady = true end })
+check(tInitArgs and tInitArgs.sViewAddress == "coui://UIGameface/BEASTLabFrontend.html", "hub view pointed at the lab launcher")
+check(line("hub page") == "info", "hub page waiting for ready")
+tInitArgs.fnOnReadyCallback()
+check(bGameReady, "game's own ready callback still runs")
+check(line("hub page") == "ok", "hub page ready")
+check(tListeners.BEASTLab_Query and tListeners.BEASTLab_Copy and tListeners.BEASTLab_Report, "page listeners registered")
+
+-- 4. page events
+tListeners.BEASTLab_Report("X7\tregistration\tfail\tBEASTTestB never registered")
+nTime = 12.5
+tListeners.BEASTLab_Query("-1")
+local tLast = tSent[#tSent]
+check(tLast and tLast[1] == "BEASTLab_Results", "query answered")
+local sVersion = tLast and string.match(tLast[2], "^(%d+)\n")
+check(tLast and string.find(tLast[2], "X7\tregistration\tfail\t1\tBEASTTestB never registered", 1, true), "page report stored")
+local nBefore = #tSent
+tListeners.BEASTLab_Query(sVersion)
+check(#tSent == nBefore, "no answer when the page is up to date")
+tListeners.BEASTLab_Copy("2026-12-01T20:00:00.000Z")
+tLast = tSent[#tSent]
+check(tLast and tLast[1] == "BEASTLab_CopyResult" and string.find(tLast[2], "^ok: %d+ characters copied and read back"), "copy ok: " .. tostring(tLast and tLast[2]))
+check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.1.0)", 1, true), "clipboard holds the results header")
+check(sClipboard and string.find(sClipboard, "X7 | registration | fail | BEASTTestB never registered", 1, true), "clipboard holds the X7 line")
+check(line("copy (hub)") == "ok", "copy reported")
+
+-- 5. a view that another mod already swapped is left alone and reported
+tInitArgs = nil
+FrontEndUI.Init(oUI, { sViewAddress = "coui://UIGameface/OtherModFrontend.html" })
+check(tInitArgs and tInitArgs.sViewAddress == "coui://UIGameface/OtherModFrontend.html", "other mod's page left alone")
+check(line("hub page") == "fail", "other mod's page reported")
+
+-- 6. a module first seen by the environment sweep
+package.loaded["ui.controllers.hudui"] = { Init = function() end }
+package.loaded["environment.environment"]._LoadManagerModule({}, "Managers.Something")
+check(line("patch ui.controllers.hudui") == "ok", "HUDUI patched via the manager-load sweep")
+check(nManagerLoads == 1, "original manager load still runs")
+
+-- 7. shutdown unmaps the overlay, then runs the game's own
+local coShut = coroutine.create(function() package.loaded["game.gamescript"].OnPrepareToShutdown({}) end)
+while coroutine.status(coShut) ~= "dead" do
+	assert(coroutine.resume(coShut))
+end
+check(tOverlay.bUnloaded and not tOverlay.bMapped, "overlay unmapped and unloaded at shutdown")
+check(nShutdowns == 1, "game's own shutdown still runs")
+
+print(string.format("%d passed, %d failed", nPassed, nFailed))
+if nFailed > 0 then
+	os.exit(1)
+end
