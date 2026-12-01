@@ -34,3 +34,13 @@ Read this first. Updated: 2026-12-01.
 | Mods folder | `<install>\Win64\ovldata` |
 | cobra-tools and its Python | `C:\Users\Rowl\Projects\Helix\cache\tools` (`cobra-tools`, `venv`) |
 | Backups of removed mods | `C:\Users\Rowl\Projects\Helix\cache\removed-mods` |
+| Game source packs | `C:\Users\Rowl\Projects\Helix\cache\game-source\pz2-game-source-<build>` (and `.tar.gz`) |
+
+3.1. Agents without the game (e.g. on Linux) read a game source pack instead: the game's Lua (decompiled), UI, databases (SQLite), English names and the installed mods, named by Steam build. Its `README.md` says how to read each part. The pack is Frontier's material: private, never in a repo.
+
+## 4. Commands
+
+| Task | Command (Windows, game installed) |
+|---|---|
+| Make a game source pack (after each game update) | `C:\Users\Rowl\Projects\Helix\cache\tools\venv\Scripts\python.exe tools\export_game_source.py --cobra-tools C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools --python C:\Users\Rowl\Projects\Helix\cache\tools\venv\Scripts\python.exe --game "D:\SteamLibrary\steamapps\common\Planet Zoo 2" --out C:\Users\Rowl\Projects\Helix\cache\game-source --loc <loc_en.tsv>` |
+| Fresh English names for `--loc` | Helix: `sh scripts/extract-loc.sh` (writes `cache/loc_en.tsv`) |
