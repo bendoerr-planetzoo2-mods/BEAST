@@ -53,6 +53,8 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 | 2.23 | The caps cost data: on 2026-10-28 a reload lost a wild dog run's moves and an animal's cooldown; the store held 61 of 64 KB, 37 KB of it habitat assignments, and Auto mode's log went first | proven (owner) | pz2-modding `changelog.md` 2026-10-28 |
 | 2.24 | Steam Auto-Cloud syncs the whole `Saves` folder (app 3219030: 50 files, 261 MB, zoo saves 7–11 MB each), so Steam is not the limit. The `player` file is Frontier's own compressed format (one `gamedata` entry) and is 19 KB on disk while holding PZ2QoL's data; its real limits are undocumented (X11) | offline (Steam `remotecache.vdf`, file sizes, 2026-12-01) | Steam `userdata\<id>\3219030` |
 | 2.25 | Prior art in the owner's install: **PZ2Guardian 1.2.2** (third-party, installed 2026-10-28; no author or licence in its files) shares the park HUD with a fixed list of known mods. It wraps `UI.Controllers.HUDUI`'s `Load` (not `Init`), treats the game's `HUD.html` and five other mods' HUD pages (PZ2QoL, PZ2AutoHub, PZ2TimeWarp, PZ2BreedAdvisor, PZ2Studbook) as replaceable, and its page `import()`s each of their `main.js` (failing quietly when absent). For PZ2QoL it renames the page path to `PZ2QoLHUD.html` first, so PZ2QoL's script finds its launcher. The hub page is not covered. Its notes say PZ2Studbook does the same | offline (installed mod's Lua and UI read 2026-12-01); running together with PZ2QoL since 2026-10-28 | `ovldata\PZ2Guardian` |
+| 2.26 | PZ2QoL's script profiler exists only in debug builds: the Lua side starts it only when `dbg\cp_boot.dll` loads (`Core.bTrace`), and the page hides its clock button and ignores Ctrl+Shift+P unless the debug log is on. A debug build needs the `dbg\*.dll` tracers compiled with MSVC, which the owner's PC does not have. The installed release build (a2f0f56) has no profiler; Ctrl+Shift+P just reaches the game (pause). The profiler itself is plain Lua and page code and needs none of the DLLs | proven (owner, 2026-12-01: no button, Ctrl+Shift+P pauses); offline (code read) | PZ2QoL `pz2qol.core.lua`, `hudlauncher.js`, `profiler.js`; `tools/build_pz2qol.py --debug-trace` |
+| 2.27 | In the owner's park HUD today, PZ2Guardian's page is the one showing, with PZ2QoL loaded inside it (the Guardian button sits above PZ2QoL's buttons) | proven (owner's screenshot, 2026-12-01) | |
 
 ## 3. Options (decided: A)
 
@@ -123,7 +125,7 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 
 4.7. Shared page helpers, taken from PZ2QoL: the row-badge helpers (attach a mod's element to a game row so it survives the game's row recycling), the error banner, and the "field kit" stylesheet, so several mods can badge the same rows and look alike.
 
-4.8. BEAST Debug. A separate pack, installed only while developing: the kit's checkpoint log (`dbg\trace.log`), the full pack list from `GetLoadedContentPackDebugNames` (2.13), the script profiler, and later a small in-game panel. Players never need it.
+4.8. BEAST Debug. A separate pack, installed only while developing: the kit's checkpoint log (`dbg\trace.log`), the full pack list from `GetLoadedContentPackDebugNames` (2.13), the script profiler, and later a small in-game panel. Players never need it. The profiler must not depend on the native tracer DLLs (2.26): installing BEAST Debug alone turns it on, on any PC, with no compiler needed.
 
 4.9. Install rule (readme and Nexus page). One `BEAST` folder in `ovldata`; a newer BEAST replaces the old one; never two copies. Mods say "needs BEAST 0.1 or newer".
 
@@ -186,9 +188,9 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 | X14 | Is it faster to read data from the screen (DataStore) or from Lua? | A dummy mod reads the same fields for 50, 250 and 1,000 animals both ways (Storage rows; park Animals list), 20 times each | Median and worst time to the data, and the longest frame during the read, for each way and size |
 | X15 | Which Lua-to-page format is cheapest? | The same payload (10 KB, 100 KB, 1 MB) sent as one JSON string, as 12 KB JSON chunks (PZ2QoL today) and as a Lua table through `TriggerEventAtNextAdvance` (the game itself sends tables this way; pz2-modding `lua-runtime.md`) | Lua encode time, page receive time and the longest frame, per format and size |
 | X16 | What does a page refresh cost with mods on it? | Open Storage with 250 animals, switch tabs, sort, scroll, page the Market; vanilla, then PZ2QoL, then BEAST with GeneLens badges | The longest gap between page frames and the count of frames over 33 ms, per action and setup |
-| X17 | Where does PZ2QoL spend its time today around refreshes? (baseline; runs now, nothing to install) | PZ2QoL's own script profiler (Ctrl+Shift+P) in the owner's largest zoo, through the X16 actions | Its top rows and spikes, written here; the starting point for 5.4 |
+| X17 | Where does PZ2QoL spend its time today around refreshes? (baseline) | Needs a profiler build first (5.5). Then PZ2QoL's own script profiler (clock button or Ctrl+Shift+P) in Halcyon Kalahari Cradle #2 (the owner's slowest zoo), through the runs in 5.5 | Its top rows and spikes, written here; the starting point for 5.4 |
 
-5.1. Installs only with the owner's approval, game closed, after backing up the mods already in `ovldata` (AGENTS.md 2.1). Every page-swapping mod out for each test session: PZ2QoL (1.6) and PZ2Guardian (it takes the park HUD, 2.25); except X16's PZ2QoL run and X17, which need it in.
+5.1. Installs only with the owner's approval, game closed, after backing up the mods already in `ovldata` (AGENTS.md 2.1). Every page-swapping mod out for each test session: PZ2QoL (1.6) and PZ2Guardian (it takes the park HUD, 2.25); except X16's PZ2QoL run and X17, which need it in (X17 with the profiler build, 5.5).
 
 5.2. X1, X2, X7 and X9 can share the same two dummy packs and one install; so can X13–X15.
 
@@ -200,11 +202,29 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 - c. A page refresh with mods takes no more than 10% longer than vanilla (X16).
 - d. Data a screen already shows is read from the screen; Lua is used for what the screen doesn't have, unless X14 shows otherwise.
 
+5.5. X17 procedure (deferred by the owner, 2026-12-01).
+- a. **Profiler build first** (2.26): add a `--profiler` option to `tools/build_pz2qol.py` that turns on the profiler alone (Lua init, clock button, Ctrl+Shift+P) without the tracer DLLs; build it from the installed code (a2f0f56); install with the owner's OK, game closed, current build backed up. It stays off until Start, so it can stay installed. Without the debug log, "Log snapshot" shows its lines in the panel; results are screenshots.
+- b. **Setup:** Halcyon Kalahari Cradle #2, a minute or two after loading; profiler with Deep off, Window 300 frames, the All tab; Start.
+- c. **Runs,** each after Reset, with a screenshot of the panel about 5 s after the action and of the "Log snapshot" lines:
+
+| Run | Where | Action |
+|---|---|---|
+| A | Park | Idle 30 s at normal speed (baseline) |
+| B | Park | Zoo management → Animals: open, scroll, sort; open one habitat's info panel |
+| C | Park | Species board or Breeding window for a big species (Thomson's gazelles) |
+| D | Hub | Animal Trading & Storage → Storage: open, sort a column, scroll |
+| E | Hub | Switch tabs: Trading → Storage → History |
+| F | Hub | Trading: page through the Market |
+| G | Anywhere | Whatever feels most sluggish to the owner |
+
+- d. **Read:** frame time, fps and worst frame; the Lua / page / rest split; the rows with the highest Max ms. The game's own list redraws show only as a large "rest" or a bad worst frame right after an action.
+- e. **Note:** PZ2Guardian owns the park HUD and loads PZ2QoL into it (2.27), so the park runs measure PZ2QoL as Guardian hosts it; record whether Guardian was installed.
+
 ## 6. Phases
 
 | Phase | Output | Done when |
 |---|---|---|
-| 0 | Experiments X1–X11 and X13–X17 (X17 first: it needs no install) | Results written here; 5.4 targets confirmed |
+| 0 | Experiments X1–X11 and X13–X17 (X17 needs a profiler build first, 5.5a) | Results written here; 5.4 targets confirmed |
 | 1 | BEAST v0: pages (4A), versions, BEAST Debug; HistoryColorsFix | Both load beside a dummy third mod |
 | 2 | BEAST game layer (4B): patch hook, ticks, save storage, world events; GeneLens step 1 (gene badges on Trading and Storage rows) | Two dummy mods share a patched function and a tick; badges show beside HistoryColorsFix |
 | 3 | First game-logic mod: the zoo helpers (Autosave, stuck aquarium animals, crash guard; section 8) | Works with PZ2QoL removed; its PZ2QoL features switched off |
