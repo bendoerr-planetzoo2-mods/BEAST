@@ -1,6 +1,6 @@
 # BEAST: plan
 
-Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code layer brought forward after the PZ2QoL inventory, 2.16–2.20 and section 4B; storage design, 2.21–2.24 and 4.12; PZ2Guardian prior art, 2.25, 1.3a, 4.5, X12).
+Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code layer brought forward after the PZ2QoL inventory, 2.16–2.20 and section 4B; storage design, 2.21–2.24 and 4.12; PZ2Guardian as evidence only, 2.25, 1.3a; unsupported page-swapping mods, 1.3b, 4.5).
 
 ## 1. Bottom line
 
@@ -10,9 +10,11 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 
 1.3. BEAST owns both layers:
 - **Pages** (4A): one page swap; mods register scripts and stylesheets; BEAST loads them all.
-- **Game code** (4B): one patch hook for game scripts, a park tick and a hub tick, and shared save storage in the player profile: a slot and budget per mod, crash-safe writes, compression and copy/paste backup (4.12).
+- **Game code** (4B): one patch hook for game scripts, a park tick and a hub tick, and shared save storage in the player profile: a slot and budget per mod, crash-safe writes and copy/paste backup (4.12).
 
-1.3a. Other authors already work around 1.1 by hand: PZ2Guardian keeps a fixed list of five neighbour mods whose HUD pages it may replace and whose scripts it loads (2.25). That works only for mods that know each other, and every new mod means updating every other mod's list. BEAST turns the list into registration, and stays compatible with mods that keep doing it by hand (4.5).
+1.3a. Other authors already work around 1.1 by hand: PZ2Guardian keeps a fixed list of five neighbour mods whose HUD pages it may replace and whose scripts it loads, and fakes its page's address for one of them (2.25). It is a kludge: it works only for mods that know each other, every new mod means updating every other mod's list, and it depends on other mods' private details. It shows the problem is real; BEAST takes nothing else from it.
+
+1.3b. BEAST is the integration point, not one more page-swapper to make peace with. Two mods that both take a page can only share it if one integrates the other, so BEAST does not try to work beside mods that swap pages themselves (owner, 2026-12-01; 4.5). Mods that want to share a page register with BEAST.
 
 1.4. BEAST follows ACSE, the shared extender for Planet Zoo 1 and other Frontier games (3.1): mods register by defining named functions that BEAST collects from every installed mod, so load order does not matter.
 
@@ -99,7 +101,7 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 
 4.4. `beast.js` gets the list from Lua (one event), then for each mod loads its stylesheets and `import()`s its script, each in its own try/catch.
 
-4.5. Fallback for other authors' mods. A mod checks for BEAST at `AddContentToCall`: present, it registers; absent, it swaps the page itself. For mods that never register, BEAST does what PZ2Guardian does (2.25): it treats the known mods' pages as replaceable and imports their scripts, from a list kept as data (updated without code changes). Which of BEAST and such a mod wraps the view last decides whose page shows; both lists must include each other (X12).
+4.5. Mods that don't register are not supported (1.3b). BEAST keeps no list of other mods' pages, imports no unregistered scripts, and never fakes a page address. When it finds that another mod has already swapped one of its pages, it logs the conflict (and BEAST Debug shows it), so a player can see why something is missing; which page then shows depends on load order, as between any two page-swapping mods. Our own mods require BEAST and carry no page swap of their own.
 
 4.6. Versions and diagnostics.
 - `api.beast.version`. A mod that needs a newer BEAST is skipped, with the reason in the log and on screen.
@@ -152,9 +154,8 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 | X10 | Can a mod write a file through the untried writable game paths (`/usr/save/<id>/`, `/usr/data/Config_Local/`, `/usr/docs/`)? Low odds: the same call failed everywhere else (2.21) | A dummy pack writes a small file to each and reads it back; look for it on disk | A file appears and reads back after a restart |
 | X11 | How much mod text can the player profile hold? | Back up `Saves\player` first. A dummy pack writes 64 KB, then 256 KB, then 1 MB under its own key; restart after each and read back; then remove the key | Reads back exactly; the game loads the profile normally; file size and load time noted |
 
-| X12 | Do BEAST and PZ2Guardian both load in the park HUD, in either order? | BEAST's known-pages list includes `PZ2GuardianHUD.html` and imports its script; install both | Guardian's pause-menu UI and a BEAST dummy mod both show; no double loads |
 
-5.1. Installs only with the owner's approval, game closed, after backing up the mods already in `ovldata` (AGENTS.md 2.1). PZ2QoL out for each test session (1.6).
+5.1. Installs only with the owner's approval, game closed, after backing up the mods already in `ovldata` (AGENTS.md 2.1). Every page-swapping mod out for each test session: PZ2QoL (1.6) and PZ2Guardian (it takes the park HUD, 2.25).
 
 5.3. X11 writes to the owner's real player profile. Before it: a copy of `Saves\player` kept outside the Saves folder, and the owner's approval for the test and for restoring the copy if anything looks wrong. Stop at the first size that fails.
 
@@ -164,7 +165,7 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 
 | Phase | Output | Done when |
 |---|---|---|
-| 0 | Experiments X1–X12 | Results written here |
+| 0 | Experiments X1–X11 | Results written here |
 | 1 | BEAST v0: pages (4A), versions, BEAST Debug; HistoryColorsFix | Both load beside a dummy third mod |
 | 2 | BEAST game layer (4B): patch hook, ticks, save storage, world events; GeneLens step 1 (gene badges on Trading and Storage rows) | Two dummy mods share a patched function and a tick; badges show beside HistoryColorsFix |
 | 3 | First game-logic mod: the zoo helpers (Autosave, stuck aquarium animals, crash guard; section 8) | Works with PZ2QoL removed; its PZ2QoL features switched off |
@@ -184,6 +185,7 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 | g | PZ2QoL out for good, or only during BEAST tests (1.6) | Open; proposed: only during tests until the breeding mod works |
 | h | Mod split (section 8) and the names of the market, breeding and helpers mods | Open |
 | i | Storage design (4.12) and experiments X10, X11 | Owner 2026-12-01 |
+| j | Mods that swap pages themselves | Not supported; BEAST is the integration point (owner 2026-12-01; 1.3b, 4.5) |
 
 ## 8. PZ2QoL inventory (proposed split)
 
