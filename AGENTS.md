@@ -4,7 +4,7 @@ Read this first. Updated: 2026-12-01.
 
 ## 1. Bottom line
 
-1.1. BEAST (Bendo's Extension And Script Toolkit) is a Planet Zoo 2 mod that lets several UI mods share one game page. Plan: `docs/PLAN.md`.
+1.1. BEAST (Bendo's Extension And Script Toolkit) is a Planet Zoo 2 mod that lets several mods share the game's pages and the game code they hook. Spec: `docs/2026-12-01 Initial Spec.md`.
 
 1.2. Sister repos: `bendoerr/GeneLens`, `bendoerr/HistoryColorsFix` (mods that load through BEAST).
 

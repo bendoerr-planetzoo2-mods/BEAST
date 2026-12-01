@@ -1,4 +1,4 @@
-# BEAST: plan
+# BEAST: initial spec (2026-12-01)
 
 Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code layer brought forward after the PZ2QoL inventory, 2.16–2.20 and section 4B; storage design, 2.21–2.24 and 4.12; PZ2Guardian as evidence only, 2.25, 1.3a; unsupported page-swapping mods, 1.3b, 4.5; option D mod-owned pages, 4.9a; mods working together and speed, 4C, 5.4, X13–X17; other games, 3.4 and 9).
 
@@ -289,4 +289,4 @@ BEAST calls `Main.CallOnContent("AddBEASTMod", fnAdd)` once every pack's databas
 | Microsoft Flight Simulator | Coherent web UI for panels | Packages mounted over a virtual file system; the same path means the last mounted package wins, ordered by an order hint and then alphabetically; players reorder by hand | File overlays (option C) end in load-order fights | web, 2026-12-01: docs.flightsimulator.com "Virtual File System Information" |
 | Planet Zoo, Planet Coaster, Jurassic World Evolution | Lua; Flash UI | ACSE (3.1, 2.11–2.12) | Named registration functions; one shared patch hook | web, 2026-12-01: github.com/OpenNaja/ACSE |
 
-9.2. "Known" rows are from general knowledge of those games' public modding documentation, not re-checked for this plan; check before relying on a detail.
+9.2. "Known" rows are from general knowledge of those games' public modding documentation, not re-checked for this spec; check before relying on a detail.

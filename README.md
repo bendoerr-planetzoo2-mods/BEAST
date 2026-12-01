@@ -2,7 +2,7 @@
 
 **Bendo's Extension And Script Toolkit**: lets several Planet Zoo 2 mods share the game's pages and the game code they hook.
 
-Status: planning. Nothing to install yet. Plan: [docs/PLAN.md](docs/PLAN.md).
+Status: planning. Nothing to install yet. Spec: [docs/2026-12-01 Initial Spec.md](docs/2026-12-01%20Initial%20Spec.md).
 
 ## Why
 
