@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.ovl binary
+*.png binary
+*.svg text eol=lf
