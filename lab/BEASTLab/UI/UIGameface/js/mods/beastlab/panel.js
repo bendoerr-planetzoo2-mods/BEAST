@@ -225,7 +225,12 @@ function start() {
             const { version, list } = parse(text);
             known = version;
             entries = list;
+            const first = !answered;
             answered = true;
+            // the first answer is the proof that page-to-Lua events work: the
+            // lab's Lua listeners exist only from the view's ready callback,
+            // which comes up to 4 s after this script starts in a park (spec 2.53)
+            if (first) report('lab', `panel (${where()})`, 'ok', `panel ${VERSION} shown; page-to-Lua events work`);
             render();
         } catch (e) {
             message = 'Bad results from Lua: ' + String((e && e.message) || e);
@@ -241,7 +246,6 @@ function start() {
     });
     build();
     render();
-    report('lab', `panel (${where()})`, 'ok', `panel ${VERSION} shown; page-to-Lua events work`);
     setInterval(() => {
         // the game's UI may re-render the body: put the panel back if it was removed
         if (document.body && !root.parentNode) document.body.appendChild(root);

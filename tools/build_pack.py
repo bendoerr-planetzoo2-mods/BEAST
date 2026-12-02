@@ -173,13 +173,28 @@ def verify_ui(args, ovl, pack, ui_root, tmp):
 
 
 def is_game_running(game):
+    exe = os.path.join(game, "PlanetZoo2.exe")
+    if not os.path.isfile(exe):
+        raise SystemExit(f"{exe} not found: --install must name the Planet Zoo 2 folder")
     try:
-        open(os.path.join(game, "PlanetZoo2.exe"), "r+b").close()
+        open(exe, "r+b").close()
         return False
     except PermissionError:
         return True
-    except OSError:
-        return False
+
+
+def pack_id(manifest):
+    """The <ID> of a pack's Manifest.xml, or None if there is no readable one."""
+    try:
+        return ET.parse(manifest).getroot().findtext("ID")
+    except (OSError, ET.ParseError):
+        return None
+
+
+def inside(path, folder):
+    """True if path is folder itself or lies inside it."""
+    path, folder = os.path.normcase(os.path.realpath(path)), os.path.normcase(os.path.realpath(folder))
+    return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
 
 
 def sha256(path):
@@ -220,6 +235,9 @@ def main():
         print(f"wrote {manifest} (new pack ID; keep this file)")
 
     dest = os.path.join(os.path.abspath(args.out), pack)
+    if inside(src, dest):
+        # e.g. --out set to the source's parent: dest is the source itself
+        raise SystemExit(f"--out would put the build over its own sources ({dest}); choose another folder")
     if os.path.exists(dest):
         shutil.rmtree(dest)
     os.makedirs(dest)
@@ -249,6 +267,12 @@ def main():
             raise SystemExit("Planet Zoo 2 is running; close it and install again")
         target = os.path.join(args.install, "Win64", "ovldata", pack)
         if os.path.exists(target):
+            # replace only an earlier build of this same pack; anything else
+            # is another mod, which is backed up and removed by hand (AGENTS.md 2.1)
+            installed, ours = pack_id(os.path.join(target, "Manifest.xml")), pack_id(manifest)
+            if installed is None or installed != ours:
+                raise SystemExit(f"{target} holds another pack (ID {installed}, this pack's is {ours});"
+                                 " back it up and remove it first")
             shutil.rmtree(target)
         shutil.copytree(dest, target)
         print("installed to", target, "(delete that folder to uninstall)")
