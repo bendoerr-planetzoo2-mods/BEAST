@@ -35,7 +35,7 @@ local coroutine = global.coroutine
 
 local BEASTLab = module(...)
 
-local VERSION      = "0.3.0"
+local VERSION      = "0.3.0.1"
 local OVERLAY_NAME = "BEASTLabUI"
 local OVERLAY_PATH = "BEASTLab/UI/BEASTLabUI"
 local CHECK_PAGE   = "coui://UIGameface/BEASTLab/check.html"
@@ -354,7 +354,11 @@ local function listen(oUI, sWhere)
 		for sPart in string.gmatch(sLine .. "\t", "([^\t]*)\t") do
 			tParts[#tParts + 1] = sPart
 		end
-		Results.Report(tParts[1], tParts[2], tParts[3], tParts[4])
+		if type(Results.ReportFromPage) == "function" then
+			Results.ReportFromPage(tParts[1], tParts[2], tParts[3], tParts[4])
+		else
+			Results.Report(tParts[1], tParts[2], tParts[3], tParts[4])
+		end
 		if tParts[1] == "lab" and string.find(tParts[2] or "", "^panel") then
 			tState.bPanelSeen = true
 		end

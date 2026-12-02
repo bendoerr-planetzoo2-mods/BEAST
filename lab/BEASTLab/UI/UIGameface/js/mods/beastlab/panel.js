@@ -6,7 +6,7 @@
 // has no clipboard that is known to work, the Lua does (api.input.CopyToClipboard).
 // Page scripts of test packs report with window.BEASTLab.report(test, check, status, detail).
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.0.1';
 const PAGE_LINES = 10;
 const ANSWER_MS = 10000;
 const QUERY_MS = 1000;

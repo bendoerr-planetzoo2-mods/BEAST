@@ -5,6 +5,8 @@
 --  Run from the repo root with a Lua 5.3 interpreter, e.g. cobra-tools':
 --    lua.exe lab\tests\test_x3x4.lua            BEAST swaps the pages
 --    lua.exe lab\tests\test_x3x4.lua failsafe   BEAST's overlay never loads
+--    lua.exe lab\tests\test_x3x4.lua early      the hub's controller exists before
+--                                                BEAST boots, so it keeps the unhooked Load
 --
 --  The class stand-in copies a parent's functions into a subclass when
 --  the subclass is created, as the game's common.object does; the page
@@ -13,6 +15,7 @@
 --  callback list and calls self:Load(). Grade: offline.
 -----------------------------------------------------------------------
 local bFailSafe = arg and arg[1] == "failsafe"
+local bEarly = arg and arg[1] == "early"
 local DIRS = { "lab/BEASTLab/Main/", "lab/x3x4/BEAST/Main/", "lab/x3x4/AlphaTest/Main/", "lab/x3x4/ZuluTest/Main/" }
 local PACKS = { "AlphaTest", "BEAST", "BEASTLab", "Content0", "ZuluTest" }
 local nFailed, nPassed = 0, 0
@@ -26,9 +29,13 @@ local function check(bOk, sWhat)
 	end
 end
 
+-- as the game's module(): a module already loaded keeps its table (spec 2.46)
 function module(sName)
-	local t = {}
-	package.loaded[string.lower(sName)] = t
+	local t = package.loaded[string.lower(sName)]
+	if type(t) ~= "table" then
+		t = {}
+		package.loaded[string.lower(sName)] = t
+	end
 	return t
 end
 table.insert(package.searchers, 2, function(sName)
@@ -165,6 +172,14 @@ local function frame()
 	end
 end
 
+-- early mode: the hub's controller is created before BEAST boots, so it
+-- copies ViewWrapper's Load before BEAST hooks it (spec 2.52)
+local FrontEndUIEarly = nil
+if bEarly then
+	FrontEndUIEarly = subclass(require("UI2.ViewWrapper"))
+	package.loaded["ui.controllers.frontendui"] = FrontEndUIEarly
+end
+
 -- start-up
 table.insert(tContentToCall, { Init = function() end })
 local co = coroutine.create(function()
@@ -187,7 +202,7 @@ check(coroutine.status(co) == "dead", "startup finished")
 
 -- the page controllers load now (after mods), copying ViewWrapper's Load as it is
 local ViewWrapperNow = require("UI2.ViewWrapper")
-local FrontEndUI = subclass(ViewWrapperNow)
+local FrontEndUI = FrontEndUIEarly or subclass(ViewWrapperNow)
 package.loaded["ui.controllers.frontendui"] = FrontEndUI
 local HUDUI = subclass(ViewWrapperNow)
 package.loaded["ui.controllers.hudui"] = HUDUI
@@ -228,11 +243,23 @@ local function dump()
 end
 
 check(fnHubGameReady() and fnParkGameReady(), "the game's own ready callbacks still run")
-check(status("X3|page controllers at boot") == "ok", "controllers not loaded at BEAST's boot")
+if bEarly then
+	check(status("X3|page controllers at boot") == "fail" and string.find(detail("X3|page controllers at boot"), "ui.controllers.frontendui", 1, true),
+		"a controller loaded before BEAST's boot is reported: " .. detail("X3|page controllers at boot"))
+else
+	check(status("X3|page controllers at boot") == "ok", "controllers not loaded at BEAST's boot")
+end
 check(status("X7|registration") == "ok" and detail("X7|registration") == "3 mods: AlphaTest, BEASTLab, ZuluTest", "registration: " .. detail("X7|registration"))
-check(string.find(detail("X3|pages opened through ViewWrapper.Load"), "Frontend.html") ~= nil, "pages opened listed: " .. detail("X3|pages opened through ViewWrapper.Load"))
+-- in early mode the hub's page never goes through the hooked Load
+check((string.find(detail("X3|pages opened through ViewWrapper.Load"), "Frontend.html") ~= nil) == not bEarly, "pages opened listed: " .. detail("X3|pages opened through ViewWrapper.Load"))
 
-if not bFailSafe then
+if bEarly then
+	-- the early subclass kept the unhooked Load: the game's page, not BEAST's;
+	-- the park's controller, created after the hook, is swapped
+	check(oHub.sLoaded == "coui://UIGameface/Frontend.html", "early controller kept the game's page: " .. tostring(oHub.sLoaded))
+	check(oPark.sLoaded == "coui://UIGameface/BEASTHUD.html", "later controller swapped: " .. tostring(oPark.sLoaded))
+	check(status("X3|swap hub") == nil, "no swap reported for the hub")
+elseif not bFailSafe then
 	check(oHub.sLoaded == "coui://UIGameface/BEASTFrontend.html", "hub loaded BEAST's launcher: " .. tostring(oHub.sLoaded))
 	check(oPark.sLoaded == "coui://UIGameface/BEASTHUD.html", "park loaded BEAST's launcher: " .. tostring(oPark.sLoaded))
 	check(status("X3|swap hub") == "ok" and status("X3|swap park") == "ok", "both swaps reported")
@@ -271,7 +298,7 @@ end
 if nFailed > 0 then
 	dump()
 end
-print(string.format("%s: %d passed, %d failed", bFailSafe and "failsafe" or "swap", nPassed, nFailed))
+print(string.format("%s: %d passed, %d failed", bFailSafe and "failsafe" or bEarly and "early" or "swap", nPassed, nFailed))
 if nFailed > 0 then
 	os.exit(1)
 end
