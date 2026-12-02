@@ -35,7 +35,7 @@ local coroutine = global.coroutine
 
 local BEASTLab = module(...)
 
-local VERSION      = "0.1.0"
+local VERSION      = "0.1.1"
 local OVERLAY_NAME = "BEASTLabUI"
 local OVERLAY_PATH = "BEASTLab/UI/BEASTLabUI"
 local CHECK_PAGE   = "coui://UIGameface/BEASTLab/check.html"
@@ -55,7 +55,7 @@ local tViews = {
 }
 
 -- sOverlay: none | loading | mapped | failed | unloaded
-local tState = { sOverlay = "none", bCheckOk = false, bWaited = false, oCheck = nil }
+local tState = { sOverlay = "none", bCheckOk = false, bCheckClosed = false, bWaited = false, oCheck = nil }
 
 local bResultsOk, Results = pcall(global.require, "BEASTLab.Results")
 if not bResultsOk or type(Results) ~= "table" then
@@ -198,7 +198,10 @@ local function startCheck()
 			nViewWidth = 16,
 			nViewHeight = 16,
 			fnOnReadyCallback = function()
-				tState.bCheckOk = true
+				-- an OnReady after the wait gave up counts for nothing
+				if not tState.bCheckClosed then
+					tState.bCheckOk = true
+				end
 			end,
 		})
 		tState.oCheck = oView
@@ -211,6 +214,7 @@ end
 -- Only from a coroutine or a shutdown hook: destroying a view inside a
 -- view callback deadlocks the UI (PZ2QoL, 2026-10).
 local function stopCheck()
+	tState.bCheckClosed = true
 	if tState.oCheck ~= nil then
 		pcall(function() tState.oCheck:Shutdown() end)
 		tState.oCheck = nil
@@ -451,8 +455,10 @@ BEASTLab.AddContentToCall = function(_tContentToCall)
 		nCheck = nCheck + 1
 		coroutine.yield()
 	end
+	-- stopped either way (on the startup coroutine, never in a view callback),
+	-- so a late OnReady can't turn the swap on after "overlay fail" was reported
+	stopCheck()
 	if tState.bCheckOk then
-		stopCheck()
 		report("overlay", "ok", "mapped after " .. nFrames .. " frames; check page ready after " .. nCheck)
 	else
 		report("overlay", "fail", "mapped, but the check page sent no OnReady in " .. nCheck .. " frames")
