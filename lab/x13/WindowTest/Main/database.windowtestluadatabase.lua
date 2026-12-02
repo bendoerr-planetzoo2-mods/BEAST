@@ -5,27 +5,37 @@
 --  the game (docs/2026-12-01 Initial Spec.md option D, 4.9a, section 5).
 --  0.1.0 ran in session S7: a full-screen mod view works as a window,
 --  but destroying it inside OnPrepareToShutdown crashed the game (2.62).
---  0.2.0, session S7b: how to close a mod window safely.
---   - During play: Hide hides the window at once and destroys its view
---     30 frames later, from the tick (a hidden view, as S7's were).
---   - At quit, in the game's own order (game.gamescript.lua,
---     game.basegame.lua): its OnPrepareToShutdown only unmaps the UI
---     overlays; each pack's Shutdown hook runs later; the game's own
---     views go after that. WindowTest does the same: at
---     OnPrepareToShutdown it unmaps its overlay and leaves any window
---     alive; in its Shutdown hook it destroys what is left (mode B).
---     The lab button "quit test A" leaves the window to the game instead.
---   - Every quit step is reported and all results are copied to the
---     clipboard as it happens, so after the game has gone (or crashed)
---     the clipboard tells how far the quit got.
+--  0.2.0 ran in session S7b: hiding the window and destroying its view
+--  from the tick during play is safe, but a view still alive when the
+--  quit begins crashed the game whether it was destroyed in the pack's
+--  Shutdown hook or left to the game (2.62). The game destroys its own
+--  hub page earlier, in StartScreenHUD.Shutdown (2.63).
+--  0.3.0, session S7c: destroy the window together with the game's own
+--  page. WindowTest wraps Shutdown on the game's hub and park page
+--  classes (UI.Controllers.FrontEndUI, UI.Controllers.HUDUI; objects
+--  look methods up on their class, common.object.lua) and destroys its
+--  window right after the game's own page has shut down, in the same
+--  call. Wrapped when the window opens (from the tick), on the current
+--  module tables (the hub's is replaced during start-up, 2.57), and
+--  checked again every 2 s.
+--   - During play: Hide hides the window and destroys its view 30 frames
+--     later, from the tick, as in 0.2.0. Leaving a park shuts the park
+--     page down, so an open window closes then too.
+--   - At quit: the quit steps (OnPrepareToShutdown, the pack's Shutdown
+--     hook) destroy nothing; they record whether a window is still
+--     alive and unmap the overlay.
+--   - Every page shutdown and quit step is reported and all results are
+--     copied to the clipboard as it happens, so after the game has gone
+--     (or crashed) the clipboard tells how far the quit got.
 --  One window: a full-screen view at depth 5 on window.html, which
 --  scales itself to the screen (2.59). The placed view of 0.1.0 is gone
 --  (2.60). Page listeners are added once per view (2.58).
 --  It loads its overlay in Setup, as BEAST will (4.2). Its buttons, tick
 --  and the OnPrepareToShutdown step are the lab's services
---  (BEASTLab.Results 0.4.0): it patches nothing in the game. Views are
---  made, hidden and destroyed only from the tick or the quit steps,
---  never inside a view callback (PZ2QoL, 2026-10).
+--  (BEASTLab.Results 0.4.0); its only patches are the two Shutdown
+--  wrappers. Views are made, hidden and destroyed only from the tick or
+--  right after the game's own page shuts down, never inside a view
+--  callback (PZ2QoL, 2026-10) and never in the quit steps (2.62).
 --  Writes nothing to saves.
 --  Uninstall: delete Win64\ovldata\WindowTest while the game is closed.
 -----------------------------------------------------------------------
@@ -34,6 +44,7 @@ local api       = global.api
 local pcall     = global.pcall
 local type      = global.type
 local tostring  = global.tostring
+local ipairs    = global.ipairs
 local string    = global.string
 local table     = global.table
 local coroutine = global.coroutine
@@ -43,7 +54,7 @@ local coroutine = global.coroutine
 -- error at this file's top level crashes the game at start-up (2.55).
 local Pack = module(...)
 
-local VERSION      = "0.2.0"
+local VERSION      = "0.3.0"
 local PACK         = "WindowTest"
 local OVERLAY_NAME = PACK .. "UI"
 local OVERLAY_PATH = PACK .. "/UI/" .. PACK .. "UI"
@@ -59,7 +70,7 @@ local DESTROY_AFTER = 30    -- frames between hiding the window and destroying i
 -- start-up (spec 2.46), and a second run must not start over.
 local S = global.WindowTestState
 if type(S) ~= "table" then
-	S = { sOverlay = "none", bEntryAdded = false, bSetup = false, bQuitting = false, sQuitMode = "B",
+	S = { sOverlay = "none", bEntryAdded = false, bSetup = false, bQuitting = false, tHooks = {},
 		w = { sState = "none", nMade = 0, nDestroyed = 0, nOpens = 0 }, nRuns = 0 }
 	global.WindowTestState = S
 end
@@ -353,11 +364,58 @@ local function create()
 	report("window made", "ok", "view #" .. nView .. " made at " .. timeText() .. " (" .. w.sPlace .. "), full screen, depth " .. DEPTH)
 end
 
+-----------------------------------------------------------------------
+-- Close the window with the game's own page: wrap Shutdown on the hub
+-- and park page classes. The game's page object looks Shutdown up on its
+-- class at call time, so wrapping the class reaches the page that exists.
+-----------------------------------------------------------------------
+local GAME_PAGES = {
+	{ sKey = "ui.controllers.frontendui", sWhere = "hub" },
+	{ sKey = "ui.controllers.hudui", sWhere = "park" },
+}
+
+-- runs right after the game's own page has shut down (not in a view callback)
+local function onGamePageShutdown(sWhere)
+	local w = S.w
+	S.nPageShutdowns = (S.nPageShutdowns or 0) + 1
+	local sAlive = w.oUI ~= nil and ("view #" .. w.nMade .. " alive (" .. w.sState .. "): destroying it now") or "no view alive"
+	report("game page shutdown (" .. sWhere .. ")", "info", "the game shut its " .. sWhere .. " page down at " .. timeText()
+		.. ", world " .. worldName() .. "; " .. sAlive)
+	copyAll(sWhere .. " page shut down")
+	if w.oUI ~= nil then
+		destroy("right after the game's " .. sWhere .. " page shut down")
+		copyAll("window destroyed with the " .. sWhere .. " page")
+	end
+end
+
+local function hookGamePages(sWhy)
+	for _, tPage in ipairs(GAME_PAGES) do
+		local tModule = global.package.loaded[tPage.sKey]
+		local tHook = S.tHooks[tPage.sKey]
+		if type(tModule) == "table" and type(tModule.Shutdown) == "function"
+			and (tHook == nil or tHook.tModule ~= tModule or tModule.Shutdown ~= tHook.fnWrapper) then
+			local fnOld = tModule.Shutdown
+			local sWhere = tPage.sWhere
+			local fnWrapper = function(oUI, ...)
+				local tResult = table.pack(fnOld(oUI, ...))
+				pcall(onGamePageShutdown, sWhere)
+				return table.unpack(tResult, 1, tResult.n)
+			end
+			tModule.Shutdown = fnWrapper
+			local nTables = (tHook and tHook.nTables or 0) + ((tHook == nil or tHook.tModule ~= tModule) and 1 or 0)
+			S.tHooks[tPage.sKey] = { tModule = tModule, fnWrapper = fnWrapper, nTables = nTables }
+			report("hook " .. sWhere .. " page", "ok", "wrapped " .. tPage.sKey .. ".Shutdown (" .. sWhy .. ") at " .. timeText()
+				.. "; module table #" .. nTables)
+		end
+	end
+end
+
 local function open()
 	local w = S.w
 	if S.bQuitting then
 		return
 	end
+	pcall(hookGamePages, "window opened")
 	if S.sOverlay ~= "mapped" and not tryMap() then
 		report("window open", "fail", "the pack's overlay is " .. S.sOverlay .. " at " .. timeText())
 		return
@@ -425,6 +483,11 @@ local function tick()
 	end
 	local w = S.w
 	local nNow = now()
+	-- keep the Shutdown wrappers in place once a window has been opened
+	if w.nMade > 0 and nNow - (S.nHooksChecked or 0) >= 2 then
+		S.nHooksChecked = nNow
+		pcall(hookGamePages, "checked again")
+	end
 	if w.sState == "creating" and nNow - (w.nCreatedAt or nNow) > READY_WAIT then
 		report("window ready", "fail", "view #" .. w.nMade .. ": its page sent no OnReady in " .. READY_WAIT .. " s")
 		destroy("no OnReady")
@@ -446,42 +509,37 @@ end
 
 -----------------------------------------------------------------------
 -- Quit, in the game's order. Step 1: OnPrepareToShutdown (through the
--- lab's wrapper): unmap the overlay, leave any window alive. Step 2: the
--- pack's Shutdown hook (the game calls it from BaseGame.Shutdown, before
--- its environment and views go): destroy what is left (mode B), or leave
--- it to the game (mode A).
+-- lab's wrapper). Step 2: the pack's Shutdown hook (from
+-- BaseGame.Shutdown). Neither destroys a view (2.62): by then the window
+-- should be gone with the game's own page. They record whether it is,
+-- and step 1 unmaps the overlay.
 -----------------------------------------------------------------------
+local function aliveText()
+	local w = S.w
+	return w.oUI ~= nil and ("view #" .. w.nMade .. " STILL ALIVE (" .. w.sState .. ")") or "no view alive"
+end
+
 local function quitStep1()
 	if S.bQuitting then
 		return
 	end
 	S.bQuitting = true
-	local w = S.w
-	local sAlive = w.oUI ~= nil and ("view #" .. w.nMade .. " alive (" .. w.sState .. ")") or "no view alive"
+	local sAlive = aliveText()
 	report("quit 1 OnPrepareToShutdown", "info", "at " .. timeText() .. ", world " .. worldName() .. "; " .. sAlive
-		.. "; mode " .. S.sQuitMode .. "; unmapping the overlay")
+		.. "; game pages shut down before: " .. (S.nPageShutdowns or 0) .. "; unmapping the overlay")
 	copyAll("quit 1 started")
 	local sDone = unloadOverlay()
-	report("quit 1 OnPrepareToShutdown", "ok", "at " .. timeText() .. "; " .. sAlive .. "; overlay " .. sDone
-		.. "; the window is left alive: " .. (S.sQuitMode == "B" and "destroyed in the Shutdown hook" or "left to the game (mode A)"))
+	report("quit 1 OnPrepareToShutdown", S.w.oUI == nil and "ok" or "fail", "at " .. timeText() .. "; " .. sAlive .. "; overlay " .. sDone)
 	copyAll("quit 1 done")
 end
 
 local function quitStep2()
-	local w = S.w
 	if S.bStep2 then
 		return
 	end
 	S.bStep2 = true
-	local sAlive = w.oUI ~= nil and ("view #" .. w.nMade .. " alive") or "no view alive"
-	report("quit 2 Shutdown hook", "info", "called at " .. timeText() .. ", world " .. worldName() .. "; " .. sAlive
-		.. "; quit 1 " .. (S.bQuitting and "ran" or "did not run") .. "; mode " .. S.sQuitMode)
-	copyAll("quit 2 started")
-	if w.oUI ~= nil and S.sQuitMode == "B" then
-		destroy("in the Shutdown hook, mode B")
-	elseif w.oUI ~= nil then
-		report("quit 2 Shutdown hook", "info", "mode A: view #" .. w.nMade .. " left to the game")
-	end
+	report("quit 2 Shutdown hook", "info", "called at " .. timeText() .. ", world " .. worldName() .. "; " .. aliveText()
+		.. "; quit 1 " .. (S.bQuitting and "ran" or "did not run") .. "; nothing destroyed here")
 	report("quit 2 done", "ok", "at " .. timeText() .. "; nothing after this is ours")
 	copyAll("quit 2 done")
 end
@@ -504,12 +562,8 @@ local function setup()
 		return
 	end
 	report("setup", "ok", "WindowTest " .. VERSION .. ": Setup at " .. timeText() .. " (world " .. worldName() .. "); "
-		.. "can yield: " .. (canYield() and "yes" or "no") .. "; file ran " .. S.nRuns .. " time(s); quit mode B")
+		.. "can yield: " .. (canYield() and "yes" or "no") .. "; file ran " .. S.nRuns .. " time(s)")
 	R.AddAction("x13-open", "X13: open window", function() open() end)
-	R.AddAction("x13-quit-a", "X13: quit test A", function()
-		S.sQuitMode = "A"
-		report("quit mode", "info", "A: at quit the window is left to the game (set at " .. timeText() .. ")")
-	end)
 	R.AddTick("x13", tick)
 	R.AddShutdown("x13", quitStep1)
 	loadOverlay()

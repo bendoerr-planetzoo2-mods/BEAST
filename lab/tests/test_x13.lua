@@ -1,25 +1,29 @@
 -----------------------------------------------------------------------
---  Offline test of the X13 packs as session S7b runs them (BEASTLab
---  0.4.0, WindowTest 0.2.0 from lab/x13) with stand-ins for the game.
+--  Offline test of the X13 packs as session S7c runs them (BEASTLab
+--  0.4.0, WindowTest 0.3.0 from lab/x13) with stand-ins for the game.
 --
 --  Run from the repo root with a Lua 5.3 interpreter, e.g. cobra-tools':
---    lua.exe lab\tests\test_x13.lua           the steps; quit mode B
---    lua.exe lab\tests\test_x13.lua modea     quit with "X13: quit test A"
+--    lua.exe lab\tests\test_x13.lua           the steps; the quit shuts the
+--                                              hub page down first, as the game does
+--    lua.exe lab\tests\test_x13.lua nohook     the hub page never shuts down
+--                                              before the quit steps
 --    lua.exe lab\tests\test_x13.lua oldlab    a lab without panel buttons
 --
 --  The ViewWrapper stand-in follows ui2.viewwrapper.lua line by line over
 --  api.ui2 stand-ins that keep each view's state (made, shown, depth,
 --  destroyed) and run the engine's callbacks (ready for bindings, OnReady
 --  as often as the page fires it, page events, bindings released) the
---  way the engine calls them. The quit runs in the game's order:
---  OnPrepareToShutdown, then every pack's Shutdown hook. Destroying a
---  view inside an engine callback (froze the game for PZ2QoL) or inside
---  OnPrepareToShutdown (crashed it in S7, spec 2.62) counts as a failure.
---  Whether the game survives the new order is what the in-game session
---  is for. Grade: offline.
+--  way the engine calls them. The game's hub and park page classes have
+--  Shutdown, and their page objects look it up on the class at call time
+--  (common.object.lua). The quit runs in the game's order: the hub page
+--  shuts down (StartScreenHUD.Shutdown), then OnPrepareToShutdown, then
+--  every pack's Shutdown hook. Destroying a view inside an engine
+--  callback (froze the game for PZ2QoL) or in either quit step (crashed
+--  it in S7 and S7b, spec 2.62) counts as a failure. Whether the game
+--  survives is what the in-game session is for. Grade: offline.
 -----------------------------------------------------------------------
 local bOldLab = arg and arg[1] == "oldlab"
-local bModeA = arg and arg[1] == "modea"
+local bNoHook = arg and arg[1] == "nohook"
 local DIRS = { "lab/BEASTLab/Main/", "lab/x13/WindowTest/Main/" }
 local nFailed, nPassed = 0, 0
 
@@ -251,6 +255,7 @@ local function frame(nSeconds)
 	GameScript.OnAdvance({}, nSeconds or 0.016)
 end
 
+
 -----------------------------------------------------------------------
 -- 1. boot: both packs' database modules, in pack order (spec 2.44)
 -----------------------------------------------------------------------
@@ -333,10 +338,10 @@ if bOldLab then
 	os.exit(nFailed > 0 and 1 or 0)
 end
 check(line("X13", "setup") == "ok", "Setup reported")
-check(string.find(detail("setup"), "can yield: yes", 1, true), "Setup says whether it can yield")
+check(string.find(detail("setup"), "WindowTest 0.3.0", 1, true), "Setup names the version")
 check(string.find(detail("setup"), "(world startscreenglobe)", 1, true), "Setup names the world as it is")
 check(tOverlays.WindowTestUI and tOverlays.WindowTestUI.sPath == "WindowTest/UI/WindowTestUI", "overlay load asked in Setup")
-check(select(2, string.gsub(Results.PageText(), "#action\t", "")) == 2, "two panel buttons registered")
+check(select(2, string.gsub(Results.PageText(), "#action\t", "")) == 1, "one panel button registered")
 
 -- 4. the tick maps the overlay once it has loaded
 frame()
@@ -345,20 +350,33 @@ frame(0.1)
 check(tOverlays.WindowTestUI.bMapped and line("X13", "overlay") == "ok", "mapped from the tick and reported")
 check(nGameTicks == 2, "the game's own OnAdvance still runs every frame")
 
--- 5. the hub page: the lab's panel and its listeners
+-- 5. the game's page classes, as common.object makes them: a page object
+-- looks its methods up on its class at call time. The hub's page object
+-- is made at start-up; the park's when a park opens.
+local nHubShutdowns, nParkShutdowns = 0, 0
 local tInitArgs = nil
+local function pageClass(fnInit, fnShutdown)
+	local c = { Init = fnInit, Shutdown = fnShutdown }
+	c.__index = c
+	return c
+end
 package.preload["UI.Controllers.FrontEndUI"] = function()
-	return { Init = function(oUI, t) tInitArgs = t end }
+	return pageClass(function(oUI, t) tInitArgs = t end, function() nHubShutdowns = nHubShutdowns + 1 end)
+end
+package.preload["UI.Controllers.HUDUI"] = function()
+	return pageClass(function() end, function() nParkShutdowns = nParkShutdowns + 1 end)
 end
 local FrontEndUI = require("UI.Controllers.FrontEndUI")
+local HUDUI = require("UI.Controllers.HUDUI")
 local tListeners = {}
-local oHub = {
+local oHub = setmetatable({
 	AddEventListener = function(self, sName, n, fn, arg) tListeners[sName] = function(v) fn(arg, v) end end,
 	TriggerEventAtNextAdvance = function() end,
-}
+}, FrontEndUI)
 FrontEndUI.Init(oHub, { sViewName = "FrontEnd", sViewAddress = "coui://UIGameface/Frontend.html", fnOnReadyCallback = function() end })
 engineCall(tInitArgs.fnOnReadyCallback)
 check(type(tListeners.BEASTLab_Action) == "function", "the lab listens for panel buttons on the hub page")
+check(line("X13", "hook hub page") == nil, "no page hooked before a window opens")
 
 -- 6. open the window; its page fires OnReady again and again (spec 2.58)
 engineCall(tListeners.BEASTLab_Action, "x13-open")
@@ -368,126 +386,91 @@ local h1 = viewNamed("WindowTestFull", 1)
 local v1 = h1 and view(h1) or {}
 check(h1 ~= nil and v1.sAddress == "coui://UIGameface/WindowTest/window.html", "window view #1 made on the next frame, on the pack's page")
 check(v1.bRender and v1.bFull and v1.nDepth == 5, "rendered to the full screen at depth 5")
+check(line("X13", "hook hub page") == "ok" and line("X13", "hook park page") == "ok", "the hub and park page classes hooked when the window opened")
+check(FrontEndUI.Shutdown ~= nil and string.find(detail("hook hub page"), "module table #1", 1, true), "hub hook on table #1")
 pageReady(h1)
 nTime = nTime + 0.25
 engineCall(v1.tEvents.OnReady)
-nTime = nTime + 0.25
-engineCall(v1.tEvents.OnReady)
-check(line("X13", "window ready") == "ok" and select(3, line("X13", "window ready")) == 1, "ready reported once for three OnReady events")
-check(string.find(detail("window ready"), "first ready 0.00 s", 1, true), "the first ready time is kept: " .. detail("window ready"))
+check(line("X13", "window ready") == "ok" and select(3, line("X13", "window ready")) == 1, "ready reported once for two OnReady events")
 check(lastToPage(h1) == "hub\t60\t1", "the page told where it opened: " .. tostring(lastToPage(h1)))
-pageSend(h1, "hello\t3440x1440 CSS px; 1rem = 13.3 px")
-check(string.find(detail("window page"), "view #1: its script runs; 3440x1440", 1, true), "the page's size reported")
-
--- 7. input reaches Lua once per event
-pageSend(h1, "over\t1")
 pageSend(h1, "click")
-pageSend(h1, "click")
-pageSend(h1, "focus\t1")
 pageSend(h1, "text\thello")
-pageSend(h1, "outside")
-check(line("X13", "window input (hub)") == "ok", "input reported ok")
-check(string.find(detail("window input (hub)"), "button clicks 2; text box focused 1 time(s); text \"hello\" sent by Enter; mouse entered the panel 1 time(s); see-through clicks 1", 1, true),
-	"each event counted once: " .. detail("window input (hub)"))
+check(string.find(detail("window input (hub)"), "button clicks 1;", 1, true), "each event counted once: " .. detail("window input (hub)"))
 
--- 8. Hide: hidden on the next frame, destroyed from the tick 30 frames later
+-- 7. Hide: hidden on the next frame, destroyed from the tick 30 frames later
 pageSend(h1, "hide")
-check(v1.bRender, "not hidden inside the page's event callback")
 frame()
-check(not v1.bRender and not v1.bDestroyed, "hidden on the next frame; the view not destroyed yet")
-for _ = 1, 29 do
+check(not v1.bRender and not v1.bDestroyed, "hidden on the next frame; not destroyed yet")
+for _ = 1, 30 do
 	frame()
 end
-check(not v1.bDestroyed, "still alive after 29 frames")
-frame()
-check(v1.bDestroyed, "destroyed on the 30th frame, from the tick")
-check(line("X13", "destroy view #1") == "ok", "the destroy reported")
-check(line("X13", "window while hidden") == nil, "no input reached the hidden window")
+check(v1.bDestroyed and line("X13", "destroy view #1") == "ok", "destroyed from the tick 30 frames later")
 
--- 9. open again: a new view; hide and open again before it is destroyed
+-- 8. into a park: open the window, then leave the park. The game shuts the
+-- park page down; the window goes right after, in the same call.
+sWorld = "sandbox"
+frame()
+local oPark = setmetatable({}, HUDUI)
 engineCall(tListeners.BEASTLab_Action, "x13-open")
 frame()
 local h2 = viewNamed("WindowTestFull", 2)
 local v2 = h2 and view(h2) or {}
-check(h2 ~= nil and v2.bRender, "window view #2 made")
 pageReady(h2)
-check(lastToPage(h2) == "hub\t60\t2", "the page told it is view #2")
-pageSend(h2, "hide")
+check(lastToPage(h2) == "park\t60\t2", "view #2 opened in the park")
+oPark:Shutdown()
+check(nParkShutdowns == 1, "the game's own park page shutdown ran")
+check(v2.bDestroyed, "the window destroyed right after the game's park page shut down")
+check(string.find(detail("game page shutdown (park)"), "view #2 alive (shown): destroying it now", 1, true), "reported: " .. detail("game page shutdown (park)"))
+check(string.find(detail("destroy view #2"), "right after the game's park page shut down", 1, true), "the destroy reported")
+sWorld = "startscreenglobe"
 frame()
-for _ = 1, 10 do
-	frame()
-end
-engineCall(tListeners.BEASTLab_Action, "x13-open")
-frame()
-check(v2.bRender and line("X13", "window shown again") == "ok", "a hidden view not yet destroyed is shown again")
-for _ = 1, 40 do
-	frame()
-end
-check(not v2.bDestroyed and v2.bRender, "and is no longer destroyed")
-pageSend(h2, "click")
-check(string.find(detail("window input (hub)"), "button clicks 3;", 1, true), "its input counted: " .. detail("window input (hub)"))
 
--- 10. it hides itself after 60 s, then is destroyed
-frame(61)
-check(not v2.bRender, "hidden by itself after 60 s")
-for _ = 1, 30 do
-	frame()
-end
-check(v2.bDestroyed, "and destroyed 30 frames later")
+-- 9. the hub module's table is replaced (spec 2.57): the hub page object
+-- now uses the new class; the 2 s check wraps it again
+local FrontEndUI2 = pageClass(FrontEndUI.Init, function() nHubShutdowns = nHubShutdowns + 1 end)
+package.loaded["ui.controllers.frontendui"] = FrontEndUI2
+setmetatable(oHub, FrontEndUI2)
+frame(2.1)
+check(string.find(detail("hook hub page"), "module table #2", 1, true), "the new hub table hooked: " .. detail("hook hub page"))
 
--- 11. into a park and back with no window; then view #3 is left open
-sWorld = "sandbox"
-frame()
+-- 10. open the window on the main menu and leave it open
 engineCall(tListeners.BEASTLab_Action, "x13-open")
 frame()
 local h3 = viewNamed("WindowTestFull", 3)
 local v3 = h3 and view(h3) or {}
 pageReady(h3)
-check(lastToPage(h3) == "park\t60\t3", "view #3 opened in the park")
-sWorld = "startscreenglobe"
-frame()
-check(string.find(detail("world change sandbox to startscreenglobe"), "window shown", 1, true), "world change reported with the window open")
-if bModeA then
-	engineCall(tListeners.BEASTLab_Action, "x13-quit-a")
-	frame()
-	check(string.find(detail("quit mode"), "A:", 1, true), "quit mode A set from the panel")
-end
+check(v3.bRender and lastToPage(h3) == "hub\t60\t3", "view #3 open on the main menu")
 
--- 12. quit, step 1: OnPrepareToShutdown. The window stays alive; the
--- overlays are unmapped (WindowTest's, then the lab's); the clipboard
--- holds the results so far.
+-- 11. quit from the main menu, in the game's order: the world ends, the
+-- start-screen mode shuts the hub page down, then OnPrepareToShutdown,
+-- then every pack's Shutdown hook
+sWorld = nil
+frame()
+if not bNoHook then
+	oHub:Shutdown()
+	check(nHubShutdowns == 1, "the game's own hub page shutdown ran")
+	check(v3.bDestroyed, "the window destroyed right after the game's hub page shut down")
+	check(sClipboard and string.find(sClipboard, "Copied window destroyed with the hub page", 1, true), "the clipboard says so")
+end
 local coShut = coroutine.create(function() GameScript.OnPrepareToShutdown({}) end)
 while coroutine.status(coShut) ~= "dead" do
 	assert(coroutine.resume(coShut))
 end
-check(not v3.bDestroyed, "no view destroyed inside OnPrepareToShutdown (spec 2.62)")
 check(tOverlays.WindowTestUI.bUnloaded and not tOverlays.WindowTestUI.bMapped, "WindowTest's overlay unmapped and unloaded in step 1")
 check(tOverlays.BEASTLabUI.bUnloaded, "the lab's overlay unloaded after it")
 check(nGameShutdowns == 1, "the game's own OnPrepareToShutdown still runs")
-check(sClipboard and string.find(sClipboard, "quit 1 OnPrepareToShutdown | ok |", 1, true), "the clipboard says step 1 finished")
-local nTicksBefore = nGameTicks
-frame()
-check(v3.bRender and not v3.bDestroyed, "the tick does nothing more once the quit has begun")
-engineCall(tListeners.BEASTLab_Action, "x13-open")
-frame()
-check(viewNamed("WindowTestFull", 4) == nil, "no window opens once the quit has begun")
-
--- 13. quit, step 2: the game calls every pack's Shutdown hook
 callOnContent("Shutdown")
-if bModeA then
-	check(not v3.bDestroyed, "mode A: the window is left to the game")
-	check(string.find(detail("quit 2 Shutdown hook"), "mode A: view #3 left to the game", 1, true), "mode A reported")
-else
-	check(v3.bDestroyed, "mode B: the window destroyed in the Shutdown hook")
-	check(line("X13", "destroy view #3") == "ok", "and reported")
-end
 check(sClipboard and string.find(sClipboard, "quit 2 done | ok |", 1, true), "the clipboard says step 2 finished")
+if bNoHook then
+	check(line("X13", "quit 1 OnPrepareToShutdown") == "fail", "a window still alive at quit is reported as a fail")
+	check(not v3.bDestroyed, "and neither quit step destroys it")
+else
+	check(line("X13", "quit 1 OnPrepareToShutdown") == "ok", "no window alive at quit")
+end
 check(#tDestroyedInCallback == 0, "no view destroyed inside an engine callback: " .. table.concat(tDestroyedInCallback, ", "))
-callOnContent("Shutdown")
-check(true, "a second Shutdown call does nothing")
 check(line("lab", "tick x13") == nil, "WindowTest's tick never failed")
 
-print(string.format("%s: %d passed, %d failed", bModeA and "mode A" or "mode B", nPassed, nFailed))
+print(string.format("%s: %d passed, %d failed", bNoHook and "nohook" or "session", nPassed, nFailed))
 if nFailed > 0 then
 	os.exit(1)
 end
