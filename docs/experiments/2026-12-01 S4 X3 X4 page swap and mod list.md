@@ -1,6 +1,6 @@
 # Session S4: the launcher swap (X3) and the mod list on the page (X4)
 
-Status: ready; needs the owner's OK to install. Spec order 5.6, step 3.
+Status: done 2026-12-01: X3 and X4 passed on both starts (section 8). Spec order 5.6, step 3.
 
 ## 1. Bottom line
 
@@ -67,4 +67,31 @@ As S2 section 7: remove the four packs, put PZ2QoL and PZ2Guardian back from the
 
 ## 8. Results
 
-To fill in after the session.
+8.1. Bottom line: X3 and X4 passed on both starts. BEAST swapped the hub and park pages through its hook on `ViewWrapper.Load`, and its page loaded the lab's panel and both test mods' scripts; the mod list reached each page at its ready callback. The game's menu and park HUD worked as usual.
+
+8.2. Session (2026-12-01, game build 1.0.11.1047140, Steam build 26547737):
+
+| Item | Result |
+|---|---|
+| Installed | From `phase0/x3x4` `4d0831b`: BEASTLab 0.3.0, BEAST (S4 test build), AlphaTest, ZuluTest. sha256 (first 12): BEASTLab `Main.ovl` `3196a099a6d5`, `UI` `0923082eeb90`; BEAST `Main.ovl` `db888262aa1f`, `UI` `e7be660e278a`; AlphaTest `Main.ovl` `ac988f79e8cd`, `UI` `674b9df2a49a`; ZuluTest `Main.ovl` `dada3c361707`, `UI` `92ed5f2a3b42`. PZ2QoL and PZ2Guardian out (equal to the S1 backups) |
+| Runs (Steam log) | 1: 20:29:56 to 20:32:38; 2: 20:33:26 to 20:35:12. Each one process added and removed, no crash reporter; no new crash dump |
+| Copied text | Start 1: 46 checks, 36 ok, 0 fail, 10 info (115 s). Start 2: the same (60 s) |
+
+8.3. By test (start 1; start 2):
+
+| Test | Result |
+|---|---|
+| X3 swap | **Pass.** `Frontend.html` swapped for `BEASTFrontend.html` at 3.3 s; `HUD.html` for `BEASTHUD.html` when the park opened (38.0 s; 36.0 s). The page controllers were not loaded at BEAST's boot, so they copied the hooked `Load` (2.52). The dispatcher went on `ViewWrapper.Load` when BEAST booted ("already loaded": AlphaTest's check page had loaded `UI2.ViewWrapper` first) |
+| X3 marks | **Pass.** On both pages: AlphaTest's and ZuluTest's scripts imported in list order and marked the page; the lab's panel (also imported by BEAST) showed and worked, including Copy results |
+| X4 | **Pass.** Hub: list pushed at the ready callback, received 229 ms; 226 ms after `beast.js` started, 0 asks. Park: received 3,983 ms; 3,803 ms after, by push; the page sent only 3; 1 of its 250 ms asks in that time, and none was answered (BEAST's page events exist from the ready callback) |
+| Pages through `ViewWrapper.Load` | `BEAST/check.html`, `BEASTLab/check.html`, `ZuluTest/check.html`, `Frontend.html`, `GlobeMarkers.html`, `HUD.html` (AlphaTest's check page opened before BEAST's hook) |
+| Registration | 3 mods (AlphaTest, BEASTLab, ZuluTest); `onPage` called for the lab on both pages, where it registered its page events |
+| Fail-safe | Not triggered: BEAST's overlay mapped after 1 frame, check page ready after 17; 18 |
+
+8.4. Findings:
+- a. Spec 2.43 corrected: subclasses copy the parent's functions when created (`common.object.lua`), so the hook must be in before the controllers load. It is, because they load after mods start (2.45). New fact 2.52.
+- b. The lab's results file ran 3 times in start 1 (1.2, 1.5, 1.8 s) and 4 times in start 2 (1.2, 1.5, 1.6, 1.9 s): from its first `require` by AlphaTest up to the lab's own start, never after. Nothing was lost (lab 0.2.1's global store). Working rule (2.46, 2.48): another pack's module may run again until its own pack has started; mods use each other and BEAST only from `Setup` on.
+- c. Page timers barely run while the park page loads (2.53): the push at the ready callback is what delivers the list.
+- d. Steps: the owner did the menu and a park as written; Animal Trading & Storage was not needed this time.
+
+8.5. After the session: the four test packs removed; PZ2QoL and PZ2Guardian copied back from the S1 backups, sha256 equal.
