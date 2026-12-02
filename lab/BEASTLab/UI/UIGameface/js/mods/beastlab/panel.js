@@ -6,7 +6,7 @@
 // has no clipboard that is known to work, the Lua does (api.input.CopyToClipboard).
 // Page scripts of test packs report with window.BEASTLab.report(test, check, status, detail).
 
-const VERSION = '0.2.2';
+const VERSION = '0.3.0.1';
 const PAGE_LINES = 10;
 const ANSWER_MS = 10000;
 const QUERY_MS = 1000;
@@ -85,8 +85,8 @@ export function report(test, check, status, detail) {
 function where() {
     try {
         const href = String(window.location.href || '');
-        if (/BEASTLabHUD/i.test(href)) return 'park';
-        if (/BEASTLabFrontend/i.test(href)) return 'hub';
+        if (/BEAST(Lab)?HUD/i.test(href)) return 'park';
+        if (/BEAST(Lab)?Frontend/i.test(href)) return 'hub';
         return href.split('/').pop() || 'page';
     } catch (e) {
         return 'page';
