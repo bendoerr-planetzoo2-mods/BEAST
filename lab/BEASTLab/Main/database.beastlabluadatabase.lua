@@ -35,7 +35,7 @@ local coroutine = global.coroutine
 
 local BEASTLab = module(...)
 
-local VERSION      = "0.1.0"
+local VERSION      = "0.2.0"
 local OVERLAY_NAME = "BEASTLabUI"
 local OVERLAY_PATH = "BEASTLab/UI/BEASTLabUI"
 local CHECK_PAGE   = "coui://UIGameface/BEASTLab/check.html"
@@ -67,6 +67,20 @@ local function report(sCheck, sStatus, vDetail)
 	if Results ~= nil then
 		Results.Report("lab", sCheck, sStatus, vDetail)
 	end
+end
+
+-- Test packs that start before the lab and can't reach BEASTLab.Results
+-- through require leave their reports in a global queue; empty it now.
+local function drainQueue()
+	local tQueue = global.BEASTLabQueue
+	global.BEASTLabQueue = nil
+	if Results == nil or type(tQueue) ~= "table" then
+		return 0
+	end
+	for _, t in ipairs(tQueue) do
+		Results.Report(t[1], t[2], t[3], t[4])
+	end
+	return #tQueue
 end
 
 -- Lua 5.3: coroutine.running() returns (thread, isMain).
@@ -415,6 +429,10 @@ end
 
 report("boot", "info", "BEASTLab " .. VERSION .. " starting")
 local bBootOk, sBootErr = pcall(function()
+	local nQueued = drainQueue()
+	if nQueued > 0 then
+		report("queue", "info", nQueued .. " reports from packs that started before the lab")
+	end
 	reportPacks()
 	installRequireHook()
 	addPatch("Environment.Environment", patchEnvironment)

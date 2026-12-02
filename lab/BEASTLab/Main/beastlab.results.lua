@@ -27,7 +27,7 @@ local table    = global.table
 
 local Results = module(...)
 
-Results.VERSION = "0.1.0"
+Results.VERSION = "0.2.0"
 
 local MAX_ENTRIES = 400
 local MAX_TEST = 40
