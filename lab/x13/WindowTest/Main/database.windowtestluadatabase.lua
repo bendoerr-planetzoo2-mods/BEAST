@@ -1,30 +1,32 @@
 -----------------------------------------------------------------------
 --  Database.WindowTestLuaDatabase
 --
---  BEAST phase 0 test pack for session S7: experiment X13, a mod's own
---  window over the game (docs/2026-12-01 Initial Spec.md option D, 4.9a,
---  section 5). Two windows, each a view of its own on window.html from
---  this pack's overlay:
---   full:  a full-screen view, as the game makes its own pages, holding a
---          small panel on a see-through page: do clicks on the
---          see-through part still reach the game?
---   small: a view the panel's size placed at one spot on the screen, as
---          the game makes its world widgets.
---  Both at view depth 5: above the park HUD (1) and the hub (2), below
---  the loading screen (10).
---  Buttons on the lab panel open and hide them; each window has its own
---  Hide button and hides itself after 60 s, in case it can't be reached.
---  The page reports clicks, typing and the mouse; while a window shows,
---  the tick samples who has the mouse (api.input.LuaHasMouseFocus: true
---  when the game world has it, false when a page has it). It records
---  whether a window survives a hub/park switch.
---  It loads its overlay in Setup, after every pack has joined, as BEAST
---  will load registered mods' overlays (spec 4.1, 4.2), not at boot.
---  Its buttons, tick and shutdown are the lab's services (BEASTLab.Results
---  0.4.0): it patches nothing in the game. Views are made, shown, hidden
---  and destroyed only from the tick or shutdown, never inside a view
---  callback (destroying a view there froze the game, PZ2QoL 2026-10).
---  Reports go to the lab. Writes nothing to saves.
+--  BEAST phase 0 test pack for experiment X13, a mod's own window over
+--  the game (docs/2026-12-01 Initial Spec.md option D, 4.9a, section 5).
+--  0.1.0 ran in session S7: a full-screen mod view works as a window,
+--  but destroying it inside OnPrepareToShutdown crashed the game (2.62).
+--  0.2.0, session S7b: how to close a mod window safely.
+--   - During play: Hide hides the window at once and destroys its view
+--     30 frames later, from the tick (a hidden view, as S7's were).
+--   - At quit, in the game's own order (game.gamescript.lua,
+--     game.basegame.lua): its OnPrepareToShutdown only unmaps the UI
+--     overlays; each pack's Shutdown hook runs later; the game's own
+--     views go after that. WindowTest does the same: at
+--     OnPrepareToShutdown it unmaps its overlay and leaves any window
+--     alive; in its Shutdown hook it destroys what is left (mode B).
+--     The lab button "quit test A" leaves the window to the game instead.
+--   - Every quit step is reported and all results are copied to the
+--     clipboard as it happens, so after the game has gone (or crashed)
+--     the clipboard tells how far the quit got.
+--  One window: a full-screen view at depth 5 on window.html, which
+--  scales itself to the screen (2.59). The placed view of 0.1.0 is gone
+--  (2.60). Page listeners are added once per view (2.58).
+--  It loads its overlay in Setup, as BEAST will (4.2). Its buttons, tick
+--  and the OnPrepareToShutdown step are the lab's services
+--  (BEASTLab.Results 0.4.0): it patches nothing in the game. Views are
+--  made, hidden and destroyed only from the tick or the quit steps,
+--  never inside a view callback (PZ2QoL, 2026-10).
+--  Writes nothing to saves.
 --  Uninstall: delete Win64\ovldata\WindowTest while the game is closed.
 -----------------------------------------------------------------------
 local global    = _G
@@ -32,8 +34,6 @@ local api       = global.api
 local pcall     = global.pcall
 local type      = global.type
 local tostring  = global.tostring
-local tonumber  = global.tonumber
-local ipairs    = global.ipairs
 local string    = global.string
 local table     = global.table
 local coroutine = global.coroutine
@@ -43,27 +43,24 @@ local coroutine = global.coroutine
 -- error at this file's top level crashes the game at start-up (2.55).
 local Pack = module(...)
 
-local VERSION      = "0.1.0"
+local VERSION      = "0.2.0"
 local PACK         = "WindowTest"
 local OVERLAY_NAME = PACK .. "UI"
 local OVERLAY_PATH = PACK .. "/UI/" .. PACK .. "UI"
 local PAGE         = "coui://UIGameface/WindowTest/window.html"
 local TEST         = "X13"
+local VIEW_NAME    = "WindowTestFull"
 local DEPTH        = 5
-local AUTO_HIDE    = 60     -- seconds a window stays open at most
-local READY_WAIT   = 15     -- seconds to wait for a window's OnReady
-
-local KEYS = { "full", "small" }
-local WINDOWS = {
-	full = { sName = "WindowTestFull", sLabel = "full-screen", bFull = true },
-	small = { sName = "WindowTestSmall", sLabel = "small", bFull = false, nWidth = 560, nHeight = 330, nX = 700, nY = 260 },
-}
+local AUTO_HIDE    = 60     -- seconds the window stays open at most
+local READY_WAIT   = 15     -- seconds to wait for the window's OnReady
+local DESTROY_AFTER = 30    -- frames between hiding the window and destroying its view
 
 -- Kept in a global table: a module file can run more than once during
 -- start-up (spec 2.46), and a second run must not start over.
 local S = global.WindowTestState
 if type(S) ~= "table" then
-	S = { sOverlay = "none", bEntryAdded = false, bSetup = false, bShutDown = false, tWin = {}, nRuns = 0 }
+	S = { sOverlay = "none", bEntryAdded = false, bSetup = false, bQuitting = false, sQuitMode = "B",
+		w = { sState = "none", nMade = 0, nDestroyed = 0, nOpens = 0 }, nRuns = 0 }
 	global.WindowTestState = S
 end
 S.nRuns = S.nRuns + 1
@@ -106,12 +103,6 @@ local function worldName()
 	return bOk and tostring(s) or "?"
 end
 
--- hub for the start-screen world (main menu and hub screens, also when
--- opened from a park, spec 2.50), else park
-local function placeName()
-	return worldName() == "startscreenglobe" and "hub" or "park"
-end
-
 -- Lua 5.3: coroutine.running() returns (thread, isMain).
 local function canYield()
 	local co, bMain = coroutine.running()
@@ -124,6 +115,16 @@ local function clean(v, nMax)
 		s = string.sub(s, 1, nMax) .. "~"
 	end
 	return s
+end
+
+-- All results to the clipboard, so a quit that ends the game (cleanly or
+-- not) leaves its last step there for the agent to read.
+local function copyAll(sStamp)
+	local R = results()
+	if R == nil or type(R.CopyText) ~= "function" then
+		return
+	end
+	pcall(function() api.input.CopyToClipboard(R.CopyText(sStamp)) end)
 end
 
 -----------------------------------------------------------------------
@@ -155,18 +156,18 @@ local function tryMap()
 		return false
 	end
 	S.sOverlay = "mapped"
-	report("overlay", "ok", string.format("loaded in Setup (as BEAST will), mapped from the tick at %s, %.1f s after the load was asked; place: %s",
-		timeText(), now() - (S.nOverlayAsked or 0), placeName()))
+	report("overlay", "ok", string.format("loaded in Setup, mapped from the tick at %s, %.1f s after the load was asked (world %s)",
+		timeText(), now() - (S.nOverlayAsked or 0), worldName()))
 	return true
 end
 
 local function unloadOverlay()
 	if S.sOverlay ~= "mapped" and S.sOverlay ~= "loading" then
-		return
+		return "not mapped (" .. S.sOverlay .. ")"
 	end
 	pcall(api.ui2.UnmapResources, OVERLAY_NAME)
+	local nFrames = 0
 	if canYield() then
-		local nFrames = 0
 		while nFrames < 300 do
 			local bOk, bDone = pcall(api.ui2.AreResourcesUnmapped, OVERLAY_NAME)
 			if not bOk or bDone then
@@ -178,70 +179,54 @@ local function unloadOverlay()
 	end
 	pcall(api.ui2.UnloadOverlay, OVERLAY_NAME)
 	S.sOverlay = "unloaded"
+	return "unmapped and unloaded after " .. nFrames .. " frame(s)" .. (canYield() and "" or " (could not wait)")
 end
 
 -----------------------------------------------------------------------
--- Per window and place: what reached the page, and who had the mouse
+-- What reached the page, per place
 -----------------------------------------------------------------------
-local function stats(w)
+local function place()
+	return worldName() == "startscreenglobe" and "hub" or "park"
+end
+
+local function stats()
+	local w = S.w
 	local sPlace = w.sPlace or "?"
 	w.tStats = w.tStats or {}
 	local t = w.tStats[sPlace]
 	if t == nil then
-		t = { nClicks = 0, nKeys = 0, nFocus = 0, nEnter = 0, sText = nil, nOver = 0, nOutside = 0,
-			tMouse = { over = { n = 0, nLua = 0 }, out = { n = 0, nLua = 0 } }, sOdd = nil }
+		t = { nClicks = 0, nFocus = 0, sText = nil, nOver = 0, nOutside = 0 }
 		w.tStats[sPlace] = t
 	end
 	return t
 end
 
-local function reportInput(key)
-	local w = S.tWin[key]
-	local t = stats(w)
-	local sText = t.sText and ("text \"" .. t.sText .. "\" sent by Enter") or "no text sent"
-	local bPass = t.nClicks > 0 and t.sText ~= nil
-	report(WINDOWS[key].sLabel .. " window input (" .. w.sPlace .. ")", bPass and "ok" or "info",
-		"button clicks " .. t.nClicks .. "; text box focused " .. t.nFocus .. " time(s), keys " .. t.nKeys .. ", " .. sText
+local function reportInput()
+	local t = stats()
+	report("window input (" .. (S.w.sPlace or "?") .. ")", (t.nClicks > 0 and t.sText ~= nil) and "ok" or "info",
+		"button clicks " .. t.nClicks .. "; text box focused " .. t.nFocus .. " time(s); "
+		.. (t.sText and ("text \"" .. t.sText .. "\" sent by Enter") or "no text sent")
 		.. "; mouse entered the panel " .. t.nOver .. " time(s); see-through clicks " .. t.nOutside)
 end
 
-local function reportMouse(key)
-	local w = S.tWin[key]
-	local t = stats(w).tMouse
-	if t.over.n + t.out.n == 0 then
-		return
-	end
-	local function part(tPart, sWhere)
-		if tPart.n == 0 then
-			return sWhere .. ": no frames"
-		end
-		return string.format("%s: the world had it in %d of %d frames", sWhere, tPart.nLua, tPart.n)
-	end
-	report(WINDOWS[key].sLabel .. " window mouse (" .. w.sPlace .. ")", "info",
-		part(t.over, "over the panel") .. "; " .. part(t.out, "elsewhere") .. (stats(w).sOdd and ("; " .. stats(w).sOdd) or ""))
-end
-
------------------------------------------------------------------------
--- Page events (in a view callback: record only, act in the tick)
------------------------------------------------------------------------
-local function onPageEvent(key, sLine)
-	local w = S.tWin[key]
-	if w == nil or type(sLine) ~= "string" then
+-- in a view callback: record only; the tick acts
+local function onPageEvent(sLine)
+	local w = S.w
+	if type(sLine) ~= "string" then
 		return
 	end
 	local sKind, sDetail = string.match(sLine, "^([^\t]*)\t?(.*)$")
-	local sLabel = WINDOWS[key].sLabel
 	if w.sState ~= "shown" and sKind ~= "hello" then
 		w.nWhileHidden = (w.nWhileHidden or 0) + 1
-		report(sLabel .. " window while hidden", "fail", w.nWhileHidden .. " page event(s) reached the hidden window; last: "
-			.. clean(sKind, 20) .. " at " .. timeText() .. " (" .. placeName() .. ")")
+		report("window while hidden", "fail", w.nWhileHidden .. " page event(s) reached the hidden window; last: "
+			.. clean(sKind, 20) .. " at " .. timeText())
 		return
 	end
-	local t = stats(w)
+	local t = stats()
 	if sKind == "hello" then
-		if not w.bHello then
-			w.bHello = true
-			report(sLabel .. " window page", "ok", "its script runs; view " .. clean(sDetail, 20) .. " (CSS pixels)")
+		if w.nHelloView ~= w.nMade then
+			w.nHelloView = w.nMade
+			report("window page", "ok", "view #" .. w.nMade .. ": its script runs; " .. clean(sDetail, 60))
 		end
 		return
 	elseif sKind == "click" then
@@ -250,14 +235,10 @@ local function onPageEvent(key, sLine)
 		if sDetail == "1" then
 			t.nFocus = t.nFocus + 1
 		end
-	elseif sKind == "key" then
-		t.nKeys = t.nKeys + 1
 	elseif sKind == "text" then
-		t.nEnter = t.nEnter + 1
 		t.sText = clean(sDetail, 40)
 	elseif sKind == "over" then
-		w.bOver = sDetail == "1"
-		if w.bOver then
+		if sDetail == "1" then
 			t.nOver = t.nOver + 1
 		end
 	elseif sKind == "outside" then
@@ -268,29 +249,27 @@ local function onPageEvent(key, sLine)
 	else
 		return
 	end
-	reportInput(key)
+	reportInput()
 end
 
 -----------------------------------------------------------------------
--- Windows: open, hide, close (from the tick or shutdown only)
+-- The window: open, hide, destroy (from the tick or the quit steps)
 -----------------------------------------------------------------------
-local function showText(key)
-	local w = S.tWin[key]
-	return WINDOWS[key].sLabel .. "\t" .. w.sPlace .. "\t" .. AUTO_HIDE
-end
-
-local function tellPage(key)
-	local w = S.tWin[key]
+local function tellPage()
+	local w = S.w
 	if w.oUI ~= nil and w.bReady then
-		pcall(w.oUI.TriggerEventAtNextAdvance, w.oUI, "WindowTest_Show", showText(key))
+		pcall(w.oUI.TriggerEventAtNextAdvance, w.oUI, "WindowTest_Show", w.sPlace .. "\t" .. AUTO_HIDE .. "\t" .. w.nMade)
 	end
 end
 
-local function onReady(key)
-	local w = S.tWin[key]
-	if w == nil or w.oUI == nil then
+-- The view's ready callbacks run on every OnReady its page fires (spec
+-- 2.58), and the page repeats OnReady: listen and report once per view.
+local function onReady(nView)
+	local w = S.w
+	if w.oUI == nil or w.nMade ~= nView or w.nReadyView == nView then
 		return
 	end
+	w.nReadyView = nView
 	w.bReady = true
 	local bOk, sErr = pcall(function()
 		w.oUI:AddEventListener("WindowTest_Event", 1, function(a, b)
@@ -299,172 +278,139 @@ local function onReady(key)
 			if v == nil and type(a) ~= "table" then
 				v = a
 			end
-			pcall(onPageEvent, key, v)
+			pcall(onPageEvent, v)
 		end, w.oUI)
 	end)
 	if w.sState == "creating" then
 		w.sState = "shown"
 		w.nOpenedAt = now()
 	end
-	report(WINDOWS[key].sLabel .. " window ready", bOk and "ok" or "fail", string.format(
-		"%s; ready %.1f s after it was made (%s)", bOk and "page ready, listening" or ("listen failed: " .. tostring(sErr)),
-		now() - (w.nCreatedAt or 0), placeName()))
-	tellPage(key)
+	report("window ready", bOk and "ok" or "fail", string.format("view #%d: %s; first ready %.2f s after it was made (%s)", nView,
+		bOk and "page ready, listening once" or ("listen failed: " .. tostring(sErr)), now() - (w.nCreatedAt or 0), place()))
+	tellPage()
 end
 
-local function onUnloaded(key)
-	local w = S.tWin[key]
-	if w == nil then
+local function onUnloaded(nView)
+	local w = S.w
+	if w.nMade ~= nView then
 		return
 	end
 	w.sState = "unloaded"
 	w.bReady = false
-	report(WINDOWS[key].sLabel .. " window unloaded", "info", "the game released the view's page at " .. timeText()
-		.. " (" .. placeName() .. "); it is closed on the next frame and made again when opened")
+	report("window unloaded", "info", "view #" .. nView .. ": the game released its page at " .. timeText() .. " (" .. place() .. ")")
 end
 
-local function close(key, sWhy)
-	local w = S.tWin[key]
-	if w == nil then
-		return
+-- Destroys the view. Never inside a view callback; S7 showed it must not
+-- run inside OnPrepareToShutdown either (2.62).
+local function destroy(sWhen)
+	local w = S.w
+	if w.oUI == nil then
+		return false
 	end
-	if w.oUI ~= nil then
-		local bOk, sErr = pcall(w.oUI.Shutdown, w.oUI)
-		if not bOk then
-			report(WINDOWS[key].sLabel .. " window close", "fail", "Shutdown failed: " .. tostring(sErr))
-		end
-	end
+	local nView = w.nMade
+	report("destroy view #" .. nView, "info", "about to destroy (" .. sWhen .. ") at " .. timeText() .. ", world " .. worldName())
+	local bOk, sErr = pcall(w.oUI.Shutdown, w.oUI)
 	w.oUI = nil
 	w.bReady = false
 	w.sState = "none"
-	if sWhy ~= nil then
-		report(WINDOWS[key].sLabel .. " window close", "info", "closed at " .. timeText() .. ": " .. sWhy)
+	w.nDestroyIn = nil
+	if bOk then
+		w.nDestroyed = w.nDestroyed + 1
 	end
+	report("destroy view #" .. nView, bOk and "ok" or "fail", (bOk and "destroyed" or ("Shutdown failed: " .. tostring(sErr)))
+		.. " (" .. sWhen .. ") at " .. timeText() .. "; the game carried on")
+	return bOk
 end
 
-local function create(key, sPlace)
-	local tDef = WINDOWS[key]
-	local w = S.tWin[key]
+local function create()
+	local w = S.w
+	w.nMade = w.nMade + 1
+	local nView = w.nMade
 	w.nCreatedAt = now()
 	w.sState = "creating"
 	w.bReady = false
-	w.bOver = false
-	w.sPlace = sPlace
-	w.nMade = (w.nMade or 0) + 1
-	w.sMadeIn = placeName()
+	w.sPlace = place()
 	local bOk, sErr = pcall(function()
 		local ViewWrapper = global.require("UI2.ViewWrapper")
 		local oUI = ViewWrapper:new()
 		w.oUI = oUI
-		local tInit = {
-			sViewName = tDef.sName,
+		oUI:Init({
+			sViewName = VIEW_NAME,
 			sViewAddress = PAGE,
 			bRenderToScreen = true,
-			bRenderToFullScreen = tDef.bFull,
+			bRenderToFullScreen = true,
 			nViewDepth = DEPTH,
-			fnOnReadyCallback = function() pcall(onReady, key) end,
-			fnOnUnloadedCallback = function() pcall(onUnloaded, key) end,
-		}
-		if not tDef.bFull then
-			tInit.nViewWidth = tDef.nWidth
-			tInit.nViewHeight = tDef.nHeight
-		end
-		oUI:Init(tInit)
-		if not tDef.bFull then
-			api.ui2.UpdateViewRenderToScreenPos(oUI.view, tDef.nX, tDef.nY)
-		end
+			fnOnReadyCallback = function() pcall(onReady, nView) end,
+			fnOnUnloadedCallback = function() pcall(onUnloaded, nView) end,
+		})
 	end)
 	if not bOk then
-		report(tDef.sLabel .. " window made", "fail", "could not make the view: " .. tostring(sErr))
-		close(key, nil)
+		report("window made", "fail", "view #" .. nView .. ": could not make it: " .. tostring(sErr))
+		w.sState = "none"
+		w.oUI = nil
 		return
 	end
-	report(tDef.sLabel .. " window made", "ok", "view made (#" .. w.nMade .. ") at " .. timeText() .. " in the "
-		.. w.sMadeIn .. ", depth " .. DEPTH .. (tDef.bFull and ", full screen" or (", " .. tDef.nWidth .. "x" .. tDef.nHeight
-		.. " at screen " .. tDef.nX .. "," .. tDef.nY)) .. "; waiting for its page")
+	report("window made", "ok", "view #" .. nView .. " made at " .. timeText() .. " (" .. w.sPlace .. "), full screen, depth " .. DEPTH)
 end
 
-local function open(key, sPlace)
-	local tDef = WINDOWS[key]
-	if S.sOverlay ~= "mapped" and not tryMap() then
-		report(tDef.sLabel .. " window open", "fail", "the pack's overlay is " .. S.sOverlay .. " at " .. timeText())
+local function open()
+	local w = S.w
+	if S.bQuitting then
 		return
 	end
-	S.tWin[key] = S.tWin[key] or { sState = "none" }
-	local w = S.tWin[key]
-	w.nOpens = (w.nOpens or 0) + 1
+	if S.sOverlay ~= "mapped" and not tryMap() then
+		report("window open", "fail", "the pack's overlay is " .. S.sOverlay .. " at " .. timeText())
+		return
+	end
+	w.nOpens = w.nOpens + 1
 	w.bWantHide = false
 	if w.sState == "unloaded" then
-		close(key, "its page had been released")
+		destroy("its page had been released")
 	end
 	if w.sState == "none" then
-		create(key, sPlace)
+		create()
 		return
 	end
 	if w.sState == "creating" or w.sState == "shown" then
-		report(tDef.sLabel .. " window open", "info", "already open at " .. timeText())
+		report("window open", "info", "already open at " .. timeText())
 		return
 	end
-	-- hidden: show the same view again
-	w.sPlace = sPlace
-	w.bOver = false
-	local bOk, sErr = pcall(function()
-		w.oUI:EnableRenderToScreen()
-		if not tDef.bFull then
-			api.ui2.UpdateViewRenderToScreenPos(w.oUI.view, tDef.nX, tDef.nY)
-		end
-	end)
+	-- hidden and waiting to be destroyed: show it again instead
+	local bOk, sErr = pcall(function() w.oUI:EnableRenderToScreen() end)
 	if not bOk then
-		report(tDef.sLabel .. " window open", "fail", "could not show it again: " .. tostring(sErr))
+		report("window open", "fail", "could not show it again: " .. tostring(sErr))
 		return
 	end
+	w.nDestroyIn = nil
 	w.sState = "shown"
 	w.nOpenedAt = now()
-	local sSame = w.sMadeIn ~= placeName() and (" (made in the " .. w.sMadeIn .. ", shown in the " .. placeName() .. ")") or ""
-	report(tDef.sLabel .. " window shown again", "ok", "the same view, open #" .. w.nOpens .. " at " .. timeText() .. sSame)
-	tellPage(key)
+	w.sPlace = place()
+	report("window shown again", "ok", "view #" .. w.nMade .. " shown again before it was destroyed, at " .. timeText())
+	tellPage()
 end
 
-local function hide(key, sWhy)
-	local w = S.tWin[key]
-	if w == nil or (w.sState ~= "shown" and w.sState ~= "creating") then
+local function hide(sWhy)
+	local w = S.w
+	if w.sState ~= "shown" then
 		return
 	end
 	local bOk, sErr = pcall(function() w.oUI:DisableRenderToScreen() end)
-	w.sState = bOk and "hidden" or w.sState
 	w.bWantHide = false
-	w.bOver = false
-	report(WINDOWS[key].sLabel .. " window hide", bOk and "info" or "fail", (bOk and "hidden" or ("hide failed: " .. tostring(sErr)))
-		.. " at " .. timeText() .. " by " .. sWhy .. string.format(" after %.0f s open", now() - (w.nOpenedAt or now())))
-	reportMouse(key)
-end
-
-local function hideAll(sWhy)
-	for _, key in ipairs(KEYS) do
-		hide(key, sWhy)
-	end
-end
-
------------------------------------------------------------------------
--- Tick (the lab's, every frame) and shutdown (the lab's, at quit)
------------------------------------------------------------------------
-local function sampleMouse(key)
-	local w = S.tWin[key]
-	local bOk, v = pcall(function() return api.input.LuaHasMouseFocus() end)
-	local t = stats(w)
-	if not bOk or type(v) ~= "boolean" then
-		t.sOdd = "LuaHasMouseFocus gave " .. (bOk and type(v) or ("an error: " .. tostring(v)))
+	if not bOk then
+		report("window hide", "fail", "hide failed: " .. tostring(sErr))
 		return
 	end
-	local tPart = w.bOver and t.tMouse.over or t.tMouse.out
-	tPart.n = tPart.n + 1
-	if v then
-		tPart.nLua = tPart.nLua + 1
-	end
+	w.sState = "hidden"
+	w.nDestroyIn = DESTROY_AFTER
+	report("window hide", "info", string.format("view #%d hidden at %s by %s after %.0f s open; destroyed in %d frames",
+		w.nMade, timeText(), sWhy, now() - (w.nOpenedAt or now()), DESTROY_AFTER))
 end
 
+-----------------------------------------------------------------------
+-- The tick (the lab's, every frame)
+-----------------------------------------------------------------------
 local function tick()
-	if S.bShutDown then
+	if S.bQuitting then
 		return
 	end
 	if S.sOverlay == "loading" then
@@ -472,62 +418,77 @@ local function tick()
 	end
 	local sWorld = worldName()
 	if sWorld ~= S.sWorld then
-		if S.sWorld ~= nil then
-			local tState = {}
-			for _, key in ipairs(KEYS) do
-				local w = S.tWin[key]
-				if w ~= nil and w.sState ~= "none" then
-					tState[#tState + 1] = WINDOWS[key].sLabel .. " " .. w.sState
-				end
-			end
-			if #tState > 0 then
-				report("world change " .. S.sWorld .. " to " .. sWorld, "info", "at " .. timeText() .. "; windows: " .. table.concat(tState, ", "))
-			end
+		if S.sWorld ~= nil and S.w.sState ~= "none" then
+			report("world change " .. S.sWorld .. " to " .. sWorld, "info", "at " .. timeText() .. "; window " .. S.w.sState)
 		end
 		S.sWorld = sWorld
 	end
+	local w = S.w
 	local nNow = now()
-	for _, key in ipairs(KEYS) do
-		local w = S.tWin[key]
-		if w ~= nil then
-			if w.sState == "creating" and nNow - (w.nCreatedAt or nNow) > READY_WAIT then
-				report(WINDOWS[key].sLabel .. " window ready", "fail", "its page sent no OnReady in " .. READY_WAIT .. " s")
-				close(key, "no OnReady")
-			elseif w.sState == "unloaded" then
-				close(key, "its page was released")
-			elseif w.sState == "shown" then
-				if w.bWantHide then
-					hide(key, "its Hide button")
-				elseif nNow - (w.nOpenedAt or nNow) > AUTO_HIDE then
-					hide(key, "itself (" .. AUTO_HIDE .. " s)")
-				else
-					sampleMouse(key)
-					if nNow - (w.nMouseReported or 0) >= 1 then
-						w.nMouseReported = nNow
-						reportMouse(key)
-					end
-				end
-			end
+	if w.sState == "creating" and nNow - (w.nCreatedAt or nNow) > READY_WAIT then
+		report("window ready", "fail", "view #" .. w.nMade .. ": its page sent no OnReady in " .. READY_WAIT .. " s")
+		destroy("no OnReady")
+	elseif w.sState == "unloaded" then
+		destroy("its page was released")
+	elseif w.sState == "shown" then
+		if w.bWantHide then
+			hide("its Hide button")
+		elseif nNow - (w.nOpenedAt or nNow) > AUTO_HIDE then
+			hide("itself (" .. AUTO_HIDE .. " s)")
+		end
+	elseif w.sState == "hidden" and w.nDestroyIn ~= nil then
+		w.nDestroyIn = w.nDestroyIn - 1
+		if w.nDestroyIn <= 0 then
+			destroy("from the tick, during play, hidden " .. DESTROY_AFTER .. " frames")
 		end
 	end
-end
-
-local function shutdown()
-	if S.bShutDown then
-		return
-	end
-	S.bShutDown = true
-	for _, key in ipairs(KEYS) do
-		if S.tWin[key] ~= nil then
-			close(key, nil)
-		end
-	end
-	unloadOverlay()
 end
 
 -----------------------------------------------------------------------
--- Registration: a small entry in the game's hook list (spec 4.1); the
--- game calls its Setup after every pack has joined (2.35)
+-- Quit, in the game's order. Step 1: OnPrepareToShutdown (through the
+-- lab's wrapper): unmap the overlay, leave any window alive. Step 2: the
+-- pack's Shutdown hook (the game calls it from BaseGame.Shutdown, before
+-- its environment and views go): destroy what is left (mode B), or leave
+-- it to the game (mode A).
+-----------------------------------------------------------------------
+local function quitStep1()
+	if S.bQuitting then
+		return
+	end
+	S.bQuitting = true
+	local w = S.w
+	local sAlive = w.oUI ~= nil and ("view #" .. w.nMade .. " alive (" .. w.sState .. ")") or "no view alive"
+	report("quit 1 OnPrepareToShutdown", "info", "at " .. timeText() .. ", world " .. worldName() .. "; " .. sAlive
+		.. "; mode " .. S.sQuitMode .. "; unmapping the overlay")
+	copyAll("quit 1 started")
+	local sDone = unloadOverlay()
+	report("quit 1 OnPrepareToShutdown", "ok", "at " .. timeText() .. "; " .. sAlive .. "; overlay " .. sDone
+		.. "; the window is left alive: " .. (S.sQuitMode == "B" and "destroyed in the Shutdown hook" or "left to the game (mode A)"))
+	copyAll("quit 1 done")
+end
+
+local function quitStep2()
+	local w = S.w
+	if S.bStep2 then
+		return
+	end
+	S.bStep2 = true
+	local sAlive = w.oUI ~= nil and ("view #" .. w.nMade .. " alive") or "no view alive"
+	report("quit 2 Shutdown hook", "info", "called at " .. timeText() .. ", world " .. worldName() .. "; " .. sAlive
+		.. "; quit 1 " .. (S.bQuitting and "ran" or "did not run") .. "; mode " .. S.sQuitMode)
+	copyAll("quit 2 started")
+	if w.oUI ~= nil and S.sQuitMode == "B" then
+		destroy("in the Shutdown hook, mode B")
+	elseif w.oUI ~= nil then
+		report("quit 2 Shutdown hook", "info", "mode A: view #" .. w.nMade .. " left to the game")
+	end
+	report("quit 2 done", "ok", "at " .. timeText() .. "; nothing after this is ours")
+	copyAll("quit 2 done")
+end
+
+-----------------------------------------------------------------------
+-- Registration: a small entry in the game's hook list (spec 4.1) with
+-- Setup (runs after every pack has joined, 2.35) and Shutdown
 -----------------------------------------------------------------------
 local function setup()
 	if S.bSetup then
@@ -542,14 +503,15 @@ local function setup()
 		end
 		return
 	end
-	report("setup", "ok", "WindowTest " .. VERSION .. ": Setup at " .. timeText() .. " (" .. placeName() .. "); "
-		.. "on a coroutine that can yield: " .. (canYield() and "yes" or "no") .. "; file ran " .. S.nRuns .. " time(s)")
-	-- the place comes from the current world, not from which lab page was clicked
-	R.AddAction("x13-full", "X13: open full-screen window", function() open("full", placeName()) end)
-	R.AddAction("x13-small", "X13: open small window", function() open("small", placeName()) end)
-	R.AddAction("x13-hide", "X13: hide windows", function() hideAll("the lab button") end)
+	report("setup", "ok", "WindowTest " .. VERSION .. ": Setup at " .. timeText() .. " (world " .. worldName() .. "); "
+		.. "can yield: " .. (canYield() and "yes" or "no") .. "; file ran " .. S.nRuns .. " time(s); quit mode B")
+	R.AddAction("x13-open", "X13: open window", function() open() end)
+	R.AddAction("x13-quit-a", "X13: quit test A", function()
+		S.sQuitMode = "A"
+		report("quit mode", "info", "A: at quit the window is left to the game (set at " .. timeText() .. ")")
+	end)
 	R.AddTick("x13", tick)
-	R.AddShutdown("x13", shutdown)
+	R.AddShutdown("x13", quitStep1)
 	loadOverlay()
 end
 
@@ -558,6 +520,16 @@ local Entry = {
 		local bOk, sErr = pcall(setup)
 		if not bOk then
 			report("setup", "fail", tostring(sErr))
+		end
+	end,
+	Shutdown = function()
+		if not S.bSetup then
+			return
+		end
+		local bOk, sErr = pcall(quitStep2)
+		if not bOk then
+			report("quit 2 Shutdown hook", "fail", tostring(sErr))
+			copyAll("quit 2 failed")
 		end
 	end,
 }
