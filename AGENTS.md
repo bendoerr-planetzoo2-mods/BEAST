@@ -44,3 +44,6 @@ Read this first. Updated: 2026-12-01.
 |---|---|
 | Make a game source pack (after each game update) | `C:\Users\Rowl\Projects\Helix\cache\tools\venv\Scripts\python.exe tools\export_game_source.py --cobra-tools C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools --python C:\Users\Rowl\Projects\Helix\cache\tools\venv\Scripts\python.exe --game "D:\SteamLibrary\steamapps\common\Planet Zoo 2" --out C:\Users\Rowl\Projects\Helix\cache\game-source --loc <loc_en.tsv>` |
 | Fresh English names for `--loc` | Helix: `sh scripts/extract-loc.sh` (writes `cache/loc_en.tsv`) |
+| Build a pack (Lua compile check, round-trip check; `--install "<game>"` only with the owner's OK, game closed) | `C:\Users\Rowl\Projects\Helix\cache\tools\venv\Scripts\python.exe tools\build_pack.py --cobra-tools C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools --python C:\Users\Rowl\Projects\Helix\cache\tools\venv\Scripts\python.exe --src lab\BEASTLab --out build` |
+| Test the lab pack's Lua offline | `C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools\modules\formats\utils\luadec\lua.exe lab\tests\test_lab.lua` |
+| Try the lab panel in a browser | Serve `lab\` over HTTP (`.js` as `text/javascript`) and open `/harness/index.html` |

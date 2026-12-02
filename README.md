@@ -2,7 +2,7 @@
 
 **Bendo's Extension And Script Toolkit**: lets several Planet Zoo 2 mods share the game's pages and the game code they hook.
 
-Status: planning. Nothing to install yet. Spec: [docs/2026-12-01 Initial Spec.md](docs/2026-12-01%20Initial%20Spec.md). Next: [docs/2026-12-01 Phase 0 prep.md](docs/2026-12-01%20Phase%200%20prep.md).
+Status: phase 0, experiments. Nothing for players to install yet; `lab/BEASTLab` is test equipment (a results panel for the experiments), and `tools/build_pack.py` builds packs. Spec: [docs/2026-12-01 Initial Spec.md](docs/2026-12-01%20Initial%20Spec.md). Next: [docs/2026-12-01 Phase 0 prep.md](docs/2026-12-01%20Phase%200%20prep.md).
 
 ## Why
 
