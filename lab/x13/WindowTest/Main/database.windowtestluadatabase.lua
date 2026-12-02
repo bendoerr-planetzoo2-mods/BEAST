@@ -19,8 +19,9 @@
 --  module tables (the hub's is replaced during start-up, 2.57), and
 --  checked again every 2 s.
 --   - During play: Hide hides the window and destroys its view 30 frames
---     later, from the tick, as in 0.2.0. Leaving a park shuts the park
---     page down, so an open window closes then too.
+--     later, from the tick, as in 0.2.0. Leaving a park does not shut the
+--     park page down (S7c, spec 2.64): a window opened in a park stays
+--     open on the main menu until Hide or the quit.
 --   - At quit: the quit steps (OnPrepareToShutdown, the pack's Shutdown
 --     hook) destroy nothing; they record whether a window is still
 --     alive and unmap the overlay.
@@ -388,6 +389,12 @@ local function onGamePageShutdown(sWhere)
 	end
 end
 
+-- Test equipment only: this wraps again whenever anything sits on top of
+-- its wrapper, another mod's wrapper included. Harmless alone (a second
+-- layer only calls onGamePageShutdown twice, and the second call finds no
+-- window), but two mods doing this would wrap each other every 2 s. BEAST
+-- must follow the lab's rule instead (spec 4.10): wrap again only for a
+-- new module table or when the original function comes back.
 local function hookGamePages(sWhy)
 	for _, tPage in ipairs(GAME_PAGES) do
 		local tModule = global.package.loaded[tPage.sKey]

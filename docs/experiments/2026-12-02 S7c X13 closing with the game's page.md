@@ -27,7 +27,7 @@ Status: run 2026-12-02 (owner's OK given), three starts, all clean: X13's closin
 
 2.1. Checked before install:
 - `tools/build_pack.py`: compiles, no bare globals, OVLs round-trip.
-- `lab/tests/test_x13.lua` (for 0.3.0): page classes whose objects look `Shutdown` up on the class; the hook on window open; a replaced hub table hooked again within 2 s; leaving a park destroys an open window right after the park page's shutdown; the quit in the game's order (world ends, hub page shuts down, `OnPrepareToShutdown`, `Shutdown` hooks) with no window alive at the quit steps; no view destroyed inside an engine callback or a quit step. 45 checks; `nohook` mode (the hub page never shuts down first: reported as a fail, nothing destroyed in the quit steps) 43; `oldlab` 11. The earlier tests still pass.
+- `lab/tests/test_x13.lua` (for 0.3.0): page classes whose objects look `Shutdown` up on the class; the hook on window open; a replaced hub table hooked again within 2 s; the quit in the game's order (world ends, hub page shuts down, `OnPrepareToShutdown`, `Shutdown` hooks) with no window alive at the quit steps; no view destroyed inside an engine callback or a quit step. 45 checks; `nohook` mode (the hub page never shuts down first: reported as a fail, nothing destroyed in the quit steps) 43; `oldlab` 11. After the session (Kitten's review) the park steps were changed to what start 3 saw: leaving a park shuts no page down, the window stays open on the menu, and at quit the hub page's shutdown destroys it before the park page's: 47 checks, `nohook` 42. The earlier tests still pass.
 
 2.2. No pack writes to saves.
 

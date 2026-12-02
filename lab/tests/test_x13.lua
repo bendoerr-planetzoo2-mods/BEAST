@@ -16,8 +16,10 @@
 --  way the engine calls them. The game's hub and park page classes have
 --  Shutdown, and their page objects look it up on the class at call time
 --  (common.object.lua). The quit runs in the game's order: the hub page
---  shuts down (StartScreenHUD.Shutdown), then OnPrepareToShutdown, then
---  every pack's Shutdown hook. Destroying a view inside an engine
+--  shuts down (StartScreenHUD.Shutdown), then the park page if one was
+--  opened (leaving a park for the menu does not shut it down, 2.64), then
+--  OnPrepareToShutdown, then every pack's Shutdown hook. Destroying a
+--  view inside an engine
 --  callback (froze the game for PZ2QoL) or in either quit step (crashed
 --  it in S7 and S7b, spec 2.62) counts as a failure. Whether the game
 --  survives is what the in-game session is for. Grade: offline.
@@ -406,8 +408,9 @@ for _ = 1, 30 do
 end
 check(v1.bDestroyed and line("X13", "destroy view #1") == "ok", "destroyed from the tick 30 frames later")
 
--- 8. into a park: open the window, then leave the park. The game shuts the
--- park page down; the window goes right after, in the same call.
+-- 8. into a park: open the window, then leave the park for the main menu.
+-- As in S7c start 3 (spec 2.64), the game does not shut the park page down
+-- then: the window stays open on the main menu.
 sWorld = "sandbox"
 frame()
 local oPark = setmetatable({}, HUDUI)
@@ -417,13 +420,11 @@ local h2 = viewNamed("WindowTestFull", 2)
 local v2 = h2 and view(h2) or {}
 pageReady(h2)
 check(lastToPage(h2) == "park\t60\t2", "view #2 opened in the park")
-oPark:Shutdown()
-check(nParkShutdowns == 1, "the game's own park page shutdown ran")
-check(v2.bDestroyed, "the window destroyed right after the game's park page shut down")
-check(string.find(detail("game page shutdown (park)"), "view #2 alive (shown): destroying it now", 1, true), "reported: " .. detail("game page shutdown (park)"))
-check(string.find(detail("destroy view #2"), "right after the game's park page shut down", 1, true), "the destroy reported")
 sWorld = "startscreenglobe"
 frame()
+check(v2.bRender and not v2.bDestroyed, "leaving the park: the window stays open on the main menu (no park page shutdown)")
+check(line("X13", "game page shutdown (park)") == nil, "no park page shutdown reported on leaving the park")
+check(string.find(detail("world change sandbox to startscreenglobe"), "window shown", 1, true), "the world change reported with the window open")
 
 -- 9. the hub module's table is replaced (spec 2.57): the hub page object
 -- now uses the new class; the 2 s check wraps it again
@@ -432,25 +433,22 @@ package.loaded["ui.controllers.frontendui"] = FrontEndUI2
 setmetatable(oHub, FrontEndUI2)
 frame(2.1)
 check(string.find(detail("hook hub page"), "module table #2", 1, true), "the new hub table hooked: " .. detail("hook hub page"))
+check(v2.bRender and not v2.bDestroyed, "the window from the park is still open")
 
--- 10. open the window on the main menu and leave it open
-engineCall(tListeners.BEASTLab_Action, "x13-open")
-frame()
-local h3 = viewNamed("WindowTestFull", 3)
-local v3 = h3 and view(h3) or {}
-pageReady(h3)
-check(v3.bRender and lastToPage(h3) == "hub\t60\t3", "view #3 open on the main menu")
-
--- 11. quit from the main menu, in the game's order: the world ends, the
--- start-screen mode shuts the hub page down, then OnPrepareToShutdown,
--- then every pack's Shutdown hook
+-- 10. quit from the main menu, in the game's order (S7c start 3): the
+-- world ends, the start-screen mode shuts the hub page down, then the park
+-- page goes, then OnPrepareToShutdown, then every pack's Shutdown hook
 sWorld = nil
 frame()
 if not bNoHook then
 	oHub:Shutdown()
 	check(nHubShutdowns == 1, "the game's own hub page shutdown ran")
-	check(v3.bDestroyed, "the window destroyed right after the game's hub page shut down")
+	check(v2.bDestroyed, "the window destroyed right after the game's hub page shut down")
+	check(string.find(detail("game page shutdown (hub)"), "view #2 alive (shown): destroying it now", 1, true), "reported: " .. detail("game page shutdown (hub)"))
 	check(sClipboard and string.find(sClipboard, "Copied window destroyed with the hub page", 1, true), "the clipboard says so")
+	oPark:Shutdown()
+	check(nParkShutdowns == 1, "the game's own park page shutdown ran")
+	check(string.find(detail("game page shutdown (park)"), "no view alive", 1, true), "the park page's shutdown after it finds no window")
 end
 local coShut = coroutine.create(function() GameScript.OnPrepareToShutdown({}) end)
 while coroutine.status(coShut) ~= "dead" do
@@ -463,7 +461,7 @@ callOnContent("Shutdown")
 check(sClipboard and string.find(sClipboard, "quit 2 done | ok |", 1, true), "the clipboard says step 2 finished")
 if bNoHook then
 	check(line("X13", "quit 1 OnPrepareToShutdown") == "fail", "a window still alive at quit is reported as a fail")
-	check(not v3.bDestroyed, "and neither quit step destroys it")
+	check(not v2.bDestroyed, "and neither quit step destroys it")
 else
 	check(line("X13", "quit 1 OnPrepareToShutdown") == "ok", "no window alive at quit")
 end
