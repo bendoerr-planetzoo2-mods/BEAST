@@ -1,6 +1,6 @@
 # Session S2: registration, pack order, two overlays, exits (X7, X2, X1, X6)
 
-Status: ready; needs the owner's OK to install. Spec order 5.6, step 1.
+Status: done 2026-12-01: X7, X2, X1 and X6 passed (section 8). Spec order 5.6, step 1.
 
 ## 1. Bottom line
 
@@ -46,9 +46,9 @@ Status: ready; needs the owner's OK to install. Spec order 5.6, step 1.
 
 | Step | Do | Expect |
 |---|---|---|
-| 4.1 | Launch; wait for the hub | The lab panel, with X1, X2 and X7 lines |
+| 4.1 | Launch; wait for the main menu (the globe with Resume, Career, Franchise, Sandbox) | The lab panel, with X1, X2 and X7 lines |
 | 4.2 | Open a park (a small one loads faster); wait for it to load | The panel in the park |
-| 4.3 | Exit the park to the main menu | Back in the hub |
+| 4.3 | Exit the park (to the globe or the Franchise screen) | Back on the main menu's page |
 | 4.4 | Press **Copy results**; paste into chat, saying which start (1, 2 or 3) | "Copied: …" |
 | 4.5 | Quit the game from the menu | The game closes normally |
 
@@ -82,4 +82,30 @@ Status: ready; needs the owner's OK to install. Spec order 5.6, step 1.
 
 ## 8. Results
 
-To fill in after the session.
+8.1. Bottom line: X7, X2, X1 and X6 passed on all three starts. One lab bug found and fixed (8.5); it lost some early report lines but no result depends on them.
+
+8.2. Session (2026-12-01, game build 1.0.11.1047140, Steam build 26547737):
+
+| Item | Result |
+|---|---|
+| Installed | From `phase0/x7` `a1f8c03`: BEASTLab 0.2.0, BEAST (X7 test build), AlphaTest, ZuluTest. sha256 (first 12): BEASTLab `Main.ovl` `97816f29e7cb`, `UI` `5c5fce4d85d1`; BEAST `Main.ovl` `e8f82a42bcf8`; AlphaTest `Main.ovl` `709c11dba019`, `UI` `b4fa2a7af1f3`; ZuluTest `Main.ovl` `c00f51bbca83`, `UI` `2052be21b5ef`. PZ2QoL and PZ2Guardian out (equal to the S1 backups) |
+| Runs (Steam log) | 1: 19:32:42 to 19:37:19; 2: 19:37:30 to 19:38:44; 3: 19:39:43 to 19:41:38. Each one process added and removed, no crash reporter; no new crash dump |
+| Restored | Four test packs removed; PZ2QoL and PZ2Guardian copied back, sha256 equal |
+
+8.3. By test:
+
+| Test | Start 1 | Start 2 | Start 3 | Result |
+|---|---|---|---|---|
+| X7 registration | ok: AlphaTest, ZuluTest | same | same | **Pass.** `Setup` called with 0 arguments; `AddBEASTMod` called without `self` (first argument BEAST's function); both packs collected whatever their order against BEAST. BEAST's table was entry 28 of the hook list, ZuluTest's entry 40, every start |
+| X2 pack order | AlphaTest 1, BEAST 2, BEASTLab 3, Content0 4, 18 `Content_Localised_*`, ZuluTest 23 of 23 | same | same | **Pass: stable and alphabetical.** Lua starts followed the list: AlphaTest's started first, BEAST's second, ZuluTest's third |
+| X1 two overlays | AlphaTest, ZuluTest and the lab: mapped after 1 frame, page served after 18 | same | same | **Pass** (three mod overlays at once) |
+| X6 exits | clean | clean | clean | **Pass** (three mod overlays unmapped at shutdown; exit from a park to the menu before each quit) |
+
+8.4. Extras:
+- a. Hook names the game asked the BEAST test table for (spec 2.28), in order of first ask: `AddEntitlementUnlockData`, `AddEntitlementRewardItems`, `AddMarketingData`, `AddCareerData`, `AddClimateData`, `AddWeatherLookData`, `AddCommsData`, `AddUpdateFanfareData`, `AddGameModeData`, `AddGameDifficultyData`, `AddBiomeData`, `AddTerrainMaterialToIconData`, `AddParkSettingData`, `AddTutorialHelpComms`, `AddStaffSettingNames`, `AddButtonPromptData`, `AddGlobeAreaPinData` (once each, during the game's own modules' `Init`), then `Init`, `AddDatabaseFunctions`, `AddPlayerMethods`, `AddLevelTransitions` (2), `AddHeadlessLevelTransitions` (2), `Setup`, `AddBEASTMod` (BEAST's own call), `AddPlayer`, `LoadPlayer`, `SavePlayer`. 27 names.
+- b. `SavePlayer` (a profile save) ran 5 times in start 1 (4.6 min), 2 in start 2 (1.2 min), 3 in start 3 (1.9 min); a save came with each exit from a park. Input for X18.
+- c. The hub page was swapped once per start and kept through each park visit: the hub's view is not rebuilt when a park closes.
+- d. A pack can `require` another pack's module before that pack's own Lua has started (inferred): in starts 1 and 2 BEAST, which started second, found `BEASTLab.Results` already loaded before the lab's Lua started, and only AlphaTest could have loaded it (its own line saying so was among those lost, 8.5).
+- e. Start 3 has no `panel (park)` line: the park was left within a fraction of a second of its page being ready (the profile save of the exit came at 35.4 s, the page at 35.3 s), before the panel's 1.5 s start delay.
+
+8.5. Lab bug: lost early lines. In every start some lines reported before the lab started were missing: AlphaTest's first four in starts 1 and 2; AlphaTest's and BEAST's in start 3. The surviving lines show when: during AlphaTest's overlay wait in starts 1 and 2, at the lab's own start in start 3. Cause (inferred): `beastlab.results.lua` ran a second time, and each run began an empty store in its local variables. The game can run a module's file again into the same module (its own `ReloadModule`, `api.debug.lua`, does exactly that); what triggered it here is not known. Fix in BEASTLab 0.2.1: the store and the lab's state live in global tables; a second run keeps them, skips the boot, and is counted on the panel (`lab · results store`, `lab · database file`). Queued reports carry their time, so an older one can't replace a newer line. Offline tests replay both cases. Spec 2.46.
