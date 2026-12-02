@@ -20,6 +20,7 @@ local global   = _G
 local api      = global.api
 local pcall    = global.pcall
 local tostring = global.tostring
+local tonumber = global.tonumber
 local type     = global.type
 local ipairs   = global.ipairs
 local string   = global.string
@@ -27,17 +28,23 @@ local table    = global.table
 
 local Results = module(...)
 
-Results.VERSION = "0.1.1"
+Results.VERSION = "0.2.2"
 
 local MAX_ENTRIES = 400
 local MAX_TEST = 40
 local MAX_CHECK = 80
 local MAX_DETAIL = 400
 
-local tEntries = {}   -- in the order first reported
-local tByKey = {}
-local nVersion = 0
-local nDropped = 0
+-- The store lives in a global table, not in this file's locals: in
+-- session S2 this module's file ran more than once during start-up
+-- (at a different moment each start), and each run began an empty
+-- store, losing what packs that start before the lab had reported.
+-- A rerun now keeps the store and is counted (S.tLoads).
+local S = global.BEASTLabStore
+if type(S) ~= "table" then
+	S = { tEntries = {}, tByKey = {}, nVersion = 0, nDropped = 0, tLoads = {} }
+	global.BEASTLabStore = S
+end
 
 -- seconds since the game started (the Lua side has no clock time: no os.date)
 local function now()
@@ -59,40 +66,48 @@ local function clean(v, nMax)
 	return s
 end
 
-Results.Report = function(sTest, sCheck, sStatus, vDetail)
+-- nTime (optional): when the report was made, for reports replayed from
+-- the queue (database.beastlabluadatabase.lua); one not newer than the
+-- line already stored is skipped (on a tie the stored line stays: it
+-- reached the store first). A defence: in game a pack queues only when
+-- the lab's module can't be loaded, so a stored line seldom exists.
+Results.Report = function(sTest, sCheck, sStatus, vDetail, nTime)
 	pcall(function()
 		local sT = clean(sTest, MAX_TEST)
 		local sC = clean(sCheck, MAX_CHECK)
 		local sKey = sT .. "\t" .. sC
-		local t = tByKey[sKey]
+		local t = S.tByKey[sKey]
+		if t ~= nil and type(nTime) == "number" and t.nTime ~= nil and t.nTime >= nTime then
+			return
+		end
 		if t == nil then
-			if #tEntries >= MAX_ENTRIES then
-				nDropped = nDropped + 1
-				nVersion = nVersion + 1
+			if #S.tEntries >= MAX_ENTRIES then
+				S.nDropped = S.nDropped + 1
+				S.nVersion = S.nVersion + 1
 				return
 			end
 			t = { sTest = sT, sCheck = sC, n = 0 }
-			tEntries[#tEntries + 1] = t
-			tByKey[sKey] = t
+			S.tEntries[#S.tEntries + 1] = t
+			S.tByKey[sKey] = t
 		end
 		t.sStatus = (sStatus == "ok" or sStatus == "fail") and sStatus or "info"
 		t.sDetail = clean(vDetail, MAX_DETAIL)
-		t.nTime = now()
+		t.nTime = type(nTime) == "number" and nTime or now()
 		if t.sStatus ~= "info" then
 			t.n = t.n + 1
 		end
-		nVersion = nVersion + 1
+		S.nVersion = S.nVersion + 1
 	end)
 end
 
 -- changes on every report: the page asks again only when it differs
 Results.Version = function()
-	return nVersion
+	return S.nVersion
 end
 
 Results.Counts = function()
 	local tCount = { ok = 0, fail = 0, info = 0 }
-	for _, t in ipairs(tEntries) do
+	for _, t in ipairs(S.tEntries) do
 		tCount[t.sStatus] = tCount[t.sStatus] + 1
 	end
 	return tCount
@@ -106,11 +121,11 @@ end
 -- time, test, check, status, repeats, detail.
 Results.PageText = function()
 	local tLines = {}
-	for _, t in ipairs(tEntries) do
+	for _, t in ipairs(S.tEntries) do
 		tLines[#tLines + 1] = table.concat({ timeText(t.nTime), t.sTest, t.sCheck, t.sStatus, tostring(t.n), t.sDetail }, "\t")
 	end
-	if nDropped > 0 then
-		tLines[#tLines + 1] = table.concat({ timeText(now()), "lab", "store full", "fail", "1", nDropped .. " reports dropped" }, "\t")
+	if S.nDropped > 0 then
+		tLines[#tLines + 1] = table.concat({ timeText(now()), "lab", "store full", "fail", "1", S.nDropped .. " reports dropped" }, "\t")
 	end
 	return table.concat(tLines, "\n")
 end
@@ -122,15 +137,20 @@ Results.CopyText = function(sStamp)
 	local tLines = {
 		"BEAST lab results (BEASTLab " .. Results.VERSION .. ")",
 		"Copied " .. clean(sStamp, 40) .. " | game running " .. timeText(now()) .. " | "
-			.. #tEntries .. " checks: " .. tCount.ok .. " ok, " .. tCount.fail .. " fail, " .. tCount.info .. " info",
+			.. #S.tEntries .. " checks: " .. tCount.ok .. " ok, " .. tCount.fail .. " fail, " .. tCount.info .. " info",
 		"time | test | check | status | detail",
 	}
-	for _, t in ipairs(tEntries) do
+	for _, t in ipairs(S.tEntries) do
 		local sRepeats = t.n > 1 and (" (x" .. t.n .. ")") or ""
 		tLines[#tLines + 1] = timeText(t.nTime) .. " | " .. t.sTest .. " | " .. t.sCheck .. " | " .. t.sStatus .. " | " .. t.sDetail .. sRepeats
 	end
-	if nDropped > 0 then
-		tLines[#tLines + 1] = "store full: " .. nDropped .. " reports dropped"
+	if S.nDropped > 0 then
+		tLines[#tLines + 1] = "store full: " .. S.nDropped .. " reports dropped"
 	end
 	return table.concat(tLines, "\n") .. "\n"
 end
+
+-- Count this file's runs: when, and how many test packs had started.
+S.tLoads[#S.tLoads + 1] = string.format("%.1fs after %d test pack starts", now(), tonumber(global.BEASTTestStarts) or 0)
+Results.Report("lab", "results store", #S.tLoads > 1 and "info" or "ok",
+	"module file ran " .. #S.tLoads .. (#S.tLoads > 1 and " times (store kept): " or " time: ") .. table.concat(S.tLoads, "; "))
