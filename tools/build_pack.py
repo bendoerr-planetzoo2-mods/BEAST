@@ -66,11 +66,41 @@ def run(args, cmd_args):
         raise SystemExit(f"cobra-tools failed: {' '.join(cmd_args)}")
 
 
+def unsafe_globals(listing):
+    """Bare global names in a `luac -l` listing that are nil in the game.
+
+    After module(...) a file's bare names resolve in the module table, not _G
+    (BEAST spec 2.56). So _G and module are safe only in the main chunk before
+    the module(...) call; every other bare name, and those two after the call
+    or inside any function (functions run after it), is unsafe. A file with no
+    module(...) call keeps the plain rule: only _G and module."""
+    unsafe = set()
+    for section in re.split(r"^(?=(?:main|function) <)", listing, flags=re.M):
+        is_main = section.startswith("main <")
+        before = is_main
+        module_fetched = False
+        for line in section.splitlines():
+            op = re.match(r"\s*\d+\s+\[\d+\]\s+(\w+)", line)
+            if not op:
+                continue
+            name = re.search(r'; _ENV "([A-Za-z_][A-Za-z0-9_]*)"', line)
+            if name:
+                if not (before and name.group(1) in ALLOWED_GLOBALS):
+                    unsafe.add(name.group(1))
+                if is_main and before and name.group(1) == "module":
+                    module_fetched = True
+            elif op.group(1) == "CALL" and module_fetched:
+                before = False
+                module_fetched = False
+    return unsafe
+
+
 def check_lua(args, main_src):
     luac = os.path.join(args.cobra_tools, "modules", "formats", "utils", "luadec", "luac.exe")
     if not os.path.isfile(luac):
-        print(f"warning: {luac} not found; Lua NOT compile-checked")
-        return
+        # the game drops a pack whose Lua doesn't compile, silently, and a bare
+        # global can crash it at start-up (2.55): never build unchecked
+        raise SystemExit(f"{luac} not found: the Lua compile and bare-global checks can't run")
     names = sorted(n for n in os.listdir(main_src) if n.lower().endswith(".lua"))
     for name in names:
         proc = subprocess.run([luac, "-p", os.path.join(main_src, name)], capture_output=True, text=True)
@@ -80,13 +110,16 @@ def check_lua(args, main_src):
         # In the game, after module(...) a file's bare global names resolve in
         # the module table, not _G (BEAST spec 2.56), and an error at a pack's
         # top level crashes the game at start-up (2.55). So a pack may name only
-        # _G and module bare; everything else goes through a local (global.X).
+        # _G and module bare, and only before its module(...) call; everything
+        # else goes through a local taken before it (local X = global.X).
         listing = subprocess.run([luac, "-l", "-p", os.path.join(main_src, name)], capture_output=True, text=True)
-        bare = sorted(set(re.findall(r'_ENV "([A-Za-z_][A-Za-z0-9_]*)"', listing.stdout)) - ALLOWED_GLOBALS)
+        if listing.returncode != 0:
+            raise SystemExit(f"luac -l failed on {name}")
+        bare = sorted(unsafe_globals(listing.stdout))
         if bare:
             raise SystemExit(f"{name} uses bare globals {', '.join(bare)}: nil in the game after module(...); "
-                             f"use local X = global.X (only {', '.join(sorted(ALLOWED_GLOBALS))} may be bare)")
-    print(f"  Lua: {len(names)} files compile (luac 5.3); only {', '.join(sorted(ALLOWED_GLOBALS))} used as bare globals")
+                             f"use local X = global.X (only {', '.join(sorted(ALLOWED_GLOBALS))} may be bare, before module(...))")
+    print(f"  Lua: {len(names)} files compile (luac 5.3); only {', '.join(sorted(ALLOWED_GLOBALS))} used as bare globals, before module(...)")
 
 
 def set_version_flag(ovl_path):

@@ -24,8 +24,12 @@ end
 -- As in the game (spec 2.56): after module(...), the calling file's bare
 -- global names resolve in the module table, not _G.
 function module(sName)
-	local t = {}
-	package.loaded[string.lower(sName)] = t
+	-- a module already loaded keeps its table (spec 2.46)
+	local t = package.loaded[string.lower(sName)]
+	if type(t) ~= "table" then
+		t = {}
+		package.loaded[string.lower(sName)] = t
+	end
 	local fnCaller = debug.getinfo(2, "f").func
 	for i = 1, 255 do
 		local sUp = debug.getupvalue(fnCaller, i)
@@ -138,6 +142,7 @@ check(L["lab|patch ui.controllers.frontendui"] and L["lab|patch ui.controllers.f
 
 -- 2. the module's file runs again outside the lab's require hook: a new table replaces it
 local T2 = makeController()
+local fnT2Init = T2.Init
 package.loaded["ui.controllers.frontendui"] = T2
 -- 3. some later require (any module) lets the lab notice
 package.preload["StartScreen.Shared.StartScreenHUD"] = function() return {} end
@@ -152,17 +157,45 @@ L = lines()
 check(L["lab|hub page"] and L["lab|hub page"][1] == "ok", "hub page ready and listening")
 check(oHub.tListeners and oHub.tListeners.BEASTLab_Query, "panel events registered")
 
--- 5. a function replaced on the same table (a rerun into the same module table)
+-- 5. the module's file runs again into the same table: every function on it is new
 local HUD = makeController()
 package.preload["UI.Controllers.HUDUI"] = function() return HUD end
 require("UI.Controllers.HUDUI")
 HUD.Init = function(self, t) self.sLoaded = t.sViewAddress; self.fnReady = t.fnOnReadyCallback end
+HUD.AddEventListener = function(self, sName, n, fn, arg) self.tListeners = self.tListeners or {}; self.tListeners[sName] = fn end
+HUD.TriggerEventAtNextAdvance = function() end
 require("StartScreen.Shared.StartScreenHUD")
 L = lines()
-check(L["lab|repatch ui.controllers.hudui"] and string.find(L["lab|repatch ui.controllers.hudui"][2], "Init had been replaced on the same table"),
-	"re-wrapped Init on the same table: " .. tostring(L["lab|repatch ui.controllers.hudui"] and L["lab|repatch ui.controllers.hudui"][2]))
+check(L["lab|repatch ui.controllers.hudui"] and string.find(L["lab|repatch ui.controllers.hudui"][2], "Init wrapped again: the module's file ran again into the same table", 1, true),
+	"re-wrapped Init after a re-run: " .. tostring(L["lab|repatch ui.controllers.hudui"] and L["lab|repatch ui.controllers.hudui"][2]))
 local oPark = open(HUD, "coui://UIGameface/HUD.html")
 check(oPark.sLoaded == "coui://UIGameface/BEASTLabHUD.html", "park swapped after the re-wrap")
+
+-- 5b. another mod wraps over the lab's Init (only Init changes): left alone,
+-- reported once, and the chain doesn't grow however many requires follow
+local fnLab = HUD.Init
+local nOther = 0
+HUD.Init = function(self, t) nOther = nOther + 1; return fnLab(self, t) end
+local fnOther = HUD.Init
+require("StartScreen.Shared.StartScreenHUD")
+L = lines()
+check(L["lab|left ui.controllers.hudui"] and string.find(L["lab|left ui.controllers.hudui"][2], "^Init wrapped over by another mod"),
+	"wrapped over: reported: " .. tostring(L["lab|left ui.controllers.hudui"] and L["lab|left ui.controllers.hudui"][2]))
+local nLeft = Results.Version()
+for _ = 1, 5 do
+	require("StartScreen.Shared.StartScreenHUD")
+end
+check(HUD.Init == fnOther and Results.Version() == nLeft, "left alone: the other mod's wrapper stays on top, no new reports")
+local oPark2 = open(HUD, "coui://UIGameface/HUD.html")
+check(nOther == 1 and oPark2.sLoaded == "coui://UIGameface/BEASTLabHUD.html", "the chain is other -> lab -> game, once each")
+
+-- 5c. the lab's wrapper dropped and the original put back on the same table: wrapped again
+T2.Init = fnT2Init
+require("StartScreen.Shared.StartScreenHUD")
+L = lines()
+check(L["lab|repatch ui.controllers.frontendui"] and string.find(L["lab|repatch ui.controllers.frontendui"][2], "Init put back: the original was back", 1, true),
+	"original back: wrapped again: " .. tostring(L["lab|repatch ui.controllers.frontendui"] and L["lab|repatch ui.controllers.frontendui"][2]))
+check(T2.Init ~= fnT2Init, "the lab's wrapper is on the table again")
 
 -- 6. nothing re-applied without cause: more requires change nothing
 local nBefore = Results.Version()

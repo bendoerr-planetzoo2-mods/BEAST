@@ -103,16 +103,23 @@ end
 
 -----------------------------------------------------------------------
 -- Module patches: wrappers on named functions of game modules. A wrapper
--- must stay in place even when the game replaces the module's table or
--- the function after the lab wrapped it: on build 27037565 the lab's
--- main-menu wrapper was lost that way (spec 2.54). So the lab checks every
--- patched module after each require and tryrequire (whichever module it
--- was), after each environment manager load and around each
--- ModeHelper.SetModes, and wraps again wherever its wrapper is missing,
--- reporting why (a new table, or the function replaced).
+-- must stay in place even when the game replaces the module's table after
+-- the lab wrapped it: on build 27037565 the lab's main-menu wrapper was
+-- lost that way (spec 2.54, 2.57). So the lab checks every patched module
+-- after each require and tryrequire (whichever module it was), after each
+-- environment manager load and around each ModeHelper.SetModes.
+-- Per table and function it remembers the original it wrapped and its
+-- wrapper, and wraps again only when (spec 4.10):
+--   - the table is new (the game replaced the module's table);
+--   - the original is back (the lab's wrapper was dropped);
+--   - the module's file ran again into the same table: the function and
+--     the table's other functions are all new.
+-- A function wrapped over by another mod (only it changed) is reported
+-- once and left alone: two mods that re-wrap whatever is on top would
+-- wrap each other without end. A wrap that fails is reported once per
+-- table and not retried.
 -----------------------------------------------------------------------
 local tPatches = {}                                 -- key -> patch
-local tOurs = setmetatable({}, { __mode = "k" })    -- the lab's wrappers
 
 local function loadedModule(sKey, sName)
 	local tLoaded = global.package and global.package.loaded
@@ -127,57 +134,107 @@ local function nowText()
 	return (bOk and type(n) == "number") and string.format("%.1f s", n) or "?"
 end
 
--- wrap whatever is missing on this table; report the first time and every re-application
+-- up to 8 of the table's other functions, to tell a module file that ran
+-- again (they are new too) from another mod wrapping the lab's (they aren't)
+local function snapshot(tModule, tPatch)
+	local tSnap, n = {}, 0
+	for k, v in pairs(tModule) do
+		if type(v) == "function" and not tPatch.tFuncs[k] then
+			tSnap[k] = v
+			n = n + 1
+			if n >= 8 then
+				break
+			end
+		end
+	end
+	return tSnap
+end
+
+local function othersChanged(tModule, tSnap)
+	for k, v in pairs(tSnap or {}) do
+		if tModule[k] ~= v then
+			return true
+		end
+	end
+	return false
+end
+
 local function ensure(sKey, tModule, sRoute)
 	local tPatch = tPatches[sKey]
 	if tPatch == nil or type(tModule) ~= "table" then
 		return
 	end
-	local tMissing = {}
-	local bSeen = tPatch.tTables[tModule] == true
-	for _, w in ipairs(tPatch.tWraps) do
-		local fnNow = tModule[w.sFunc]
-		if type(fnNow) == "function" then
-			if not tOurs[fnNow] then
-				tMissing[#tMissing + 1] = w
-			end
-		elseif not w.bOptional and not bSeen then
-			tMissing[#tMissing + 1] = w      -- reported once per table, not retried
-		end
-	end
-	if #tMissing == 0 then
-		return
-	end
-	local bNewTable = not tPatch.tTables[tModule]
+	local tRec = tPatch.tTables[tModule]
+	local bNewTable = tRec == nil
 	if bNewTable then
-		tPatch.tTables[tModule] = true
+		tRec = { tFn = {} }
+		tPatch.tTables[tModule] = tRec
 		tPatch.nTables = tPatch.nTables + 1
 	end
-	local tDone, tFailed = {}, {}
-	for _, w in ipairs(tMissing) do
-		local fnOld = tModule[w.sFunc]
-		if type(fnOld) ~= "function" then
-			tFailed[#tFailed + 1] = w.sFunc .. " is a " .. type(fnOld)
-		else
-			local bOk, fnNew = pcall(w.fnMake, fnOld)
-			if bOk and type(fnNew) == "function" then
-				tOurs[fnNew] = true
-				tModule[w.sFunc] = fnNew
-				tDone[#tDone + 1] = w.sFunc
+	local tDone, tFailed, tLeft, tWhy = {}, {}, {}, {}
+	local bRerun = nil
+	for _, w in ipairs(tPatch.tWraps) do
+		local r = tRec.tFn[w.sFunc]
+		local fnNow = tModule[w.sFunc]
+		local bWrap, sWhy = false, nil
+		if r == nil or r.sState == "absent" then
+			if type(fnNow) == "function" then
+				bWrap = true
+				sWhy = r ~= nil and (w.sFunc .. " appeared") or nil
+			elseif r == nil then
+				tRec.tFn[w.sFunc] = { sState = "absent" }
+				if not w.bOptional then
+					tFailed[#tFailed + 1] = w.sFunc .. " is a " .. type(fnNow)
+				end
+			end
+		elseif r.sState == "ours" and fnNow ~= r.fnOurs then
+			if fnNow == r.fnOriginal then
+				bWrap, sWhy = true, w.sFunc .. " put back: the original was back"
 			else
+				if bRerun == nil then
+					bRerun = othersChanged(tModule, tRec.tSnap)
+				end
+				if bRerun and type(fnNow) == "function" then
+					bWrap, sWhy = true, w.sFunc .. " wrapped again: the module's file ran again into the same table"
+				else
+					r.sState = "left"
+					tLeft[#tLeft + 1] = w.sFunc
+				end
+			end
+		end
+		if bWrap then
+			local bOk, fnNew = pcall(w.fnMake, fnNow)
+			if bOk and type(fnNew) == "function" then
+				tModule[w.sFunc] = fnNew
+				tRec.tFn[w.sFunc] = { sState = "ours", fnOriginal = fnNow, fnOurs = fnNew }
+				tDone[#tDone + 1] = w.sFunc
+				if sWhy ~= nil then
+					tWhy[#tWhy + 1] = sWhy
+				end
+			else
+				tRec.tFn[w.sFunc] = { sState = "failed" }
 				tFailed[#tFailed + 1] = w.sFunc .. ": " .. tostring(fnNew)
 			end
 		end
 	end
-	tPatch.nApplied = tPatch.nApplied + 1
+	if #tDone > 0 then
+		tRec.tSnap = snapshot(tModule, tPatch)
+		tPatch.nApplied = tPatch.nApplied + 1
+	end
+	if #tLeft > 0 then
+		report("left " .. sKey, "info", table.concat(tLeft, ", ") .. " wrapped over by another mod at " .. nowText()
+			.. " (" .. sRoute .. "): left alone, never wrapped again")
+	end
+	if #tDone == 0 and #tFailed == 0 then
+		return
+	end
 	local sFailed = #tFailed > 0 and ("; failed: " .. table.concat(tFailed, "; ")) or ""
-	if tPatch.nApplied == 1 then
+	if bNewTable and tPatch.nTables == 1 then
 		report("patch " .. sKey, #tFailed == 0 and "ok" or "fail", "applied (" .. sRoute .. ")" .. sFailed)
 	else
-		local sWhy = bNewTable and ("the module's table was replaced (table #" .. tPatch.nTables .. ")")
-			or (table.concat(tDone, ", ") .. " had been replaced on the same table")
-		report("repatch " .. sKey, #tFailed == 0 and "info" or "fail", "re-applied " .. (tPatch.nApplied - 1) .. " time(s); last at "
-			.. nowText() .. " (" .. sRoute .. "): " .. sWhy .. sFailed)
+		local sWhy = bNewTable and ("the module's table was replaced (table #" .. tPatch.nTables .. ")") or table.concat(tWhy, "; ")
+		report("repatch " .. sKey, #tFailed == 0 and "info" or "fail", "re-applied " .. (tPatch.nApplied > 1 and tPatch.nApplied - 1 or 0)
+			.. " time(s); last at " .. nowText() .. " (" .. sRoute .. "): " .. sWhy .. sFailed)
 	end
 end
 
@@ -190,7 +247,11 @@ end
 -- tWraps: { { sFunc = "Init", fnMake = function(fnOld) return wrapper end, bOptional = false }, ... }
 local function addPatch(sName, tWraps)
 	local sKey = string.lower(sName)
-	tPatches[sKey] = { sName = sName, tWraps = tWraps, tTables = setmetatable({}, { __mode = "k" }), nTables = 0, nApplied = 0 }
+	local tFuncs = {}
+	for _, w in ipairs(tWraps) do
+		tFuncs[w.sFunc] = true
+	end
+	tPatches[sKey] = { sName = sName, tWraps = tWraps, tFuncs = tFuncs, tTables = setmetatable({}, { __mode = "k" }), nTables = 0, nApplied = 0 }
 	ensure(sKey, loadedModule(sKey, sName), "already loaded")
 end
 

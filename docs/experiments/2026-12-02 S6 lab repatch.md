@@ -21,6 +21,20 @@ Status: done 2026-12-02. Not a phase 0 experiment: a check of the lab's fix for 
 
 ## 3. What follows
 
-3.1. BEAST: its dispatchers must be re-checked the same way (spec 4.10, 2.57).
+3.1. BEAST: its dispatchers must be re-checked the same way (spec 4.10, 2.57), with "missing" defined as in 4.10: a new table, the original back, or the module's file run again into the same table; never a function another mod wrapped over (4.).
 
-3.2. PZ2QoL (installed for daily play) patches each module once by name, as the lab did, so its main-menu features (Trading and Storage tools) are probably missing on build 27037565 for the same reason. Not checked; a fix belongs in the PZ2QoL fork.
+3.2. PZ2QoL (installed for daily play) patches each module once by name, as the lab did, so its main-menu features (Trading and Storage tools) are probably missing on build 27037565 for the same reason. Not checked; a fix belongs in the PZ2QoL fork, with 4.10's definition of "missing": PZ2QoL and the lab, or PZ2QoL and BEAST, each re-wrapping whatever is on top would wrap each other without end.
+
+## 4. Changed after the session (review of 2026-12-02)
+
+4.1. S6 ran 0.3.2 (`3ee5755`). The lab is 0.3.3 since the review; checked by offline tests (and the panel in the browser harness), not run in game.
+
+| What | 0.3.2 (S6) | 0.3.3 |
+|---|---|---|
+| When the lab wraps a patched function again | Whenever the function on the table isn't one of its wrappers | Only on a new table, when the original it wrapped is back, or when the module's file ran again into the same table (its other functions are new too). A function another mod wrapped over is reported once (`lab · left <module>`) and left alone. 0.3.2 would have climbed back over PZ2QoL's wrappers on every `require` (PZ2QoL wraps `FrontEndUI.Init` and three of the lab's other functions) and taken the page before it; S6 ran without PZ2QoL |
+| A wrap that fails | Retried and reported on every `require`, counted as applied, with no function named | Reported once per table, not retried, not counted |
+| `tools/build_pack.py` | `_G` and `module` allowed anywhere | Only before `module(...)` in the main chunk; the build fails if `luac` is missing |
+
+4.2. `test_repatch.lua`: 13 checks, adding the re-run into the same table, another mod's wrapper over the lab's (left alone; the call chain stays other mod, lab, game, however many `require`s follow) and the original put back.
+
+4.3. With the fixes of the earlier reviews merged in (lab 0.1.1 to 0.3.0.1): the `panel` line at the first answer, the check page stopped on timeout, ties in the queue, page-only de-dupe.
