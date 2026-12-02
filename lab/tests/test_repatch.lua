@@ -1,0 +1,163 @@
+-----------------------------------------------------------------------
+--  Offline test of the lab's patches surviving a replaced module (lab
+--  0.3.1; spec 2.54): on game build 27037565 the lab patched
+--  UI.Controllers.FrontEndUI early in start-up, yet its Init wrapper
+--  never ran for the main menu. Suspected: the module's table was
+--  replaced after the patch. This replays that, and a function replaced
+--  on the same table, and checks the lab wraps again and swaps the page.
+--
+--  Run from the repo root with a Lua 5.3 interpreter, e.g. cobra-tools':
+--    lua.exe lab\tests\test_repatch.lua
+--  Grade: offline.
+-----------------------------------------------------------------------
+local MAIN = "lab/BEASTLab/Main/"
+local nFailed, nPassed = 0, 0
+local function check(bOk, sWhat)
+	if bOk then
+		nPassed = nPassed + 1
+	else
+		nFailed = nFailed + 1
+		print("FAIL: " .. sWhat)
+	end
+end
+
+function module(sName)
+	local t = {}
+	package.loaded[string.lower(sName)] = t
+	return t
+end
+table.insert(package.searchers, 2, function(sName)
+	local sFile = MAIN .. string.lower(sName) .. ".lua"
+	local f = io.open(sFile, "r")
+	if not f then
+		return "\n\tno file " .. sFile
+	end
+	f:close()
+	return function(...)
+		return assert(loadfile(sFile))(...) or package.loaded[string.lower(sName)]
+	end
+end)
+local fnLuaRequire = require
+require = function(sName)
+	local sKey = string.lower(sName)
+	if package.loaded[sKey] ~= nil then
+		return package.loaded[sKey]
+	end
+	local t = fnLuaRequire(sName)
+	package.loaded[sKey] = t
+	return t
+end
+tryrequire = function(sName)
+	local bOk, t = pcall(require, sName)
+	return bOk and t or nil
+end
+
+local nTime = 0
+local tOverlays = {}
+api = {
+	debug = { Trace = function() end },
+	time = { GetTotalTimeUnscaled = function() return nTime end },
+	content = { GetLoadedContentPackDebugNames = function() return { "BEASTLab", "Content0" } end },
+	ui2 = {
+		LoadOverlay = function(sName) tOverlays[sName] = { bLoaded = true } end,
+		IsOverlayLoaded = function(sName) return tOverlays[sName] ~= nil end,
+		MapResources = function(sName) tOverlays[sName].bMapped = true end,
+		UnmapResources = function() end, AreResourcesUnmapped = function() return true end, UnloadOverlay = function() end,
+	},
+	input = { CopyToClipboard = function() end, GetFromClipboard = function() return "" end },
+}
+local tViews = {}
+package.loaded["ui2.viewwrapper"] = {
+	new = function()
+		local o = {}
+		function o:Init(t) self.t = t; tViews[#tViews + 1] = self end
+		function o:Shutdown() self.bShut = true end
+		return o
+	end,
+}
+package.loaded["game.gamescript"] = { OnPrepareToShutdown = function() end, OnAdvance = function() end }
+package.loaded["environment.environment"] = { _LoadManagerModule = function() return {} end }
+
+-- boot and the overlay wait
+local Lab = require("Database.BEASTLabLuaDatabase")
+local co = coroutine.create(function() Lab.AddContentToCall({}) end)
+while coroutine.status(co) ~= "dead" do
+	assert(coroutine.resume(co))
+	nTime = nTime + 1 / 60
+	if tViews[1] and not tViews[1].bReady then
+		tViews[1].bReady = true
+		tViews[1].t.fnOnReadyCallback()
+	end
+end
+
+-- a page controller as the game builds one: Init copied in, Load etc.
+local function makeController()
+	local C = {}
+	C.Init = function(self, t) self.sLoaded = t.sViewAddress; self.fnReady = t.fnOnReadyCallback end
+	C.AddEventListener = function(self, sName, n, fn, arg) self.tListeners = self.tListeners or {}; self.tListeners[sName] = fn end
+	C.TriggerEventAtNextAdvance = function() end
+	C.__index = C
+	return C
+end
+local function open(C, sAddress)
+	local o = setmetatable({}, C)
+	o:Init({ sViewName = "FrontEnd", sViewAddress = sAddress, fnOnReadyCallback = function() end })
+	if o.fnReady then o.fnReady() end
+	return o
+end
+
+local Results = package.loaded["beastlab.results"]
+local function lines()
+	local t = {}
+	for s in string.gmatch(Results.PageText() .. "\n", "([^\n]*)\n") do
+		local _, sTest, sCheck, sStatus, _, sDetail = string.match(s, "^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$")
+		if sTest then t[sTest .. "|" .. sCheck] = { sStatus, sDetail } end
+	end
+	return t
+end
+
+-- 1. FrontEndUI loads early through the hooked require and is patched
+local T1 = makeController()
+package.preload["UI.Controllers.FrontEndUI"] = function() return T1 end
+require("UI.Controllers.FrontEndUI")
+local L = lines()
+check(L["lab|patch ui.controllers.frontendui"] and L["lab|patch ui.controllers.frontendui"][1] == "ok", "first table patched")
+
+-- 2. the module's file runs again outside the lab's require hook: a new table replaces it
+local T2 = makeController()
+package.loaded["ui.controllers.frontendui"] = T2
+-- 3. some later require (any module) lets the lab notice
+package.preload["StartScreen.Shared.StartScreenHUD"] = function() return {} end
+require("StartScreen.Shared.StartScreenHUD")
+L = lines()
+check(L["lab|repatch ui.controllers.frontendui"] and string.find(L["lab|repatch ui.controllers.frontendui"][2], "table was replaced %(table #2%)"),
+	"re-applied to the new table: " .. tostring(L["lab|repatch ui.controllers.frontendui"] and L["lab|repatch ui.controllers.frontendui"][2]))
+-- 4. the main menu opens on the new table: the lab's wrapper runs and swaps the page
+local oHub = open(T2, "coui://UIGameface/Frontend.html")
+check(oHub.sLoaded == "coui://UIGameface/BEASTLabFrontend.html", "main menu swapped on the new table: " .. tostring(oHub.sLoaded))
+L = lines()
+check(L["lab|hub page"] and L["lab|hub page"][1] == "ok", "hub page ready and listening")
+check(oHub.tListeners and oHub.tListeners.BEASTLab_Query, "panel events registered")
+
+-- 5. a function replaced on the same table (a rerun into the same module table)
+local HUD = makeController()
+package.preload["UI.Controllers.HUDUI"] = function() return HUD end
+require("UI.Controllers.HUDUI")
+HUD.Init = function(self, t) self.sLoaded = t.sViewAddress; self.fnReady = t.fnOnReadyCallback end
+require("StartScreen.Shared.StartScreenHUD")
+L = lines()
+check(L["lab|repatch ui.controllers.hudui"] and string.find(L["lab|repatch ui.controllers.hudui"][2], "Init had been replaced on the same table"),
+	"re-wrapped Init on the same table: " .. tostring(L["lab|repatch ui.controllers.hudui"] and L["lab|repatch ui.controllers.hudui"][2]))
+local oPark = open(HUD, "coui://UIGameface/HUD.html")
+check(oPark.sLoaded == "coui://UIGameface/BEASTLabHUD.html", "park swapped after the re-wrap")
+
+-- 6. nothing re-applied without cause: more requires change nothing
+local nBefore = Results.Version()
+require("StartScreen.Shared.StartScreenHUD")
+require("StartScreen.Shared.StartScreenHUD")
+check(Results.Version() == nBefore, "no reports when every wrapper is in place")
+
+print(string.format("%d passed, %d failed", nPassed, nFailed))
+if nFailed > 0 then
+	os.exit(1)
+end

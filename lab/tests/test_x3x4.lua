@@ -1,5 +1,5 @@
 -----------------------------------------------------------------------
---  Offline test of session S4's packs (BEASTLab 0.3.0, the BEAST S4
+--  Offline test of session S4's packs (BEASTLab 0.3.1, the BEAST S4
 --  test build, AlphaTest and ZuluTest from lab/x3x4) with stand-ins.
 --
 --  Run from the repo root with a Lua 5.3 interpreter, e.g. cobra-tools':
@@ -248,7 +248,7 @@ if not bFailSafe then
 	check(tAnswer and string.find(tAnswer[2], '"via":"ask"', 1, true), "asking answers with the list")
 	check(status("X4|list pushed (hub)") == "ok" and string.find(detail("X4|list pushed (hub)"), "onPage called: BEASTLab"), "list pushed reported: " .. detail("X4|list pushed (hub)"))
 	-- the panel reports from the page; no auto-copy then
-	oHub.tListeners.BEASTLab_Report("lab\tpanel (hub)\tok\tpanel 0.3.0 shown")
+	oHub.tListeners.BEASTLab_Report("lab\tpanel (hub)\tok\tpanel 0.3.1 shown")
 	for _ = 1, 60 * 60 do
 		nTime = nTime + 1 / 60
 		GameScript.OnAdvance({}, 1 / 60)
