@@ -139,11 +139,31 @@ local co = coroutine.create(function()
 	Main.CallOnContent("AddPlayerMethods", {})
 	Main.CallOnContent("Setup")
 end)
+-- Session S2 saw BEASTLab.Results' file run a second time during start-up
+-- (starts 1 and 2: while AlphaTest waited for its overlay). Replay that.
+local nLoadOverlayLab = 0
+local fnLoadOverlay = api.ui2.LoadOverlay
+api.ui2.LoadOverlay = function(sName, ...)
+	if sName == "BEASTLabUI" then nLoadOverlayLab = nLoadOverlayLab + 1 end
+	return fnLoadOverlay(sName, ...)
+end
+local bRerun = false
 while coroutine.status(co) ~= "dead" and nFrame < 5000 do
 	assert(coroutine.resume(co))
 	frame()
+	-- (in queue mode nothing has loaded it yet at that point: rerun it later)
+	if nFrame == 1 and not bRerun and not bQueue then
+		bRerun = true
+		assert(loadfile("lab/BEASTLab/Main/beastlab.results.lua"))("BEASTLab.Results")
+	end
 end
 check(coroutine.status(co) == "dead", "startup finished")
+if not bRerun then
+	assert(loadfile("lab/BEASTLab/Main/beastlab.results.lua"))("BEASTLab.Results")
+end
+-- and the lab's own file running again later
+assert(loadfile("lab/BEASTLab/Main/database.beastlabluadatabase.lua"))("Database.BEASTLabLuaDatabase")
+check(nLoadOverlayLab == 1, "lab overlay requested once despite the rerun: " .. nLoadOverlayLab)
 -- later: the player profile loads and saves twice
 Main.CallOnContent("AddPlayer", {})
 Main.CallOnContent("LoadPlayer", {}, {})
@@ -161,6 +181,11 @@ for s in string.gmatch(Results.PageText() .. "\n", "([^\n]*)\n") do
 end
 local function status(sKey) return tLines[sKey] and tLines[sKey][1] end
 local function detail(sKey) return tLines[sKey] and tLines[sKey][2] or "" end
+
+-- the reruns: nothing lost, both counted
+check(string.find(detail("lab|results store"), "^module file ran 2 times %(store kept%)"), "results store rerun counted: " .. detail("lab|results store"))
+check(detail("lab|database file") == "ran 2 times; boot kept from the first run", "lab file rerun counted: " .. detail("lab|database file"))
+check(status("lab|boot") == "ok", "first boot's result kept")
 
 -- X2
 check(string.find(detail("X2|start AlphaTest"), "^Lua started #1 of the test packs; position 1 of 5"), "AlphaTest starts first: " .. detail("X2|start AlphaTest"))

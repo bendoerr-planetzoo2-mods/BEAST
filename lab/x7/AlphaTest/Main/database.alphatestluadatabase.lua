@@ -50,8 +50,10 @@ local function report(sTest, sCheck, sStatus, vDetail)
 	if Results ~= nil then
 		Results.Report(sTest, sCheck, sStatus, vDetail)
 	else
+		-- with the time, so the lab never lets an older report replace a newer one
+		local bOk, nTime = pcall(function() return api.time.GetTotalTimeUnscaled() end)
 		global.BEASTLabQueue = global.BEASTLabQueue or {}
-		table.insert(global.BEASTLabQueue, { sTest, sCheck, sStatus, vDetail })
+		table.insert(global.BEASTLabQueue, { sTest, sCheck, sStatus, vDetail, bOk and nTime or nil })
 	end
 end
 
