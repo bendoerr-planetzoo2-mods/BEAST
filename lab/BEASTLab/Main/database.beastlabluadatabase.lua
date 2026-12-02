@@ -390,8 +390,9 @@ local function unloadOverlay()
 	tState.sOverlay = "unloaded"
 end
 
--- test packs' shutdown functions first (they close their views and unmap
--- their overlays), then the lab's own overlay
+-- test packs' shutdown functions first (they unmap their overlays; never
+-- destroy a view here, spec 2.62: close views right after the game's hub
+-- page shuts down, 2.64), then the lab's own overlay
 local WRAP_SHUTDOWN = { sFunc = "OnPrepareToShutdown", fnMake = function(fnPrepare)
 	return function(...)
 		if Results ~= nil and type(Results.RunShutdowns) == "function" then

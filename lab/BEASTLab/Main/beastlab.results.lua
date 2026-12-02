@@ -32,7 +32,11 @@
 --    AddTick(id, fnTick): fnTick() on every game frame, from the lab's
 --      tick (Game.GameScript.OnAdvance); switched off after 3 errors.
 --    AddShutdown(id, fnShutdown): runs when the game prepares to shut
---      down, before the lab unmaps its own overlay. It may yield.
+--      down (inside OnPrepareToShutdown), before the lab unmaps its own
+--      overlay. It may yield. For unmapping a pack's overlay; never
+--      destroy a view in it, nor leave one alive into it (spec 2.62).
+--      A pack's views go right after the game's hub page shuts down
+--      (2.64; WindowTest 0.3.0 wraps FrontEndUI's Shutdown for this).
 -----------------------------------------------------------------------
 local global   = _G
 local api      = global.api

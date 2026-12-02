@@ -112,7 +112,7 @@ As S7: remove the two packs, put PZ2QoL and PZ2Guardian back (sha256), write the
 
 8.4. Findings:
 - a. Closing during play: hide, then destroy from the tick 30 frames later, is safe (spec 2.62). The release of the view's page (the bindings-released callback) runs inside the destroy.
-- b. No mod view may be alive when the quit begins (2.62). The world ends 1.1 s before `OnPrepareToShutdown` when quitting from the main menu (2.63); the game destroys its own hub page in `StartScreenHUD.Shutdown`, before its quit steps.
+- b. No mod view may be alive when the quit begins (2.62). Start 2 changed two things from S7 at once: the view was destroyed later (in the `Shutdown` hook, not `OnPrepareToShutdown`) **and** after step 1 had unmapped and unloaded the overlay its page came from. So start 2 alone can't say which made the destroy fatal. The other runs narrow it without settling it: S7 destroyed with the overlay still mapped and crashed; start 3 destroyed nothing, overlay unloaded, and crashed in the render thread; S7c destroyed earlier, with the overlay still mapped, and was clean (2.64). The world ends 1.1 s before `OnPrepareToShutdown` when quitting from the main menu (2.63); the game destroys its own hub page in `StartScreenHUD.Shutdown`, before its quit steps.
 - c. The pack `Shutdown` hook is called at quit, 0.2 s after `OnPrepareToShutdown`, and the clipboard still works there (start 1).
 - d. Each click counted once (WindowTest 0.2.0 adds its listener once, 2.58): "button clicks 2" for two clicks.
 - e. The page scaled: "1rem = 13.3 px" on 3440 x 1440; the window was a third larger than in S7 (owner's screenshots).
