@@ -116,7 +116,7 @@ As S7: remove the two packs, put PZ2QoL and PZ2Guardian back (sha256), write the
 - c. The pack `Shutdown` hook is called at quit, 0.2 s after `OnPrepareToShutdown`, and the clipboard still works there (start 1).
 - d. Each click counted once (WindowTest 0.2.0 adds its listener once, 2.58): "button clicks 2" for two clicks.
 - e. The page scaled: "1rem = 13.3 px" on 3440 x 1440; the window was a third larger than in S7 (owner's screenshots).
-- f. Clicks on the see-through part reach the page **and** the game: in starts 2 and 3 the owner's two clicks on the game's Quit button counted as see-through clicks, and the game quit (2.59).
+- f. Clicks on the see-through part go to the game: the owner quit with the game's Quit button while the window was open (2.59). The page's counter also logged them (2 see-through clicks in starts 2 and 3), as on the main menu in S7 but not in the park; nothing visible, and the panel itself still blocks clicks.
 - g. S6's repatch again at 2.2 s, table #2 (2.57); the lab's results file ran once (2.46).
 
 8.5. What follows: a third closing try (S7c), one start: destroy the window right after the game's own hub page shuts down (wrap `FrontEndUI.Shutdown`, which `StartScreenHUD.Shutdown` calls), and quit with the window open from the main menu. A clean exit there gives BEAST its rule (4.9a); quitting from a park (`HUDUI.Shutdown`) would follow.
