@@ -35,7 +35,7 @@ local coroutine = global.coroutine
 
 local BEASTLab = module(...)
 
-local VERSION      = "0.2.1"
+local VERSION      = "0.3.0"
 local OVERLAY_NAME = "BEASTLabUI"
 local OVERLAY_PATH = "BEASTLab/UI/BEASTLabUI"
 local CHECK_PAGE   = "coui://UIGameface/BEASTLab/check.html"
@@ -351,7 +351,67 @@ local function listen(oUI, sWhere)
 			tParts[#tParts + 1] = sPart
 		end
 		Results.Report(tParts[1], tParts[2], tParts[3], tParts[4])
+		if tParts[1] == "lab" and string.find(tParts[2] or "", "^panel") then
+			tState.bPanelSeen = true
+		end
 	end, oUI)
+end
+
+-----------------------------------------------------------------------
+-- When BEAST serves the hub and park pages (its test builds set
+-- BEASTPageLayer), the lab doesn't swap them: it registers its panel with
+-- BEAST as one more mod, and registers its page events from BEAST's
+-- onPage call. If no panel has shown 45 s into the game, the lab copies
+-- the results to the clipboard every 15 s instead, so a session can still
+-- be read (paste them into chat).
+-----------------------------------------------------------------------
+local function beastServesPages()
+	return type(global.BEASTPageLayer) == "table"
+end
+
+local LabEntry = {
+	AddBEASTMod = function(fnAdd)
+		fnAdd({
+			name = "BEASTLab",
+			version = VERSION,
+			hub = { scripts = { "js/mods/beastlab/panel.js" } },
+			park = { scripts = { "js/mods/beastlab/panel.js" } },
+			onPage = function(oView, sWhere)
+				local bOk, sErr = pcall(listen, oView, sWhere)
+				report(sWhere .. " page", bOk and "ok" or "fail",
+					bOk and "BEAST's page ready; lab listening for the panel" or ("listen failed: " .. tostring(sErr)))
+			end,
+		})
+	end,
+}
+
+local AUTO_COPY_AFTER = 45
+local AUTO_COPY_EVERY = 15
+local function autoCopyTick()
+	if tState.bPanelSeen or Results == nil then
+		return
+	end
+	local bOk, nNow = pcall(function() return api.time.GetTotalTimeUnscaled() end)
+	if not bOk or type(nNow) ~= "number" or nNow < AUTO_COPY_AFTER then
+		return
+	end
+	if tState.nLastAutoCopy ~= nil and nNow - tState.nLastAutoCopy < AUTO_COPY_EVERY then
+		return
+	end
+	tState.nLastAutoCopy = nNow
+	report("auto-copy", "info", string.format("no panel yet: results copied to the clipboard at %.0f s; paste them into chat", nNow))
+	pcall(copyResults, string.format("auto-copy at %.0f s", nNow))
+end
+
+local function patchGameScriptTick(GameScript)
+	local fnOnAdvance = GameScript.OnAdvance
+	if type(fnOnAdvance) ~= "function" then
+		error("GameScript has no OnAdvance")
+	end
+	GameScript.OnAdvance = function(oGame, ...)
+		pcall(autoCopyTick)
+		return fnOnAdvance(oGame, ...)
+	end
 end
 
 -----------------------------------------------------------------------
@@ -368,6 +428,10 @@ local function patchView(sKey)
 		end
 		Controller.Init = function(oUI, tInitSettings, ...)
 			local sAddress = type(tInitSettings) == "table" and tInitSettings.sViewAddress or nil
+			if sAddress == tView.sVanilla and beastServesPages() then
+				report(sCheck, "info", "left to BEAST (it swaps this page in ViewWrapper.Load)")
+				return fnInit(oUI, tInitSettings, ...)
+			end
 			if sAddress ~= tView.sVanilla then
 				if sAddress ~= tView.sLab then
 					report(sCheck, "fail", "not swapped: the view opens " .. tostring(sAddress) .. " (another page-swapping mod installed?)")
@@ -449,7 +513,13 @@ else
 		installRequireHook()
 		addPatch("Environment.Environment", patchEnvironment)
 		addPatch("GameHelpers.ModeHelper", patchModeHelper)
-		addPatch("Game.GameScript", patchGameScript)
+		addPatch("Game.GameScript", function(GameScript)
+			patchGameScript(GameScript)
+			local bTick, sTickErr = pcall(patchGameScriptTick, GameScript)
+			if not bTick then
+				report("auto-copy", "fail", "no tick, so no auto-copy: " .. tostring(sTickErr))
+			end
+		end)
 		addPatch("UI.Controllers.FrontEndUI", patchView("ui.controllers.frontendui"))
 		addPatch("UI.Controllers.HUDUI", patchView("ui.controllers.hudui"))
 		loadOverlay()
@@ -460,6 +530,12 @@ end
 -- Runs on the game's startup coroutine. Bounded: a broken overlay costs a
 -- few seconds once, and the game's own pages stay in place.
 BEASTLab.AddContentToCall = function(_tContentToCall)
+	-- the lab's registration with BEAST, only when BEAST serves the pages
+	-- (BEAST's name sorts before the lab's, so it has started by now)
+	if not tState.bEntryAdded and beastServesPages() then
+		tState.bEntryAdded = true
+		table.insert(_tContentToCall, LabEntry)
+	end
 	if tState.bWaited or not canYield() then
 		return
 	end

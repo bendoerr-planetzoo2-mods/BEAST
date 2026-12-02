@@ -166,7 +166,7 @@ check(#tSent == nBefore, "no answer when the page is up to date")
 tListeners.BEASTLab_Copy("2026-12-01T20:00:00.000Z")
 tLast = tSent[#tSent]
 check(tLast and tLast[1] == "BEASTLab_CopyResult" and string.find(tLast[2], "^ok: %d+ characters copied and read back"), "copy ok: " .. tostring(tLast and tLast[2]))
-check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.2.1)", 1, true), "clipboard holds the results header")
+check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.3.0)", 1, true), "clipboard holds the results header")
 check(sClipboard and string.find(sClipboard, "X7 | registration | fail | BEASTTestB never registered", 1, true), "clipboard holds the X7 line")
 check(line("copy (hub)") == "ok", "copy reported")
 

@@ -28,7 +28,7 @@ local table    = global.table
 
 local Results = module(...)
 
-Results.VERSION = "0.2.1"
+Results.VERSION = "0.3.0"
 
 local MAX_ENTRIES = 400
 local MAX_TEST = 40
@@ -88,8 +88,14 @@ Results.Report = function(sTest, sCheck, sStatus, vDetail, nTime)
 			S.tEntries[#S.tEntries + 1] = t
 			S.tByKey[sKey] = t
 		end
-		t.sStatus = (sStatus == "ok" or sStatus == "fail") and sStatus or "info"
-		t.sDetail = clean(vDetail, MAX_DETAIL)
+		local sNewStatus = (sStatus == "ok" or sStatus == "fail") and sStatus or "info"
+		local sNewDetail = clean(vDetail, MAX_DETAIL)
+		-- the same line sent again (a page re-sending in case it was early) is not a repeat
+		if t.n > 0 and t.sStatus == sNewStatus and t.sDetail == sNewDetail then
+			return
+		end
+		t.sStatus = sNewStatus
+		t.sDetail = sNewDetail
 		t.nTime = type(nTime) == "number" and nTime or now()
 		if t.sStatus ~= "info" then
 			t.n = t.n + 1
