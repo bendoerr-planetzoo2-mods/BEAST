@@ -1,6 +1,6 @@
 # Session S7c: closing a mod's window together with the game's own page (X13, follow-up)
 
-Status: ready, waiting for the owner's OK to install. Follows S7b (`2026-12-02 S7b X13 closing a mod window.md`).
+Status: run 2026-12-02 (owner's OK given), three starts, all clean: X13's closing question is answered (section 8). Follows S7b (`2026-12-02 S7b X13 closing a mod window.md`).
 
 ## 1. Bottom line
 
@@ -83,4 +83,29 @@ As S7b: remove the two packs, put PZ2QoL and PZ2Guardian back (sha256), write th
 
 ## 8. Results
 
-Not run yet.
+8.1. Bottom line: passed. Destroying the mod window right after the game's own hub page has shut down gave three clean quits with the window open: from the main menu, straight from a park, and from the main menu after leaving a park (spec 2.64). In every quit the hub page shut down first, within 0.1 s of the world ending and 1.0 to 2.4 s before `OnPrepareToShutdown`. Unexpected: leaving a park for the main menu does not shut the park page down, so the window opened in the park stayed open on the menu until the quit.
+
+8.2. Session (2026-12-02, Steam build 27037565, game 1.0.13.1063945):
+
+| Item | Result |
+|---|---|
+| Installed | From `phase0/x13` `cdc9ff2`: BEASTLab 0.4.0 (`Main.ovl` `ebf0b4fb8532`, `UI` `a1fd531c8d0c`), WindowTest 0.3.0 (`Main.ovl` `7fb6a788d093`, `UI` `dd8528a60e7c`). PZ2QoL and PZ2Guardian out (equal to `PZ2QoL-91e3eb9-S7` and `PZ2Guardian-1.2.2-S1`) |
+| Profile backup | `saves-backup\player-S7c`, 19,648 bytes, sha256 `ecbe68a57bcbd067…`. Last saved by the game at 14:05:40 (19,669 bytes) |
+| Runs (Steam log) | 1: 13:57:58 to 13:58:56; 2: 13:59:36 to 14:01:24; 3: 14:03:29 to 14:06:00. Each one process added and removed, no crash reporter, no new dump |
+| Quit traces | The clipboard after each quit, kept in the agent's scratch folder |
+| Restored | Both packs removed; PZ2QoL and PZ2Guardian copied back, sha256 equal |
+
+8.3. By start (run order; the owner quit straight from the park in start 2, which is section 4's start 3, then ran the leave-the-park start):
+
+| Start | Path | Trace |
+|---|---|---|
+| 1 | Window opened on the main menu (26.2 s); quit from the main menu | World ended 37.5 s; **hub page shut down 37.5 s, window destroyed right after**, the game released its page; `quit 1` at 38.5 s: no view alive; `quit 2 done` 38.7 s. Clean |
+| 2 | Window opened in a park (57.4 s); quit straight from the park | World `sandbox` ended 71.5 s; **hub page shut down 71.6 s, window destroyed right after**; park page shut down 71.6 s, no view alive; `quit 1` 74.0 s: no view alive; `quit 2 done` 74.3 s. Clean |
+| 3 | Window opened in a park (93.1 s); left the park for the main menu (103.4 s); quit from the main menu | The park page was **not** shut down on leaving: the window stayed open on the main menu. World ended 112.6 s; **hub page shut down 112.7 s, window destroyed right after**; then the park page, no view alive; `quit 1` 115.1 s; `quit 2 done` 115.3 s. Clean |
+
+8.4. Findings:
+- a. BEAST's rule for mod windows that are separate views (spec 4.9a, 4.18): closed by the player, hide and destroy from the tick (S7b); at quit, destroy right after the game's hub page shuts down (2.64); never in the quit steps (2.62).
+- b. The hook went on the hub page class's current module table when the window first opened ("module table #1" in WindowTest's count: the table that replaced the start-up one, 2.57) and reached the game's existing page object.
+- c. The park page lives on after the player leaves a park for the main menu, until the quit (2.64). What a mod window does then is BEAST's choice.
+- d. No game page shut down during play in these starts; the hook only ever fired at quit.
+- e. As before: `window ready` once per view (2.58); S6's repatch at start-up (2.57).
