@@ -28,7 +28,7 @@ local table    = global.table
 
 local Results = module(...)
 
-Results.VERSION = "0.2.1"
+Results.VERSION = "0.2.2"
 
 local MAX_ENTRIES = 400
 local MAX_TEST = 40
@@ -67,15 +67,17 @@ local function clean(v, nMax)
 end
 
 -- nTime (optional): when the report was made, for reports replayed from
--- the queue (database.beastlabluadatabase.lua); one older than the line
--- already stored is skipped.
+-- the queue (database.beastlabluadatabase.lua); one not newer than the
+-- line already stored is skipped (on a tie the stored line stays: it
+-- reached the store first). A defence: in game a pack queues only when
+-- the lab's module can't be loaded, so a stored line seldom exists.
 Results.Report = function(sTest, sCheck, sStatus, vDetail, nTime)
 	pcall(function()
 		local sT = clean(sTest, MAX_TEST)
 		local sC = clean(sCheck, MAX_CHECK)
 		local sKey = sT .. "\t" .. sC
 		local t = S.tByKey[sKey]
-		if t ~= nil and type(nTime) == "number" and t.nTime ~= nil and t.nTime > nTime then
+		if t ~= nil and type(nTime) == "number" and t.nTime ~= nil and t.nTime >= nTime then
 			return
 		end
 		if t == nil then

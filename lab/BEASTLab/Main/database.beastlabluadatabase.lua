@@ -35,7 +35,7 @@ local coroutine = global.coroutine
 
 local BEASTLab = module(...)
 
-local VERSION      = "0.2.1"
+local VERSION      = "0.2.2"
 local OVERLAY_NAME = "BEASTLabUI"
 local OVERLAY_PATH = "BEASTLab/UI/BEASTLabUI"
 local CHECK_PAGE   = "coui://UIGameface/BEASTLab/check.html"
