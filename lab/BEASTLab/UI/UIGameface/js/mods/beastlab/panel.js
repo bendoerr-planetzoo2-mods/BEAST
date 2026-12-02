@@ -5,8 +5,10 @@
 // "Copy results" asks the Lua to copy them to the Windows clipboard (BEASTLab_Copy): the page
 // has no clipboard that is known to work, the Lua does (api.input.CopyToClipboard).
 // Page scripts of test packs report with window.BEASTLab.report(test, check, status, detail).
+// Buttons test packs registered (Results.AddAction) show in a row under the header; a click
+// sends BEASTLab_Action with the button's id, and the lab's Lua runs it on the next frame.
 
-const VERSION = '0.3.3';
+const VERSION = '0.4.0';
 const PAGE_LINES = 10;
 const ANSWER_MS = 10000;
 const QUERY_MS = 1000;
@@ -38,6 +40,9 @@ let busyTimer = -1;
 let message = '';
 let known = '-1';
 let entries = [];
+let actions = [];
+let actionsEl = null;
+let actionsKey = '';
 let offset = 0;
 let answered = false;
 const startedAt = Date.now();
@@ -97,12 +102,35 @@ function parse(text) {
     const lines = String(text).split('\n');
     const version = lines.shift();
     const list = [];
+    const acts = [];
     for (const line of lines) {
         if (!line) continue;
+        if (line.startsWith('#action\t')) {
+            const [, id, label] = line.split('\t');
+            acts.push({ id, label: label || id });
+            continue;
+        }
         const [time, test, check, status, repeats, detail] = line.split('\t');
         list.push({ time, test, check, status, repeats: Number(repeats) || 1, detail: detail || '' });
     }
-    return { version, list };
+    return { version, list, acts };
+}
+
+// the buttons test packs registered; rebuilt only when they change
+function renderActions() {
+    const key = actions.map(a => a.id + '\t' + a.label).join('\n');
+    actionsEl.setAttribute('style', ROW + ' flex-wrap:wrap; margin-top:0.4rem;' + (actions.length ? ' display:flex;' : ' display:none;'));
+    if (key === actionsKey) return;
+    actionsKey = key;
+    while (actionsEl.firstChild) actionsEl.removeChild(actionsEl.firstChild);
+    for (const a of actions) {
+        const b = button(a.label, () => {
+            message = send('BEASTLab_Action', a.id) ? `Sent: ${a.label}` : 'Send failed: no connection to the game.';
+            render();
+        });
+        b.setAttribute('style', BUTTON + ' margin-left:0; margin-right:0.5rem; margin-top:0.2rem; border-color:#f6c445;');
+        actionsEl.appendChild(b);
+    }
 }
 
 function counts() {
@@ -133,6 +161,7 @@ function render() {
     chip.setAttribute('style', CHIP + (open ? ' display:none;' : ' display:flex;'));
     countsEl.textContent = countsText();
     chipText.textContent = `BEAST lab · ${countsText()}`;
+    renderActions();
     copyBtn.setAttribute('style', BUTTON + (busy ? ' opacity:0.5;' : ''));
     let note = message;
     if (!note) {
@@ -187,6 +216,8 @@ function build() {
         render();
     }));
     root.appendChild(head);
+    actionsEl = el('div', ROW);
+    root.appendChild(actionsEl);
     noteEl = el('div', 'display:flex; margin-top:0.4rem; color:#c9d3dc;', '');
     root.appendChild(noteEl);
     listEl = el('div', 'display:flex; flex-direction:column; margin-top:0.3rem;');
@@ -222,9 +253,10 @@ function start() {
     window.BEASTLab = { version: VERSION, report };
     engine.on('BEASTLab_Results', text => {
         try {
-            const { version, list } = parse(text);
+            const { version, list, acts } = parse(text);
             known = version;
             entries = list;
+            actions = acts;
             const first = !answered;
             answered = true;
             // the first answer is the proof that page-to-Lua events work: the

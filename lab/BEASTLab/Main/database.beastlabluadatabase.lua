@@ -20,6 +20,9 @@
 --  If a step fails, the game's own page is used and the failure is
 --  recorded. The lab adds nothing to the game's list of hook modules and
 --  writes nothing to saves.
+--  Since 0.4.0 it also runs test packs' panel buttons, per-frame ticks and
+--  shutdown functions (services in BEASTLab.Results), so a test pack needs
+--  no patches of its own.
 --  Uninstall: delete Win64\ovldata\BEASTLab while the game is closed.
 -----------------------------------------------------------------------
 local global    = _G
@@ -39,7 +42,7 @@ local setmetatable = global.setmetatable
 -- error at this file's top level crashes the game at start-up (2.55).
 local BEASTLab = module(...)
 
-local VERSION      = "0.3.3"
+local VERSION      = "0.4.0"
 local OVERLAY_NAME = "BEASTLabUI"
 local OVERLAY_PATH = "BEASTLab/UI/BEASTLabUI"
 local CHECK_PAGE   = "coui://UIGameface/BEASTLab/check.html"
@@ -387,8 +390,13 @@ local function unloadOverlay()
 	tState.sOverlay = "unloaded"
 end
 
+-- test packs' shutdown functions first (they close their views and unmap
+-- their overlays), then the lab's own overlay
 local WRAP_SHUTDOWN = { sFunc = "OnPrepareToShutdown", fnMake = function(fnPrepare)
 	return function(...)
+		if Results ~= nil and type(Results.RunShutdowns) == "function" then
+			pcall(Results.RunShutdowns)
+		end
 		pcall(unloadOverlay)
 		return fnPrepare(...)
 	end
@@ -400,6 +408,8 @@ end }
 --   BEASTLab_Query  (page's known version) -> BEASTLab_Results "<version>\n<lines>"
 --   BEASTLab_Copy   (page's clock time)    -> BEASTLab_CopyResult "ok: ..." | "fail: ..."
 --   BEASTLab_Report ("test\tcheck\tstatus\tdetail") from page scripts
+--   BEASTLab_Action (action id) from a panel button: queued for the next
+--                   frame (Results.QueueAction), never run in the callback
 -----------------------------------------------------------------------
 -- callbacks get (callback argument, event argument); take the event's
 local function eventArg(a, b)
@@ -469,6 +479,12 @@ local function listen(oUI, sWhere)
 			tState.bPanelSeen = true
 		end
 	end, oUI)
+	oUI:AddEventListener("BEASTLab_Action", 1, function(a, b)
+		local sId = eventArg(a, b)
+		if Results ~= nil and type(Results.QueueAction) == "function" and type(sId) == "string" then
+			Results.QueueAction(sId, sWhere)
+		end
+	end, oUI)
 end
 
 -----------------------------------------------------------------------
@@ -517,9 +533,13 @@ local function autoCopyTick()
 	pcall(copyResults, string.format("auto-copy at %.0f s", nNow))
 end
 
+-- also runs the test packs' queued panel actions and ticks (Results.RunFrame)
 local WRAP_TICK = { sFunc = "OnAdvance", bOptional = true, fnMake = function(fnOnAdvance)
 	return function(oGame, ...)
 		pcall(autoCopyTick)
+		if Results ~= nil and type(Results.RunFrame) == "function" then
+			pcall(Results.RunFrame)
+		end
 		return fnOnAdvance(oGame, ...)
 	end
 end }

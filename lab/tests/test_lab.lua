@@ -183,7 +183,7 @@ check(#tSent == nBefore, "no answer when the page is up to date")
 tListeners.BEASTLab_Copy("2026-12-01T20:00:00.000Z")
 tLast = tSent[#tSent]
 check(tLast and tLast[1] == "BEASTLab_CopyResult" and string.find(tLast[2], "^ok: %d+ characters copied and read back"), "copy ok: " .. tostring(tLast and tLast[2]))
-check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.3.3)", 1, true), "clipboard holds the results header")
+check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.4.0)", 1, true), "clipboard holds the results header")
 check(sClipboard and string.find(sClipboard, "X7 | registration | fail | BEASTTestB never registered", 1, true), "clipboard holds the X7 line")
 check(line("copy (hub)") == "ok", "copy reported")
 
@@ -199,11 +199,49 @@ package.loaded["environment.environment"]._LoadManagerModule({}, "Managers.Somet
 check(line("patch ui.controllers.hudui") == "ok", "HUDUI patched via the manager-load sweep")
 check(nManagerLoads == 1, "original manager load still runs")
 
--- 7. shutdown unmaps the overlay, then runs the game's own
+-- 7. services for test packs (0.4.0): panel buttons, ticks, shutdown
+local GameScript = package.loaded["game.gamescript"]
+local nOrigTicks = 0
+GameScript.OnAdvance = function() nOrigTicks = nOrigTicks + 1 end
+package.preload["Some.Module"] = function() return {} end
+require("Some.Module")                    -- any require re-checks the patches: OnAdvance gets wrapped
+local tRuns, nTicks, nBad = {}, 0, 0
+check(Results.AddAction("t-open", "Test: open", function(sWhere) tRuns[#tRuns + 1] = sWhere end), "action added")
+check(Results.AddTick("t-tick", function() nTicks = nTicks + 1 end), "tick added")
+check(Results.AddTick("t-bad", function() nBad = nBad + 1; error("boom") end), "throwing tick added")
+nBefore = #tSent
+tListeners.BEASTLab_Query(sVersion)
+tLast = tSent[#tSent]
+check(#tSent == nBefore + 1 and string.find(tLast[2], "\n#action\tt-open\tTest: open\n", 1, true), "the page gets the action list")
+tListeners.BEASTLab_Action("t-open")
+check(#tRuns == 0, "a click doesn't run the action inside the page's event callback")
+check(line("action t-open") == "info", "the click is recorded")
+GameScript.OnAdvance({}, 0.016)
+check(#tRuns == 1 and tRuns[1] == "hub", "the action runs on the next frame, with the page's place")
+check(nTicks == 1 and nOrigTicks == 1, "ticks run, and the game's own OnAdvance still runs")
+GameScript.OnAdvance({}, 0.016)
+GameScript.OnAdvance({}, 0.016)
+GameScript.OnAdvance({}, 0.016)
+check(#tRuns == 1, "an action runs once per click")
+check(nTicks == 4 and nBad == 3, "a throwing tick runs 3 times, then is switched off")
+check(line("tick t-bad") == "fail", "the switched-off tick is reported")
+tListeners.BEASTLab_Action("t-unknown")
+check(line("action t-unknown") == "fail", "a click on an unknown action is reported")
+Results.AddAction("t-open", "Test: open again", function() end)
+check(select(2, string.gsub(Results.PageText(), "#action\tt%-open\t", "")) == 1, "the same id registered again replaces the action")
+
+-- 8. shutdown: test packs' shutdown functions first (they may yield), then
+-- the lab unmaps its overlay, then the game's own
+local tOrder = {}
+Results.AddShutdown("t-shut", function()
+	coroutine.yield()
+	tOrder[#tOrder + 1] = tOverlay.bMapped and "pack before lab" or "pack after lab"
+end)
 local coShut = coroutine.create(function() package.loaded["game.gamescript"].OnPrepareToShutdown({}) end)
 while coroutine.status(coShut) ~= "dead" do
 	assert(coroutine.resume(coShut))
 end
+check(tOrder[1] == "pack before lab", "a test pack's shutdown runs (and may yield) before the lab unmaps its overlay")
 check(tOverlay.bUnloaded and not tOverlay.bMapped, "overlay unmapped and unloaded at shutdown")
 check(nShutdowns == 1, "game's own shutdown still runs")
 

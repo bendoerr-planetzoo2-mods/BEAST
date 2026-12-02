@@ -21,6 +21,18 @@
 --  seconds in case the first send came before the lab listened, so a line
 --  identical to the stored one is not counted again there. Lua reports
 --  always count: a hook applied twice must show as "x2".
+--
+--  Services for test packs (0.4.0), from their Setup hook on (spec 2.48).
+--  The same id registered again replaces the earlier entry (a module file
+--  can run again, spec 2.46). None of them raises.
+--    AddAction(id, label, fnRun): a button on the panel. A click queues
+--      fnRun(where) ("hub" or "park"); it runs on the next game frame
+--      from the lab's tick, never inside the page's event callback
+--      (destroying a view inside a view callback deadlocks the UI).
+--    AddTick(id, fnTick): fnTick() on every game frame, from the lab's
+--      tick (Game.GameScript.OnAdvance); switched off after 3 errors.
+--    AddShutdown(id, fnShutdown): runs when the game prepares to shut
+--      down, before the lab unmaps its own overlay. It may yield.
 -----------------------------------------------------------------------
 local global   = _G
 local api      = global.api
@@ -34,7 +46,7 @@ local table    = global.table
 
 local Results = module(...)
 
-Results.VERSION = "0.3.3"
+Results.VERSION = "0.4.0"
 
 local MAX_ENTRIES = 400
 local MAX_TEST = 40
@@ -51,6 +63,10 @@ if type(S) ~= "table" then
 	S = { tEntries = {}, tByKey = {}, nVersion = 0, nDropped = 0, tLoads = {} }
 	global.BEASTLabStore = S
 end
+S.tActions = S.tActions or {}
+S.tQueued = S.tQueued or {}
+S.tTicks = S.tTicks or {}
+S.tShutdowns = S.tShutdowns or {}
 
 -- seconds since the game started (the Lua side has no clock time: no os.date)
 local function now()
@@ -137,10 +153,111 @@ local function timeText(n)
 	return string.format("%.1fs", n or 0)
 end
 
--- For the panel: one entry per line, fields split by tabs:
+-----------------------------------------------------------------------
+-- Services for test packs: panel actions, a per-frame tick, shutdown
+-----------------------------------------------------------------------
+local function upsert(tList, tItem)
+	for i, t in ipairs(tList) do
+		if t.sId == tItem.sId then
+			tList[i] = tItem
+			return
+		end
+	end
+	tList[#tList + 1] = tItem
+end
+
+Results.AddAction = function(sId, sLabel, fnRun)
+	if type(sId) ~= "string" or type(fnRun) ~= "function" then
+		return false
+	end
+	local bOk = pcall(function()
+		upsert(S.tActions, { sId = clean(sId, 40), sLabel = clean(sLabel or sId, 40), fnRun = fnRun, nClicks = 0 })
+		S.nVersion = S.nVersion + 1
+	end)
+	return bOk
+end
+
+-- From the page (the BEASTLab_Action event): queue the action's function
+-- for the next frame and record the click.
+Results.QueueAction = function(sId, sWhere)
+	local bQueued = false
+	pcall(function()
+		local sKey = clean(sId, 40)
+		for _, t in ipairs(S.tActions) do
+			if t.sId == sKey then
+				t.nClicks = t.nClicks + 1
+				S.tQueued[#S.tQueued + 1] = { tAction = t, sWhere = clean(sWhere, 20) }
+				store("lab", "action " .. t.sId, "info", "clicked " .. t.nClicks .. " time(s); last on the "
+					.. clean(sWhere, 20) .. " page at " .. timeText(now()), nil, false)
+				bQueued = true
+				return
+			end
+		end
+		store("lab", "action " .. sKey, "fail", "clicked, but no test pack registered it", nil, false)
+	end)
+	return bQueued
+end
+
+Results.AddTick = function(sId, fnTick)
+	if type(sId) ~= "string" or type(fnTick) ~= "function" then
+		return false
+	end
+	return (pcall(upsert, S.tTicks, { sId = clean(sId, 40), fnTick = fnTick, nErrors = 0, bOff = false }))
+end
+
+Results.AddShutdown = function(sId, fnShutdown)
+	if type(sId) ~= "string" or type(fnShutdown) ~= "function" then
+		return false
+	end
+	return (pcall(upsert, S.tShutdowns, { sId = clean(sId, 40), fnShutdown = fnShutdown }))
+end
+
+-- The lab's tick calls this on every game frame: queued actions first,
+-- then each test pack's tick.
+Results.RunFrame = function()
+	if #S.tQueued > 0 then
+		local tQueued = S.tQueued
+		S.tQueued = {}
+		for _, q in ipairs(tQueued) do
+			local bOk, sErr = pcall(q.tAction.fnRun, q.sWhere)
+			if not bOk then
+				store("lab", "action " .. q.tAction.sId, "fail", "error: " .. tostring(sErr), nil, false)
+			end
+		end
+	end
+	for _, t in ipairs(S.tTicks) do
+		if not t.bOff then
+			local bOk, sErr = pcall(t.fnTick)
+			if not bOk then
+				t.nErrors = t.nErrors + 1
+				if t.nErrors >= 3 then
+					t.bOff = true
+					store("lab", "tick " .. t.sId, "fail", "switched off after 3 errors; last: " .. tostring(sErr), nil, false)
+				end
+			end
+		end
+	end
+end
+
+-- The lab's OnPrepareToShutdown wrapper calls this before it unmaps its
+-- own overlay. A function here may yield (pcall allows it in Lua 5.3).
+Results.RunShutdowns = function()
+	for _, t in ipairs(S.tShutdowns) do
+		local bOk, sErr = pcall(t.fnShutdown)
+		if not bOk then
+			store("lab", "shutdown " .. t.sId, "fail", "error: " .. tostring(sErr), nil, false)
+		end
+	end
+end
+
+-- For the panel: first the actions, one line each: "#action", id, label;
+-- then one entry per line, fields split by tabs:
 -- time, test, check, status, repeats, detail.
 Results.PageText = function()
 	local tLines = {}
+	for _, t in ipairs(S.tActions) do
+		tLines[#tLines + 1] = "#action\t" .. t.sId .. "\t" .. t.sLabel
+	end
 	for _, t in ipairs(S.tEntries) do
 		tLines[#tLines + 1] = table.concat({ timeText(t.nTime), t.sTest, t.sCheck, t.sStatus, tostring(t.n), t.sDetail }, "\t")
 	end
