@@ -1,6 +1,6 @@
 # Session S7b: closing a mod's window safely (X13, follow-up)
 
-Status: ready, waiting for the owner's OK to install. Follows S7 (`2026-12-02 S7 X13 mod window.md`).
+Status: run 2026-12-02 (owner's OK given), three starts. Closing a window during play works; a window still open at quit crashed the game in both remaining ways (section 8). Follows S7 (`2026-12-02 S7 X13 mod window.md`).
 
 ## 1. Bottom line
 
@@ -89,4 +89,34 @@ As S7: remove the two packs, put PZ2QoL and PZ2Guardian back (sha256), write the
 
 ## 8. Results
 
-Not run yet.
+8.1. Bottom line: hiding a mod window and destroying its view from the tick a moment later is safe during play, and a quit with no mod view alive is clean. A view still alive when the player quits crashes the game whatever the pack does: destroyed in the pack's `Shutdown` hook (start 2) or left to the game (start 3). With S7 (destroyed in `OnPrepareToShutdown`), every place in the quit has now failed (spec 2.62). The game destroys its own hub page earlier, when the start-screen mode shuts down, before the quit steps (2.63). Next try: destroy mod views together with the game's own page.
+
+8.2. Session (2026-12-02, Steam build 27037565, game 1.0.13.1063945, screen 3440 x 1440):
+
+| Item | Result |
+|---|---|
+| Installed | From `phase0/x13` `f7ebdf7`: BEASTLab 0.4.0 (`Main.ovl` `ebf0b4fb8532`, `UI` `a1fd531c8d0c`), WindowTest 0.2.0 (`Main.ovl` `a819ecc48d1f`, `UI` `dd8528a60e7c`). PZ2QoL and PZ2Guardian out (equal to `PZ2QoL-91e3eb9-S7` and `PZ2Guardian-1.2.2-S1`) |
+| Profile backup | `saves-backup\player-S7b`, 19,786 bytes, sha256 `106909bcb6eb51f1…`. Last saved by the game at 13:31:33 (19,648 bytes); it loaded normally on every start |
+| Runs (Steam log) | 1: 13:25:10 to 13:27:20, one process, clean. 2: crash reporter at 13:29:58. 3: 13:30:53, crash reporter at 13:39:54 |
+| Dumps | `C:\Users\Rowl\PZ2CrashDumps\2026-12-02_132958_S7b2_a48980e8.dmp` and `2026-12-02_133955_S7b3_34543f4d.dmp` (each with `.txt` and the reporter log), copied before the reporter could upload or delete them |
+| Quit traces | The clipboard after each quit, kept in the agent's scratch folder |
+| Restored | Both packs removed; PZ2QoL and PZ2Guardian copied back, sha256 equal |
+
+8.3. By start:
+
+| Start | Window at quit | What happened |
+|---|---|---|
+| 1 | None (closed during play) | View #1 hidden by its Hide button at 60.3 s, destroyed from the tick at 60.8 s; view #2 likewise at 93.4 / 93.9 s; each time the game released the view's page during the destroy (`window unloaded`, same moment) and carried on. Quit trace: step 1 at 112.1 s (no view alive, overlay unmapped), step 2 (the pack's `Shutdown` hook) called at 112.3 s with the world gone, `quit 2 done`. **Clean exit** |
+| 2 | View #1 shown; mode B | World went to none at 37.2 s; step 1 at 38.3 s unmapped the overlay with the view alive and shown; step 2 at 38.5 s started destroying it: **fatal error 0xFDEAD inside `DestroyView`**. Lua stack: `DestroyView` ← `ViewWrapper.lua(132)` ← `WindowTestLuaDatabase.lua(312)` (`destroy`) ← `(481)` (`quitStep2`) ← `(529)` (`Shutdown` hook) ← `Database\Main.lua(128)` `CallOnContent` ← `GameDatabase.lua(191)` `Shutdown` ← `BaseGame.lua(880)` `ShutdownGameDatabase` ← `BaseGame.lua(235)` `Shutdown` ← `GameScript.lua(181)`. World "deactivating" |
+| 3 | View #1 shown; mode A (set from the panel) | World went to none at 527.3 s; step 1 at 528.4 s, step 2 at 528.6 s left the view to the game, `quit 2 done`. Then **access violation (0xC0000005, read at 0x10) on the game's Render thread** in `PlanetZoo2.exe+0x25ce80f`; no Lua on the stack. World "deactivating" |
+
+8.4. Findings:
+- a. Closing during play: hide, then destroy from the tick 30 frames later, is safe (spec 2.62). The release of the view's page (the bindings-released callback) runs inside the destroy.
+- b. No mod view may be alive when the quit begins (2.62). The world ends 1.1 s before `OnPrepareToShutdown` when quitting from the main menu (2.63); the game destroys its own hub page in `StartScreenHUD.Shutdown`, before its quit steps.
+- c. The pack `Shutdown` hook is called at quit, 0.2 s after `OnPrepareToShutdown`, and the clipboard still works there (start 1).
+- d. Each click counted once (WindowTest 0.2.0 adds its listener once, 2.58): "button clicks 2" for two clicks.
+- e. The page scaled: "1rem = 13.3 px" on 3440 x 1440; the window was a third larger than in S7 (owner's screenshots).
+- f. Clicks on the see-through part reach the page **and** the game: in starts 2 and 3 the owner's two clicks on the game's Quit button counted as see-through clicks, and the game quit (2.59).
+- g. S6's repatch again at 2.2 s, table #2 (2.57); the lab's results file ran once (2.46).
+
+8.5. What follows: a third closing try (S7c), one start: destroy the window right after the game's own hub page shuts down (wrap `FrontEndUI.Shutdown`, which `StartScreenHUD.Shutdown` calls), and quit with the window open from the main menu. A clean exit there gives BEAST its rule (4.9a); quitting from a park (`HUDUI.Shutdown`) would follow.
