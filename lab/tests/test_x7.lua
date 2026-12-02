@@ -28,12 +28,25 @@ local function check(bOk, sWhat)
 end
 
 -- the game's module(...) and case-insensitive module loading across packs
--- as the game's module(): a module already loaded keeps its table (spec 2.46)
+-- As in the game (spec 2.56): after module(...), the calling file's bare
+-- global names resolve in the module table, not _G.
 function module(sName)
+	-- a module already loaded keeps its table (spec 2.46)
 	local t = package.loaded[string.lower(sName)]
 	if type(t) ~= "table" then
 		t = {}
 		package.loaded[string.lower(sName)] = t
+	end
+	local fnCaller = debug.getinfo(2, "f").func
+	for i = 1, 255 do
+		local sUp = debug.getupvalue(fnCaller, i)
+		if sUp == nil then
+			break
+		end
+		if sUp == "_ENV" then
+			debug.setupvalue(fnCaller, i, t)
+			break
+		end
 	end
 	return t
 end
