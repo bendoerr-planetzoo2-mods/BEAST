@@ -28,9 +28,13 @@ local function check(bOk, sWhat)
 end
 
 -- the game's module(...) and case-insensitive module loading across packs
+-- as the game's module(): a module already loaded keeps its table (spec 2.46)
 function module(sName)
-	local t = {}
-	package.loaded[string.lower(sName)] = t
+	local t = package.loaded[string.lower(sName)]
+	if type(t) ~= "table" then
+		t = {}
+		package.loaded[string.lower(sName)] = t
+	end
 	return t
 end
 table.insert(package.searchers, 2, function(sName)
@@ -105,8 +109,14 @@ package.loaded["environment.environment"] = {
 }
 -- loaded later: the mode helper (through require, 2.45) and a park manager
 local nModeAdvanceOriginal = 0
+local bGameThrows = false
 package.preload["GameHelpers.ModeHelper"] = function()
-	return { Advance = function(self) nModeAdvanceOriginal = nModeAdvanceOriginal + 1 end }
+	return { Advance = function(self)
+		if bGameThrows then
+			error("game error")
+		end
+		nModeAdvanceOriginal = nModeAdvanceOriginal + 1
+	end }
 end
 local nHeatMapOriginal = 0
 package.preload["Managers.HeatMapManager"] = function()
@@ -138,6 +148,14 @@ end
 
 -- start-up
 table.insert(tContentToCall, { Init = function() end })
+-- a third mod whose tick throws on every call: the tick breaker (4.11)
+local nThrowerTicks = 0
+table.insert(tContentToCall, { AddBEASTHooks = function(fnAdd)
+	fnAdd("TickThrower", { tick = function()
+		nThrowerTicks = nThrowerTicks + 1
+		error("TickThrower throws on purpose")
+	end })
+end })
 local co = coroutine.create(function()
 	for _, sPack in ipairs(PACKS) do
 		local db = tryrequire("Database." .. sPack .. "LuaDatabase")
@@ -193,12 +211,16 @@ oGame:OnAdvance(1 / 60)
 
 local Results = package.loaded["beastlab.results"]
 local tLines = {}
-for s in string.gmatch(Results.PageText() .. "\n", "([^\n]*)\n") do
-	local _, sTest, sCheck, sStatus, _, sDetail = string.match(s, "^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$")
-	if sTest then
-		tLines[sTest .. "|" .. sCheck] = { sStatus, sDetail }
+local function collect()
+	tLines = {}
+	for s in string.gmatch(Results.PageText() .. "\n", "([^\n]*)\n") do
+		local _, sTest, sCheck, sStatus, _, sDetail = string.match(s, "^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$")
+		if sTest then
+			tLines[sTest .. "|" .. sCheck] = { sStatus, sDetail }
+		end
 	end
 end
+collect()
 local function status(sKey) return tLines[sKey] and tLines[sKey][1] end
 local function detail(sKey) return tLines[sKey] and tLines[sKey][2] or "" end
 local function dump()
@@ -206,10 +228,10 @@ local function dump()
 end
 
 check(status("BEAST|boot") == "ok", "BEAST test build booted: " .. detail("BEAST|boot"))
-check(status("X7|registration") == "ok" and string.find(detail("X7|registration"), "^2 mods: AlphaTest, ZuluTest; 4 hooks, 2 ticks"), "registration: " .. detail("X7|registration"))
+check(status("X7|registration") == "ok" and string.find(detail("X7|registration"), "^2 mods: AlphaTest, ZuluTest; 4 hooks, 3 ticks"), "registration: " .. detail("X7|registration"))
 check(status("X8|tick hook") == "ok", "tick hook in place")
-check(status("hooks|install GameHelpers.ModeHelper.Advance") == "ok" and string.find(detail("hooks|install GameHelpers.ModeHelper.Advance"), "%(require%)"), "ModeHelper dispatcher via require: " .. detail("hooks|install GameHelpers.ModeHelper.Advance"))
-check(status("hooks|install Managers.HeatMapManager.Advance") == "ok" and string.find(detail("hooks|install Managers.HeatMapManager.Advance"), "%(manager load%)"), "HeatMapManager dispatcher at manager load: " .. detail("hooks|install Managers.HeatMapManager.Advance"))
+check(status("hooks|install GameHelpers.ModeHelper.Advance") == "ok" and string.find(detail("hooks|install GameHelpers.ModeHelper.Advance"), "%(require, #1%)"), "ModeHelper dispatcher via require: " .. detail("hooks|install GameHelpers.ModeHelper.Advance"))
+check(status("hooks|install Managers.HeatMapManager.Advance") == "ok" and string.find(detail("hooks|install Managers.HeatMapManager.Advance"), "%(manager load, #1%)"), "HeatMapManager dispatcher at manager load: " .. detail("hooks|install Managers.HeatMapManager.Advance"))
 check(nModeAdvanceOriginal == 360 + nParkFrames, "the game's ModeHelper.Advance ran every frame: " .. nModeAdvanceOriginal)
 check(nHeatMapOriginal == nParkFrames, "the game's HeatMapManager.Advance ran every park frame: " .. nHeatMapOriginal)
 
@@ -227,22 +249,40 @@ check(status("X9|hook order") == "ok", "hook order: " .. detail("X9|hook order")
 check(status("hooks|off: ZuluTest GameHelpers.ModeHelper.Advance") == "info" and string.find(detail("hooks|off: ZuluTest GameHelpers.ModeHelper.Advance"), "after 3 errors %(before%); last: .*throws on purpose"), "ZuluTest's hook switched off: " .. detail("hooks|off: ZuluTest GameHelpers.ModeHelper.Advance"))
 check(status("X9|throwing hook contained") == "ok", "contained: " .. detail("X9|throwing hook contained"))
 check(status("X9|tick AlphaTest") == "ok" and status("X9|tick ZuluTest") == "ok", "both ticks ran: " .. detail("X9|tick AlphaTest") .. " / " .. detail("X9|tick ZuluTest"))
-
--- the game's own errors still reach the game (the original is called outside any pcall)
-local bThrew = false
-local fnSaved = nil
-for _, target in pairs(_G.BEASTTestState.tTargets) do
-	if target.sFunc == "Advance" and target.sKey == "gamehelpers.modehelper" then
-		fnSaved = target.fnOriginal
-		target.fnOriginal = function() error("game error") end
-	end
-end
-bThrew = not pcall(ModeHelper.Advance, oHelper)
+-- the tick breaker: a tick that throws is called 3 times, then switched off;
+-- the other ticks keep running
+check(nThrowerTicks == 3, "the throwing tick ran 3 times, then off: " .. nThrowerTicks)
+check(status("X9|tick TickThrower") == "fail" and string.find(detail("X9|tick TickThrower"), "^3 calls"), "throwing tick reported off: " .. detail("X9|tick TickThrower"))
+check(string.find(detail("X9|tick AlphaTest"), "^" .. (360 + nParkFrames + 1) .. " calls"), "AlphaTest's tick ran on every frame after it: " .. detail("X9|tick AlphaTest"))
+-- the raw re-wrap of X8 (b) sits over BEAST's dispatcher: BEAST leaves it
+-- alone instead of wrapping it again (two re-wrapping mods would loop)
+check(status("hooks|left alone Managers.HeatMapManager.Advance") == "info", "a function wrapped over is left alone: " .. detail("hooks|left alone Managers.HeatMapManager.Advance"))
+check(status("hooks|install Managers.HeatMapManager.Advance") == "ok", "and the install line stays ok")
+-- a module's new table gets a dispatcher of its own; the old one keeps its own original
+package.loaded["GameHelpers.ModeHelper"], package.loaded["gamehelpers.modehelper"] = nil, nil
+local ModeHelper2 = require("GameHelpers.ModeHelper")
+collect()
+check(ModeHelper2 ~= ModeHelper and string.find(detail("hooks|install GameHelpers.ModeHelper.Advance"), "^dispatcher on the module's new table %(require, #2%)"), "new table: " .. detail("hooks|install GameHelpers.ModeHelper.Advance"))
+local nBefore = nModeAdvanceOriginal
+ModeHelper.Advance(oHelper)
+ModeHelper2.Advance(oHelper)
+check(nModeAdvanceOriginal == nBefore + 2, "old and new tables each call their own original")
+-- the original put back on the same table (the dispatcher dropped): put back
+local fnOriginal2 = nil
 for _, target in pairs(_G.BEASTTestState.tTargets) do
 	if target.sKey == "gamehelpers.modehelper" then
-		target.fnOriginal = fnSaved
+		fnOriginal2 = target.fnOriginal
+		ModeHelper2.Advance = fnOriginal2
 	end
 end
+require("GameHelpers.ModeHelper")
+collect()
+check(ModeHelper2.Advance ~= fnOriginal2 and string.find(detail("hooks|install GameHelpers.ModeHelper.Advance"), "^dispatcher put back"), "dropped dispatcher put back: " .. detail("hooks|install GameHelpers.ModeHelper.Advance"))
+
+-- the game's own errors still reach the game (the original is called outside any pcall)
+bGameThrows = true
+local bThrew = not pcall(ModeHelper.Advance, oHelper)
+bGameThrows = false
 check(bThrew, "a game error inside the dispatched function still propagates")
 
 if nFailed > 0 then

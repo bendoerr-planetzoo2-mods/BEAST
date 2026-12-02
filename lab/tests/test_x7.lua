@@ -28,9 +28,13 @@ local function check(bOk, sWhat)
 end
 
 -- the game's module(...) and case-insensitive module loading across packs
+-- as the game's module(): a module already loaded keeps its table (spec 2.46)
 function module(sName)
-	local t = {}
-	package.loaded[string.lower(sName)] = t
+	local t = package.loaded[string.lower(sName)]
+	if type(t) ~= "table" then
+		t = {}
+		package.loaded[string.lower(sName)] = t
+	end
 	return t
 end
 table.insert(package.searchers, 2, function(sName)

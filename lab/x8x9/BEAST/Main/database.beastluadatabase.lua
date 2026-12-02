@@ -13,8 +13,12 @@
 --     (outside any pcall), the after hooks. Each hook runs in its own
 --     pcall; after 3 errors it is switched off and reported. The
 --     dispatcher goes in when the module loads (require, tryrequire,
---     environment manager load, ModeHelper.SetModes sweep), or at once
---     if it is already loaded;
+--     environment manager load), or at once if it is already loaded.
+--     Each load of the module is checked again: a new table gets its own
+--     dispatcher; a dispatcher dropped (the game's original back) is put
+--     back; a function wrapped over by another mod, or replaced, is
+--     reported once and never re-wrapped (two re-wrapping mods would
+--     wrap each other without end). Review of 2026-12-02;
 --   - the tick (4.11): GameScript.OnAdvance, BEAST's code in one pcall,
 --     each mod's tick in its own pcall, timed, off after 3 errors.
 --  X8 (a): counts ticks per place (world and current modes) against the
@@ -134,30 +138,49 @@ local function runHooks(target, sWhen, ...)
 	end
 end
 
-local function makeDispatcher(target)
+-- each dispatcher keeps the original it wrapped: a module's new table
+-- gets a dispatcher of its own, and the old one still calls its own
+local function makeDispatcher(target, fnOriginal)
 	return function(...)
 		pcall(runHooks, target, "before", ...)
-		local tResult = table.pack(target.fnOriginal(...))
+		local tResult = table.pack(fnOriginal(...))
 		pcall(runHooks, target, "after", ...)
 		return table.unpack(tResult, 1, tResult.n)
 	end
 end
 
+-- Called on every load of the module, not once: missing means the table
+-- is new, or the function is back to the original the dispatcher wrapped.
 local function installTarget(target, tModule, sRoute)
-	if target.bInstalled or type(tModule) ~= "table" then
+	if type(tModule) ~= "table" then
 		return
 	end
 	local fn = tModule[target.sFunc]
+	local sWhy = "dispatcher in place"
+	if target.tModule == tModule then
+		if fn == target.fnDispatcher or target.bLeft then
+			return
+		end
+		if fn ~= target.fnOriginal then
+			target.bLeft = true
+			report("hooks", "left alone " .. target.sName, "info", "wrapped over by another mod or replaced on the same table ("
+				.. sRoute .. "); never re-wrapped")
+			return
+		end
+		sWhy = "dispatcher put back: the original was back"
+	elseif target.tModule ~= nil then
+		sWhy = "dispatcher on the module's new table"
+	end
 	if type(fn) ~= "function" then
-		target.bInstalled = true
+		target.tModule, target.fnOriginal, target.fnDispatcher, target.bLeft = tModule, nil, nil, true
 		report("hooks", "install " .. target.sName, "fail", target.sFunc .. " is a " .. type(fn) .. ", not a function")
 		return
 	end
-	target.fnOriginal = fn
-	target.tModule = tModule
-	tModule[target.sFunc] = makeDispatcher(target)
-	target.bInstalled = true
-	report("hooks", "install " .. target.sName, "ok", "dispatcher in place (" .. sRoute .. "); " .. #target.tList .. " hooks")
+	target.tModule, target.fnOriginal, target.bLeft = tModule, fn, false
+	target.fnDispatcher = makeDispatcher(target, fn)
+	tModule[target.sFunc] = target.fnDispatcher
+	target.nInstalls = (target.nInstalls or 0) + 1
+	report("hooks", "install " .. target.sName, "ok", sWhy .. " (" .. sRoute .. ", #" .. target.nInstalls .. "); " .. #target.tList .. " hooks")
 end
 
 local function loadedModule(sKey)
@@ -167,16 +190,8 @@ end
 
 local function installFor(sKey, tModule, sRoute)
 	for _, target in pairs(S.tTargets) do
-		if target.sKey == sKey and not target.bInstalled then
+		if target.sKey == sKey then
 			installTarget(target, tModule, sRoute)
-		end
-	end
-end
-
-local function sweep(sRoute)
-	for _, target in pairs(S.tTargets) do
-		if not target.bInstalled then
-			installTarget(target, loadedModule(target.sKey), sRoute)
 		end
 	end
 end
@@ -192,7 +207,7 @@ local function addHook(sMod, tSpec)
 	local sName = tSpec.module .. "." .. tSpec.func
 	local target = S.tTargets[sKey .. "|" .. tSpec.func]
 	if target == nil then
-		target = { sKey = sKey, sFunc = tSpec.func, sName = sName, tList = {}, bInstalled = false }
+		target = { sKey = sKey, sFunc = tSpec.func, sName = sName, tList = {} }
 		S.tTargets[sKey .. "|" .. tSpec.func] = target
 	end
 	nSeq = nSeq + 1
@@ -369,7 +384,7 @@ else
 		global.require = function(sName, ...)
 			local tModule = fnRequire(sName, ...)
 			if type(sName) == "string" then
-				installFor(string.lower(sName), tModule, "require")
+				pcall(installFor, string.lower(sName), tModule, "require")
 			end
 			return tModule
 		end
@@ -378,7 +393,7 @@ else
 			global.tryrequire = function(sName, ...)
 				local tModule = fnTryRequire(sName, ...)
 				if type(sName) == "string" then
-					installFor(string.lower(sName), tModule, "tryrequire")
+					pcall(installFor, string.lower(sName), tModule, "tryrequire")
 				end
 				return tModule
 			end
