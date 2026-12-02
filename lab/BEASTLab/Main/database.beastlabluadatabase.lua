@@ -380,21 +380,42 @@ end
 -- Boot. Module load runs inside require and cannot yield, so only the
 -- overlay load request happens here; AddContentToCall does the waiting.
 -----------------------------------------------------------------------
-local function packList()
+-- The loaded packs in the order the game lists them: one summary line
+-- naming the packs that aren't the game's own, then the full list in
+-- lines short enough for the panel.
+local function reportPacks()
 	local bOk, tNames = pcall(api.content.GetLoadedContentPackDebugNames)
 	if not bOk or type(tNames) ~= "table" then
-		return "unknown: " .. tostring(tNames)
+		report("content packs", "info", "unknown: " .. tostring(tNames))
+		return
 	end
-	local tOut = {}
-	for _, sName in ipairs(tNames) do
-		tOut[#tOut + 1] = tostring(sName)
+	local tMods, tLines, tLine, nLen = {}, {}, {}, 0
+	for i, vName in ipairs(tNames) do
+		local sName = tostring(vName)
+		if not string.find(sName, "^Content") and sName ~= "GameMain" then
+			tMods[#tMods + 1] = sName .. " (" .. i .. ")"
+		end
+		local sItem = i .. " " .. sName
+		if nLen + #sItem > 300 and #tLine > 0 then
+			tLines[#tLines + 1] = table.concat(tLine, ", ")
+			tLine, nLen = {}, 0
+		end
+		tLine[#tLine + 1] = sItem
+		nLen = nLen + #sItem + 2
 	end
-	return #tOut .. " in load order: " .. table.concat(tOut, ", ")
+	if #tLine > 0 then
+		tLines[#tLines + 1] = table.concat(tLine, ", ")
+	end
+	report("content packs", "info", #tNames .. " loaded; not the game's own, with list position: "
+		.. (#tMods > 0 and table.concat(tMods, ", ") or "none"))
+	for i, sLine in ipairs(tLines) do
+		report("pack order " .. i, "info", sLine)
+	end
 end
 
 report("boot", "info", "BEASTLab " .. VERSION .. " starting")
 local bBootOk, sBootErr = pcall(function()
-	report("content packs", "info", packList())
+	reportPacks()
 	installRequireHook()
 	addPatch("Environment.Environment", patchEnvironment)
 	addPatch("GameHelpers.ModeHelper", patchModeHelper)

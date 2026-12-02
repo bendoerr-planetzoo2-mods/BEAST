@@ -12,8 +12,9 @@
 --
 --  Report(test, check, status, detail): status "ok", "fail" or "info"
 --  (anything else counts as "info"). A later report of the same test and
---  check replaces the earlier one in place and counts the repeats.
---  Never raises.
+--  check replaces the earlier one in place. The repeat count ("x3") counts
+--  only ok and fail reports, so an "info" progress step before the result
+--  doesn't look like a second run. Never raises.
 -----------------------------------------------------------------------
 local global   = _G
 local api      = global.api
@@ -77,7 +78,9 @@ Results.Report = function(sTest, sCheck, sStatus, vDetail)
 		t.sStatus = (sStatus == "ok" or sStatus == "fail") and sStatus or "info"
 		t.sDetail = clean(vDetail, MAX_DETAIL)
 		t.nTime = now()
-		t.n = t.n + 1
+		if t.sStatus ~= "info" then
+			t.n = t.n + 1
+		end
 		nVersion = nVersion + 1
 	end)
 end

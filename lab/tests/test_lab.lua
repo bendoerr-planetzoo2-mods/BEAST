@@ -110,7 +110,9 @@ local function line(sCheck)
 	end
 end
 check(line("boot") == "ok", "boot ok")
-check(select(2, line("content packs")) == "2 in load order: Content0, BEASTLab", "pack list reported")
+check(select(2, line("content packs")) == "2 loaded; not the game's own, with list position: BEASTLab (2)", "pack summary reported")
+check(select(2, line("pack order 1")) == "1 Content0, 2 BEASTLab", "pack order reported")
+check(string.find(Results.PageText(), "\tlab\tboot\tok\t1\t", 1, true), "info step before ok not counted as a repeat")
 check(line("patch game.gamescript") == "ok", "GameScript patched at boot")
 
 -- 2. the startup coroutine: overlay loads after 3 frames, check page ready after 2
