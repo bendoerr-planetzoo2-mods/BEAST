@@ -15,6 +15,12 @@
 --  check replaces the earlier one in place. The repeat count ("x3") counts
 --  only ok and fail reports, so an "info" progress step before the result
 --  doesn't look like a second run. Never raises.
+--
+--  ReportFromPage(test, check, status, detail): the same, for lines from a
+--  page (the BEASTLab_Report event). Pages send each line again for a few
+--  seconds in case the first send came before the lab listened, so a line
+--  identical to the stored one is not counted again there. Lua reports
+--  always count: a hook applied twice must show as "x2".
 -----------------------------------------------------------------------
 local global   = _G
 local api      = global.api
@@ -28,7 +34,7 @@ local table    = global.table
 
 local Results = module(...)
 
-Results.VERSION = "0.3.2"
+Results.VERSION = "0.3.3"
 
 local MAX_ENTRIES = 400
 local MAX_TEST = 40
@@ -67,15 +73,17 @@ local function clean(v, nMax)
 end
 
 -- nTime (optional): when the report was made, for reports replayed from
--- the queue (database.beastlabluadatabase.lua); one older than the line
--- already stored is skipped.
-Results.Report = function(sTest, sCheck, sStatus, vDetail, nTime)
+-- the queue (database.beastlabluadatabase.lua); one not newer than the
+-- line already stored is skipped (on a tie the stored line stays: it
+-- reached the store first). A defence: in game a pack queues only when
+-- the lab's module can't be loaded, so a stored line seldom exists.
+local function store(sTest, sCheck, sStatus, vDetail, nTime, bResent)
 	pcall(function()
 		local sT = clean(sTest, MAX_TEST)
 		local sC = clean(sCheck, MAX_CHECK)
 		local sKey = sT .. "\t" .. sC
 		local t = S.tByKey[sKey]
-		if t ~= nil and type(nTime) == "number" and t.nTime ~= nil and t.nTime > nTime then
+		if t ~= nil and type(nTime) == "number" and t.nTime ~= nil and t.nTime >= nTime then
 			return
 		end
 		if t == nil then
@@ -90,8 +98,8 @@ Results.Report = function(sTest, sCheck, sStatus, vDetail, nTime)
 		end
 		local sNewStatus = (sStatus == "ok" or sStatus == "fail") and sStatus or "info"
 		local sNewDetail = clean(vDetail, MAX_DETAIL)
-		-- the same line sent again (a page re-sending in case it was early) is not a repeat
-		if t.n > 0 and t.sStatus == sNewStatus and t.sDetail == sNewDetail then
+		-- the same line sent again by a page (in case it was early) is not a repeat
+		if bResent and t.n > 0 and t.sStatus == sNewStatus and t.sDetail == sNewDetail then
 			return
 		end
 		t.sStatus = sNewStatus
@@ -102,6 +110,14 @@ Results.Report = function(sTest, sCheck, sStatus, vDetail, nTime)
 		end
 		S.nVersion = S.nVersion + 1
 	end)
+end
+
+Results.Report = function(sTest, sCheck, sStatus, vDetail, nTime)
+	store(sTest, sCheck, sStatus, vDetail, nTime, false)
+end
+
+Results.ReportFromPage = function(sTest, sCheck, sStatus, vDetail)
+	store(sTest, sCheck, sStatus, vDetail, nil, true)
 end
 
 -- changes on every report: the page asks again only when it differs

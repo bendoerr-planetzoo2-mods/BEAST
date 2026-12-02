@@ -16,6 +16,11 @@
 --             it began
 --  Stops at the first stage that doesn't read back exactly, and writes
 --  nothing more.
+--  BEGIN: true only in the build for start 1. Nothing under tData.BEAST
+--  never means "begin" by itself: with BEGIN false it is reported as a
+--  fail (the data lost, or a stage failed earlier) and nothing is written.
+--  (S5 ran one build with the begin inferred from an empty area; changed
+--  after the review of 2026-12-02.)
 --  The data is pseudo-random printable text (so the game's own file
 --  compression can't hide its size), in 4,000-character parts (strings
 --  are stored with a 2-byte length; PZ2QoL stores 4,000-character parts),
@@ -45,6 +50,7 @@ local Pack = module(...)
 local STAGES = { 65536, 262144, 1048576 }
 local PART = 4000
 local SURVIVOR_BYTES = 4000
+local BEGIN = false   -- true only in the build for start 1
 
 local S = global.BEASTStoreTest
 if type(S) ~= "table" then
@@ -174,14 +180,23 @@ local function onProfileLoaded(tPlayer)
 	end
 	-- the removal check's survivor (written at start 1)
 	local tSurvivor = tB.X11Survivor
+	local sSurvivorWhy = nil
 	if tSurvivor ~= nil then
-		local sWhy = checkBlock(tSurvivor)
-		report("X11", "survivor", sWhy == "" and "ok" or "fail", sWhy == ""
+		sSurvivorWhy = checkBlock(tSurvivor)
+		report("X11", "survivor", sSurvivorWhy == "" and "ok" or "fail", sSurvivorWhy == ""
 			and ("4 KB written at start 1 read back exactly (" .. tostring(tSurvivor.label) .. ")")
-			or ("does not read back: " .. sWhy))
+			or ("does not read back: " .. sSurvivorWhy))
 	end
 	local tX = tB.X11
 	if tX == nil and tSurvivor == nil then
+		if not BEGIN then
+			if next(tB) == nil then
+				tData.BEAST = nil
+			end
+			report("X11", "begin", "fail", "nothing under tData.BEAST to read back (the survivor lost, or a stage failed"
+				.. " earlier) and this is not the start-1 build: nothing written")
+			return
+		end
 		local tStart = perfNow()
 		tB.X11 = writeBlock(1001, STAGES[1], "stage 1")
 		tB.X11.stage = "1"
@@ -198,7 +213,12 @@ local function onProfileLoaded(tPlayer)
 		if next(tB) == nil then
 			tData.BEAST = nil
 		end
-		report("X11", "done", "ok", "survivor checked and removed; tData.BEAST " .. (tData.BEAST == nil and "removed" or "kept (other keys)"))
+		local sArea = "tData.BEAST " .. (tData.BEAST == nil and "removed" or "kept (other keys)")
+		if sSurvivorWhy == "" then
+			report("X11", "done", "ok", "survivor read back and removed; " .. sArea)
+		else
+			report("X11", "done", "fail", "survivor did not read back; removed anyway; " .. sArea)
+		end
 		requestSave("after removing the survivor")
 		return
 	end

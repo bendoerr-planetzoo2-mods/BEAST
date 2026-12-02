@@ -40,7 +40,7 @@ local fnLuaRequire = require
 local tDisk = { Data = { bSaveGameExists = true, Settings = { sKeep = "the game's own data" } } }
 local nSaveRequests = 0
 
-local function start(tPacks)
+local function start(tPacks, bBegin)
 	-- a fresh game: globals and modules from the packs reset
 	for _, k in ipairs({ "BEASTStoreTest", "BEASTLabStore", "BEASTLabState", "BEASTLabQueue", "BEASTPageLayer" }) do
 		_G[k] = nil
@@ -67,7 +67,16 @@ local function start(tPacks)
 			if f then
 				f:close()
 				return function(...)
-					local t = assert(loadfile(sFile))(...)
+					-- StoreTest's start-1 build differs only in BEGIN
+					local fh = assert(io.open(sFile, "r"))
+					local sSrc = fh:read("a")
+					fh:close()
+					if bBegin then
+						local n
+						sSrc, n = string.gsub(sSrc, "local BEGIN = false", "local BEGIN = true", 1)
+						assert(n == 1 or not string.find(sFile, "storetest"), "BEGIN not found")
+					end
+					local t = assert(load(sSrc, "@" .. sFile))(...)
 					return t or package.loaded[string.lower(sName)]
 				end
 			end
@@ -77,8 +86,12 @@ local function start(tPacks)
 	-- as in the game (spec 2.56): after module(...), the calling file's
 	-- bare global names resolve in the module table, not _G
 	_G.module = function(sName)
-		local t = {}
-		package.loaded[string.lower(sName)] = t
+		-- a module already loaded keeps its table (spec 2.46)
+		local t = package.loaded[string.lower(sName)]
+		if type(t) ~= "table" then
+			t = {}
+			package.loaded[string.lower(sName)] = t
+		end
 		local fnCaller = debug.getinfo(2, "f").func
 		for i = 1, 255 do
 			local sUp = debug.getupvalue(fnCaller, i)
@@ -166,7 +179,10 @@ local function status(t, k) return t[k] and t[k][1] end
 local function detail(t, k) return t[k] and t[k][2] or "" end
 
 local L
+-- a start-2 build on an empty profile: nothing written, a fail reported
 L = start({ "BEASTLab", "StoreTest" })
+check(status(L, "X11|begin") == "fail" and tDisk.Data.BEAST == nil, "without BEGIN an empty area is a fail, not a start: " .. detail(L, "X11|begin"))
+L = start({ "BEASTLab", "StoreTest" }, true)
 check(status(L, "X11|stage 1") == "info" and string.find(detail(L, "X11|stage 1"), "^wrote 64 KB and a 4 KB survivor"), "start 1 writes: " .. detail(L, "X11|stage 1"))
 check(status(L, "X11|save requested") == "ok", "start 1 asks for a save")
 check(string.find(detail(L, "X11|profile saves"), "1 since the last write"), "start 1 save counted: " .. detail(L, "X11|profile saves"))
@@ -184,6 +200,9 @@ if bCorrupt then
 	check(status(L, "X11|stage 2") == "fail" and string.find(detail(L, "X11|stage 2"), "part 10 differs at character 100"), "corruption found: " .. detail(L, "X11|stage 2"))
 	check(tDisk.Data.BEAST == nil, "test data removed after the failure")
 	check(tDisk.Data.Settings.sKeep == "the game's own data", "the game's own data untouched")
+	-- the next start after a failure doesn't begin again
+	L = start({ "BEASTLab", "StoreTest" })
+	check(status(L, "X11|begin") == "fail" and tDisk.Data.BEAST == nil, "after a failure nothing is written again: " .. detail(L, "X11|begin"))
 else
 	L = start({ "BEASTLab", "StoreTest" })
 	check(status(L, "X11|stage 2") == "ok", "start 3 reads 256 KB back")
@@ -199,6 +218,10 @@ else
 	check(status(L, "X11|survivor") == "ok", "start 6 reads the survivor back: " .. detail(L, "X11|survivor"))
 	check(status(L, "X11|done") == "ok" and tDisk.Data.BEAST == nil, "start 6 removes the survivor and the BEAST area")
 	check(tDisk.Data.Settings.sKeep == "the game's own data", "the game's own data untouched")
+	-- a corrupted survivor: "done" says fail, not ok
+	tDisk.Data.BEAST = { X11Survivor = { N = "1", P1 = "garbage", label = "survivor" } }
+	L = start({ "BEASTLab", "StoreTest" })
+	check(status(L, "X11|survivor") == "fail" and status(L, "X11|done") == "fail", "a bad survivor makes done fail: " .. detail(L, "X11|done"))
 end
 check(nSaveRequests >= 1, "saves were requested")
 
