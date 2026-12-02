@@ -1,12 +1,12 @@
 # Session S3: the tick and patch timing (X8), two mods hooking one function (X9)
 
-Status: ready; needs the owner's OK to install. Spec order 5.6, step 2.
+Status: done 2026-12-01: X8 and X9 passed (section 8). Spec order 5.6, step 2.
 
 ## 1. Bottom line
 
 1.1. One install of four packs: the lab (BEASTLab 0.2.1), a BEAST test build with a first cut of BEAST's game-code layer (`lab/x8x9/BEAST`: hooks with a dispatcher, and the tick; not BEAST), and two test mods, AlphaTest and ZuluTest (`lab/x8x9`). PZ2QoL and PZ2Guardian out, as in S1 and S2.
 
-1.2. One start: the main menu, four tabs of Animal Trading & Storage, a park for 30 seconds, Copy results. About 5 minutes of the owner's time.
+1.2. One start: the main menu, a park, four tabs of Animal Trading & Storage (it opens only from a park), back in the park, Copy results. About 5 minutes of the owner's time.
 
 1.3. Answers:
 
@@ -38,8 +38,8 @@ As S2 section 3: compare PZ2QoL and PZ2Guardian with the S1 backups, take them o
 | Step | Do | Expect |
 |---|---|---|
 | 4.1 | Launch; on the main menu (the globe), wait 10 seconds | The lab panel |
-| 4.2 | Go to Franchise and open Animal Trading & Storage; stay about 10 seconds on each of Trading, Storage, History and Gifts | Nothing unusual |
-| 4.3 | Open a park; once it has loaded, wait 30 seconds (paused is fine) | Nothing unusual |
+| 4.2 | Open a park; once it has loaded, wait about 10 seconds (paused is fine) | Nothing unusual |
+| 4.3 | Open Animal Trading & Storage (only possible from a park); stay about 10 seconds on each of Trading, Storage, History and Gifts; close it and stay in the park another 20 seconds | Nothing unusual |
 | 4.4 | Press **Copy results**; paste into chat | "Copied: …" |
 | 4.5 | Exit the park, then quit from the menu | Clean exit |
 
@@ -64,4 +64,29 @@ As S2 section 7: remove the four packs, put PZ2QoL and PZ2Guardian back from the
 
 ## 8. Results
 
-To fill in after the session.
+8.1. Bottom line: X8 (a), X8 (b) and X9 passed; the game ran normally and quit cleanly. X8 (c) is not needed.
+
+8.2. Session (2026-12-01, game build 1.0.11.1047140, Steam build 26547737):
+
+| Item | Result |
+|---|---|
+| Installed | From `phase0/x8x9` `ac70906`: BEASTLab 0.2.1, BEAST (S3 test build), AlphaTest, ZuluTest. sha256 (first 12): BEASTLab `Main.ovl` `a3b6e71baf0b`, `UI` `1ec5fc0e0ef1`; BEAST `Main.ovl` `47642041215d`; AlphaTest `Main.ovl` `312f168449c0`; ZuluTest `Main.ovl` `d6b2b9c01724`. PZ2QoL and PZ2Guardian out (equal to the S1 backups) |
+| Run (Steam log) | 19:59:12 to 20:05:15: one process added and removed, no crash reporter; no new crash dump |
+| Copied text | 43 checks: 36 ok, 0 fail, 7 info, at game time 310.6 s |
+| Restored | Four test packs removed; PZ2QoL and PZ2Guardian copied back, sha256 equal |
+| Owner's route | Main menu; Franchise slot and zoo select; a park (world `sandbox`); Animal Trading & Storage from the park: Trading, Storage, Release Groups, History, Gifts; back in the park |
+
+8.3. By test:
+
+| Test | Result |
+|---|---|
+| X8 (a) | **Pass.** Ticks per place (rate; `ModeHelper.Advance` per tick): intro sequence 59/s (0); main menu globe 76/s (1.21); Franchise slot select 80/s (1.24), zoo select 78/s (1.23); loading screen 33/s (0); park `sandbox: Select` 62/s (2.00); hub screens from the park, in world `startscreenglobe`: Market 73/s (1.17), Storage 81/s (1.26), Release Groups 82/s (1.27), History 85/s (1.29), Gifts 82/s (1.27). The mean frame time from the tick count matches the frame rate in every place (11.8 to 16.9 ms; 29.9 ms on the loading screen) |
+| X8 (b) | **Pass.** The hook on `HeatMapManager.Advance` installed at manager load (54.2 s) ran 4,705 times, once per park frame. After 300 park frames (72.6 s): the raw re-wrap ran **0** times; the BEAST hook added late to the existing dispatcher ran **4,405** times (every park frame after it) |
+| X9 | **Pass.** First call ran ZuluTest (order -1), then AlphaTest (order 0). ZuluTest's hook threw 3 times and was switched off at 28.4 s; AlphaTest's before and after hooks ran 20,988 times each; both ticks ran 18,254 times, slowest 0.28 and 0.22 ms, no errors. Registration as X7: 2 mods, 4 hooks, 2 ticks |
+
+8.4. Findings:
+- a. The tick runs everywhere, including the intro and the loading screen (spec 2.49).
+- b. Mode helpers don't advance exactly once per tick: none on the intro and loading screen, about 1.2 to 1.3 per tick on the menu and hub screens, 2 in a park (2.49). The test build's place label used the modes seen since the last tick, so frames with no mode advance between two ticks counted as a separate, unreported place: the per-place counts above are lower than the true frame counts, and the place switched about 15 times a second, re-reporting each time (the high "x" counts). BEAST itself will take the place from the current world (2.50), not mode helpers.
+- c. Animal Trading & Storage opened from a park runs as the hub world (`startscreenglobe`) with its `Hub*` modes; `HeatMapManager.Advance` ran on park frames only, so the park doesn't advance meanwhile (2.50).
+- d. The BEAST test pack (listed before the lab) loaded and used the lab's store before the lab's Lua started, and the store's file ran once (2.48 proven; 2.46 not seen this start).
+- e. Hook costs stayed small: AlphaTest's two hooks on a per-frame function ran 21,000 times each; the mods' ticks took at most 0.28 ms.
