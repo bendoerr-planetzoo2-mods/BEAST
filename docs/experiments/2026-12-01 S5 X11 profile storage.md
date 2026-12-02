@@ -72,7 +72,7 @@ As S2 section 7: remove the packs, put PZ2QoL and PZ2Guardian back (sha256), wri
 
 ## 8. Results
 
-8.1. Bottom line: passed. The player profile held 64 KB, 256 KB and 1 MB of mod text under `tData.BEAST`, each read back exactly after a restart; a 4 KB survivor came through a start without the pack that wrote it; the game loaded the profile normally every start; the profile ended at its starting size. A game update between starts 1 and 2 changed nothing for the data.
+8.1. Bottom line: passed. The player profile held 64 KB, 256 KB and 1 MB of mod text under `tData.BEAST`, each read back exactly after a restart; a 4 KB survivor came through a start without the pack that wrote it; the game loaded the profile normally every start; the profile ended within 35 bytes of its starting size (20,302 against 20,337, on a different build; contents not compared: the file is compressed). A game update between starts 1 and 2 changed nothing for the data.
 
 8.2. Session (2026-12-02):
 
@@ -96,9 +96,14 @@ As S2 section 7: remove the packs, put PZ2QoL and PZ2Guardian back (sha256), wri
 | 6 | 27037565 | survivor exact | survivor and `tData.BEAST` removed | 3 | **20,302** |
 
 8.4. Findings:
-- a. Capacity: at least 1 MB of mod text, in 4,000-character parts, reads back exactly. No limit was reached, so no compression is needed (4.12e). On disk the file grew by about 0.82 bytes per byte of this random printable text: the game compresses the file itself (2.24).
+- a. Capacity: at least 1 MB of mod text, in 4,000-character parts, reads back exactly. No limit was reached, so no compression is needed (4.12e). On disk the file grew by about 0.82 bytes per byte of this random printable text (0.83 between stages 2 and 3: (897,199 − 242,623) / (1,048,576 − 262,144)): the game compresses the file itself (2.24). The figure is a property of the test data, not of the game: 94 printable characters carry log2(94)/8 = 0.82 bytes of information each, so the compressor is near ideal here, and this random text is about the worst case for printable text. Real mod data (repeated keys, JSON-like) costs less on disk per character. Budgets (4.12b) are therefore stated in uncompressed characters, the size Lua sees and a mod controls; the disk cost is then at most about 0.83 times the budget, whatever the data looks like.
 - b. Round trip: `tData.BEAST` survived a whole start in which no pack knew about it, and the game re-saved the profile meanwhile (2.29 proven): a mod's data stays when the mod is removed and comes back when it is reinstalled (4.12a, 4.12j).
 - c. Data written by build 26547737 read back exactly on 27037565: a game update didn't touch it.
 - d. Load and timing: the profile had loaded at game time 1.7 to 2.0 s on every start, 1 MB or not; checking 1 MB took 44 ms, writing it 45 ms. After `RequestSaveMainPlayer` the game saved the profile 2 to 3 times within about 28 s (2.30; X18 measures bursts).
 - e. The hook route works: StoreTest used only the game's own `LoadPlayer` and `SavePlayer` pack hooks (4.11a).
 - f. Unrelated to X11, from the update: the lab's main-menu panel stopped showing on build 27037565 (its patch on `UI.Controllers.FrontEndUI` was applied, but its `Init` wrapper never ran); its park panel still showed (start 5). The lab's clipboard fallback delivered the results of starts 2 to 6. Cause open; see the update check (spec 2.54).
+
+8.5. Changed after the session, from the review of 2026-12-02 (S5 ran `959bbbc`; offline tests, not run in game; matters only if StoreTest is reused):
+- a. StoreTest no longer reads "nothing under `tData.BEAST`" as "begin": a constant, `BEGIN`, is true only in the build for start 1. Without it an empty area is reported (`X11 · begin` fail: the survivor lost, or a stage failed earlier) and nothing is written. In S5 a lost survivor at start 6 would have looked like a fresh start 1 and written 68 KB again; it did not happen (the survivor read back).
+- b. `X11 · done` is a fail, not ok, when the survivor did not read back.
+- c. `test_x11.lua`: 19 checks (session), 13 (corrupt), adding both cases.
