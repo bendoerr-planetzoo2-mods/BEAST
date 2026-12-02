@@ -95,3 +95,9 @@ As S2 section 7: remove the four packs, put PZ2QoL and PZ2Guardian back from the
 - d. Steps: the owner did the menu and a park as written; Animal Trading & Storage was not needed this time.
 
 8.5. After the session: the four test packs removed; PZ2QoL and PZ2Guardian copied back from the S1 backups, sha256 equal.
+
+8.6. Changed after the session, from the review of 2026-12-02 (S4 ran `4d0831b`; offline and browser checks, not run in game):
+- a. `beast.js` races each mod's import against a time limit (10 s) and arms the marks report before the imports: a mod whose import never settles no longer stops the mods after it. Checked in a browser (`lab/harness/beast.html?hang`): the stuck mod failed with "timed out after 10000 ms", AlphaTest and ZuluTest loaded and marked the page, and `X3 · marks` reported the missing mod.
+- b. The lab (0.3.0.1) counts every Lua report again, as before 0.3.0: only a page's re-send of an identical line (the `BEASTLab_Report` event) is not counted twice, so a hook applied twice still shows "x2". `test_lab.lua` covers both; the harness store does the same.
+- c. "From the ready callback" means before the game's own ready callback (spec 4.4).
+- d. `test_x3x4.lua early`: a hub controller created before BEAST boots keeps the game's page and `X3 · page controllers at boot` reports it (spec 2.52, the half S4 did not see).

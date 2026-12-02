@@ -4,24 +4,32 @@
      panel and the two test mods' page scripts. Not part of any pack. Serve a folder holding the merged UIGameface
      trees of the S4 packs (as the game merges mod overlays under coui://UIGameface/) plus this page.
      A fake `engine` answers as BEAST's Lua does (the list, pushed at "ready" and on asking) and as the lab's Lua does
-     (store, query, copy). window.HARNESS: the fake store and what the page sent. ?nopush: no push, the page must ask. -->
+     (store, query, copy). window.HARNESS: the fake store and what the page sent. ?nopush: no push, the page must ask.
+     ?hang: a first mod whose import never settles (hang.js); the others must still load and the marks line come. -->
 <head><meta charset="utf-8"><title>BEAST page loader harness</title></head>
 <body style="margin:0; min-height:100vh; background:#33503c; font-family:sans-serif; font-size:10px;">
 <script>
     const H = window.HARNESS = { entries: [], version: 0, sent: [], ready: false };
     const t0 = Date.now();
     const noPush = /nopush/.test(location.search);
-    H.report = (test, check, status, detail) => {
+    // as beastlab.results.lua: Report counts every ok and fail; a page's
+    // re-send of the identical line (fromPage) is not counted again
+    H.report = (test, check, status, detail, fromPage) => {
         const key = test + '\t' + check;
         let e = H.entries.find(x => x.key === key);
         if (!e) { e = { key, test, check, n: 0 }; H.entries.push(e); }
-        e.status = status === 'ok' || status === 'fail' ? status : 'info';
+        const s = status === 'ok' || status === 'fail' ? status : 'info';
+        if (fromPage && e.n > 0 && e.status === s && e.detail === (detail || '')) return;
+        e.status = s;
         e.detail = detail || '';
         e.time = ((Date.now() - t0) / 1000).toFixed(1) + 's';
         if (e.status !== 'info') e.n += 1;
         H.version += 1;
     };
+    // ?hang: a first mod whose import never settles (hang.js, next to this page); the others must still load
+    const hang = /[?&]hang(&|$)/.test(location.search);
     const list = via => JSON.stringify({ where: 'hub', via, mods: [
+        ...(hang ? [{ name: 'HangTest', scripts: ['hang.js'] }] : []),
         { name: 'AlphaTest', scripts: ['js/mods/alphatest/mark.js'] },
         { name: 'BEASTLab', scripts: ['js/mods/beastlab/panel.js'] },
         { name: 'ZuluTest', scripts: ['js/mods/zulutest/mark.js'] },
@@ -34,7 +42,7 @@
             H.sent.push([name, arg]);
             if (!H.ready) return;   // Lua registers its page events at the page's ready callback
             if (name === 'BEAST_Hello') reply('BEAST_Mods', list('ask'));
-            if (name === 'BEASTLab_Report') { const [a, b, c, d] = String(arg).split('\t'); H.report(a, b, c, d); }
+            if (name === 'BEASTLab_Report') { const [a, b, c, d] = String(arg).split('\t'); H.report(a, b, c, d, true); }
             if (name === 'BEASTLab_Query' && String(arg) !== String(H.version)) {
                 reply('BEASTLab_Results', H.version + '\n' + H.entries.map(e => [e.time, e.test, e.check, e.status, e.n, e.detail].join('\t')).join('\n'));
             }

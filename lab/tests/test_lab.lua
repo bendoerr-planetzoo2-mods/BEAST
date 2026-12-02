@@ -23,9 +23,13 @@ local function check(bOk, sWhat)
 end
 
 -- the game's module(...) and its case-insensitive module loader
+-- as the game's module(): a module already loaded keeps its table (spec 2.46)
 function module(sName)
-	local t = {}
-	package.loaded[string.lower(sName)] = t
+	local t = package.loaded[string.lower(sName)]
+	if type(t) ~= "table" then
+		t = {}
+		package.loaded[string.lower(sName)] = t
+	end
 	return t
 end
 table.insert(package.searchers, 2, function(sName)
@@ -166,7 +170,7 @@ check(#tSent == nBefore, "no answer when the page is up to date")
 tListeners.BEASTLab_Copy("2026-12-01T20:00:00.000Z")
 tLast = tSent[#tSent]
 check(tLast and tLast[1] == "BEASTLab_CopyResult" and string.find(tLast[2], "^ok: %d+ characters copied and read back"), "copy ok: " .. tostring(tLast and tLast[2]))
-check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.3.0)", 1, true), "clipboard holds the results header")
+check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.3.0.1)", 1, true), "clipboard holds the results header")
 check(sClipboard and string.find(sClipboard, "X7 | registration | fail | BEASTTestB never registered", 1, true), "clipboard holds the X7 line")
 check(line("copy (hub)") == "ok", "copy reported")
 
@@ -189,6 +193,27 @@ while coroutine.status(coShut) ~= "dead" do
 end
 check(tOverlay.bUnloaded and not tOverlay.bMapped, "overlay unmapped and unloaded at shutdown")
 check(nShutdowns == 1, "game's own shutdown still runs")
+
+-- reports replayed from the queue carry their time: one that is not newer
+-- than the stored line is skipped; on a tie the stored line stays
+Results.Report("lab", "order", "ok", "stored at 10", 10)
+Results.Report("lab", "order", "fail", "queued at 5", 5)
+check(string.find(select(2, line("order")) or "", "stored at 10", 1, true), "an older queued report doesn't replace a newer line")
+Results.Report("lab", "order", "fail", "queued at 10", 10)
+check(string.find(select(2, line("order")) or "", "stored at 10", 1, true), "a queued report of the same time doesn't replace it either")
+Results.Report("lab", "order", "fail", "queued at 11", 11)
+check(string.find(select(2, line("order")) or "", "queued at 11", 1, true), "a newer queued report replaces it")
+
+-- a Lua report sent twice counts twice (a hook applied twice must show);
+-- a page re-sending the identical line does not
+Results.Report("lab", "twice", "ok", "same detail")
+Results.Report("lab", "twice", "ok", "same detail")
+check(string.find(Results.PageText(), "\tlab\ttwice\tok\t2\t", 1, true), "an identical Lua report counts again")
+Results.ReportFromPage("lab", "resent", "ok", "same detail")
+Results.ReportFromPage("lab", "resent", "ok", "same detail")
+check(string.find(Results.PageText(), "\tlab\tresent\tok\t1\t", 1, true), "an identical page re-send doesn't")
+Results.ReportFromPage("lab", "resent", "ok", "new detail")
+check(string.find(Results.PageText(), "\tlab\tresent\tok\t2\t", 1, true), "a changed page line does")
 
 print(string.format("%d passed, %d failed", nPassed, nFailed))
 if nFailed > 0 then
