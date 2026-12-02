@@ -32,10 +32,14 @@ local tostring  = global.tostring
 local string    = global.string
 local table     = global.table
 local coroutine = global.coroutine
+local setmetatable = global.setmetatable
 
+-- After module(...), bare global names resolve in the module table, not
+-- _G (spec 2.56): every global this file uses is a local above. A Lua
+-- error at this file's top level crashes the game at start-up (2.55).
 local BEASTLab = module(...)
 
-local VERSION      = "0.3.1"
+local VERSION      = "0.3.2"
 local OVERLAY_NAME = "BEASTLabUI"
 local OVERLAY_PATH = "BEASTLab/UI/BEASTLabUI"
 local CHECK_PAGE   = "coui://UIGameface/BEASTLab/check.html"

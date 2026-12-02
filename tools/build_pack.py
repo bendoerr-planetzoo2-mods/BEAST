@@ -37,6 +37,7 @@ import argparse
 import base64
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -46,6 +47,7 @@ import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
 UI_EXTENSIONS = {".html", ".js", ".css", ".svg", ".png", ".json"}
+ALLOWED_GLOBALS = {"_G", "module"}
 MANIFEST = """<ContentPack version="1">
   <Name>{name}</Name>
   <ID>{id}</ID>
@@ -75,7 +77,16 @@ def check_lua(args, main_src):
         if proc.returncode != 0:
             sys.stderr.write(proc.stdout + proc.stderr)
             raise SystemExit(f"Lua does not compile: {name}")
-    print(f"  Lua: {len(names)} files compile (luac 5.3)")
+        # In the game, after module(...) a file's bare global names resolve in
+        # the module table, not _G (BEAST spec 2.56), and an error at a pack's
+        # top level crashes the game at start-up (2.55). So a pack may name only
+        # _G and module bare; everything else goes through a local (global.X).
+        listing = subprocess.run([luac, "-l", "-p", os.path.join(main_src, name)], capture_output=True, text=True)
+        bare = sorted(set(re.findall(r'_ENV "([A-Za-z_][A-Za-z0-9_]*)"', listing.stdout)) - ALLOWED_GLOBALS)
+        if bare:
+            raise SystemExit(f"{name} uses bare globals {', '.join(bare)}: nil in the game after module(...); "
+                             f"use local X = global.X (only {', '.join(sorted(ALLOWED_GLOBALS))} may be bare)")
+    print(f"  Lua: {len(names)} files compile (luac 5.3); only {', '.join(sorted(ALLOWED_GLOBALS))} used as bare globals")
 
 
 def set_version_flag(ovl_path):

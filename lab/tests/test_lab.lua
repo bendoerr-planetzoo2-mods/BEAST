@@ -23,9 +23,22 @@ local function check(bOk, sWhat)
 end
 
 -- the game's module(...) and its case-insensitive module loader
+-- As in the game (spec 2.56): after module(...), the calling file's bare
+-- global names resolve in the module table, not _G.
 function module(sName)
 	local t = {}
 	package.loaded[string.lower(sName)] = t
+	local fnCaller = debug.getinfo(2, "f").func
+	for i = 1, 255 do
+		local sUp = debug.getupvalue(fnCaller, i)
+		if sUp == nil then
+			break
+		end
+		if sUp == "_ENV" then
+			debug.setupvalue(fnCaller, i, t)
+			break
+		end
+	end
 	return t
 end
 table.insert(package.searchers, 2, function(sName)
@@ -166,7 +179,7 @@ check(#tSent == nBefore, "no answer when the page is up to date")
 tListeners.BEASTLab_Copy("2026-12-01T20:00:00.000Z")
 tLast = tSent[#tSent]
 check(tLast and tLast[1] == "BEASTLab_CopyResult" and string.find(tLast[2], "^ok: %d+ characters copied and read back"), "copy ok: " .. tostring(tLast and tLast[2]))
-check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.3.1)", 1, true), "clipboard holds the results header")
+check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.3.2)", 1, true), "clipboard holds the results header")
 check(sClipboard and string.find(sClipboard, "X7 | registration | fail | BEASTTestB never registered", 1, true), "clipboard holds the X7 line")
 check(line("copy (hub)") == "ok", "copy reported")
 
