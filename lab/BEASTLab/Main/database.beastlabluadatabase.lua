@@ -32,10 +32,14 @@ local tostring  = global.tostring
 local string    = global.string
 local table     = global.table
 local coroutine = global.coroutine
+local setmetatable = global.setmetatable
 
+-- After module(...), bare global names resolve in the module table, not
+-- _G (spec 2.56): every global this file uses is a local above. A Lua
+-- error at this file's top level crashes the game at start-up (2.55).
 local BEASTLab = module(...)
 
-local VERSION      = "0.3.0.1"
+local VERSION      = "0.3.3"
 local OVERLAY_NAME = "BEASTLabUI"
 local OVERLAY_PATH = "BEASTLab/UI/BEASTLabUI"
 local CHECK_PAGE   = "coui://UIGameface/BEASTLab/check.html"
@@ -98,14 +102,24 @@ local function canYield()
 end
 
 -----------------------------------------------------------------------
--- Module patches, applied once per module: when it loads, or at once if
--- it already has. Several routes, as PZ2QoL found it needs: modules some
--- engine code loads with a copy of require taken before mods boot never
--- pass the require hook, so loaded modules are also swept after each
+-- Module patches: wrappers on named functions of game modules. A wrapper
+-- must stay in place even when the game replaces the module's table after
+-- the lab wrapped it: on build 27037565 the lab's main-menu wrapper was
+-- lost that way (spec 2.54, 2.57). So the lab checks every patched module
+-- after each require and tryrequire (whichever module it was), after each
 -- environment manager load and around each ModeHelper.SetModes.
+-- Per table and function it remembers the original it wrapped and its
+-- wrapper, and wraps again only when (spec 4.10):
+--   - the table is new (the game replaced the module's table);
+--   - the original is back (the lab's wrapper was dropped);
+--   - the module's file ran again into the same table: the function and
+--     the table's other functions are all new.
+-- A function wrapped over by another mod (only it changed) is reported
+-- once and left alone: two mods that re-wrap whatever is on top would
+-- wrap each other without end. A wrap that fails is reported once per
+-- table and not retried.
 -----------------------------------------------------------------------
-local tPatches = {}
-local tApplied = {}
+local tPatches = {}                                 -- key -> patch
 
 local function loadedModule(sKey, sName)
 	local tLoaded = global.package and global.package.loaded
@@ -115,28 +129,130 @@ local function loadedModule(sKey, sName)
 	return tLoaded[sKey] or (sName and tLoaded[sName]) or nil
 end
 
-local function applyPatch(sKey, tModule, sRoute)
-	local fnPatch = tPatches[sKey]
-	if fnPatch == nil or tApplied[sKey] or type(tModule) ~= "table" then
-		return
-	end
-	tApplied[sKey] = true
-	local bOk, sErr = pcall(fnPatch, tModule)
-	report("patch " .. sKey, bOk and "ok" or "fail", bOk and ("applied (" .. sRoute .. ")") or tostring(sErr))
+local function nowText()
+	local bOk, n = pcall(function() return api.time.GetTotalTimeUnscaled() end)
+	return (bOk and type(n) == "number") and string.format("%.1f s", n) or "?"
 end
 
-local function addPatch(sName, fnPatch)
-	local sKey = string.lower(sName)
-	tPatches[sKey] = fnPatch
-	applyPatch(sKey, loadedModule(sKey, sName), "already loaded")
-end
-
-local function sweep(sRoute)
-	for sKey in pairs(tPatches) do
-		if not tApplied[sKey] then
-			applyPatch(sKey, loadedModule(sKey), sRoute)
+-- up to 8 of the table's other functions, to tell a module file that ran
+-- again (they are new too) from another mod wrapping the lab's (they aren't)
+local function snapshot(tModule, tPatch)
+	local tSnap, n = {}, 0
+	for k, v in pairs(tModule) do
+		if type(v) == "function" and not tPatch.tFuncs[k] then
+			tSnap[k] = v
+			n = n + 1
+			if n >= 8 then
+				break
+			end
 		end
 	end
+	return tSnap
+end
+
+local function othersChanged(tModule, tSnap)
+	for k, v in pairs(tSnap or {}) do
+		if tModule[k] ~= v then
+			return true
+		end
+	end
+	return false
+end
+
+local function ensure(sKey, tModule, sRoute)
+	local tPatch = tPatches[sKey]
+	if tPatch == nil or type(tModule) ~= "table" then
+		return
+	end
+	local tRec = tPatch.tTables[tModule]
+	local bNewTable = tRec == nil
+	if bNewTable then
+		tRec = { tFn = {} }
+		tPatch.tTables[tModule] = tRec
+		tPatch.nTables = tPatch.nTables + 1
+	end
+	local tDone, tFailed, tLeft, tWhy = {}, {}, {}, {}
+	local bRerun = nil
+	for _, w in ipairs(tPatch.tWraps) do
+		local r = tRec.tFn[w.sFunc]
+		local fnNow = tModule[w.sFunc]
+		local bWrap, sWhy = false, nil
+		if r == nil or r.sState == "absent" then
+			if type(fnNow) == "function" then
+				bWrap = true
+				sWhy = r ~= nil and (w.sFunc .. " appeared") or nil
+			elseif r == nil then
+				tRec.tFn[w.sFunc] = { sState = "absent" }
+				if not w.bOptional then
+					tFailed[#tFailed + 1] = w.sFunc .. " is a " .. type(fnNow)
+				end
+			end
+		elseif r.sState == "ours" and fnNow ~= r.fnOurs then
+			if fnNow == r.fnOriginal then
+				bWrap, sWhy = true, w.sFunc .. " put back: the original was back"
+			else
+				if bRerun == nil then
+					bRerun = othersChanged(tModule, tRec.tSnap)
+				end
+				if bRerun and type(fnNow) == "function" then
+					bWrap, sWhy = true, w.sFunc .. " wrapped again: the module's file ran again into the same table"
+				else
+					r.sState = "left"
+					tLeft[#tLeft + 1] = w.sFunc
+				end
+			end
+		end
+		if bWrap then
+			local bOk, fnNew = pcall(w.fnMake, fnNow)
+			if bOk and type(fnNew) == "function" then
+				tModule[w.sFunc] = fnNew
+				tRec.tFn[w.sFunc] = { sState = "ours", fnOriginal = fnNow, fnOurs = fnNew }
+				tDone[#tDone + 1] = w.sFunc
+				if sWhy ~= nil then
+					tWhy[#tWhy + 1] = sWhy
+				end
+			else
+				tRec.tFn[w.sFunc] = { sState = "failed" }
+				tFailed[#tFailed + 1] = w.sFunc .. ": " .. tostring(fnNew)
+			end
+		end
+	end
+	if #tDone > 0 then
+		tRec.tSnap = snapshot(tModule, tPatch)
+		tPatch.nApplied = tPatch.nApplied + 1
+	end
+	if #tLeft > 0 then
+		report("left " .. sKey, "info", table.concat(tLeft, ", ") .. " wrapped over by another mod at " .. nowText()
+			.. " (" .. sRoute .. "): left alone, never wrapped again")
+	end
+	if #tDone == 0 and #tFailed == 0 then
+		return
+	end
+	local sFailed = #tFailed > 0 and ("; failed: " .. table.concat(tFailed, "; ")) or ""
+	if bNewTable and tPatch.nTables == 1 then
+		report("patch " .. sKey, #tFailed == 0 and "ok" or "fail", "applied (" .. sRoute .. ")" .. sFailed)
+	else
+		local sWhy = bNewTable and ("the module's table was replaced (table #" .. tPatch.nTables .. ")") or table.concat(tWhy, "; ")
+		report("repatch " .. sKey, #tFailed == 0 and "info" or "fail", "re-applied " .. (tPatch.nApplied > 1 and tPatch.nApplied - 1 or 0)
+			.. " time(s); last at " .. nowText() .. " (" .. sRoute .. "): " .. sWhy .. sFailed)
+	end
+end
+
+local function ensureAll(sRoute)
+	for sKey, tPatch in pairs(tPatches) do
+		ensure(sKey, loadedModule(sKey, tPatch.sName), sRoute)
+	end
+end
+
+-- tWraps: { { sFunc = "Init", fnMake = function(fnOld) return wrapper end, bOptional = false }, ... }
+local function addPatch(sName, tWraps)
+	local sKey = string.lower(sName)
+	local tFuncs = {}
+	for _, w in ipairs(tWraps) do
+		tFuncs[w.sFunc] = true
+	end
+	tPatches[sKey] = { sName = sName, tWraps = tWraps, tFuncs = tFuncs, tTables = setmetatable({}, { __mode = "k" }), nTables = 0, nApplied = 0 }
+	ensure(sKey, loadedModule(sKey, sName), "already loaded")
 end
 
 local function installRequireHook()
@@ -144,7 +260,8 @@ local function installRequireHook()
 	global.require = function(sName, ...)
 		local tModule = fnRequire(sName, ...)
 		if type(sName) == "string" then
-			applyPatch(string.lower(sName), tModule, "require")
+			pcall(ensure, string.lower(sName), tModule, "require")
+			pcall(ensureAll, "after a require")
 		end
 		return tModule
 	end
@@ -153,37 +270,30 @@ local function installRequireHook()
 		global.tryrequire = function(sName, ...)
 			local tModule = fnTryRequire(sName, ...)
 			if type(sName) == "string" then
-				applyPatch(string.lower(sName), tModule, "tryrequire")
+				pcall(ensure, string.lower(sName), tModule, "tryrequire")
+				pcall(ensureAll, "after a require")
 			end
 			return tModule
 		end
 	end
 end
 
-local function patchEnvironment(Environment)
-	local fnLoad = Environment._LoadManagerModule
-	if type(fnLoad) ~= "function" then
-		error("Environment has no _LoadManagerModule")
-	end
-	Environment._LoadManagerModule = function(...)
+local WRAP_MANAGER_LOAD = { sFunc = "_LoadManagerModule", fnMake = function(fnLoad)
+	return function(...)
 		local tModule = fnLoad(...)
-		pcall(sweep, "manager load")
+		pcall(ensureAll, "manager load")
 		return tModule
 	end
-end
+end }
 
-local function patchModeHelper(ModeHelper)
-	local fnSetModes = ModeHelper.SetModes
-	if type(fnSetModes) ~= "function" then
-		error("ModeHelper has no SetModes")
-	end
-	ModeHelper.SetModes = function(...)
-		pcall(sweep, "before SetModes")
+local WRAP_SET_MODES = { sFunc = "SetModes", fnMake = function(fnSetModes)
+	return function(...)
+		pcall(ensureAll, "before SetModes")
 		local tResult = table.pack(fnSetModes(...))
-		pcall(sweep, "after SetModes")
+		pcall(ensureAll, "after SetModes")
 		return table.unpack(tResult, 1, tResult.n)
 	end
-end
+end }
 
 -----------------------------------------------------------------------
 -- Overlay and check page
@@ -277,16 +387,12 @@ local function unloadOverlay()
 	tState.sOverlay = "unloaded"
 end
 
-local function patchGameScript(GameScript)
-	local fnPrepare = GameScript.OnPrepareToShutdown
-	if type(fnPrepare) ~= "function" then
-		error("GameScript has no OnPrepareToShutdown")
-	end
-	GameScript.OnPrepareToShutdown = function(...)
+local WRAP_SHUTDOWN = { sFunc = "OnPrepareToShutdown", fnMake = function(fnPrepare)
+	return function(...)
 		pcall(unloadOverlay)
 		return fnPrepare(...)
 	end
-end
+end }
 
 -----------------------------------------------------------------------
 -- Page events. Register only from the view's ready callback: earlier
@@ -411,30 +517,22 @@ local function autoCopyTick()
 	pcall(copyResults, string.format("auto-copy at %.0f s", nNow))
 end
 
-local function patchGameScriptTick(GameScript)
-	local fnOnAdvance = GameScript.OnAdvance
-	if type(fnOnAdvance) ~= "function" then
-		error("GameScript has no OnAdvance")
-	end
-	GameScript.OnAdvance = function(oGame, ...)
+local WRAP_TICK = { sFunc = "OnAdvance", bOptional = true, fnMake = function(fnOnAdvance)
+	return function(oGame, ...)
 		pcall(autoCopyTick)
 		return fnOnAdvance(oGame, ...)
 	end
-end
+end }
 
 -----------------------------------------------------------------------
 -- The hub and park views: point them at the lab's launchers when the
 -- overlay is proven, else leave the game's page and record why.
 -----------------------------------------------------------------------
-local function patchView(sKey)
+local function wrapView(sKey)
 	local tView = tViews[sKey]
 	local sCheck = tView.sWhere .. " page"
-	return function(Controller)
-		local fnInit = Controller.Init
-		if type(fnInit) ~= "function" then
-			error("no Init")
-		end
-		Controller.Init = function(oUI, tInitSettings, ...)
+	return { sFunc = "Init", fnMake = function(fnInit)
+		return function(oUI, tInitSettings, ...)
 			local sAddress = type(tInitSettings) == "table" and tInitSettings.sViewAddress or nil
 			if sAddress == tView.sVanilla and beastServesPages() then
 				report(sCheck, "info", "left to BEAST (it swaps this page in ViewWrapper.Load)")
@@ -467,7 +565,7 @@ local function patchView(sKey)
 			report(sCheck, "info", "swapped to the lab page; waiting for it to be ready")
 			return fnInit(oUI, tCopy, ...)
 		end
-	end
+	end }
 end
 
 -----------------------------------------------------------------------
@@ -519,17 +617,11 @@ else
 		end
 		reportPacks()
 		installRequireHook()
-		addPatch("Environment.Environment", patchEnvironment)
-		addPatch("GameHelpers.ModeHelper", patchModeHelper)
-		addPatch("Game.GameScript", function(GameScript)
-			patchGameScript(GameScript)
-			local bTick, sTickErr = pcall(patchGameScriptTick, GameScript)
-			if not bTick then
-				report("auto-copy", "fail", "no tick, so no auto-copy: " .. tostring(sTickErr))
-			end
-		end)
-		addPatch("UI.Controllers.FrontEndUI", patchView("ui.controllers.frontendui"))
-		addPatch("UI.Controllers.HUDUI", patchView("ui.controllers.hudui"))
+		addPatch("Environment.Environment", { WRAP_MANAGER_LOAD })
+		addPatch("GameHelpers.ModeHelper", { WRAP_SET_MODES })
+		addPatch("Game.GameScript", { WRAP_SHUTDOWN, WRAP_TICK })
+		addPatch("UI.Controllers.FrontEndUI", { wrapView("ui.controllers.frontendui") })
+		addPatch("UI.Controllers.HUDUI", { wrapView("ui.controllers.hudui") })
 		loadOverlay()
 	end)
 	report("boot", bBootOk and "ok" or "fail", bBootOk and ("BEASTLab " .. VERSION .. " loaded") or tostring(sBootErr))
