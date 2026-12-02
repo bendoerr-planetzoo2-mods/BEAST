@@ -22,11 +22,13 @@
         e.n += 1;
         H.version += 1;
     };
-    H.report('lab', 'boot', 'ok', 'BEASTLab 0.3.3 loaded');
+    H.report('lab', 'boot', 'ok', 'BEASTLab 0.4.0 loaded');
     H.report('lab', 'content packs', 'info', '3 in load order: Content0, BEASTLab, BEASTTestA');
     H.report('lab', 'overlay', 'ok', 'mapped after 2 frames; check page ready after 5');
     H.report('lab', 'hub page', 'ok', 'lab page ready; listening for the panel');
     H.report('X7', 'registration', 'fail', 'BEASTTestB never called AddBEASTMod');
+    // panel buttons a test pack registered (Results.AddAction); H.actions = [] hides the row
+    H.actions = [['x13-full', 'X13: open full-screen window'], ['x13-small', 'X13: open small window'], ['x13-hide', 'X13: hide windows']];
     const handlers = {};
     window.engine = {
         on: (name, fn) => { handlers[name] = fn; },
@@ -35,8 +37,14 @@
             if (H.silent) return;
             const reply = (event, value) => setTimeout(() => handlers[event] && handlers[event](value), 16);
             if (name === 'BEASTLab_Query' && String(arg) !== String(H.version)) {
+                const acts = H.actions.map(a => ['#action', a[0], a[1]].join('\t'));
                 const lines = H.entries.map(e => [e.time, e.test, e.check, e.status, e.n, e.detail].join('\t'));
-                reply('BEASTLab_Results', H.version + '\n' + lines.join('\n'));
+                reply('BEASTLab_Results', H.version + '\n' + acts.concat(lines).join('\n'));
+            }
+            if (name === 'BEASTLab_Action') {
+                const a = H.actions.find(x => x[0] === String(arg));
+                if (a) H.report('lab', 'action ' + a[0], 'info', 'clicked on the hub page');
+                else H.report('lab', 'action ' + String(arg), 'fail', 'clicked, but no test pack registered it');
             }
             if (name === 'BEASTLab_Report') {
                 const [test, check, status, detail] = String(arg).split('\t');
