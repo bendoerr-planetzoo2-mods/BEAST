@@ -35,7 +35,7 @@ local coroutine = global.coroutine
 
 local BEASTLab = module(...)
 
-local VERSION      = "0.1.1"
+local VERSION      = "0.2.2"
 local OVERLAY_NAME = "BEASTLabUI"
 local OVERLAY_PATH = "BEASTLab/UI/BEASTLabUI"
 local CHECK_PAGE   = "coui://UIGameface/BEASTLab/check.html"
@@ -55,7 +55,15 @@ local tViews = {
 }
 
 -- sOverlay: none | loading | mapped | failed | unloaded
-local tState = { sOverlay = "none", bCheckOk = false, bCheckClosed = false, bWaited = false, oCheck = nil }
+-- Kept in a global table: a module file can run more than once during
+-- start-up (BEASTLab.Results did in session S2), and a second run must
+-- not start over (load the overlay again, hook the game twice).
+local tState = global.BEASTLabState
+if type(tState) ~= "table" then
+	tState = { sOverlay = "none", bCheckOk = false, bCheckClosed = false, bWaited = false, oCheck = nil, bBooted = false, nRuns = 0 }
+	global.BEASTLabState = tState
+end
+tState.nRuns = tState.nRuns + 1
 
 local bResultsOk, Results = pcall(global.require, "BEASTLab.Results")
 if not bResultsOk or type(Results) ~= "table" then
@@ -67,6 +75,20 @@ local function report(sCheck, sStatus, vDetail)
 	if Results ~= nil then
 		Results.Report("lab", sCheck, sStatus, vDetail)
 	end
+end
+
+-- Test packs that start before the lab and can't reach BEASTLab.Results
+-- through require leave their reports in a global queue; empty it now.
+local function drainQueue()
+	local tQueue = global.BEASTLabQueue
+	global.BEASTLabQueue = nil
+	if Results == nil or type(tQueue) ~= "table" then
+		return 0
+	end
+	for _, t in ipairs(tQueue) do
+		Results.Report(t[1], t[2], t[3], t[4], t[5])
+	end
+	return #tQueue
 end
 
 -- Lua 5.3: coroutine.running() returns (thread, isMain).
@@ -417,18 +439,27 @@ local function reportPacks()
 	end
 end
 
-report("boot", "info", "BEASTLab " .. VERSION .. " starting")
-local bBootOk, sBootErr = pcall(function()
-	reportPacks()
-	installRequireHook()
-	addPatch("Environment.Environment", patchEnvironment)
-	addPatch("GameHelpers.ModeHelper", patchModeHelper)
-	addPatch("Game.GameScript", patchGameScript)
-	addPatch("UI.Controllers.FrontEndUI", patchView("ui.controllers.frontendui"))
-	addPatch("UI.Controllers.HUDUI", patchView("ui.controllers.hudui"))
-	loadOverlay()
-end)
-report("boot", bBootOk and "ok" or "fail", bBootOk and ("BEASTLab " .. VERSION .. " loaded") or tostring(sBootErr))
+if tState.bBooted then
+	report("database file", "info", "ran " .. tState.nRuns .. " times; boot kept from the first run")
+else
+	tState.bBooted = true
+	report("boot", "info", "BEASTLab " .. VERSION .. " starting")
+	local bBootOk, sBootErr = pcall(function()
+		local nQueued = drainQueue()
+		if nQueued > 0 then
+			report("queue", "info", nQueued .. " reports from packs that started before the lab")
+		end
+		reportPacks()
+		installRequireHook()
+		addPatch("Environment.Environment", patchEnvironment)
+		addPatch("GameHelpers.ModeHelper", patchModeHelper)
+		addPatch("Game.GameScript", patchGameScript)
+		addPatch("UI.Controllers.FrontEndUI", patchView("ui.controllers.frontendui"))
+		addPatch("UI.Controllers.HUDUI", patchView("ui.controllers.hudui"))
+		loadOverlay()
+	end)
+	report("boot", bBootOk and "ok" or "fail", bBootOk and ("BEASTLab " .. VERSION .. " loaded") or tostring(sBootErr))
+end
 
 -- Runs on the game's startup coroutine. Bounded: a broken overlay costs a
 -- few seconds once, and the game's own pages stay in place.
