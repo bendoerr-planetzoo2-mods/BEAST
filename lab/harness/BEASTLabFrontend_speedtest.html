@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<!-- Browser test page for SpeedTest's page script (lab/x14/SpeedTest/UI/UIGameface/js/mods/speedtest/page.js)
+     and the lab panel's script imports (BEASTLab 0.5.0). Not part of any pack.
+     The file name holds "BEASTLabFrontend" so both scripts take this page for the hub page.
+     Serve it with the path map in lab/harness/README.md: /js/common/ from lab/harness/stubs (stand-ins
+     for the game's DataStore modules), /js/mods/beastlab/ and /js/mods/speedtest/ from the packs.
+     A fake `engine` carries events both ways a frame later, as the game does. A fake Lua answers as the
+     lab's and SpeedTest's Lua do (the lab's results and buttons, the script list, the DataStore list,
+     the three payload formats; JSON.stringify stands in for SpeedTest's Lua encoder).
+     window.HARNESS: the reports, the cases, and switches (tableShape 'array' | 'object', dropAsk). -->
+<head><meta charset="utf-8"><title>SpeedTest harness</title></head>
+<body style="margin:0; min-height:100vh; background:#33503c; font-family:sans-serif; font-size:10px;">
+<script>
+    const H = window.HARNESS = { entries: [], version: 0, cases: {}, runs: [], sent: [], copies: [], tableShape: 'array', dropAsk: false, run: 0 };
+    window.HARNESS_DS = { root: { props: {}, children: new Map() }, calls: 0 };
+    const t0 = Date.now();
+    const SCRIPTS = ['/js/mods/speedtest/page.js'];
+    const FIELDS = ['id', 'name', 'species', 'gender', 'maturity', 'isShoal', 'isExhibit', 'isPregnant', 'isAlpha', 'storageTag',
+        'auctionPrice', 'auctionIsConservationCredits', 'auctionTimerSeconds', 'isMoving', 'ratings', 'colormorphLabel', 'source'];
+    const GENES = ['size', 'longevity', 'fertility', 'immunity'];
+    const SPECIES = ["Common Warthog", "Thomson's Gazelle", "Meerkat", "African Wild Dog", "Springbok", "Plains Zebra", "Ostrich", "Aardvark"];
+
+    H.report = (test, check, status, detail) => {
+        const key = test + '\t' + check;
+        let e = H.entries.find(x => x.key === key);
+        if (!e) {
+            e = { key, test, check, n: 0 };
+            H.entries.push(e);
+        }
+        e.status = status === 'ok' || status === 'fail' ? status : 'info';
+        e.detail = detail || '';
+        e.time = ((Date.now() - t0) / 1000).toFixed(1) + 's';
+        if (e.status !== 'info') e.n += 1;
+        H.version += 1;
+    };
+    H.report('lab', 'boot', 'ok', 'BEASTLab 0.5.1 loaded (harness)');
+
+    function makeAnimal(i) {
+        return {
+            id: 100000 + i, name: 'Animal ' + i, species: SPECIES[i % SPECIES.length],
+            gender: i % 2 === 0 ? 'female' : 'male', maturity: i % 3 === 0 ? 'juvenile' : 'adult',
+            isShoal: false, isExhibit: i % 17 === 0, isPregnant: i % 11 === 0, isAlpha: i % 13 === 0,
+            storageTag: 'tag' + (i % 5), auctionPrice: 1000 + (i * 37) % 9000, auctionIsConservationCredits: i % 4 === 0,
+            auctionTimerSeconds: (i * 7) % 86400, isMoving: false, ratings: ['none', 'bronze', 'silver', 'gold'][i % 4],
+            colormorphLabel: i % 9 === 0 ? '[ColourMorph_Leucistic]' : '', source: 'storage',
+            genetics: { size: (i * 7 % 101) / 100, longevity: (i * 11 % 101) / 100, fertility: (i * 13 % 101) / 100, immunity: (i * 17 % 101) / 100 },
+        };
+    }
+    const animals = n => Array.from({ length: n }, (_, k) => makeAnimal(k + 1));
+    const idSum = n => 100000 * n + n * (n + 1) / 2;
+
+    // the DataStore tree (the stub module reads window.HARNESS_DS)
+    function dsNode(context) {
+        let n = window.HARNESS_DS.root;
+        for (const name of context) {
+            let c = n.children.get(String(name));
+            if (!c) {
+                c = { props: {}, children: new Map() };
+                n.children.set(String(name), c);
+            }
+            n = c;
+        }
+        return n;
+    }
+    function writeRows(context, list, geneKey) {
+        const parent = dsNode(context);
+        parent.children = new Map();
+        list.forEach((a, k) => {
+            const row = { props: {}, children: new Map() };
+            for (const f of FIELDS) row.props[f] = a[f];
+            const g = { props: {}, children: new Map() };
+            for (const x of GENES) g.children.set(x, { props: { value: a.genetics[x] }, children: new Map() });
+            row.children.set(geneKey, g);
+            parent.children.set('a' + (k + 1), row);
+        });
+    }
+    // the game's own Storage list, for the page's list reads
+    writeRows(['hubAnimalsData', 'animalStorageData', 'list'], animals(120), 'genetics');
+
+    // events both ways, a frame later
+    const pageHandlers = {};
+    const later = fn => requestAnimationFrame(() => fn());
+    function toPage(name, ...args) {
+        later(() => (pageHandlers[name] || []).forEach(fn => fn(...args)));
+    }
+    window.engine = {
+        on(name, fn) {
+            (pageHandlers[name] = pageHandlers[name] || []).push(fn);
+        },
+        trigger(name, arg) {
+            H.sent.push([name, arg]);
+            later(() => fakeLua(name, String(arg)));
+        },
+    };
+
+    function pageText() {
+        const lines = ['#action\tx14-run\tX14/X15: run the speed tests'];
+        for (const e of H.entries) lines.push([e.time, e.test, e.check, e.status, String(e.n || 1), e.detail].join('\t'));
+        return lines.join('\n');
+    }
+
+    // the fake Lua: the lab's events, then SpeedTest's
+    function fakeLua(name, arg) {
+        const f = arg.split('|');
+        if (name === 'BEASTLab_Query') {
+            const [known, count] = arg.split('|');
+            if (count !== undefined && Number(count) !== SCRIPTS.length) toPage('BEASTLab_Scripts', SCRIPTS.join('\n'));
+            if (known !== String(H.version)) toPage('BEASTLab_Results', H.version + '\n' + pageText());
+        } else if (name === 'BEASTLab_Report') {
+            const [test, check, status, detail] = arg.split('\t');
+            H.report(test, check, status, detail);
+        } else if (name === 'BEASTLab_Copy') {
+            toPage('BEASTLab_CopyResult', 'ok: copied (harness)');
+        } else if (name === 'BEASTLab_Action') {
+            if (arg === 'x14-run') H.start();
+        } else if (name === 'SpeedTest_Write') {
+            const n = Number(f[1]);
+            writeRows(['beastSpeedTest', 'list'], animals(n), 'genetics');
+            import('/js/common/core/DataStore.js').then(DS => DS.notifyChildren(['beastSpeedTest', 'list']));
+            toPage('SpeedTest_Written', f[0], n, 1.5);
+        } else if (name === 'SpeedTest_Ask') {
+            if (H.dropAsk) return;
+            const [run, trial, sN, format] = f;
+            const n = Number(sN);
+            const list = animals(n);
+            if (format === 'table') {
+                const v = H.tableShape === 'object' ? Object.fromEntries(list.map((a, k) => [String(k + 1), a])) : list;
+                toPage('SpeedTest_Table', trial, idSum(n), v);
+            } else {
+                const json = JSON.stringify(list);
+                if (format === 'json') {
+                    toPage('SpeedTest_Json', trial, idSum(n), json);
+                } else {
+                    const parts = [];
+                    for (let k = 0; k < json.length; k += 12000) parts.push(json.slice(k, k + 12000));
+                    parts.forEach((p, k) => toPage('SpeedTest_Chunk', trial, idSum(n), k + 1, parts.length, p));
+                }
+            }
+        } else if (name === 'SpeedTest_Case') {
+            const [run, cname, status, ...rest] = f;
+            H.cases[cname] = { status, text: rest.join('|') };
+            H.report(/^screen/.test(cname) ? 'X14' : 'X15', cname + ' (hub)', status, rest.join('|'));
+        } else if (name === 'SpeedTest_Copy') {
+            H.copies.push(arg);
+        } else if (name === 'SpeedTest_Done') {
+            H.runs.push(arg);
+            H.report('X14', 'run (hub)', f[1], arg);
+        }
+    }
+
+    H.start = () => {
+        H.run += 1;
+        H.report('X14', 'run (hub)', 'info', `run #${H.run} started`);
+        toPage('SpeedTest_Start', String(H.run));
+    };
+    H.stop = () => toPage('SpeedTest_Stop', String(H.run));
+</script>
+<script type="module" src="/js/mods/beastlab/panel.js"></script>
+</body>
+</html>

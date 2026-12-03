@@ -47,3 +47,4 @@ Read this first. Updated: 2026-12-01.
 | Build a pack (Lua compile check, round-trip check; `--install "<game>"` only with the owner's OK, game closed) | `C:\Users\Rowl\Projects\Helix\cache\tools\venv\Scripts\python.exe tools\build_pack.py --cobra-tools C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools --python C:\Users\Rowl\Projects\Helix\cache\tools\venv\Scripts\python.exe --src lab\BEASTLab --out build` |
 | Test the lab pack's Lua offline | `C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools\modules\formats\utils\luadec\lua.exe lab\tests\test_lab.lua` |
 | Try the lab panel in a browser | Serve `lab\` over HTTP (`.js` as `text/javascript`) and open `/harness/index.html` |
+| Try SpeedTest's page script in a browser | `lab\harness\README.md` (path map, server, steps) |
