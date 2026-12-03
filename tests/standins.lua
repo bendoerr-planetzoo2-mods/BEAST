@@ -105,6 +105,8 @@ tryrequire = function(sName)
 	local bOk, t = pcall(require, sName)
 	return bOk and t or nil
 end
+-- BEAST wraps both at boot; reset() puts these back
+G.fnRequire, G.fnTryRequire = require, tryrequire
 
 api = {
 	time = { GetTotalTimeUnscaled = function() return G.nTime end },
@@ -164,6 +166,7 @@ function G.reset()
 		package.preload[k] = nil
 	end
 	package.loaded["database.main"] = Main
+	require, tryrequire = G.fnRequire, G.fnTryRequire
 	BEASTState = nil
 	api.beast = nil
 	G.nTime = 0

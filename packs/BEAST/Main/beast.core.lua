@@ -335,6 +335,14 @@ Core.Boot = function()
 	if not bOk then
 		log("error", "BEAST", "api.beast not set: " .. tostring(sErr))
 	end
+	-- the require hook goes in first: the page controllers load later,
+	-- through require (2.45), and copy the functions BEAST hooks (2.52)
+	local bLoaded, Dispatcher = pcall(global.require, "BEAST.Dispatcher")
+	if bLoaded and type(Dispatcher) == "table" then
+		pcall(Dispatcher.InstallRequireHook)
+	else
+		log("error", "BEAST", "BEAST.Dispatcher didn't load: " .. tostring(Dispatcher))
+	end
 	log("info", "BEAST", "BEAST " .. VERSION .. " booted")
 end
 
