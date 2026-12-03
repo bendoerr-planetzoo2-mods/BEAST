@@ -1,6 +1,6 @@
 -----------------------------------------------------------------------
 --  Offline test of the X14/X15 packs as session S9 runs them (BEASTLab
---  0.5.1, SpeedTest 0.1.1 from lab/x14) with stand-ins for the game.
+--  0.5.2, SpeedTest 0.1.1 from lab/x14) with stand-ins for the game.
 --
 --  Run from the repo root with a Lua 5.3 interpreter, e.g. cobra-tools':
 --    lua.exe lab\tests\test_x14.lua

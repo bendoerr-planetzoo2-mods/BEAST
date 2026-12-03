@@ -185,7 +185,7 @@ check(#tSent == nBefore, "no answer when the page is up to date")
 tListeners.BEASTLab_Copy("2026-12-01T20:00:00.000Z")
 tLast = tSent[#tSent]
 check(tLast and tLast[1] == "BEASTLab_CopyResult" and string.find(tLast[2], "^ok: %d+ characters copied and read back"), "copy ok: " .. tostring(tLast and tLast[2]))
-check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.5.1)", 1, true), "clipboard holds the results header")
+check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.5.2)", 1, true), "clipboard holds the results header")
 check(sClipboard and string.find(sClipboard, "X7 | registration | fail | BEASTTestB never registered", 1, true), "clipboard holds the X7 line")
 check(line("copy (hub)") == "ok", "copy reported")
 
@@ -285,6 +285,18 @@ check(Results.SendToPage("hub", "T_Answer", 7, "text"), "send to the hub page")
 local tAnswer = lastSent("T_Answer")
 check(tAnswer and tAnswer[2] == 7 and tAnswer[3] == "text", "every argument reaches the page")
 check(Results.SendToPage("park", "T_Answer", 1) == false, "no page listening in the park: false")
+-- 0.5.2: the lab holds page objects weakly (S9 and S11 crashed at the
+-- quit from a park while 0.5.0 and 0.5.1 held them strongly)
+check(getmetatable(BEASTLabStore.tPages) and getmetatable(BEASTLabStore.tPages).__mode == "v", "the results store holds pages weakly")
+check(getmetatable(BEASTLabState.tListening) and getmetatable(BEASTLabState.tListening).__mode == "v", "the lab's listening pages are held weakly")
+do
+	local oGone = { view = {}, AddEventListener = function() end, TriggerEventAtNextAdvance = function() end }
+	Results.SetPage("gone", oGone)
+	oGone = nil
+	collectgarbage("collect")
+	collectgarbage("collect")
+	check(Results.SendToPage("gone", "T_Answer", 1) == false, "a page nothing else holds is let go")
+end
 -- 0.5.1: a page the game has shut down (ViewWrapper.Shutdown sets view
 -- to nil) is forgotten: no sends, no new listeners on it
 oUI.view = nil

@@ -11,7 +11,7 @@
 // the Lua answers with the list (BEASTLab_Scripts) when it has more, and the panel imports
 // each new one once (Results.AddPageScript).
 
-const VERSION = '0.5.1';
+const VERSION = '0.5.2';
 const PAGE_LINES = 10;
 const ANSWER_MS = 10000;
 const QUERY_MS = 1000;
