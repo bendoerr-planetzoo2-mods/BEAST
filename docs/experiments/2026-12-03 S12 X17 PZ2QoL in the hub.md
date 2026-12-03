@@ -1,6 +1,6 @@
 # Session S12: where PZ2QoL spends its time in Animal Trading & Storage (X17, hub runs)
 
-Status: run 2026-12-03 (S12). X17's hub runs done (8): the Market tab's cost is PZ2QoL's score badges. Spec order 5.6, step 6: X17's hub runs, left open by S10 (spec 2.71, 5.5c).
+Status: run 2026-12-03 (S12; S13 the same day, 9). X17's hub runs done (8): the Market tab's cost was PZ2QoL's score badges; PZ2QoL 0b3e0f4 fixed them (9). Spec order 5.6, step 6: X17's hub runs, left open by S10 (spec 2.71, 5.5c).
 
 ## 1. Bottom line
 
@@ -102,8 +102,8 @@ Results go here (section 8) and in the spec: 2.71 (PZ2QoL's hub costs), 2.70 (wh
 - **PZ2QoL also adds engine-side work on the Market.** "Rest of frame" (engine, graphics card, the page's layout and drawing) is 35–43 ms, against a whole frame of 17 ms without mods (S10). So PZ2QoL causes about 20 ms of drawing, layout or memory clean-up there. The profiler can't say which.
 - **A search or a filter on the Market is mostly the game's own work.** The worst frames were 432 and 445 ms. PZ2QoL's code took at most 88 and 48 ms of them, and game Lua at most 5 ms.
 - **Storage was smooth in this session (60 fps)**, with PZ2QoL at 0.2–0.3 ms a frame and short peaks once a second.
-  - A sort and a scroll took at most about 60 ms, against S10's 623 and 644 ms. S10's figures were not reproduced; why is not known. In S12 the park was paused, in S10 it ran. Storage held 245 animals against 199. Each figure is one sample.
-- **Not caught:** the owner's main complaint, the mouse dragging "through molasses" on Storage. It needs a run while it happens, with the park running (8.6).
+  - A sort and a scroll took at most about 60 ms, against S10's 623 and 644 ms. S10's figures were not reproduced; why is not known. The park's pause is not the reason: the game pauses the park inside Animal Trading & Storage and it can't be unpaused there (owner, S13), so S10 was paused too. Storage held 245 animals against 199. Each figure is one sample.
+- **Not caught:** the owner's main complaint, the mouse dragging "through molasses" on Storage. It needs a run while it happens (8.6; done in S13, 9).
 
 8.2. Session (2026-12-03, Steam build 27037565):
 
@@ -114,7 +114,7 @@ Results go here (section 8) and in the spec: 2.71 (PZ2QoL's hub costs), 2.70 (wh
 | Run (Steam log) | 13:49:49 to 14:04:34: one process added and removed, no crash reporter, no new dump |
 | Profile after | 17,925 bytes, saved 14:04:19 (the quit) |
 | Restored | Profiler build removed; PZ2QoL 91e3eb9 copied back, sha256 equal to its backup; PZ2Guardian unchanged |
-| Park | Halcyon Kalahari Cradle #2, **paused** throughout (the bar at the bottom right) |
+| Park | Halcyon Kalahari Cradle #2, **paused** throughout (the bar at the bottom right): the game pauses the park inside Animal Trading & Storage, and it can't be unpaused there |
 | Runs | H, D (missed its actions, 8.5), D1, D2, G1, G2. The owner swapped E and F for what feels slow to them (G1 search, G2 filter); G3 (click an animal) skipped as fast |
 
 8.3. The runs (the profiler panel; Window 300 frames, Deep off; ms a frame unless marked; "worst" is the longest frame in the window or at the snapshot):
@@ -147,9 +147,47 @@ Results go here (section 8) and in the spec: 2.71 (PZ2QoL's hub costs), 2.70 (wh
 
 8.6. Next:
 - **PZ2QoL fix (fork, owner's OK):** the badges once per row per frame, or per content change. Then run H again for a before/after.
-- **Run M, the mouse "through molasses" on Storage,** in the owner's normal play with the park running. Reset, move the mouse over the list for 3 s, Log snapshot:
+- **Run M, the mouse "through molasses" on Storage,** in the owner's normal play. Reset, move the mouse over the list for 3 s, Log snapshot:
   - if the frame is long and "rest of frame" carries it, it is drawing or engine work: the next step is Storage with and without PZ2QoL;
   - if page JS carries it, the panel names the code;
   - if the frame stays at about 17 ms while the mouse still drags, the delay is in input, not in frames.
 
 8.7. Pass (section 6): hub button pass; runs H, D1, D2, G1, G2 with snapshots (E and F replaced by G1 and G2, by the owner's choice); clean quit.
+
+## 9. S13: the badge fix in game, and run M
+
+9.1. Bottom line:
+- **The badge fix more than doubles the Market tab's frame rate.** With PZ2QoL `0b3e0f4` the same hands-off run took 22.1 ms a frame (45 fps) against 52.1 ms (19 fps) in S12.
+- **The badges dropped from 15.4 to 2.25 ms a frame.** Each call costs under 0.01 ms (it was 0.11 ms), now 250 calls a frame.
+- **"Rest of frame" halved too, from 35.2 to 18.2 ms.** So the old badges also caused the extra engine-side work of 8.1 (most likely memory clean-up from all the re-reading; not measured). Without mods the Market ran at 17.3 ms a frame (S10, profiler off).
+- **Storage with the mouse moving (run M): 60 fps, PZ2QoL 0.37 ms a frame.** The owner said the drag "wasn't as bad this time". No run before the fix moved the mouse on Storage, so the data can't credit the fix with that.
+
+9.2. The fix (PZ2QoL `0b3e0f4`, pushed with the owner's OK):
+- `badges.js` keeps each row's badge with the row's identity: name, species, price, currency and one gene, 5 reads.
+- A row is looked at once a frame, on its first update. Later updates only check that the badge element is still in place.
+- The badge is worked out again (21 reads, the strand marks, the pick) only for a new animal or context.
+- Every 500 ms all rows are looked at (the best value, the dim). Every 10 s, or when the picks or the herd's strands change, all are worked out again.
+- **Checked in a browser** on the game's real Market page, with every row's countdown updated (76 calls an update for 7 rows, about as in game):
+  - DataStore reads: 1,512 an update before, 35 after, and 0 for further updates in the same frame;
+  - the same badges as the old code after a page turn and a price change.
+- The fork's JS tests: 549 of 550 pass, as before (the unrelated `habplanner` test).
+
+9.3. Session (2026-12-03):
+
+| Item | Result |
+|---|---|
+| Installed | PZ2QoL `0b3e0f4` profiler build (`Main.ovl` `fc59fe37356a`, UI `23d0edba9a13`, sha256 equal to the build), in place of 91e3eb9 (equal to its backup). PZ2Guardian as installed |
+| Profile backup | `saves-backup\player-S13`, 17,925 bytes, sha256 `2473233924ef7f58…` |
+| Run (Steam log) | 14:29:48 to 14:38:23: one process added and removed, no crash reporter, no new dump |
+| Kept | The owner keeps the `0b3e0f4` profiler build installed ("Profiler build is useful. keep the badge fix."); backed up as `removed-mods\PZ2QoL-0b3e0f4-profiler-S13`, which the session helper now restores |
+
+9.4. The runs (Window 300 frames, Deep off; park paused, as always inside Animal Trading & Storage):
+
+| Run | Where, what | Frame (fps, worst) | Lua | Page JS | Rest of frame | PZ2QoL's top rows |
+|---|---|---|---|---|---|---|
+| H2 | Market, hands off (S12's H) | 22.1 (45, 54) | 0.76 | 3.17 | 18.2 | badges' afterUpdate 2.25, 250 calls, longest call 0.64, its worst frame 4.9; the toolbar's counts up to 5.4 once a second |
+| M | Storage, a search and the game's sex filter on (140 animals), the mouse moved over the list for 3 s | 16.7 (60, 37–41) | 0.81 | 0.47 | 15.4 | the toolbar's counts up to 13.5 once a second; Kin's storage pass 5.5; the badges not among the top rows |
+
+9.5. What's left:
+- **The badges' 2.25 ms is per-call bookkeeping.** At about 9 µs a call, 250 times a frame, it is checking that each badge is still in place. A row already looked at this frame could skip those DOM reads; expected at or below 1 ms. Spec 5.4a's budget for all mods is 0.5 ms.
+- **Once-a-second peaks on Storage** (the toolbar's counts 13.5 ms, Kin's storage pass 5.5 ms) still break 5.4b's 5 ms.
