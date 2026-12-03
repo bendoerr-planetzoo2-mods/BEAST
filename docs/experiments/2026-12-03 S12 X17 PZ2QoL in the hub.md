@@ -96,12 +96,12 @@ Results go here (section 8) and in the spec: 2.71 (PZ2QoL's hub costs), 2.70 (wh
 
 8.1. Bottom line:
 - **The hub button works.** It showed on the Market toolbar and opened the profiler on top of Animal Trading & Storage.
-- **On the Market tab, PZ2QoL's score badges are the cost.** They take 14–15 ms of page JS in every frame, about 0.1 ms a call and 90 to 135 calls a frame:
-  - the game updates 90 to 135 of its components a frame on a page of 9 or 10 rows (about 10 to 14 a row, if each update is one row's);
+- **On the Market tab, PZ2QoL's score badges are the cost.** The panel shows 14–15 ms of page JS a frame, but that is per *page* frame, and the page drew two frames for every game frame (38 against 19 fps). So per game frame, the frame the player feels, they took about 30 ms, at about 0.1 ms a call (8.3a, 8.4e):
+  - the game updates about 270 of its components per game frame on a page of 9 or 10 rows (the panel's 90 to 135 per page frame; about 27 a row, if each update is one row's);
   - after each update PZ2QoL works out the badge of the rows under it again: it reads the row's values, then the strand marks and the market pick, the same answer every time.
-- **PZ2QoL also adds engine-side work on the Market.** "Rest of frame" (engine, graphics card, the page's layout and drawing) is 35–43 ms, against a whole frame of 17 ms without mods (S10). So PZ2QoL causes about 20 ms of drawing, layout or memory clean-up there. The profiler can't say which.
-- **A search or a filter on the Market is mostly the game's own work.** The worst frames were 432 and 445 ms. PZ2QoL's code took at most 88 and 48 ms of them, and game Lua at most 5 ms.
-- **Storage was smooth in this session (60 fps)**, with PZ2QoL at 0.2–0.3 ms a frame and short peaks once a second.
+- **No extra engine-side work after all (corrected after review).** The panel showed "rest of frame" at 35–43 ms against a whole frame of 17 ms without mods (S10), which read as about 20 ms of engine work caused by PZ2QoL. It was the panel taking page JS per page frame away from a game frame (8.4e). Per game frame, rest of frame was about 19 ms in run H, close to the no-mods frame. PZ2QoL's Market cost was its page JS.
+- **A search or a filter on the Market: worst frames of 432 and 445 ms.** PZ2QoL's timed code took at most 88 and 48 ms of them (its worst page frame), and game Lua at most 5 ms. The other ~340 ms is untimed: the engine, layout and the game's own page code. With no no-mods search there is no baseline to split it (corrected after review; 8.6).
+- **Storage was smooth in this session (60 fps)**, with PZ2QoL's page JS at about 1 ms per game frame (the panel's 0.2–0.3 ms per page frame, at 180–300 page frames a second) and short peaks once a second.
   - A sort and a scroll took at most about 60 ms, against S10's 623 and 644 ms. S10's figures were not reproduced; why is not known. The park's pause is not the reason: the game pauses the park inside Animal Trading & Storage and it can't be unpaused there (owner, S13), so S10 was paused too. Storage held 245 animals against 199. Each figure is one sample.
 - **Not caught:** the owner's main complaint, the mouse dragging "through molasses" on Storage. It needs a run while it happens (8.6; done in S13, 9).
 
@@ -128,17 +128,32 @@ Results go here (section 8) and in the spec: 2.71 (PZ2QoL's hub costs), 2.70 (wh
 | G1 | Market, search "Cheetah" | 50.8–53.3 (19–20, **432**) | 0.79 | 12.1–14.8 | 37.7–37.9 | badges' afterUpdate 11.4–14.1, 114–135 calls, longest call 13.6, its worst frame 88.3 |
 | G2 | Market, the game's sex filter (search still on) | 51.6–53.2 (19, **445**) | 0.79–0.81 | 9.4–10.1 | 40.7–43.1 | badges' afterUpdate 9.0–9.6, 90–92 calls, longest call 6.0, its worst frame 47.5 |
 
+Page JS, its rows and their calls are per **page** frame. Frame and Lua are per **game** frame. The panel's Rest of frame is the game frame minus Lua minus page JS per page frame (8.4e).
+
+8.3a. The same runs per game frame (added after review). Page figure × page fps ÷ game fps; "about", since the two windows cover different spans of time:
+
+| Run | Page fps / game fps | Page JS | Rest of frame | Badges (calls) |
+|---|---|---|---|---|
+| H | 38 / 19 | about 32 | about 19 | about 30 (about 270) |
+| G1 | 39 / 19–20 | about 24–31 | about 22–26 | about 23–28 |
+| G2 | 59 / 19 | about 30 | about 20–23 | about 28–30 |
+| D, D1, D2 | 180–300 / 60 | about 1 | about 15 | — |
+
 8.4. Findings:
-- a. **The badges' cost comes from the game's redraws, not from the badges themselves.** `badges.js` hangs on preact's `options.afterUpdate`, which the game calls after every component update. On the Market the rows' components update all the time: 90 to 135 calls a frame for 9 or 10 rows. What makes them update every frame was not measured (a guess: the listings' countdown timers). For each row under the updated component, the call:
+- a. **The badges' cost comes from the game's redraws, not from the badges themselves.** `badges.js` hangs on preact's `options.afterUpdate`, which the game calls after every component update. On the Market the rows' components update all the time: 90 to 135 calls per page frame for 9 or 10 rows, about 270 per game frame (8.4e). What makes them update every frame was not measured (a guess: the listings' countdown timers). For each row under the updated component, the call:
   - reads the row's 21 values from the DataStore (17 fields and 4 genes, about 2.8 µs a value, spec 2.66, so about 60 µs);
   - works out the row's strand marks and market pick;
   - builds a key.
 
-  The badge itself is rebuilt only when the key changes, so almost all of the 14–15 ms is the same work repeated. Market picks had nothing to score in G1 and G2 ("Nothing to score on this page") and the cost was about the same (9–14 against 15 ms), so the reading and the strand marks carry most of it.
-- b. **The fix is in PZ2QoL, not in the game.** Work a row out once per frame, or once per content change, instead of once per redraw. That should take the Market's PZ2QoL page cost from about 15 ms to about 1 ms a frame. It doesn't explain the extra "rest of frame", which may shrink with it (fewer short-lived objects to clean up) or may not.
+  The badge itself is rebuilt only when the key changes, so almost all of the 14–15 ms per page frame (about 30 per game frame) is the same work repeated. Market picks had nothing to score in G1 and G2 ("Nothing to score on this page") and the cost was about the same (9–14 against 15 ms), so the reading and the strand marks carry most of it.
+- b. **The fix is in PZ2QoL, not in the game.** Work a row out once per frame, or once per content change, instead of once per redraw. That should take the Market's PZ2QoL page cost from about 30 ms per game frame to about 1 ms. (An "extra rest of frame" was also listed here; it was the panel's units, 8.4e.)
 - c. **Game Lua is not where the hub's time goes.** All game Lua was 0.7–0.8 ms a frame in every run, PZ2QoL's Lua 0.1–0.3 ms.
 - d. **Storage's once-a-second peaks** are the toolbar's counts (`bars.js` `__updateSummary`: every stored animal read with `readAnimal`, 245 of them, up to 21 ms in one frame), Kin's storage pass (up to 7.6 ms) and the market lister (its page timer up to 13.8 ms, its Lua list read 12–15 ms). Each breaks spec 5.4b's 5 ms a frame, once a second.
-- e. **The page's own frame rate is not the game's.** The hub page drew at 180–300 fps on Storage while the game ran at 60, and at 38–59 fps on the Market while the game ran at 19. A page frame and a game frame are different clocks; the game frame is what the player feels.
+- e. **The page's own frame rate is not the game's, and the panel mixes the two (found in review).** The hub page drew at 180–300 fps on Storage while the game ran at 60, and at 38–59 fps on the Market while the game ran at 19.
+  - The panel's Frame and Lua are per game frame. Its Page JS, every page row and their calls are per page frame (`profcore.js` `frameSummary`: Rest = game frame − Lua − page JS per page frame).
+  - So when the rates differ, Page JS's share is too small and Rest of frame too big.
+  - Per game frame, a page figure × page fps ÷ game fps. Run H: page JS 16.1 × 38 ÷ 19 ≈ 32 ms, and Rest ≈ 52.1 − 0.8 − 32 ≈ 19 ms, not 35.
+  - The game frame is what the player feels. Fixing the panel to scale page JS is a PZ2QoL follow-up.
 - f. **Ctrl+Shift+P does nothing on the hub page; the button does.** The page knew of the profiler (the button showed), so the key never reached it (spec 2.71).
 
 8.5. Lessons for profiler runs:
@@ -146,7 +161,8 @@ Results go here (section 8) and in the spec: 2.71 (PZ2QoL's hub costs), 2.70 (wh
 - **Let the owner pick the slow actions.** The owner's slow actions (search, filter, the mouse on Storage) were not the runbook's (sort, scroll, tabs).
 
 8.6. Next:
-- **PZ2QoL fix (fork, owner's OK):** the badges once per row per frame, or per content change. Then run H again for a before/after.
+- **PZ2QoL fix (fork, owner's OK):** the badges once per row per frame, or per content change. Then run H again for a before/after. (Done: S13, S14, section 9.)
+- **A search and a filter on the Market without mods, and with the fixed build** (added after review): the only way to split the ~340 ms of untimed time in G1 and G2's worst frames between the game and PZ2QoL.
 - **Run M, the mouse "through molasses" on Storage,** in the owner's normal play. Reset, move the mouse over the list for 3 s, Log snapshot:
   - if the frame is long and "rest of frame" carries it, it is drawing or engine work: the next step is Storage with and without PZ2QoL;
   - if page JS carries it, the panel names the code;
@@ -158,8 +174,8 @@ Results go here (section 8) and in the spec: 2.71 (PZ2QoL's hub costs), 2.70 (wh
 
 9.1. Bottom line:
 - **The badge fix more than doubles the Market tab's frame rate.** With PZ2QoL `0b3e0f4` the same hands-off run took 22.1 ms a frame (45 fps) against 52.1 ms (19 fps) in S12.
-- **The badges dropped from 15.4 to 2.25 ms a frame.** Each call costs under 0.01 ms (it was 0.11 ms), now 250 calls a frame.
-- **"Rest of frame" halved too, from 35.2 to 18.2 ms.** So the old badges also caused the extra engine-side work of 8.1 (most likely memory clean-up from all the re-reading; not measured). Without mods the Market ran at 17.3 ms a frame (S10, profiler off).
+- **The badges dropped from about 30 to 2.25 ms per game frame.** In H2 the page and the game both ran at 45 fps, so its figures need no scaling (8.4e). Each call costs under 0.01 ms (it was 0.11 ms), at 250 calls per game frame, the same count as S12's about 270 once scaled.
+- **"Rest of frame" did not halve (corrected after review).** The panel showed 35.2 → 18.2 ms, but S12's 35.2 was the units error of 8.4e: per game frame it was about 19 ms in S12 and 18.2 here. The whole gain was page JS. Without mods the Market ran at 17.3 ms a frame (S10, profiler off).
 - **Storage with the mouse moving (run M): 60 fps, PZ2QoL 0.37 ms a frame.** The owner said the drag "wasn't as bad this time". No run before the fix moved the mouse on Storage, so the data can't credit the fix with that.
 
 9.2. The fix (PZ2QoL `0b3e0f4`, pushed with the owner's OK):
@@ -188,24 +204,31 @@ Results go here (section 8) and in the spec: 2.71 (PZ2QoL's hub costs), 2.70 (wh
 | H2 | Market, hands off (S12's H) | 22.1 (45, 54) | 0.76 | 3.17 | 18.2 | badges' afterUpdate 2.25, 250 calls, longest call 0.64, its worst frame 4.9; the toolbar's counts up to 5.4 once a second |
 | M | Storage, a search and the game's sex filter on (140 animals), the mouse moved over the list for 3 s | 16.7 (60, 37–41) | 0.81 | 0.47 | 15.4 | the toolbar's counts up to 13.5 once a second; Kin's storage pass 5.5; the badges not among the top rows |
 
+Page fps: H2 45 (game 45, so per page frame = per game frame); M 120 (game 60, so M's page JS is about 0.9 ms per game frame and its Rest of frame about 15.0).
+
 9.5. What's left:
-- **The badges' 2.25 ms is per-call bookkeeping.** At about 9 µs a call, 250 times a frame, it is checking that each badge is still in place. A row already looked at this frame could skip those DOM reads; expected at or below 1 ms. Spec 5.4a's budget for all mods is 0.5 ms. Done in S14 (9.6): 0.60 ms.
+- **The badges' 2.25 ms is per-call bookkeeping.** At about 9 µs a call, 250 times a game frame, it is checking that each badge is still in place. (250 is the same count as S12's, per game frame; S12's "90–135" was per page frame, 8.4e.) A row already looked at this frame could skip those DOM reads; expected at or below 1 ms. Spec 5.4a's budget for all mods is 0.5 ms. Done in S14 (9.6): 0.60 ms.
 - **Once-a-second peaks on Storage** (the toolbar's counts 13.5 ms, Kin's storage pass 5.5 ms) still break 5.4b's 5 ms.
 
 9.6. S14: the per-call trim (PZ2QoL `91703cd`, pushed with the owner's OK):
 - **The change.** A call on a row already looked at this frame now reads one DOM property (is its badge still on the row?) and the clock, and nothing else. Components are mapped to their row in a `WeakMap` before any DOM read. Leaf components (the gene icons deep in the rows) are mapped to "no rows".
 - **The browser check.** On the harness Market page, counted DOM reads (the `parentNode` getter and `querySelector*`) fell from 180 to 72 an update, with the same badges after a page turn and a price change. A first version without the clock check left rows unlooked when animation frames stalled; the clock check stays.
-- **Run H3** (Market tab, hands off): 19.7 ms a frame (51 fps; worst 62); Lua 0.71 ms; page JS 0.95 ms; rest of frame 18.0 ms. The badges are 0.60 ms a frame at 130 calls, under 0.01 ms a call (about 4.6 µs, the profiler's own timing included); its worst frame 1.97 ms.
-- **The series, Market tab hands off:**
+- **Run H3** (Market tab, hands off): 19.7 ms a frame (51 fps; worst 62); Lua 0.71 ms.
+  - As the panel shows them: page JS 0.95 ms, rest of frame 18.0 ms, the badges 0.60 ms at 130 calls.
+  - The page drew 102 fps against the game's 51, so per game frame: page JS about 1.9 ms, rest about 17.1 ms, the badges about 1.2 ms at about 260 calls (8.4e).
+  - Under 0.01 ms a call (about 4.6 µs); its worst page frame 1.97 ms.
+- **The series, Market tab hands off, per game frame** (corrected after review):
 
-  | Build | Frame | Badges |
-  |---|---|---|
-  | no mods (S10, profiler off) | 17.3 ms | — |
-  | S12, old badges | 52.1 ms | 15.4 ms |
-  | S13, `0b3e0f4` | 22.1 ms | 2.25 ms |
-  | S14, `91703cd` | 19.7 ms | 0.60 ms |
+  | Build | Frame | Badges | Page JS | Rest of frame |
+  |---|---|---|---|---|
+  | no mods (S10, profiler off) | 17.3 ms | — | — | — |
+  | S12, old badges | 52.1 ms | about 30 ms | about 32 ms | about 19 ms |
+  | S13, `0b3e0f4` | 22.1 ms | 2.25 ms | 3.2 ms | 18.2 ms |
+  | S14, `91703cd` | 19.7 ms | about 1.2 ms | about 1.9 ms | about 17.1 ms |
 
-- **What's left of the badges is being called, not working.** The game calls `afterUpdate` about 130 times a frame, and even a call that returns at once costs a few µs in its engine. Going lower means not hooking every update: look at the rows once a frame instead. That is the design for BEAST's shared row-badge helper (spec 4.7).
+- **What's left of the badges is mostly being called, not working.** The game calls `afterUpdate` about 260 times a game frame (the same count in every build), and even a call that returns at once costs a few µs in its engine.
+  - That cost is an upper bound on the hook's own: the profiler wraps each call with two clock reads, and they fall inside the row (Kitten's review).
+  - No profiler-off figure exists. Going lower means not hooking every update: look at the rows once a frame instead. That is the design for BEAST's shared row-badge helper (spec 4.7).
 - **Session:**
   - 91703cd profiler build (`Main.ovl` `59406b8e3ffe`, UI `1579313ca615`) in place of the 0b3e0f4 one, which matched its backup.
   - Profile copy `saves-backup\player-S14` (17,905 bytes).
