@@ -18,7 +18,7 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 
 1.4. BEAST follows ACSE, the shared extender for Planet Zoo 1 and other Frontier games (3.1): mods register by defining named functions that BEAST collects from every installed mod, so load order does not matter.
 
-1.5. The game-code layer is needed early. Only HistoryColorsFix and Gene Lens's first badges are page-only; every other PZ2QoL feature needs 4B before it can stand alone (section 8).
+1.5. The game-code layer is needed early. Only Gene Lens's first badges are page-only (HistoryColorsFix was too, until the game fixed the bug, 2.9); every other PZ2QoL feature needs 4B before it can stand alone (section 8).
 
 1.6. PZ2QoL leaves while it is split into separate mods (owner, 2026-12-01). It swaps the same hub page, so BEAST can't be tested in game beside it. Proposed: take it out only for BEAST test sessions and put it back between them, so Auto mode keeps running until the breeding mod replaces it (7g). PZ2Guardian leaves with PZ2QoL for good (owner, 2026-12-01).
 
@@ -36,7 +36,7 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 | 2.6 | A mod overlay still mapped at shutdown crashed the game; unmap before `OnPrepareToShutdown` | proven | Kit `GUIDE.md` 4 step 5 |
 | 2.7 | Lua cannot write files (no `io`; the file API is stubbed) | proven | Kit `GUIDE.md` 3 |
 | 2.8 | Inside a page each tab is its own component; several scripts can patch different tabs | proven (PZ2QoL patches Trading, Storage and others separately) | PZ2QoL |
-| 2.9 | A plain stylesheet fix works when loaded on the hub page | proven (History colors, 2026-12-01) | PZ2QoL a2f0f56 |
+| 2.9 | A plain stylesheet fix works when loaded on the hub page. The game itself fixed the History colours in build 27037565 (owner, 2026-12-03), so HistoryColorsFix is dropped | proven (History colors, 2026-12-01); owner | PZ2QoL a2f0f56 |
 | 2.10 | No Planet Zoo 2 mod loader found (two web searches, thin) | web | Nexus Planet Zoo pages |
 | 2.11 | ACSE (Advanced Cobra Script Extender, OpenNaja/Inaki; GPL-3.0) supports Jurassic World Evolution 1 and 2, Planet Coaster and Planet Zoo, not Planet Zoo 2. It extends game Lua only; those games' UI was not Gameface | web (repo read 2026-12-01) | github.com/OpenNaja/ACSE |
 | 2.12 | ACSE's registration: each mod's LuaDatabase defines functions with agreed names (`AddLuaHooks`, `AddParkManagers`, `AddLuaPrefabs`, `AddLuaCommands`…); ACSE calls `Main.CallOnContent("<name>", fnAdd)` and collects what every mod adds | web (code read) | ACSE `database.acseluadatabase.lua` |
@@ -340,8 +340,8 @@ Session runbooks and results: `docs/experiments/`.
 | Phase | Output | Done when |
 |---|---|---|
 | 0 | Experiments X1–X4, X6–X11 and X13–X19, in the order of 5.6 (X17 needs a profiler build first, 5.5a). Done 2026-12-03 (S1–S16); X16's run with GeneLens badges moved to phase 2 | Results written here; 5.4 targets confirmed |
-| 1 | BEAST v0: pages (4A), versions, BEAST Debug, the fail-safe (4.18) and the update check (4.19); HistoryColorsFix | Both load beside a dummy third mod |
-| 2 | BEAST game layer (4B): patch hook, ticks, save storage, world events; GeneLens step 1 (gene badges on Trading and Storage rows) | Two dummy mods share a patched function and a tick; badges show beside HistoryColorsFix; X16's test (Storage with 250 animals, sort, scroll, page the Market) run with the badges and within 5.4's targets |
+| 1 | BEAST v0: pages (4A), versions, BEAST Debug, the fail-safe (4.18) and the update check (4.19); a first real mod (TBD: HistoryColorsFix dropped, 2.9; candidate: the Trade screen debounce fix). Plan: `docs/2026-12-03 Phase 1 plan.md` | Both load beside a dummy third mod |
+| 2 | BEAST game layer (4B): patch hook, ticks, save storage, world events; GeneLens step 1 (gene badges on Trading and Storage rows) | Two dummy mods share a patched function and a tick; badges show beside the phase 1 mod; X16's test (Storage with 250 animals, sort, scroll, page the Market) run with the badges and within 5.4's targets |
 | 3 | First game-logic mod: the zoo helpers (Autosave, stuck aquarium animals, crash guard; section 8) | Works with PZ2QoL removed; its PZ2QoL features switched off |
 | 4 | Market mod, then the breeding mod (Kin, Species board, Auto mode); PZ2QoL and PZ2Guardian retired when the breeding mod works | Owner's daily play runs without PZ2QoL and without PZ2Guardian |
 | 5 | Share | Owner's call (Nexus; tell Mike) |
@@ -351,7 +351,7 @@ Session runbooks and results: `docs/experiments/`.
 | # | Decision | Answer |
 |---|---|---|
 | a | Separate loader or embedded copies | Separate (option A), owner 2026-12-01 |
-| b | Names | BEAST (Bendo's Extension And Script Toolkit), GeneLens, HistoryColorsFix; repo = mod name |
+| b | Names | BEAST (Bendo's Extension And Script Toolkit), GeneLens, HistoryColorsFix (dropped 2026-12-03, 2.9); repo = mod name |
 | c | Where they live | Own repos: `bendoerr/BEAST`, `bendoerr/GeneLens`, `bendoerr/HistoryColorsFix` (private to start) |
 | d | Licence | MIT, with `ACKNOWLEDGMENTS.md` crediting Mike's Studios; PZ2QoL code may be copied or rewritten; if Mike objects, the mod comes down |
 | e | Follow ACSE's design (3.1) | Owner 2026-12-01: fold the ideas in |
@@ -375,7 +375,7 @@ Session runbooks and results: `docs/experiments/`.
 | Score badges on Trading and Storage rows | page | GeneLens | 4A |
 | ▲Vit6 / ▲Long6 better-strand marks | page plus herd data from the Kin scan | GeneLens (after the breeding mod's scan) | 4A, 4B |
 | Gene names (rename stored animals) | page plus hub Lua | GeneLens | 4A, 4B |
-| History colors fix | page | HistoryColorsFix | 4A |
+| History colors fix | page | none: the game fixed it in build 27037565 (2.9) | 4A |
 | Kin: badges in zoo management, info panels, Compare Mates, Genealogy, Storage; planner; alerts | page plus park scan | breeding mod | 4A, 4B ticks |
 | Species board, Breeding programme, Thin out, habitat assignments, Breeding window, Auto mode | page plus park moves and save data | breeding mod | 4A, 4B ticks, save |
 | Market quick filters, storage filters, select-all guard, toolbars | page | market mod | 4A |
