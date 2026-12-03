@@ -1,6 +1,6 @@
 # Session S12: where PZ2QoL spends its time in Animal Trading & Storage (X17, hub runs)
 
-Status: run 2026-12-03 (S12; S13 the same day, 9). X17's hub runs done (8): the Market tab's cost was PZ2QoL's score badges; PZ2QoL 0b3e0f4 fixed them (9). Spec order 5.6, step 6: X17's hub runs, left open by S10 (spec 2.71, 5.5c).
+Status: run 2026-12-03 (S12; S13 and S14 the same day, 9). X17's hub runs done (8): the Market tab's cost was PZ2QoL's score badges; PZ2QoL 0b3e0f4 fixed them (9). Spec order 5.6, step 6: X17's hub runs, left open by S10 (spec 2.71, 5.5c).
 
 ## 1. Bottom line
 
@@ -189,5 +189,25 @@ Results go here (section 8) and in the spec: 2.71 (PZ2QoL's hub costs), 2.70 (wh
 | M | Storage, a search and the game's sex filter on (140 animals), the mouse moved over the list for 3 s | 16.7 (60, 37–41) | 0.81 | 0.47 | 15.4 | the toolbar's counts up to 13.5 once a second; Kin's storage pass 5.5; the badges not among the top rows |
 
 9.5. What's left:
-- **The badges' 2.25 ms is per-call bookkeeping.** At about 9 µs a call, 250 times a frame, it is checking that each badge is still in place. A row already looked at this frame could skip those DOM reads; expected at or below 1 ms. Spec 5.4a's budget for all mods is 0.5 ms.
+- **The badges' 2.25 ms is per-call bookkeeping.** At about 9 µs a call, 250 times a frame, it is checking that each badge is still in place. A row already looked at this frame could skip those DOM reads; expected at or below 1 ms. Spec 5.4a's budget for all mods is 0.5 ms. Done in S14 (9.6): 0.60 ms.
 - **Once-a-second peaks on Storage** (the toolbar's counts 13.5 ms, Kin's storage pass 5.5 ms) still break 5.4b's 5 ms.
+
+9.6. S14: the per-call trim (PZ2QoL `91703cd`, pushed with the owner's OK):
+- **The change.** A call on a row already looked at this frame now reads one DOM property (is its badge still on the row?) and the clock, and nothing else. Components are mapped to their row in a `WeakMap` before any DOM read. Leaf components (the gene icons deep in the rows) are mapped to "no rows".
+- **The browser check.** On the harness Market page, counted DOM reads (the `parentNode` getter and `querySelector*`) fell from 180 to 72 an update, with the same badges after a page turn and a price change. A first version without the clock check left rows unlooked when animation frames stalled; the clock check stays.
+- **Run H3** (Market tab, hands off): 19.7 ms a frame (51 fps; worst 62); Lua 0.71 ms; page JS 0.95 ms; rest of frame 18.0 ms. The badges are 0.60 ms a frame at 130 calls, under 0.01 ms a call (about 4.6 µs, the profiler's own timing included); its worst frame 1.97 ms.
+- **The series, Market tab hands off:**
+
+  | Build | Frame | Badges |
+  |---|---|---|
+  | no mods (S10, profiler off) | 17.3 ms | — |
+  | S12, old badges | 52.1 ms | 15.4 ms |
+  | S13, `0b3e0f4` | 22.1 ms | 2.25 ms |
+  | S14, `91703cd` | 19.7 ms | 0.60 ms |
+
+- **What's left of the badges is being called, not working.** The game calls `afterUpdate` about 130 times a frame, and even a call that returns at once costs a few µs in its engine. Going lower means not hooking every update: look at the rows once a frame instead. That is the design for BEAST's shared row-badge helper (spec 4.7).
+- **Session:**
+  - 91703cd profiler build (`Main.ovl` `59406b8e3ffe`, UI `1579313ca615`) in place of the 0b3e0f4 one, which matched its backup.
+  - Profile copy `saves-backup\player-S14` (17,905 bytes).
+  - Quit clean at 15:02:43, no dump.
+  - The owner keeps 91703cd installed ("Yea keep"), backed up as `removed-mods\PZ2QoL-91703cd-profiler-S14`, which the session helper now restores.
