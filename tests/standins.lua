@@ -108,11 +108,140 @@ end
 -- BEAST wraps both at boot; reset() puts these back
 G.fnRequire, G.fnTryRequire = require, tryrequire
 
+-- overlays: G.tOverlayRules[sName] = { bLoadThrows, bNeverLoads, bMapThrows, nLoadFrames (default 2) }
+G.tOverlays = {}
+G.tOverlayRules = {}
+G.tUiCalls = {}
+local function uiCall(s)
+	G.tUiCalls[#G.tUiCalls + 1] = s
+end
+
 api = {
 	time = { GetTotalTimeUnscaled = function() return G.nTime end },
 	content = { GetLoadedContentPackDebugNames = function() return G.tPacks end },
 	debug = { IsDebugAllowed = function() return false end, Trace = function() end, Warning = function() end },
+	ui2 = {
+		LoadOverlay = function(sName, sPath)
+			uiCall("load " .. sName)
+			local tRule = G.tOverlayRules[sName] or {}
+			if tRule.bLoadThrows then
+				error("no such overlay " .. tostring(sPath))
+			end
+			G.tOverlays[sName] = { sPath = sPath, nFrames = 0, tRule = tRule }
+		end,
+		IsOverlayLoaded = function(sName)
+			local t = G.tOverlays[sName]
+			return t ~= nil and not t.tRule.bNeverLoads and t.nFrames >= (t.tRule.nLoadFrames or 2)
+		end,
+		MapResources = function(sName)
+			uiCall("map " .. sName)
+			if G.tOverlays[sName].tRule.bMapThrows then
+				error("map failed")
+			end
+			G.tOverlays[sName].bMapped = true
+		end,
+		UnmapResources = function(sName)
+			uiCall("unmap " .. sName)
+			if G.tOverlays[sName] then
+				G.tOverlays[sName].bMapped = false
+			end
+		end,
+		AreResourcesUnmapped = function(sName)
+			return not (G.tOverlays[sName] and G.tOverlays[sName].bMapped)
+		end,
+		UnloadOverlay = function(sName)
+			uiCall("unload " .. sName)
+			if G.tOverlays[sName] then
+				G.tOverlays[sName].bUnloaded = true
+			end
+		end,
+	},
 }
+
+-- the game's class rule (common.object _object_class, 2.52): a subclass
+-- copies its parent's functions when it is created
+function G.subclass(super)
+	local class = {}
+	class.__index = class
+	for k, v in pairs(super) do
+		if class[k] == nil then
+			class[k] = v
+		end
+	end
+	return setmetatable(class, { __index = super })
+end
+
+-- UI2.ViewWrapper as ui2.viewwrapper.lua has it (the parts BEAST uses):
+-- Init stores sViewAddress, calls self:Load() and then adds the game's
+-- ready callback; Load opens the address; ready runs every callback, on
+-- every ready event (2.58)
+G.tViews = {}
+local function makeViewWrapper()
+	local ViewWrapper = {}
+	ViewWrapper.__index = ViewWrapper
+	function ViewWrapper:new() return setmetatable({}, self) end
+	function ViewWrapper:Init(t)
+		self.tInitSettings = t
+		self.sViewAddress = t.sViewAddress
+		self.tOnReadyCallbacks = {}
+		self.tListeners = {}
+		self.tSent = {}
+		self:Load()
+		if t.fnOnReadyCallback then
+			table.insert(self.tOnReadyCallbacks, t.fnOnReadyCallback)
+		end
+		G.tViews[#G.tViews + 1] = self
+	end
+	function ViewWrapper:Load() self.sLoaded = self.sViewAddress end
+	function ViewWrapper:RunWhenReady(fn) table.insert(self.tOnReadyCallbacks, fn) end
+	function ViewWrapper:Shutdown() self.bShut = true end
+	function ViewWrapper:AddEventListener(sName, nArgs, fn, arg)
+		self.tListeners[sName] = self.tListeners[sName] or {}
+		table.insert(self.tListeners[sName], function(v) fn(arg, v) end)
+	end
+	function ViewWrapper:TriggerEventAtNextAdvance(sName, v) self.tSent[#self.tSent + 1] = { sName, v } end
+	function ViewWrapper:_Ready()
+		self.bReady = true
+		for _, fn in ipairs(self.tOnReadyCallbacks) do
+			fn()
+		end
+	end
+	return ViewWrapper
+end
+
+-- one frame: time moves, overlays load, check pages answer when their overlay is mapped
+function G.frame()
+	G.nTime = G.nTime + 1 / 60
+	for _, t in pairs(G.tOverlays) do
+		t.nFrames = t.nFrames + 1
+	end
+	for _, o in ipairs(G.tViews) do
+		if not o.bReady and not o.bShut and not G.bCheckSilent then
+			local sPack = string.match(o.sLoaded or "", "^coui://UIGameface/(%w+)/check%.html$")
+			local t = sPack and G.tOverlays[sPack .. "UI"]
+			if t and t.bMapped then
+				o:_Ready()
+			end
+		end
+	end
+end
+
+-- runs fn on a coroutine like the game's start-up one: each yield is a frame
+function G.onCoroutine(fn)
+	local co = coroutine.create(fn)
+	for _ = 1, 100000 do
+		local bOk, sErr = coroutine.resume(co)
+		if not bOk then
+			error(sErr, 0)
+		end
+		if coroutine.status(co) == "dead" then
+			return
+		end
+		G.nFrames = (G.nFrames or 0) + 1
+		G.frame()
+	end
+	error("coroutine never finished")
+end
 
 -- Database.Main, after the game's database.main.lua
 local tContentToCall = {}
@@ -170,20 +299,37 @@ function G.reset()
 	BEASTState = nil
 	api.beast = nil
 	G.nTime = 0
+	G.nFrames = 0
 	G.nExpensive = 0
+	G.tOverlays, G.tOverlayRules, G.tUiCalls, G.tViews = {}, {}, {}, {}
+	G.bCheckSilent = false
 	tContentToCall = {}
+	-- game modules: loaded before mods (2.45) or later, through require
+	G.ViewWrapper = makeViewWrapper()
+	package.preload["UI2.ViewWrapper"] = function() return G.ViewWrapper end
+	G.GameScript = { OnAdvance = function() end, OnPrepareToShutdown = function() G.tUiCalls[#G.tUiCalls + 1] = "game prepares to shut down" end }
+	package.loaded["game.gamescript"] = G.GameScript
 end
 
--- a game start: InitContentToCall (each pack's database file runs at its
--- first tryrequire there, in pack order), then fnBetween (if any), then
--- Setup on every entry
+-- a game start on the start-up coroutine: InitContentToCall (each pack's
+-- database file runs at its first tryrequire there, in pack order), then
+-- fnBetween (if any), then Setup on every entry
 function G.start(tPacks, fnBetween)
 	G.tPacks = tPacks
-	Main.InitContentToCall()
-	if fnBetween ~= nil then
-		fnBetween()
-	end
-	Main.CallOnContent("Setup")
+	G.onCoroutine(function()
+		Main.InitContentToCall()
+		if fnBetween ~= nil then
+			fnBetween()
+		end
+		Main.CallOnContent("Setup")
+	end)
+end
+
+-- the quit's first step: the game calls GameScript.OnPrepareToShutdown
+function G.quit()
+	G.onCoroutine(function()
+		G.GameScript.OnPrepareToShutdown(G.GameScript)
+	end)
 end
 
 -- runs a module's file again into its existing table (spec 2.46)

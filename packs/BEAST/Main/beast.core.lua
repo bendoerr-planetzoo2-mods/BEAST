@@ -56,6 +56,16 @@ local function log(sLevel, sSource, sText)
 	end
 end
 
+-- one of BEAST's modules, or nil (logged)
+local function need(sName)
+	local bOk, t = pcall(global.require, sName)
+	if bOk and type(t) == "table" then
+		return t
+	end
+	log("error", "BEAST", sName .. " didn't load: " .. tostring(t))
+	return nil
+end
+
 -----------------------------------------------------------------------
 -- Versions (3.9). Parts are kept as digit strings and compared by
 -- length, then by text: exact for any size, with no number type
@@ -337,11 +347,19 @@ Core.Boot = function()
 	end
 	-- the require hook goes in first: the page controllers load later,
 	-- through require (2.45), and copy the functions BEAST hooks (2.52)
-	local bLoaded, Dispatcher = pcall(global.require, "BEAST.Dispatcher")
-	if bLoaded and type(Dispatcher) == "table" then
+	local Dispatcher = need("BEAST.Dispatcher")
+	if Dispatcher ~= nil then
 		pcall(Dispatcher.InstallRequireHook)
-	else
-		log("error", "BEAST", "BEAST.Dispatcher didn't load: " .. tostring(Dispatcher))
+	end
+	-- BEAST's overlay is asked for now and mapped in AddContentToCall;
+	-- every overlay is unmapped before shutdown (2.6)
+	local Overlays = need("BEAST.Overlays")
+	if Overlays ~= nil then
+		pcall(Overlays.LoadOwn)
+		if Dispatcher ~= nil then
+			Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnPrepareToShutdown",
+				before = function() Overlays.UnloadAll() end })
+		end
 	end
 	log("info", "BEAST", "BEAST " .. VERSION .. " booted")
 end
@@ -354,12 +372,21 @@ Core.AddContentToCall = function(tContentToCall)
 		return
 	end
 	S.tContent = tContentToCall
+	local bIn = false
 	for _, v in pairs(tContentToCall) do
-		if v == entry() then
-			return
+		bIn = bIn or v == entry()
+	end
+	if not bIn then
+		table.insert(tContentToCall, entry())
+	end
+	-- on the start-up coroutine: wait (bounded) for BEAST's overlay and
+	-- check page before any game page opens (4.18)
+	if S.bBooted then
+		local Overlays = need("BEAST.Overlays")
+		if Overlays ~= nil then
+			Overlays.WaitOwn()
 		end
 	end
-	table.insert(tContentToCall, entry())
 end
 
 Core.Setup = function()
@@ -369,6 +396,10 @@ Core.Setup = function()
 	end
 	S.bRegistered = true
 	register()
+	local Overlays = need("BEAST.Overlays")
+	if Overlays ~= nil then
+		Overlays.LoadMods(S.tMods)
+	end
 end
 
 -- registered mods, in content-list order (the engine lists packs alphabetically, 2.44)

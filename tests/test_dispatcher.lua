@@ -139,7 +139,7 @@ Thing = tryrequire("Game.Thing")
 check(type(Thing) == "table", "tryrequire through BEAST's wrapper returns the module")
 Dispatcher.Hook("Late", { module = "Game.Thing", func = "Advance", before = function() rec("Late") end })
 Thing:Advance(1)
-check(calls() == "Late,game1" and G.logHas("dispatcher in place (already loaded)"), "a hook on a loaded module goes in at once")
+check(calls() == "Late,game1" and G.logHas("Game.Thing.Advance: dispatcher in place (already loaded)"), "a hook on a loaded module goes in at once")
 Dispatcher.Hook("Late", { module = "Game.Thing", func = "Missing", before = function() rec("Missing") end })
 check(G.logHas("Game.Thing.Missing is a nil, not a function (already loaded); hooks wait for it"), "a missing function is logged")
 Thing.Missing = function() rec("missing-orig") end
