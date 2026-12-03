@@ -155,6 +155,7 @@ local FrontEndUI = require("UI.Controllers.FrontEndUI")
 check(line("patch ui.controllers.frontendui") == "ok", "FrontEndUI patched via require")
 local tListeners, tSent = {}, {}
 local oUI = {
+	view = {},
 	AddEventListener = function(self, sName, nArgs, fn, arg)
 		tListeners[sName] = function(v) fn(arg, v) end
 	end,
@@ -184,7 +185,7 @@ check(#tSent == nBefore, "no answer when the page is up to date")
 tListeners.BEASTLab_Copy("2026-12-01T20:00:00.000Z")
 tLast = tSent[#tSent]
 check(tLast and tLast[1] == "BEASTLab_CopyResult" and string.find(tLast[2], "^ok: %d+ characters copied and read back"), "copy ok: " .. tostring(tLast and tLast[2]))
-check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.5.0)", 1, true), "clipboard holds the results header")
+check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.5.1)", 1, true), "clipboard holds the results header")
 check(sClipboard and string.find(sClipboard, "X7 | registration | fail | BEASTTestB never registered", 1, true), "clipboard holds the X7 line")
 check(line("copy (hub)") == "ok", "copy reported")
 
@@ -284,6 +285,15 @@ check(Results.SendToPage("hub", "T_Answer", 7, "text"), "send to the hub page")
 local tAnswer = lastSent("T_Answer")
 check(tAnswer and tAnswer[2] == 7 and tAnswer[3] == "text", "every argument reaches the page")
 check(Results.SendToPage("park", "T_Answer", 1) == false, "no page listening in the park: false")
+-- 0.5.1: a page the game has shut down (ViewWrapper.Shutdown sets view
+-- to nil) is forgotten: no sends, no new listeners on it
+oUI.view = nil
+check(Results.SendToPage("hub", "T_Answer", 2) == false, "a shut-down page gets no sends")
+Results.AddPageEvent("T_Late", function() end)
+GameScript.OnAdvance({}, 0.016)
+check(tListeners.T_Late == nil, "no listener is added to a shut-down page")
+oUI.view = {}
+check(Results.SendToPage("hub", "T_Answer", 3) == false, "and it stays forgotten")
 
 -- 8. shutdown: test packs' shutdown functions first (they may yield), then
 -- the lab unmaps its overlay, then the game's own

@@ -50,7 +50,9 @@
 --      view there.
 --    SendToPage(where, event, ...): a Lua-to-page event to the latest lab
 --      page in that place ("hub" or "park"); it arrives a frame or more
---      later (TriggerEventAtNextAdvance). False if no page listens there.
+--      later (TriggerEventAtNextAdvance). False if no page listens there,
+--      or the game has shut that page down (its view is gone: the page is
+--      then forgotten, 0.5.1).
 -----------------------------------------------------------------------
 local global   = _G
 local api      = global.api
@@ -64,7 +66,7 @@ local table    = global.table
 
 local Results = module(...)
 
-Results.VERSION = "0.5.0"
+Results.VERSION = "0.5.1"
 
 local MAX_ENTRIES = 400
 local MAX_TEST = 40
@@ -336,8 +338,13 @@ Results.SetPage = function(sWhere, oUI)
 end
 
 Results.SendToPage = function(sWhere, sEvent, ...)
-	local oUI = S.tPages[clean(sWhere, 20)]
+	local sKey = clean(sWhere, 20)
+	local oUI = S.tPages[sKey]
 	if type(oUI) ~= "table" or type(oUI.TriggerEventAtNextAdvance) ~= "function" then
+		return false
+	end
+	if oUI.view == nil then
+		S.tPages[sKey] = nil
 		return false
 	end
 	return (pcall(oUI.TriggerEventAtNextAdvance, oUI, sEvent, ...))

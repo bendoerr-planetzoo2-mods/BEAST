@@ -19,7 +19,7 @@
 import * as DS from '/js/common/core/DataStore.js';
 import { DataStoreCollection } from '/js/common/data/DataStoreCollection.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const ROOT = 'beastSpeedTest';
 const SIZES = [50, 250, 1000, 2500];
 const REPEATS = n => (n >= 2500 ? 5 : 20);
@@ -472,8 +472,12 @@ function watchLists() {
     setInterval(checkLists, LIST_EVERY_MS);
 }
 
+// a run started while a read waited for frames: the read stops, so it
+// doesn't add its frames to the run's (0.1.1, review of PR #9)
+const runGoing = () => current && !current.finished;
+
 async function checkLists() {
-    if (current && !current.finished) return;
+    if (runGoing()) return;
     for (const l of gameLists) {
         if (l.busy) continue;
         const rows = l.col._source.slice();
@@ -485,13 +489,14 @@ async function checkLists() {
             let found = 0;
             for (let r = 0; r < LIST_REPEATS; r++) {
                 await frames(GAP_FRAMES);
-                windowStart();
+                if (runGoing()) return;
                 const t0 = clock();
                 const res = readEach(rows, l.fields, l.genes);
                 times.push(clock() - t0);
                 found = res.found;
             }
             await frames(1);
+            if (runGoing()) return;
             const per = l.fields.length + 4;
             l.lastN = rows.length;
             l.lastAt = clock();
@@ -500,8 +505,9 @@ async function checkLists() {
                 + `${ms(median(times) / rows.length * 1000)} us a row`);
         } catch (e) {
             report('X14', `screen list ${l.name} (${where()})`, 'fail', `read failed: ${String((e && e.message) || e)}`);
+        } finally {
+            l.busy = false;
         }
-        l.busy = false;
     }
 }
 

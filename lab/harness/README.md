@@ -36,4 +36,4 @@ The page must be visible: a hidden tab runs no animation frames, and the script 
 | 3 | `HARNESS.tableShape = 'object'`, run again | the table cases say "arrived as object with number keys" and pass |
 | 4 | `HARNESS.dropAsk = true`, start, `HARNESS.stop()` after 8 s, `dropAsk = false`, start again | the first run reports only its screen cases; the second finishes all 20 |
 
-Checked 2026-12-03 (SpeedTest 0.1.0, BEASTLab 0.5.0): all four as expected.
+Checked 2026-12-03 (SpeedTest 0.1.0, BEASTLab 0.5.0): all four as expected. Steps 1 and 2 again with SpeedTest 0.1.1 and BEASTLab 0.5.1: as expected.

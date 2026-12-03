@@ -1,6 +1,6 @@
 -----------------------------------------------------------------------
 --  Offline test of the X14/X15 packs as session S9 runs them (BEASTLab
---  0.5.0, SpeedTest 0.1.0 from lab/x14) with stand-ins for the game.
+--  0.5.1, SpeedTest 0.1.1 from lab/x14) with stand-ins for the game.
 --
 --  Run from the repo root with a Lua 5.3 interpreter, e.g. cobra-tools':
 --    lua.exe lab\tests\test_x14.lua
@@ -442,7 +442,7 @@ end
 
 -- 3. Setup: the page events, the button, the overlay load
 callOnContent("Setup")
-check(line("X14", "setup") == "ok" and has("X14", "setup", "SpeedTest 0.1.0"), "Setup reported: " .. detail("X14", "setup"))
+check(line("X14", "setup") == "ok" and has("X14", "setup", "SpeedTest 0.1.1"), "Setup reported: " .. detail("X14", "setup"))
 local tEvents = Results.PageEvents()
 check(#tEvents == 6 and table.concat(tEvents, ",") == "SpeedTest_Ask,SpeedTest_Case,SpeedTest_Copy,SpeedTest_Done,SpeedTest_Win,SpeedTest_Write",
 	"six page events registered: " .. table.concat(tEvents, ","))
@@ -617,15 +617,27 @@ check(bJoined and checkAnimals(tJoined, 1000), "the chunks join into the 1000 an
 tListeners.SpeedTest_Case("1|chunks 1000|ok|1000 animals")
 check(has("X15", "chunks 1000 (hub)", "(" .. tostring(nParts) .. " chunks)"), "the chunk count reported: " .. detail("X15", "chunks 1000 (hub)"))
 
+-- 0.1.1: the table case encodes nothing (its size was counted at the
+-- size's write, outside the case windows; review of PR #9)
+local nFormats = 0
+local fnFormat = string.format
+string.format = function(...) nFormats = nFormats + 1; return fnFormat(...) end
 tListeners.SpeedTest_Ask("1|1.table.250.0|250|table|table 250")
+string.format = fnFormat
+check(nFormats < 20, "the table case encodes no JSON in its window: " .. nFormats .. " string.format calls")
 local tTable = sentTo("SpeedTest_Table")
 check(tTable and tTable[2] == "1.table.250.0" and tTable[3] == 100000 * 250 + 31375 and checkAnimals(tTable[4], 250), "SpeedTest_Table: the Lua table of 250 animals")
 tListeners.SpeedTest_Case("1|table 250|ok|250 animals")
 check(has("X15", "table 250 (hub)", "Lua encode 0.0/0.0 ms"), "the table case: nothing to encode: " .. detail("X15", "table 250 (hub)"))
+check(has("X15", "table 250 (hub)", "JSON 1"), "its JSON size still reported, from the write: " .. detail("X15", "table 250 (hub)"))
 
 local nSent = #tToPage
+nFormats = 0
+string.format = function(...) nFormats = nFormats + 1; return fnFormat(...) end
 tListeners.SpeedTest_Ask("1|x|99999|table|table big")
+string.format = fnFormat
 check(#tToPage == nSent + 1 and #tToPage[#tToPage][4] == 2500, "a size over 2500 is held at 2500")
+check(nFormats < 20, "a table case for a size never written encodes nothing either: " .. nFormats)
 nSent = #tToPage
 tListeners.SpeedTest_Ask("7|x|50|json|json 50")
 tListeners.SpeedTest_Write("7|50|screen-each 50")
@@ -643,8 +655,11 @@ check(sClipboard and string.find(sClipboard, "Copied X14 run (hub) ended", 1, tr
 Results.QueueAction("x14-run", "hub")
 frame()
 check(sentTo("SpeedTest_Start")[2] == "2", "run #2 started")
+tListeners.SpeedTest_Write("2|50|screen-each 50")
+check(#listRows() == 50, "run #2 wrote its list")
 sWorld = "loadingscreen"
 frame()
+check(#listRows() == 0, "a run stopped by a world change deletes its list (0.1.1)")
 check(line("X14", "run (hub)") == "fail" and has("X14", "run (hub)", "run #2 interrupted"), "a world change stops the run: " .. detail("X14", "run (hub)"))
 check(sentTo("SpeedTest_Stop") and sentTo("SpeedTest_Stop")[2] == "2", "the page is told to stop")
 Results.QueueAction("x14-run", "page")
@@ -655,12 +670,19 @@ frames(0.2)
 check(line("lab", "tick x14") == nil, "SpeedTest's tick never failed")
 check(line("lab", "page event SpeedTest_Case") == nil and line("lab", "page event SpeedTest_Ask") == nil, "no page event handler failed")
 
+-- a run still going at the quit: its list goes with the quit steps
+Results.QueueAction("x14-run", "hub")
+frame()
+tListeners.SpeedTest_Write("3|50|screen-each 50")
+check(#listRows() == 50, "run #3 wrote its list")
+
 -- 10. quit: the overlay is unmapped in OnPrepareToShutdown
 local coShut = coroutine.create(function() GameScript.OnPrepareToShutdown({}) end)
 while coroutine.status(coShut) ~= "dead" do
 	assert(coroutine.resume(coShut))
 end
 check(tOverlays.SpeedTestUI.bUnloaded and not tOverlays.SpeedTestUI.bMapped, "SpeedTest's overlay unmapped and unloaded at quit")
+check(#listRows() == 0, "a list left at the quit is deleted (0.1.1)")
 
 print(string.format("session: %d passed, %d failed", nPassed, nFailed))
 if nFailed > 0 then

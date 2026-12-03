@@ -26,8 +26,12 @@
 --  game's own Storage, Market and park Animals lists when they show.
 --
 --  The animals are made up; nothing is written to saves or the profile.
---  The DataStore list lives under "beastSpeedTest" and is deleted after
---  each run. Uninstall: delete Win64\ovldata\SpeedTest while the game is
+--  The DataStore list lives under "beastSpeedTest" and is deleted when a
+--  run ends, is stopped or the game quits.
+--  0.1.1 (review of PR #9): the JSON size a table case reports is counted
+--  at the size's write, outside every case window (0.1.0 counted it in
+--  the first table trial, so ~27 ms of encoding fell in that case's
+--  longest frame); an interrupted run deletes its list. Uninstall: delete Win64\ovldata\SpeedTest while the game is
 --  closed.
 -----------------------------------------------------------------------
 local global    = _G
@@ -49,7 +53,7 @@ local coroutine = global.coroutine
 -- error at this file's top level crashes the game at start-up (2.55).
 local Pack = module(...)
 
-local VERSION      = "0.1.0"
+local VERSION      = "0.1.1"
 local PACK         = "SpeedTest"
 local OVERLAY_NAME = PACK .. "UI"
 local OVERLAY_PATH = PACK .. "/UI/" .. PACK .. "UI"
@@ -68,6 +72,7 @@ if type(S) ~= "table" then
 	global.SpeedTestState = S
 end
 S.nFileRuns = S.nFileRuns + 1
+S.tBytes = S.tBytes or {}       -- JSON size per size of set, counted outside the cases
 
 -----------------------------------------------------------------------
 -- Helpers
@@ -365,6 +370,7 @@ local function deleteList()
 	local ui2 = api.ui2
 	local tStart = perfNow()
 	pcall(function() ui2.DeleteDataStoreContext(ui2.GetDataStoreContext(ROOT, "list")) end)
+	S.bList = false
 	return perfDiffMs(perfNow(), tStart)
 end
 
@@ -373,6 +379,7 @@ local function writeList(n)
 	local nDelete = deleteList()
 	local tStart = perfNow()
 	local listCtx = ui2.GetDataStoreContext(ROOT, "list")
+	S.bList = true
 	local tSet = animalsFor(n)
 	for i = 1, n do
 		local a = tSet[i]
@@ -451,6 +458,11 @@ local function onWrite(sWhere, sArg)
 	local n = clampN(f[2])
 	local c = caseStats(f[1], f[3] or ("screen-each " .. n))
 	local bOk, nWrite, nDelete = pcall(writeList, n)
+	-- the set's JSON size, for the reports: counted here, before this
+	-- size's cases and outside their windows, never inside a table case
+	if S.tBytes[n] == nil then
+		pcall(function() S.tBytes[n] = #encode(animalsFor(n)) end)
+	end
 	if bOk then
 		c.nWrite, c.nDelete = nWrite, nDelete
 		send(sWhere, "SpeedTest_Written", f[1], n, nWrite)
@@ -472,9 +484,7 @@ local function onAsk(sWhere, sArg)
 	local nCheck = idSum(n)
 	local tStart, nEncode, bSent
 	if sFormat == "table" then
-		if c.nBytes == nil then
-			c.nBytes = #encode(tSet)
-		end
+		c.nBytes = S.tBytes[n]
 		nEncode = 0
 		tStart = perfNow()
 		bSent = send(sWhere, "SpeedTest_Table", sTrial, nCheck, tSet)
@@ -490,6 +500,7 @@ local function onAsk(sWhere, sArg)
 		end
 		nEncode = perfDiffMs(perfNow(), tStart)
 		c.nBytes = #sJson
+		S.tBytes[n] = #sJson
 		tStart = perfNow()
 		if tParts == nil then
 			bSent = send(sWhere, "SpeedTest_Json", sTrial, nCheck, sJson)
@@ -619,12 +630,18 @@ local function tick()
 		if worldName() ~= r.sWorld then
 			S.run = nil
 			S.win = nil
+			if S.bList then
+				deleteList()
+			end
 			report("X14", "run (" .. r.sWhere .. ")", "fail", "run #" .. r.n .. " interrupted at " .. timeText() .. ": the world changed from "
 				.. r.sWorld .. " to " .. worldName() .. "; press the button again")
 			send(r.sWhere, "SpeedTest_Stop", tostring(r.n))
 		elseif now() - r.nStarted > RUN_MAX then
 			S.run = nil
 			S.win = nil
+			if S.bList then
+				deleteList()
+			end
 			report("X14", "run (" .. r.sWhere .. ")", "fail", "run #" .. r.n .. " had no end after " .. RUN_MAX .. " s; dropped")
 			send(r.sWhere, "SpeedTest_Stop", tostring(r.n))
 		end
@@ -659,7 +676,12 @@ local function setup()
 	R.AddPageEvent("SpeedTest_Done", onDone)
 	R.AddAction("x14-run", "X14/X15: run the speed tests", function(sWhere) startRun(sWhere) end)
 	R.AddTick("x14", tick)
-	R.AddShutdown("x14", function() unloadOverlay() end)
+	R.AddShutdown("x14", function()
+		if S.bList then
+			pcall(deleteList)
+		end
+		unloadOverlay()
+	end)
 end
 
 local Entry = {

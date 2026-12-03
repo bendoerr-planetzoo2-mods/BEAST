@@ -182,7 +182,7 @@ X16 and X17 remain in step 6. X16 compares page refreshes with mods on and off, 
 - a. **The table arrives whole.** It came as a page array of objects, with the nested genes and the right types: every trial checked (65 a place). Sending it costs Lua about 6.5 µs an animal on the main menu and 9 µs in the slow park. Encoding JSON costs about 27 µs an animal.
 - b. **One JSON string of 1.1 MB arrives whole.** Chunks gain nothing: the same encoding, a slightly slower decode.
 - c. **An ask and its answer take one frame.** The answer reached the page before its next animation frame in every trial ("0 frames to data"). At small sizes "to data" was one frame: 17 to 18 ms on the main menu, 46 to 48 ms in Kalahari Cradle #2, whose quiet frames were 50 to 65 ms.
-- d. **The worst single frame doesn't favour tables.** The longest frame in a case is the worst of 20 trials. For tables it was no shorter than for JSON (1,000 animals, main menu: page 50 ms against 39 ms; Lua 50 against 45). The medians favour tables. Part of the table's cost, building the page's objects, falls in the page frame and is not in "page decode".
+- d. **The worst single frame was not measured cleanly for tables.** SpeedTest 0.1.0 counted the table case's JSON size by encoding the whole set in its first trial, inside the case's window. That adds about 27 ms at 1,000 animals, and 27 + 6.5 (send) + about 17 (a main-menu frame) ≈ 50 ms is the table's longest Lua frame. The page's 50 ms is likely the same frame seen from the page. So these numbers don't show whether tables cost more or less than JSON in their worst frame; the medians favour tables. 0.1.1 counts the size outside the cases (9.8).
 
 9.5. **The decision (1.5).** For 4.17 and 5.4:
 
@@ -203,3 +203,14 @@ X16 and X17 remain in step 6. X16 compares page refreshes with mods on and off, 
 - e. **BEAST's rule from now on (spec 4.17).** Release every DataStore listener when its page shuts down.
 
 9.7. Pass (section 6): runs pass; game lists pass; **quit fails** (9.6).
+
+9.8. After the session (review of PR #9). None of these changes the decisions in 9.5:
+
+| Fix | Where |
+|---|---|
+| The table case's JSON size is counted at that size's write, outside every case window, never in a table trial. The old count put about 27 ms into the table's longest frame (9.4d reworded) | SpeedTest 0.1.1 |
+| A run stopped by a world change, or dropped after 600 s, deletes its DataStore list; so do the quit steps. 0.1.0 left it behind | SpeedTest 0.1.1 |
+| The page's reads of the game's lists stop as soon as a run starts, and no longer reset the run's frame window | SpeedTest page 0.1.1 |
+| The lab forgets a page the game has shut down: no sends to it, no new listeners on it | BEASTLab 0.5.1 |
+
+`test_x14.lua` (100 checks) has new checks for the first two, and they fail against 0.1.0's code. `test_lab.lua` (68 checks) covers the forgotten page. No in-game rerun: the S9 numbers stand except the one sentence in 9.4d.
