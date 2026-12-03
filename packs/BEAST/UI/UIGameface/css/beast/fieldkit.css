@@ -1,0 +1,72 @@
+/* BEAST field kit (spec 4.7): shared classes so mods' page elements line up and look alike.
+   beast.js loads it on every BEAST page before the mods' own stylesheets.
+   Gameface's default display differs from browsers': set display: flex explicitly
+   (PZ2QoL fork, ui-gameface.md). Badge look after PZ2QoL's score badge (credited in ACKNOWLEDGMENTS.md). */
+
+:root {
+  --beast-card: #f7f1e6;
+  --beast-line: #cbbda5;
+  --beast-ink: #3c2d1e;
+  --beast-shadow: rgba(60, 45, 30, 0.22);
+  --beast-error: #b8433a;
+}
+
+/* the box BEAST's row helper puts on each Trading and Storage row; mods' badges go inside it,
+   in order, side by side. The row's list item is already position: relative. Never style the
+   row root itself: the game's Repeater places rows (PZ2QoL badges.js). */
+.BEAST_rowBadges, .BEAST_rowBadges * {
+  display: flex;
+}
+.BEAST_rowBadges {
+  position: absolute;
+  top: -0.3rem;
+  left: 6.5rem;
+  z-index: 5;
+  flex-direction: row;
+  align-items: center;
+  pointer-events: none;
+}
+.BEAST_rowBadges > * {
+  margin-right: 0.3rem;
+}
+
+/* a small rounded label, the shape of PZ2QoL's score badge */
+.BEAST_chip, .BEAST_chip * {
+  display: flex;
+}
+.BEAST_chip {
+  flex-direction: row;
+  align-items: center;
+  height: 1.25rem;
+  padding: 0 0.45rem;
+  border-radius: 0.65rem;
+  background-color: var(--beast-card);
+  border: 0.08rem solid var(--beast-line);
+  box-shadow: 0 0.1rem 0.35rem var(--beast-shadow);
+  color: var(--beast-ink);
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+
+/* the error banner (banner.js): mods' errors, top centre, click to close */
+.BEAST_banner, .BEAST_banner * {
+  display: flex;
+}
+.BEAST_banner {
+  position: fixed;
+  top: 1rem;
+  left: 30%;
+  right: 30%;
+  z-index: 9999;
+  flex-direction: column;
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.4rem;
+  background-color: var(--beast-card);
+  border: 0.12rem solid var(--beast-error);
+  box-shadow: 0 0.2rem 0.6rem var(--beast-shadow);
+  color: var(--beast-ink);
+  font-size: 0.9rem;
+}
+.BEAST_bannerLine {
+  flex-direction: row;
+}

@@ -20,6 +20,7 @@ export const ASK_MS = 250;        // how often to ask for the list until it arri
 export const GIVE_UP_MS = 30000;  // stop asking after this long (the list may still come)
 export const LOAD_MS = 10000;     // one script's import may take this long; then the next one loads
 export const LINE_MS = 20000;     // how long the loaded-mods line stays on the hub page (4.6)
+export const FIELD_KIT = 'css/beast/fieldkit.css';   // BEAST's shared classes (4.7), before the mods' stylesheets
 const FIELD_MAX = 400;
 
 // "0.1.0" -> "0.1", as the line shows versions (4.6: "BEAST 0.1: GeneLens 0.1")
@@ -96,6 +97,8 @@ export function createPage(env) {
         const mods = l.mods;
         report('BEAST', 'started', `beast.js ${VERSION} on the ${l.where} page: ${mods.length} mods via ${l.via || '?'}`
             + ` ${ms(env.now() - t0)} ms after start, ${asks} asks`);
+        added.add(FIELD_KIT);
+        env.addStyle(FIELD_KIT, e => report('BEAST', 'fail', `stylesheet ${FIELD_KIT}: ${message(e)}`));
         let nLoaded = 0;
         let tScripts = 0;
         for (const mod of mods) {

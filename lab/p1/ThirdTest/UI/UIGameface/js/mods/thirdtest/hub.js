@@ -1,0 +1,38 @@
+// ThirdTest's hub page script (phase 1 plan 9.4; test equipment). Loaded by BEAST's beast.js.
+// - badges every Trading and Storage row through BEAST's row helper: "T3" and the animal's first letter;
+// - asks its Lua side (registered in onPage) for a pong, and reports it to BEAST's log.
+import { report } from '/js/beast/beast.js';
+import { addRowBadge } from '/js/beast/rows.js';
+
+let rendered = 0;
+
+addRowBadge({
+    mod: 'ThirdTest',
+    id: 'mark',
+    screens: ['market', 'storage'],
+    order: 90,
+    render(row) {
+        rendered += 1;
+        const el = document.createElement('div');
+        el.className = 'BEAST_chip ThirdTest_chip';
+        el.textContent = `T3 ${String(row.get('name') || '?').slice(0, 1)}`;
+        return el;
+    },
+});
+
+report('ThirdTest', 'info', 'hub script ran; badge registered on market and storage rows');
+
+let pongs = 0;
+engine.on('ThirdTest_Pong', text => {
+    pongs += 1;
+    if (pongs === 1) report('ThirdTest', 'info', `page event works: ${text}`);
+});
+// a ping a second until the first pong (Lua's listener exists from the ready callback)
+const ping = setInterval(() => {
+    if (pongs > 0) {
+        clearInterval(ping);
+        report('ThirdTest', 'info', `badges rendered so far: ${rendered}`);
+        return;
+    }
+    engine.trigger('ThirdTest_Ping', 'hub');
+}, 1000);

@@ -186,10 +186,16 @@ end
 
 -- every game frame (a before-hook on Game.GameScript.OnAdvance)
 FailSafe.Tick = function()
+	F.nFrames = (F.nFrames or 0) + 1
 	if F.bViewWrapperChecked and F.sNoticeState ~= "pending" and next(F.tWatch) == nil then
 		return
 	end
 	tick()
+end
+
+-- game frames since boot (the page's timing reports are turned into per game frame with it, 2.76)
+FailSafe.Frames = function()
+	return F.nFrames or 0
 end
 
 FailSafe.State = function()

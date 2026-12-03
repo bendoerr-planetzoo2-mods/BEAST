@@ -86,7 +86,7 @@ test('the list by push: reports wait for it, "BEAST started" first, mods load in
     assert.match(r[0], /^Early\tinfo\tbefore the list$/, 'queued reports are flushed first');
     assert.match(r[1], new RegExp(`^BEAST\tstarted\tbeast.js ${VERSION} on the hub page: 2 mods via push`));
     assert.deepEqual(f.imported, ['js/mods/alpha/a.js', 'js/mods/alpha/b.js', 'js/mods/zulu/z.js']);
-    assert.deepEqual(f.styles, ['css/mods/alpha.css']);
+    assert.deepEqual(f.styles, ['css/beast/fieldkit.css', 'css/mods/alpha.css'], 'the field kit first, then each mod stylesheet');
     assert.match(r[2], /^AlphaMod\tloaded\t0\.1\.0: 3 files in /);
     assert.match(r[3], /^ZuluMod\tloaded\t0\.2\.0: 1 files in /);
     assert.match(r[4], /^BEAST\tloaded\t2 of 2 mods loaded on the hub page; imports took .* ms, BEAST's own page work .* ms$/);
@@ -116,7 +116,7 @@ test('a second list (ready firing again, 2.58) loads nothing again', async () =>
     f.deliver('BEAST_List', LIST);
     await f.advance(100);
     assert.deepEqual(f.imported, ['js/mods/alpha/a.js', 'js/mods/alpha/b.js', 'js/mods/zulu/z.js'], 'each script imported once');
-    assert.deepEqual(f.styles, ['css/mods/alpha.css'], 'each stylesheet added once');
+    assert.deepEqual(f.styles, ['css/beast/fieldkit.css', 'css/mods/alpha.css'], 'each stylesheet added once');
     assert.equal(f.p.page().extraLists, 2);
     assert.equal(f.reports().filter(l => l.startsWith('BEAST\tstarted')).length, 1);
 });

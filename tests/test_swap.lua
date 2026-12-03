@@ -290,4 +290,23 @@ oPark = openNamed(HUDUI, PARK, "HUD")
 check(oPark.sLoaded == "coui://UIGameface/GuardianHUD.html" and G.logHas("conflict on the park page: view HUD opened coui://UIGameface/GuardianHUD.html"),
 	"a wrapper added later is seen when the page opens")
 
+-----------------------------------------------------------------------
+-- 8. The row helper's timing, per game frame (C14, 2.76)
+-----------------------------------------------------------------------
+G.reset()
+packs()
+G.start({ "AlphaMod", "BEAST", "ZuluMod" })
+oHub = open(controller("UI.Controllers.FrontEndUI"), HUB)
+oHub:_Ready()
+fnReport = oHub.tListeners.BEAST_Report[1]
+fnReport("BEAST\tstarted\tbeast.js 0.1.0")
+G.advance(600)
+fnReport("BEAST\ttiming\twindow=10000 passes=600 passMs=3.000 passMax=0.200 calls=10 callMs=0.600 reattach=5000 reattachMs=-1")
+check(G.logHas("page work on the hub page: 0.006 ms a game frame over 600 game frames (passes 3.0 ms, mod calls 0.6 ms, re-attaches not timed); worst pass 0.2 ms; 5000 re-attaches"),
+	"timing logged per game frame: " .. (G.logText():match("page work[^\n]*") or "none"))
+G.advance(300)
+fnReport("BEAST\ttiming\twindow=5000 passes=300 passMs=1.500 passMax=0.100 calls=0 callMs=0.000 reattach=2500 reattachMs=3.000")
+local T = require("BEAST.Swap").State().tTiming.hub
+check(T.nFrames == 300 and math.abs(T.nPerFrame - 0.015) < 1e-6, "the next window counts from the last report; timed re-attaches included")
+
 G.done("test_swap")

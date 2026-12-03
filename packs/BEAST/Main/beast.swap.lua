@@ -21,6 +21,8 @@ local tostring     = global.tostring
 local ipairs       = global.ipairs
 local setmetatable = global.setmetatable
 local string       = global.string
+local tonumber     = global.tonumber
+local math         = global.math
 
 local Swap = module(...)
 
@@ -36,6 +38,9 @@ if type(S.tSwap) ~= "table" then
 		tHooked = setmetatable({}, { __mode = "k" }),  -- views whose ready work is registered
 		tDone = setmetatable({}, { __mode = "k" }),    -- views whose ready work has run
 		tStarted = setmetatable({}, { __mode = "k" }), -- views whose beast.js reported "started" (stage e)
+		tPushFrames = setmetatable({}, { __mode = "k" }),   -- view -> game frame of its list push
+		tTimingFrames = setmetatable({}, { __mode = "k" }), -- view -> game frame of its last timing report
+		tTiming = {},                                       -- where -> last page timing (C14)
 		nPushes = 0,
 		nAnswers = 0,
 		nReports = 0,
@@ -116,6 +121,10 @@ Swap.OnReport = function(oView, sWhere, vLine)
 	if sMod == "BEAST" and sStatus == "started" then
 		W.tStarted[oView] = true
 	end
+	if sMod == "BEAST" and sStatus == "timing" then
+		Swap.OnTiming(oView, sWhere, sText)
+		return
+	end
 	local Core = need("BEAST.Core")
 	local tRec = Core and Core.Mod and Core.Mod(sMod)
 	if tRec ~= nil and (sStatus == "loaded" or sStatus == "fail") then
@@ -123,6 +132,27 @@ Swap.OnReport = function(oView, sWhere, vLine)
 		tRec.tPages[sWhere] = sStatus == "loaded" and "loaded" or "failed"
 	end
 	log(LEVELS[sStatus] or "info", sMod, sWhere .. " page: " .. sStatus .. ": " .. sText)
+end
+
+-- the row helper's timing (rowcore.js, every 10 s), per game frame (C14, 2.76):
+-- the page knows its own work, Lua knows how many game frames went by
+Swap.OnTiming = function(oView, sWhere, sText)
+	local t = {}
+	for k, v in string.gmatch(sText, "(%a+)=(%-?[%d%.]+)") do
+		t[k] = tonumber(v)
+	end
+	local FailSafe = need("BEAST.FailSafe")
+	local nNow = FailSafe and FailSafe.Frames() or 0
+	local nFrames = nNow - (W.tTimingFrames[oView] or W.tPushFrames[oView] or nNow)
+	W.tTimingFrames[oView] = nNow
+	local nWork = (t.passMs or 0) + (t.callMs or 0) + math.max(t.reattachMs or -1, 0)
+	local sPer = nFrames > 0 and string.format("%.3f ms a game frame over %d game frames", nWork / nFrames, nFrames)
+		or "game frames unknown"
+	W.tTiming[sWhere] = { nPerFrame = nFrames > 0 and nWork / nFrames or nil, nWorst = t.passMax, nFrames = nFrames, sText = sText }
+	log("info", "BEAST", "page work on the " .. sWhere .. " page: " .. sPer .. " (passes " .. tostring(t.passMs) .. " ms, mod calls "
+		.. tostring(t.callMs) .. " ms" .. ((t.reattachMs or -1) >= 0 and (", re-attaches " .. tostring(t.reattachMs) .. " ms") or ", re-attaches not timed")
+		.. "); worst pass " .. tostring(t.passMax) .. " ms; " .. tostring(t.reattach) .. " re-attaches; " .. tostring(t.passes) .. " passes in "
+		.. tostring(t.window) .. " ms")
 end
 
 -- the view's ready callback: once per view. The hub and park views load once,
@@ -171,6 +201,7 @@ Swap.OnReady = function(oView, sWhere)
 	W.nPushes = W.nPushes + 1
 	if bOk and FailSafe ~= nil then
 		FailSafe.Watch(oView, sWhere)
+		W.tPushFrames[oView] = FailSafe.Frames()
 	end
 	log(bOk and "info" or "error", "BEAST", "list " .. (bOk and "pushed" or ("not pushed: " .. tostring(sErr))) .. " to the " .. sWhere
 		.. " page: " .. #tList.mods .. " mods; onPage called for " .. (#tCalled > 0 and global.table.concat(tCalled, ", ") or "none"))
