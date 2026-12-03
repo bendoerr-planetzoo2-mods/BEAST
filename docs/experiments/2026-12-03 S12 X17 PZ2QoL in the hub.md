@@ -1,6 +1,6 @@
 # Session S12: where PZ2QoL spends its time in Animal Trading & Storage (X17, hub runs)
 
-Status: planned 2026-12-03. Spec order 5.6, step 6: X17's hub runs, left open by S10 (spec 2.71, 5.5c).
+Status: run 2026-12-03 (S12). X17's hub runs done (8): the Market tab's cost is PZ2QoL's score badges. Spec order 5.6, step 6: X17's hub runs, left open by S10 (spec 2.71, 5.5c).
 
 ## 1. Bottom line
 
@@ -91,3 +91,65 @@ Take each screenshot with Win+Shift+S and paste it into chat with the run's lett
 ## 7. Afterwards
 
 Results go here (section 8) and in the spec: 2.71 (PZ2QoL's hub costs), 2.70 (what explains the Market tab's 25 ms and Storage's slow refreshes), 5.5 (the hub button), 5.7 (the X17 row).
+
+## 8. Results
+
+8.1. Bottom line:
+- **The hub button works.** It showed on the Market toolbar and opened the profiler on top of Animal Trading & Storage.
+- **On the Market tab, PZ2QoL's score badges are the cost.** They take 14–15 ms of page JS in every frame, about 0.1 ms a call and 90 to 135 calls a frame:
+  - the game updates 90 to 135 of its components a frame on a page of 9 or 10 rows (about 10 to 14 a row, if each update is one row's);
+  - after each update PZ2QoL works out the badge of the rows under it again: it reads the row's values, then the strand marks and the market pick, the same answer every time.
+- **PZ2QoL also adds engine-side work on the Market.** "Rest of frame" (engine, graphics card, the page's layout and drawing) is 35–43 ms, against a whole frame of 17 ms without mods (S10). So PZ2QoL causes about 20 ms of drawing, layout or memory clean-up there. The profiler can't say which.
+- **A search or a filter on the Market is mostly the game's own work.** The worst frames were 432 and 445 ms. PZ2QoL's code took at most 88 and 48 ms of them, and game Lua at most 5 ms.
+- **Storage was smooth in this session (60 fps)**, with PZ2QoL at 0.2–0.3 ms a frame and short peaks once a second.
+  - A sort and a scroll took at most about 60 ms, against S10's 623 and 644 ms. S10's figures were not reproduced; why is not known. In S12 the park was paused, in S10 it ran. Storage held 245 animals against 199. Each figure is one sample.
+- **Not caught:** the owner's main complaint, the mouse dragging "through molasses" on Storage. It needs a run while it happens, with the park running (8.6).
+
+8.2. Session (2026-12-03, Steam build 27037565):
+
+| Item | Result |
+|---|---|
+| Installed | PZ2QoL `c6b6f6b` profiler build (`Main.ovl` `f132490c7a3e`, UI `14ecd54d88e4`, sha256 equal to the build), in place of 91e3eb9 (equal to `PZ2QoL-91e3eb9-S7`, taken out). PZ2Guardian 1.2.2 as installed. `c6b6f6b` pushed to the fork's main before the install (owner's OK) |
+| Profile backup | `saves-backup\player-S12`, 18,037 bytes, sha256 `213a8c9d4d066f77…` |
+| Run (Steam log) | 13:49:49 to 14:04:34: one process added and removed, no crash reporter, no new dump |
+| Profile after | 17,925 bytes, saved 14:04:19 (the quit) |
+| Restored | Profiler build removed; PZ2QoL 91e3eb9 copied back, sha256 equal to its backup; PZ2Guardian unchanged |
+| Park | Halcyon Kalahari Cradle #2, **paused** throughout (the bar at the bottom right) |
+| Runs | H, D (missed its actions, 8.5), D1, D2, G1, G2. The owner swapped E and F for what feels slow to them (G1 search, G2 filter); G3 (click an animal) skipped as fast |
+
+8.3. The runs (the profiler panel; Window 300 frames, Deep off; ms a frame unless marked; "worst" is the longest frame in the window or at the snapshot):
+
+| Run | Where, what | Frame (fps, worst) | Lua | Page JS | Rest of frame | PZ2QoL's top row |
+|---|---|---|---|---|---|---|
+| H | Market, hands off | 52.1 (19, 79–88) | 0.81 | 16.1 | 35.2 | badges' afterUpdate 15.4, 135 calls, longest call 5.7, its worst frame 41.6 |
+| D | Storage, quiet (the sort and scroll had left the window) | 16.8 (59, 44–60) | 0.72 | 0.33 | 15.8 | the toolbar's counts, once a second: up to 20.6 in one frame; the lister's Lua list read 12.3 once; Kin storage up to 7.6 |
+| D1 | Storage, a sort | 16.7 (60, 38–59) | 0.77 | 0.28 | 15.6 | the toolbar's counts up to 19.6; the lister's page timer up to 13.8; its Lua list read 12.0 |
+| D2 | Storage, a scroll | 16.6 (60, 48–60) | 0.76 | 0.20 | 15.7 | the toolbar's counts up to 19.5; the lister's Lua list read 15.2 |
+| G1 | Market, search "Cheetah" | 50.8–53.3 (19–20, **432**) | 0.79 | 12.1–14.8 | 37.7–37.9 | badges' afterUpdate 11.4–14.1, 114–135 calls, longest call 13.6, its worst frame 88.3 |
+| G2 | Market, the game's sex filter (search still on) | 51.6–53.2 (19, **445**) | 0.79–0.81 | 9.4–10.1 | 40.7–43.1 | badges' afterUpdate 9.0–9.6, 90–92 calls, longest call 6.0, its worst frame 47.5 |
+
+8.4. Findings:
+- a. **The badges' cost comes from the game's redraws, not from the badges themselves.** `badges.js` hangs on preact's `options.afterUpdate`, which the game calls after every component update. On the Market the rows' components update all the time: 90 to 135 calls a frame for 9 or 10 rows. What makes them update every frame was not measured (a guess: the listings' countdown timers). For each row under the updated component, the call:
+  - reads the row's 21 values from the DataStore (17 fields and 4 genes, about 2.8 µs a value, spec 2.66, so about 60 µs);
+  - works out the row's strand marks and market pick;
+  - builds a key.
+
+  The badge itself is rebuilt only when the key changes, so almost all of the 14–15 ms is the same work repeated. Market picks had nothing to score in G1 and G2 ("Nothing to score on this page") and the cost was about the same (9–14 against 15 ms), so the reading and the strand marks carry most of it.
+- b. **The fix is in PZ2QoL, not in the game.** Work a row out once per frame, or once per content change, instead of once per redraw. That should take the Market's PZ2QoL page cost from about 15 ms to about 1 ms a frame. It doesn't explain the extra "rest of frame", which may shrink with it (fewer short-lived objects to clean up) or may not.
+- c. **Game Lua is not where the hub's time goes.** All game Lua was 0.7–0.8 ms a frame in every run, PZ2QoL's Lua 0.1–0.3 ms.
+- d. **Storage's once-a-second peaks** are the toolbar's counts (`bars.js` `__updateSummary`: every stored animal read with `readAnimal`, 245 of them, up to 21 ms in one frame), Kin's storage pass (up to 7.6 ms) and the market lister (its page timer up to 13.8 ms, its Lua list read 12–15 ms). Each breaks spec 5.4b's 5 ms a frame, once a second.
+- e. **The page's own frame rate is not the game's.** The hub page drew at 180–300 fps on Storage while the game ran at 60, and at 38–59 fps on the Market while the game ran at 19. A page frame and a game frame are different clocks; the game frame is what the player feels.
+- f. **Ctrl+Shift+P does nothing on the hub page; the button does.** The page knew of the profiler (the button showed), so the key never reached it (spec 2.71).
+
+8.5. Lessons for profiler runs:
+- **Take the snapshot about 2 s after the action.** The window holds 225 to 300 frames (it drops 75 at a time), about 5 s at 60 fps. Run D waited 5 s after each step, and its sort and scroll had left the window.
+- **Let the owner pick the slow actions.** The owner's slow actions (search, filter, the mouse on Storage) were not the runbook's (sort, scroll, tabs).
+
+8.6. Next:
+- **PZ2QoL fix (fork, owner's OK):** the badges once per row per frame, or per content change. Then run H again for a before/after.
+- **Run M, the mouse "through molasses" on Storage,** in the owner's normal play with the park running. Reset, move the mouse over the list for 3 s, Log snapshot:
+  - if the frame is long and "rest of frame" carries it, it is drawing or engine work: the next step is Storage with and without PZ2QoL;
+  - if page JS carries it, the panel names the code;
+  - if the frame stays at about 17 ms while the mouse still drags, the delay is in input, not in frames.
+
+8.7. Pass (section 6): hub button pass; runs H, D1, D2, G1, G2 with snapshots (E and F replaced by G1 and G2, by the owner's choice); clean quit.
