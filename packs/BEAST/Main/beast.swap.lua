@@ -134,6 +134,10 @@ Swap.OnReady = function(oView, sWhere)
 		return
 	end
 	W.tDone[oView] = true
+	local FailSafe = need("BEAST.FailSafe")
+	if FailSafe ~= nil and sWhere == "hub" then
+		FailSafe.OnHubReady()
+	end
 	local Core = need("BEAST.Core")
 	local tCalled = {}
 	for _, tRec in ipairs(Core and Core.Mods() or {}) do
@@ -165,6 +169,9 @@ Swap.OnReady = function(oView, sWhere)
 	local tList = Swap.ListFor(sWhere, "push")
 	local bOk, sErr = pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_List", tList)
 	W.nPushes = W.nPushes + 1
+	if bOk and FailSafe ~= nil then
+		FailSafe.Watch(oView, sWhere)
+	end
 	log(bOk and "info" or "error", "BEAST", "list " .. (bOk and "pushed" or ("not pushed: " .. tostring(sErr))) .. " to the " .. sWhere
 		.. " page: " .. #tList.mods .. " mods; onPage called for " .. (#tCalled > 0 and global.table.concat(tCalled, ", ") or "none"))
 end
@@ -181,6 +188,10 @@ Swap.Conflict = function(sWhere, sWhat)
 	W.nConflicts = (W.nConflicts or 0) + 1
 	log("warn", "BEAST", "conflict on the " .. sWhere .. " page: " .. sWhat .. ". Another mod swaps this page itself;"
 		.. " BEAST's mods are off on it, and which page shows depends on load order (4.5)")
+	local FailSafe = need("BEAST.FailSafe")
+	if FailSafe ~= nil then
+		FailSafe.Conflict(sWhere, sWhat)
+	end
 end
 
 local function viewName(oView)
@@ -207,14 +218,27 @@ Swap.OnLoad = function(oView)
 		end
 		return
 	end
+	-- the fail-safe (4.18): the game's page stays when BEAST's overlay or
+	-- check page isn't ready, or a stage switched the mods off
 	local Overlays = need("BEAST.Overlays")
+	local FailSafe = need("BEAST.FailSafe")
+	local sWhy = nil
 	if Overlays == nil or not Overlays.OwnReady() then
 		local O = Overlays and Overlays.State() or nil
-		local sWhy = "BEAST's overlay " .. tostring(O and O.sOwn) .. ", check " .. tostring(O and O.sOwnResult)
+		sWhy = "BEAST's overlay " .. tostring(O and O.sOwn) .. ", check " .. tostring(O and O.sOwnResult)
+	elseif FailSafe == nil or FailSafe.ModsOff() then
+		sWhy = "the fail-safe switched BEAST's mods off"
+	end
+	if sWhy ~= nil then
 		if W.tKept[tPage.sWhere] == nil then
 			log("warn", "BEAST", "the game's " .. tPage.sWhere .. " page kept (" .. sWhy .. "); BEAST's mods are off there")
 		end
 		W.tKept[tPage.sWhere] = sWhy
+		-- the notice waits for the hub page to be ready (3.13)
+		if tPage.sWhere == "hub" and FailSafe ~= nil and not W.tHooked[oView] then
+			W.tHooked[oView] = true
+			oView:RunWhenReady(function() FailSafe.OnHubReady() end)
+		end
 		return
 	end
 	local Core = need("BEAST.Core")

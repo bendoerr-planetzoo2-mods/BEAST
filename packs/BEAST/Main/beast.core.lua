@@ -346,6 +346,10 @@ local function entry()
 				local bOk, sErr = pcall(Core.Setup)
 				if not bOk then
 					log("error", "BEAST", "Setup failed: " .. tostring(sErr))
+					local FailSafe = need("BEAST.FailSafe")
+					if FailSafe ~= nil then
+						pcall(FailSafe.Stage, "a", "registration threw: " .. tostring(sErr))
+					end
 				end
 			end,
 		}
@@ -385,6 +389,11 @@ Core.Boot = function()
 			Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnPrepareToShutdown",
 				before = function() Overlays.UnloadAll() end })
 		end
+	end
+	-- the fail-safe's frame watch (4.18): stages d and e, and the notice
+	local FailSafe = need("BEAST.FailSafe")
+	if Dispatcher ~= nil and FailSafe ~= nil then
+		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", before = function() FailSafe.Tick() end })
 	end
 	-- the launcher swap (4.3) on the base page loader. A page controller
 	-- created before this hook copied the game's Load (2.52), so each

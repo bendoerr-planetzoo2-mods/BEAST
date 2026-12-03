@@ -28,10 +28,13 @@ Pages.tHooks = {
 	{ sModule = "UI.Controllers.FrontEndUI", sFunc = "Load" },
 	{ sModule = "UI.Controllers.HUDUI", sFunc = "Load" },
 	{ sModule = "Game.GameScript", sFunc = "OnPrepareToShutdown" },
+	{ sModule = "Game.GameScript", sFunc = "OnAdvance" },
 }
 
 -- game modules BEAST relies on without hooking them
 Pages.tDepends = {
 	{ sModule = "Database.Main", sWhy = "InitContentToCall passes every pack the same list; CallOnContent (4.1)" },
 	{ sModule = "Common.Object", sWhy = "subclasses copy their parent's functions when created (2.52)" },
+	{ sModule = "Interfaces.IDialogStack", sWhy = "the fail-safe notice's priorities (3.13)" },
+	{ sModule = "Managers.DialogStackManager", sWhy = "the fail-safe notice: ShowDialog's data (3.13)" },
 }
