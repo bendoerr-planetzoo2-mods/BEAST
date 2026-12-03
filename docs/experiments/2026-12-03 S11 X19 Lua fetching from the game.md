@@ -1,6 +1,6 @@
 # Session S11: how long Lua takes to fetch animal data from the game (X19)
 
-Status: run 2026-12-03 (S11, two starts; S11b, two starts). X19 done (9.5). The quit crashes of S9 and S11 traced to lab 0.5's strong references to page objects (9.4a). Spec order 5.6, step 7.
+Status: run 2026-12-03 (S11, two starts; S11b, two starts). X19 done (9.5). The quit crashes of S9 and S11 stopped with lab 0.5.2 (9.4a); the cause is not proven. Spec order 5.6, step 7.
 
 ## 1. Bottom line
 
@@ -180,14 +180,19 @@ Results go here (section 8) and in the spec: a fact for the fetch costs, 5.4d (b
 | Parents (`EntityIDToAnimalGUID` + `GetParents`) | 2.03/4.13 ms | 3.8 µs |
 | The Animals list from Lua (`GetDataStoreContextAsTable`, 541 rows, 106 values a row) | 31.42/38.44 ms | 58.1 µs |
 
-- a. **Two quits from the park, both clean:** 13:09:03 and 13:12:12. One process each, no crash reporter, no new dump. With 0.5.0 and 0.5.1 every such quit crashed (3 of 3). So the strong references to page objects were very likely the cause (spec 2.69); 0.5.2 stays.
+- a. **Two quits from the park, both clean:** 13:09:03 and 13:12:12. One process each, no crash reporter, no new dump. With 0.5.0 and 0.5.1 every such quit crashed (3 of 3). The crashes stopped with 0.5.2, but the cause is not proven:
+  - the counts could split this way by chance about 1 time in 10;
+  - the second start did nothing in the park, and FetchTest changed too;
+  - the game's `ViewWrapper.Shutdown` destroys the view and clears `view`, so a held wrapper is an empty shell, not a live page.
+
+  A revert would settle it: lab 0.5.1 with FetchTest 0.1.1, the first start's steps. 0.5.2 stays either way (spec 4.18).
 - b. **The longest Lua frame during the run was 521 ms, against 543 ms in the quiet time before it.** The park was still settling. The steps themselves are 1 to 17 ms each (the table).
 
 9.5. **The decision (1.4):**
 
 | Question | Result | Then |
 |---|---|---|
-| Lua's fetch plus the table send against the page's screen read, per animal | Lua: list data 16–21 µs + genes 9 µs ≈ 25–30 µs, + send 6.5–9 µs (2.67) ≈ **35–40 µs**. Page: **57 µs** a row for 14 values in this park (2.66) | **5.4d changes for parks:** the data layer fetches animals with the game's animal calls and sends tables, also for data the screen shows, in slices of at most 5 ms a frame (about 125 animals) |
+| Lua's fetch plus the table send against the page's screen read, per animal | Lua: list data 16–21 µs + genes 9 µs ≈ 25–30 µs, + a send trimmed to about 21 values 6.5–9 µs (2.67) ≈ **32–39 µs**. Lua sending a whole 50-field record: not measured (plausibly 2.5 times the send, about even with the page). Page: **43 µs** a row with `getValues` (the method 4.17 chose; S9 9.3: 24% under `getValue` per field's 57 µs) | **5.4d changes for parks, for reach more than speed:** the data layer fetches animals with the game's animal calls and sends tables trimmed to the fields pages use, also for data the screen shows, at most 5 ms a frame (about 125 animals). Lua reaches animals off screen and every value, in one fetch for all mods; on speed it is a little faster trimmed and about even whole |
 | `GetDataStoreContextAsTable` against the page's reads, per row | 55–64 µs a row with every value (94–106), against 57–73 µs for 14–21 values | About equal per row; five to seven times cheaper per value. A third way, for still lists only (its crash risk, 1.5). The hub's lists (Storage, Market) have no animal calls behind them (storage animals aren't in the park), so the page reads them in slices, or Lua reads a still list |
 
-9.6. **The game's Lua numbers are 32-bit floats** (8.1). A mod that writes numbers as text (JSON, profile data) should use `%.7g`, not `%.14g` or `%.17g`, or every value carries a long false tail (0.07 becomes `0.070000000298023`).
+9.6. **The game's Lua numbers are 32-bit floats** (8.1). With `%.14g` or `%.17g` every value carries a long false tail (0.07 becomes `0.070000000298023`). A 32-bit float needs 9 significant digits to read back exactly. So a mod writes numbers that are stored, compared or read back (profile data, genes matched between mods) with `%.9g`, and uses `%.7g` only for display.
