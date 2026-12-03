@@ -1,6 +1,6 @@
 # Session S11: how long Lua takes to fetch animal data from the game (X19)
 
-Status: planned 2026-12-03; waiting for the owner's OK to install. Spec order 5.6, step 7.
+Status: run 2026-12-03 (S11, two starts; S11b, two starts). X19 done (9.5). The quit crashes of S9 and S11 traced to lab 0.5's strong references to page objects (9.4a). Spec order 5.6, step 7.
 
 ## 1. Bottom line
 
@@ -169,4 +169,25 @@ Results go here (section 8) and in the spec: a fact for the fetch costs, 5.4d (b
 | 5 | Quit to the desktop **from the park's menu**. Say whether the game closed cleanly or the crash reporter appeared | — |
 | 6 | Launch again, open the same park, wait 30 s, quit from the park's menu again. Say how it closed | — |
 
-9.4. Results: not run yet.
+9.4. **Results (2026-12-03, 13:05 to 13:12).** Installed: BEASTLab 0.5.2 (`Main.ovl` `3095194ddfa9`), FetchTest 0.1.1 (`Main.ovl` `65fbfdcc97a8`), from `phase0/x19` `8673336`. Profile backup `player-S11b` (17,877 bytes). The click again came from the hub page, and FetchTest 0.1.1 ran the park run from the world, as intended.
+
+| Animal calls, Kalahari Cradle #2 (540 habitat animals; median/max of 5) | Time | An animal |
+|---|---|---|
+| List the habitat animals (`GetAllAnimalEntities`) | 0.91 ms | 1.7 µs |
+| List data (`GetUIAnimalListDataForIDs`), all at once; 50 fields a record | 8.85/16.75 ms | 16.4 µs |
+| List data in 50s (Kin's and the game's way) | 11.12/12.53 ms | 20.6 µs |
+| Genes (`GetGenes`) | 4.73/5.46 ms | 8.8 µs |
+| Parents (`EntityIDToAnimalGUID` + `GetParents`) | 2.03/4.13 ms | 3.8 µs |
+| The Animals list from Lua (`GetDataStoreContextAsTable`, 541 rows, 106 values a row) | 31.42/38.44 ms | 58.1 µs |
+
+- a. **Two quits from the park, both clean:** 13:09:03 and 13:12:12. One process each, no crash reporter, no new dump. With 0.5.0 and 0.5.1 every such quit crashed (3 of 3). So the strong references to page objects were very likely the cause (spec 2.69); 0.5.2 stays.
+- b. **The longest Lua frame during the run was 521 ms, against 543 ms in the quiet time before it.** The park was still settling. The steps themselves are 1 to 17 ms each (the table).
+
+9.5. **The decision (1.4):**
+
+| Question | Result | Then |
+|---|---|---|
+| Lua's fetch plus the table send against the page's screen read, per animal | Lua: list data 16–21 µs + genes 9 µs ≈ 25–30 µs, + send 6.5–9 µs (2.67) ≈ **35–40 µs**. Page: **57 µs** a row for 14 values in this park (2.66) | **5.4d changes for parks:** the data layer fetches animals with the game's animal calls and sends tables, also for data the screen shows, in slices of at most 5 ms a frame (about 125 animals) |
+| `GetDataStoreContextAsTable` against the page's reads, per row | 55–64 µs a row with every value (94–106), against 57–73 µs for 14–21 values | About equal per row; five to seven times cheaper per value. A third way, for still lists only (its crash risk, 1.5). The hub's lists (Storage, Market) have no animal calls behind them (storage animals aren't in the park), so the page reads them in slices, or Lua reads a still list |
+
+9.6. **The game's Lua numbers are 32-bit floats** (8.1). A mod that writes numbers as text (JSON, profile data) should use `%.7g`, not `%.14g` or `%.17g`, or every value carries a long false tail (0.07 becomes `0.070000000298023`).
