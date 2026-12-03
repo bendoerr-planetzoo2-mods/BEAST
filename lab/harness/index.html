@@ -36,7 +36,7 @@
             H.sent.push([name, arg]);
             if (H.silent) return;
             const reply = (event, value) => setTimeout(() => handlers[event] && handlers[event](value), 16);
-            if (name === 'BEASTLab_Query' && String(arg) !== String(H.version)) {
+            if (name === 'BEASTLab_Query' && String(arg).split('|')[0] !== String(H.version)) {
                 const acts = H.actions.map(a => ['#action', a[0], a[1]].join('\t'));
                 const lines = H.entries.map(e => [e.time, e.test, e.check, e.status, e.n, e.detail].join('\t'));
                 reply('BEASTLab_Results', H.version + '\n' + acts.concat(lines).join('\n'));

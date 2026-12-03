@@ -158,13 +158,14 @@ local oUI = {
 	AddEventListener = function(self, sName, nArgs, fn, arg)
 		tListeners[sName] = function(v) fn(arg, v) end
 	end,
-	TriggerEventAtNextAdvance = function(self, sName, v) tSent[#tSent + 1] = { sName, v } end,
+	TriggerEventAtNextAdvance = function(self, sName, ...) tSent[#tSent + 1] = { sName, ... } end,
 }
 local bGameReady = false
 FrontEndUI.Init(oUI, { sViewName = "FrontEnd", sViewAddress = "coui://UIGameface/Frontend.html", fnOnReadyCallback = function() bGameReady = true end })
 check(tInitArgs and tInitArgs.sViewAddress == "coui://UIGameface/BEASTLabFrontend.html", "hub view pointed at the lab launcher")
 check(line("hub page") == "info", "hub page waiting for ready")
-tInitArgs.fnOnReadyCallback()
+local fnHubReady = tInitArgs.fnOnReadyCallback
+fnHubReady()
 check(bGameReady, "game's own ready callback still runs")
 check(line("hub page") == "ok", "hub page ready")
 check(tListeners.BEASTLab_Query and tListeners.BEASTLab_Copy and tListeners.BEASTLab_Report, "page listeners registered")
@@ -183,7 +184,7 @@ check(#tSent == nBefore, "no answer when the page is up to date")
 tListeners.BEASTLab_Copy("2026-12-01T20:00:00.000Z")
 tLast = tSent[#tSent]
 check(tLast and tLast[1] == "BEASTLab_CopyResult" and string.find(tLast[2], "^ok: %d+ characters copied and read back"), "copy ok: " .. tostring(tLast and tLast[2]))
-check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.4.0)", 1, true), "clipboard holds the results header")
+check(sClipboard and string.find(sClipboard, "BEAST lab results (BEASTLab 0.5.0)", 1, true), "clipboard holds the results header")
 check(sClipboard and string.find(sClipboard, "X7 | registration | fail | BEASTTestB never registered", 1, true), "clipboard holds the X7 line")
 check(line("copy (hub)") == "ok", "copy reported")
 
@@ -229,6 +230,60 @@ tListeners.BEASTLab_Action("t-unknown")
 check(line("action t-unknown") == "fail", "a click on an unknown action is reported")
 Results.AddAction("t-open", "Test: open again", function() end)
 check(select(2, string.gsub(Results.PageText(), "#action\tt%-open\t", "")) == 1, "the same id registered again replaces the action")
+
+-- 7b. page services (0.5.0): scripts the panel imports, test packs' page
+-- events (registered once per page object, also when added after the page
+-- listened), and sends to a place's page
+local nAsks = 0
+local fnAddListener = oUI.AddEventListener
+oUI.AddEventListener = function(self, sName, ...)
+	if sName == "T_Ask" then
+		nAsks = nAsks + 1
+	end
+	return fnAddListener(self, sName, ...)
+end
+local function lastSent(sName)
+	for i = #tSent, 1, -1 do
+		if tSent[i][1] == sName then
+			return tSent[i], i
+		end
+	end
+	return nil, 0
+end
+check(Results.AddPageScript("/js/mods/t/page.js") and Results.AddPageScript("/js/mods/t/page.js"), "page script added (twice)")
+check(select(2, Results.PageScripts()) == 1, "the same script is listed once")
+local sNow = tostring(Results.Version())
+nBefore = #tSent
+tListeners.BEASTLab_Query(sNow .. "|0")
+local tScripts = lastSent("BEASTLab_Scripts")
+check(#tSent == nBefore + 1 and tScripts and tScripts[2] == "/js/mods/t/page.js", "a page that has imported nothing gets the script list")
+nBefore = #tSent
+tListeners.BEASTLab_Query(sNow .. "|1")
+check(#tSent == nBefore, "a page with every script and the current version gets nothing")
+tListeners.BEASTLab_Query(sNow)
+check(#tSent == nBefore, "a 0.4.0 panel (version alone) gets no script list")
+local tGot = {}
+check(Results.AddPageEvent("T_Ask", function(sWhere, sArg) tGot[#tGot + 1] = sWhere .. ":" .. tostring(sArg) end), "page event added")
+check(tListeners.T_Ask == nil, "not listened for before the next frame")
+GameScript.OnAdvance({}, 0.016)
+check(tListeners.T_Ask ~= nil and nAsks == 1, "the tick registers an event added after the page began listening")
+GameScript.OnAdvance({}, 0.016)
+fnHubReady()
+check(nAsks == 1, "registered once per page object (another tick, another OnReady)")
+tListeners.T_Ask("hello")
+check(tGot[1] == "hub:hello", "the handler gets the place and the event's argument")
+Results.AddPageEvent("T_Ask", function(sWhere, sArg) tGot[#tGot + 1] = "new " .. tostring(sArg) end)
+GameScript.OnAdvance({}, 0.016)
+tListeners.T_Ask("again")
+check(tGot[2] == "new again" and nAsks == 1, "a handler registered again replaces the old one, still one listener")
+Results.AddPageEvent("T_Bad", function() error("bad handler") end)
+GameScript.OnAdvance({}, 0.016)
+tListeners.T_Bad("x")
+check(line("page event T_Bad") == "fail", "a failing handler is reported")
+check(Results.SendToPage("hub", "T_Answer", 7, "text"), "send to the hub page")
+local tAnswer = lastSent("T_Answer")
+check(tAnswer and tAnswer[2] == 7 and tAnswer[3] == "text", "every argument reaches the page")
+check(Results.SendToPage("park", "T_Answer", 1) == false, "no page listening in the park: false")
 
 -- 8. shutdown: test packs' shutdown functions first (they may yield), then
 -- the lab unmaps its overlay, then the game's own

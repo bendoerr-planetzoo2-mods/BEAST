@@ -22,7 +22,8 @@
 --  writes nothing to saves.
 --  Since 0.4.0 it also runs test packs' panel buttons, per-frame ticks and
 --  shutdown functions (services in BEASTLab.Results), so a test pack needs
---  no patches of its own.
+--  no patches of its own. Since 0.5.0 it also loads test packs' page
+--  scripts and carries their page events both ways.
 --  Uninstall: delete Win64\ovldata\BEASTLab while the game is closed.
 -----------------------------------------------------------------------
 local global    = _G
@@ -42,7 +43,7 @@ local setmetatable = global.setmetatable
 -- error at this file's top level crashes the game at start-up (2.55).
 local BEASTLab = module(...)
 
-local VERSION      = "0.4.0"
+local VERSION      = "0.5.0"
 local OVERLAY_NAME = "BEASTLabUI"
 local OVERLAY_PATH = "BEASTLab/UI/BEASTLabUI"
 local CHECK_PAGE   = "coui://UIGameface/BEASTLab/check.html"
@@ -70,6 +71,12 @@ if type(tState) ~= "table" then
 	tState = { sOverlay = "none", bCheckOk = false, bCheckClosed = false, bWaited = false, oCheck = nil, bBooted = false, nRuns = 0 }
 	global.BEASTLabState = tState
 end
+-- 0.5.0: the pages listening now, by place, and the test packs' events
+-- each page object already listens for (weak keys: a page object the game
+-- has dropped is not kept)
+tState.tListening = tState.tListening or {}
+tState.tEventsOn = tState.tEventsOn or setmetatable({}, { __mode = "k" })
+tState.nEventsSeen = tState.nEventsSeen or 0
 tState.nRuns = tState.nRuns + 1
 
 local bResultsOk, Results = pcall(global.require, "BEASTLab.Results")
@@ -406,11 +413,15 @@ end }
 -----------------------------------------------------------------------
 -- Page events. Register only from the view's ready callback: earlier
 -- registrations are dropped (PZ2QoL). Each event carries one argument.
---   BEASTLab_Query  (page's known version) -> BEASTLab_Results "<version>\n<lines>"
+--   BEASTLab_Query  ("<known version>|<scripts imported>") -> BEASTLab_Results
+--                   "<version>\n<lines>" when the version differs, and
+--                   BEASTLab_Scripts "<path>\n<path>..." when the count does
+--                   (0.5.0; a 0.4.0 panel sends the version alone)
 --   BEASTLab_Copy   (page's clock time)    -> BEASTLab_CopyResult "ok: ..." | "fail: ..."
 --   BEASTLab_Report ("test\tcheck\tstatus\tdetail") from page scripts
 --   BEASTLab_Action (action id) from a panel button: queued for the next
 --                   frame (Results.QueueAction), never run in the callback
+--   test packs' events (Results.AddPageEvent): passed to their handlers
 -----------------------------------------------------------------------
 -- callbacks get (callback argument, event argument); take the event's
 local function eventArg(a, b)
@@ -443,13 +454,45 @@ local function copyResults(sStamp)
 	return "ok: " .. #sText .. " characters copied (could not read back)"
 end
 
+-- test packs' page events, once per page object (ready callbacks run on
+-- every OnReady, spec 2.58, and listeners added there pile up)
+local function listenTestEvents(oUI, sWhere)
+	if Results == nil or type(Results.PageEvents) ~= "function" then
+		return
+	end
+	local tOn = tState.tEventsOn[oUI]
+	if tOn == nil then
+		tOn = {}
+		tState.tEventsOn[oUI] = tOn
+	end
+	for _, sEvent in ipairs((Results.PageEvents())) do
+		if not tOn[sEvent] then
+			tOn[sEvent] = true
+			oUI:AddEventListener(sEvent, 1, function(a, b)
+				Results.HandlePageEvent(sEvent, sWhere, eventArg(a, b))
+			end, oUI)
+		end
+	end
+end
+
 local function listen(oUI, sWhere)
 	oUI:AddEventListener("BEASTLab_Query", 1, function(a, b)
 		if Results == nil then
 			return
 		end
+		local sArg = tostring(eventArg(a, b))
+		local sKnown, sCount = string.match(sArg, "^(.-)|(%d+)$")
+		if sKnown == nil then
+			sKnown = sArg
+		end
+		if sCount ~= nil and type(Results.PageScripts) == "function" then
+			local sScripts, nScripts = Results.PageScripts()
+			if nScripts > 0 and global.tonumber(sCount) ~= nScripts then
+				pcall(oUI.TriggerEventAtNextAdvance, oUI, "BEASTLab_Scripts", sScripts)
+			end
+		end
 		local sVersion = tostring(Results.Version())
-		if tostring(eventArg(a, b)) == sVersion then
+		if sKnown == sVersion then
 			return
 		end
 		pcall(oUI.TriggerEventAtNextAdvance, oUI, "BEASTLab_Results", sVersion .. "\n" .. Results.PageText())
@@ -486,6 +529,26 @@ local function listen(oUI, sWhere)
 			Results.QueueAction(sId, sWhere)
 		end
 	end, oUI)
+	tState.tListening[sWhere] = oUI
+	if Results ~= nil and type(Results.SetPage) == "function" then
+		Results.SetPage(sWhere, oUI)
+	end
+	listenTestEvents(oUI, sWhere)
+end
+
+-- From the tick: events a test pack added after its page began listening
+local function listenNewEvents()
+	if Results == nil or type(Results.PageEvents) ~= "function" then
+		return
+	end
+	local _, nEvents = Results.PageEvents()
+	if nEvents == tState.nEventsSeen then
+		return
+	end
+	tState.nEventsSeen = nEvents
+	for sWhere, oUI in pairs(tState.tListening) do
+		pcall(listenTestEvents, oUI, sWhere)
+	end
 end
 
 -----------------------------------------------------------------------
@@ -538,6 +601,7 @@ end
 local WRAP_TICK = { sFunc = "OnAdvance", bOptional = true, fnMake = function(fnOnAdvance)
 	return function(oGame, ...)
 		pcall(autoCopyTick)
+		pcall(listenNewEvents)
 		if Results ~= nil and type(Results.RunFrame) == "function" then
 			pcall(Results.RunFrame)
 		end

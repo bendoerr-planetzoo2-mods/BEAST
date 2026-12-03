@@ -37,6 +37,20 @@
 --      destroy a view in it, nor leave one alive into it (spec 2.62).
 --      A pack's views go right after the game's hub page shuts down
 --      (2.64; WindowTest 0.3.0 wraps FrontEndUI's Shutdown for this).
+--
+--  Page services (0.5.0), for test packs with code on the lab's pages:
+--    AddPageScript(path): a script the panel imports on every lab page
+--      (hub and park), e.g. "/js/mods/speedtest/page.js". The pack's own
+--      overlay must be mapped first, so add it once mapped. Paths are
+--      only added, never removed; each page imports each path once.
+--    AddPageEvent(event, fnHandler): the lab listens for this page event
+--      on every lab page, once per page object, and calls
+--      fnHandler(where, arg) with the event's one argument (a string),
+--      inside the event callback: keep it short, and never destroy a
+--      view there.
+--    SendToPage(where, event, ...): a Lua-to-page event to the latest lab
+--      page in that place ("hub" or "park"); it arrives a frame or more
+--      later (TriggerEventAtNextAdvance). False if no page listens there.
 -----------------------------------------------------------------------
 local global   = _G
 local api      = global.api
@@ -50,7 +64,7 @@ local table    = global.table
 
 local Results = module(...)
 
-Results.VERSION = "0.4.0"
+Results.VERSION = "0.5.0"
 
 local MAX_ENTRIES = 400
 local MAX_TEST = 40
@@ -71,6 +85,10 @@ S.tActions = S.tActions or {}
 S.tQueued = S.tQueued or {}
 S.tTicks = S.tTicks or {}
 S.tShutdowns = S.tShutdowns or {}
+S.tPageScripts = S.tPageScripts or {}
+S.tPageEvents = S.tPageEvents or {}
+S.nPageEvents = S.nPageEvents or 0
+S.tPages = S.tPages or {}
 
 -- seconds since the game started (the Lua side has no clock time: no os.date)
 local function now()
@@ -252,6 +270,77 @@ Results.RunShutdowns = function()
 			store("lab", "shutdown " .. t.sId, "fail", "error: " .. tostring(sErr), nil, false)
 		end
 	end
+end
+
+-----------------------------------------------------------------------
+-- Page services (0.5.0): scripts, events and sends for test packs
+-----------------------------------------------------------------------
+Results.AddPageScript = function(sPath)
+	if type(sPath) ~= "string" or sPath == "" then
+		return false
+	end
+	return (pcall(function()
+		local sClean = clean(sPath, 120)
+		for _, s in ipairs(S.tPageScripts) do
+			if s == sClean then
+				return
+			end
+		end
+		S.tPageScripts[#S.tPageScripts + 1] = sClean
+	end))
+end
+
+-- the scripts, one per line, and how many there are
+Results.PageScripts = function()
+	return table.concat(S.tPageScripts, "\n"), #S.tPageScripts
+end
+
+Results.AddPageEvent = function(sEvent, fnHandler)
+	if type(sEvent) ~= "string" or type(fnHandler) ~= "function" then
+		return false
+	end
+	return (pcall(function()
+		if S.tPageEvents[sEvent] == nil then
+			S.nPageEvents = S.nPageEvents + 1
+		end
+		S.tPageEvents[sEvent] = fnHandler
+	end))
+end
+
+-- the events registered so far, and a count that grows with each new one
+Results.PageEvents = function()
+	local tNames = {}
+	for sEvent in global.pairs(S.tPageEvents) do
+		tNames[#tNames + 1] = sEvent
+	end
+	table.sort(tNames)
+	return tNames, S.nPageEvents
+end
+
+-- From the lab's listener: the handler as registered now (a module file
+-- run again replaces it)
+Results.HandlePageEvent = function(sEvent, sWhere, sArg)
+	local fn = S.tPageEvents[sEvent]
+	if type(fn) ~= "function" then
+		return
+	end
+	local bOk, sErr = pcall(fn, sWhere, sArg)
+	if not bOk then
+		store("lab", "page event " .. tostring(sEvent), "fail", "error: " .. tostring(sErr), nil, false)
+	end
+end
+
+-- From the lab's page-ready callback: the page object now listening there
+Results.SetPage = function(sWhere, oUI)
+	S.tPages[clean(sWhere, 20)] = oUI
+end
+
+Results.SendToPage = function(sWhere, sEvent, ...)
+	local oUI = S.tPages[clean(sWhere, 20)]
+	if type(oUI) ~= "table" or type(oUI.TriggerEventAtNextAdvance) ~= "function" then
+		return false
+	end
+	return (pcall(oUI.TriggerEventAtNextAdvance, oUI, sEvent, ...))
 end
 
 -- For the panel: first the actions, one line each: "#action", id, label;
