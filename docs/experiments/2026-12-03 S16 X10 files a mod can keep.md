@@ -1,6 +1,6 @@
 # Session S16: can a mod keep a file? (X10)
 
-Status: ready, not run. The last phase 0 experiment. Spec order 5.6, last step.
+Status: run 2026-12-03 (S16, two starts). **X10 fails**: retail disables the debug file calls (8.1). The last phase 0 experiment. Spec order 5.6, last step.
 
 ## 1. Bottom line
 
@@ -110,3 +110,37 @@ find "/c/Users/Rowl" "/d/SteamLibrary/steamapps/common/Planet Zoo 2" -iname 'BEA
 ## 7. Afterwards
 
 Results go here (section 8) and in the spec: 2.21 (the places tried), 2.34, 4.12k, the X10 row, and the read call if it works (1.6). Phase 0 then closes, except X16's BEAST leg, which waits for GeneLens.
+
+## 8. Results
+
+8.1. **Bottom line.** X10 fails. Retail game Lua can't read, write or list files. `ReadStringFromFile` and `WriteStringToFile` return `false, "Disabled in non-debug builds."` for every path, files that exist included. `GetFilesOfType` returns nil. The player profile (X11, X18) stays the only place a mod can keep data. Spec 2.21, 2.34 and 4.12k are updated.
+
+8.2. Session (2026-12-03, owner on the main menu, no park):
+
+| Start | Time | Installed | Quit |
+|---|---|---|---|
+| 1 | 16:03:29–16:08:09 | BEASTLab 0.5.2 (`Main.ovl` `3095194ddfa9`), FileTest 0.1.0 (`c93de1b8fe38`, `phase0/x10` `2bfc22a`) | Clean: one process in the Steam log, no dump |
+| 2 | 16:09:23–16:11:21 | The same lab; FileTest as a local build with the owner's Steam id filled in (`a1a859d32731`, not committed), so the two `<id>` paths ran too | Clean: one process in the Steam log, no dump (8.6) |
+
+The restart read (4.6, 4.7) was replaced by start 2: start 1 already showed that nothing could be written.
+
+8.3. What the calls returned, the same in both starts:
+
+| Call | Paths | Returned |
+|---|---|---|
+| `ReadStringFromFile` | 3 files that exist: FileTest's `Manifest.xml` (`/run/`), `Game_local.config.xml` (`/usr/data/Config_Local/`), `Save_remote.config.xml` (`/usr/save/<id>/Config/`, start 2) | `false, "Disabled in non-debug builds."` |
+| `ReadStringFromFile` | the 11 test paths (1.2) | the same |
+| `WriteStringToFile` | the 11 test paths: 10 in start 1, 11 in start 2 | `false, "Disabled in non-debug builds."` |
+| `GetFilesOfType` | 6 folders, the `<id>` folder in start 2 | `nil` |
+
+8.4. **No file reached the disk.** A search of `C:\Users\Rowl` and the install folder found no `BEAST_X10*` before the session or after either start.
+
+8.5. **What it means.**
+- The message is the same for every mount and path, so retail refuses the call before it resolves the path. October's `false` (2.21) was the same refusal; PZ2QoL's store didn't read the second return value.
+- Reading is off too: a mod can't read plain data files it ships, or the game's config files. A mod's data goes in its Lua or its OVL.
+- `api.player.GetGameOwner()` returns 42 on the hub: a local player number, not the Steam id. No game Lua call gives the Steam id.
+- By 1.6: X10 fails, the profile stays the only store, and 2.21 is closed.
+
+8.6. **A 0-byte dump at launch is normal.** Start 2 made a 0-byte `.dmp` in the crash folder 1 s after launch, and it was gone after the clean quit: the crash handler makes the file at start. Only a dump left after the quit counts.
+
+8.7. **After the session.** No `BEAST_X10*` file on disk. FileTest and BEASTLab removed; PZ2QoL (`4b1a3b4` profiler build) and PZ2Guardian 1.2.2 back, sha256 equal. The profile was saved by the game at 16:09:50 (17,946 bytes; backup `player-S16`, 17,974 bytes).
