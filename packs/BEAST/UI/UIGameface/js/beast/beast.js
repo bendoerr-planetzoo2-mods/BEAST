@@ -19,7 +19,25 @@ export const VERSION = '0.1.0';
 export const ASK_MS = 250;        // how often to ask for the list until it arrives
 export const GIVE_UP_MS = 30000;  // stop asking after this long (the list may still come)
 export const LOAD_MS = 10000;     // one script's import may take this long; then the next one loads
+export const LINE_MS = 20000;     // how long the loaded-mods line stays on the hub page (4.6)
 const FIELD_MAX = 400;
+
+// "0.1.0" -> "0.1", as the line shows versions (4.6: "BEAST 0.1: GeneLens 0.1")
+function shortVersion(v) {
+    const s = String(v == null ? '?' : v);
+    const t = s.replace(/(\.0)+$/, '');
+    return t === '' || t === '0' ? s : t;
+}
+
+// the loaded-mods line (4.6): every mod in the list, then the skipped ones
+export function modsLine(l, status) {
+    const parts = l.mods.map(m => `${m.name} ${shortVersion(m.version)}` + (status.get(String(m.name)) === 'failed' ? ' (failed)' : ''));
+    for (const s of l.skipped) {
+        const why = String(s && s.why || '');
+        parts.push(`${s && s.name} (skipped: ${why.length > 60 ? why.slice(0, 57) + '...' : why})`);
+    }
+    return `BEAST ${shortVersion(l.beast)}: ${parts.length ? parts.join(', ') : 'no mods'}`;
+}
 
 function field(v) {
     return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').slice(0, FIELD_MAX);
@@ -33,7 +51,7 @@ function ms(n) {
     return n.toFixed(1);
 }
 
-// env: { engine, now, setInterval, clearInterval, setTimeout, clearTimeout, importScript(path), addStyle(path, onError) }
+// env: { engine, now, setInterval, clearInterval, setTimeout, clearTimeout, importScript(path), addStyle(path, onError), showLine(text, ms) }
 export function createPage(env) {
     const t0 = env.now();
     const queue = [];
@@ -122,6 +140,16 @@ export function createPage(env) {
         }
         report('BEAST', 'loaded', `${nLoaded} of ${mods.length} mods loaded on the ${l.where} page; imports took ${ms(tScripts)} ms`
             + `, BEAST's own page work ${ms(workMs)} ms`);
+        // the hub page carries the loaded-mods line, bottom left, for LINE_MS: the game
+        // shows no version string to sit beside (step 6), and the hub page stays drawn
+        // over a park, so the line doesn't stay
+        if (l.where === 'hub') {
+            try {
+                env.showLine(modsLine(l, status), LINE_MS);
+            } catch (e) {
+                report('BEAST', 'fail', `the loaded-mods line: ${message(e)}`);
+            }
+        }
     }
 
     function parse(arg) {
@@ -135,8 +163,8 @@ export function createPage(env) {
         }
         if (!l || typeof l !== 'object' || typeof l.where !== 'string') return null;
         // Lua's empty table may arrive as an object, not an array
-        const mods = Array.isArray(l.mods) ? l.mods : (l.mods && typeof l.mods === 'object' ? Object.values(l.mods) : []);
-        return { where: l.where, via: l.via, beast: l.beast, mods };
+        const list = v => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []));
+        return { where: l.where, via: l.via, beast: l.beast, mods: list(l.mods), skipped: list(l.skipped) };
     }
 
     function onList(arg) {
@@ -205,6 +233,16 @@ function gameEnv() {
             link.href = path;
             link.onerror = () => onError(new Error('failed to load'));
             (document.head || document.body || document.documentElement).appendChild(link);
+        },
+        showLine: (text, n) => {
+            const line = document.createElement('div');
+            line.className = 'BEAST_modsLine';
+            line.textContent = text;
+            // inline, so the line needs no stylesheet; Gameface wants display set (fork ui-gameface.md)
+            line.style.cssText = 'display:flex;position:fixed;left:1rem;bottom:0.8rem;z-index:9999;pointer-events:none;'
+                + 'font-size:1.1rem;color:rgba(255,255,255,0.8);text-shadow:0 0 0.3rem rgba(0,0,0,0.9);';
+            (document.body || document.documentElement).appendChild(line);
+            globalThis.setTimeout(() => line.remove(), n);
         },
     };
 }

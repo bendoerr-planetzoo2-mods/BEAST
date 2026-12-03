@@ -13,11 +13,13 @@ local global = _G
 
 local Pages = module(...)
 
--- game launcher -> BEAST launcher (4.3). sController: the page's
--- controller class, which copies ViewWrapper.Load when created (2.52)
+-- game launcher -> BEAST launcher (4.3). sViewName: the view's identity
+-- (its tInitSettings.sViewName), which another page-swapping mod doesn't
+-- change (4.5, step 6). sController: the page's controller class, which
+-- copies ViewWrapper.Load when created (2.52)
 Pages.tPages = {
-	{ sWhere = "hub", sAddress = "coui://UIGameface/Frontend.html", sLauncher = "coui://UIGameface/BEASTFrontend.html", sController = "UI.Controllers.FrontEndUI", sGameFile = "ui/Frontend.html", sEntryScript = "ui/js/project/apps/Frontend.js" },
-	{ sWhere = "park", sAddress = "coui://UIGameface/HUD.html", sLauncher = "coui://UIGameface/BEASTHUD.html", sController = "UI.Controllers.HUDUI", sGameFile = "ui/HUD.html", sEntryScript = "ui/js/project/apps/HUDApp.js" },
+	{ sWhere = "hub", sViewName = "FrontEnd", sAddress = "coui://UIGameface/Frontend.html", sLauncher = "coui://UIGameface/BEASTFrontend.html", sController = "UI.Controllers.FrontEndUI", sGameFile = "ui/Frontend.html", sEntryScript = "ui/js/project/apps/Frontend.js" },
+	{ sWhere = "park", sViewName = "HUD", sAddress = "coui://UIGameface/HUD.html", sLauncher = "coui://UIGameface/BEASTHUD.html", sController = "UI.Controllers.HUDUI", sGameFile = "ui/HUD.html", sEntryScript = "ui/js/project/apps/HUDApp.js" },
 }
 
 -- every game function BEAST hooks through its dispatcher

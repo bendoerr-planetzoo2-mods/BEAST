@@ -4,7 +4,7 @@
 // Run from the repo root:  node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPage, ASK_MS, GIVE_UP_MS, LOAD_MS, VERSION, report as moduleReport, page as modulePage } from '../packs/BEAST/UI/UIGameface/js/beast/beast.js';
+import { createPage, modsLine, ASK_MS, GIVE_UP_MS, LOAD_MS, LINE_MS, VERSION, report as moduleReport, page as modulePage } from '../packs/BEAST/UI/UIGameface/js/beast/beast.js';
 
 // a page with a fake engine and a clock that moves only when told
 function fakePage(scripts = {}) {
@@ -37,7 +37,9 @@ function fakePage(scripts = {}) {
             styles.push(path);
             if (path.includes('missing')) onError(new Error('failed to load'));
         },
+        showLine: (text, n) => { lines.push([text, n]); },
     };
+    const lines = [];
     const settle = () => new Promise(r => setImmediate(r));
     // move the clock in 1 ms steps, running due timers and letting promises settle
     async function advance(n) {
@@ -56,7 +58,7 @@ function fakePage(scripts = {}) {
     }
     const p = createPage(env);
     return {
-        p, env, sent, imported, styles, advance,
+        p, env, sent, imported, styles, advance, lines,
         deliver: (name, arg) => handlers[name](arg),
         reports: () => sent.filter(e => e[0] === 'BEAST_Report').map(e => e[1]),
         asks: () => sent.filter(e => e[0] === 'BEAST_Hello').length,
@@ -195,6 +197,23 @@ test('report fields: tabs and newlines become spaces, long text is cut', async (
     assert.equal(line[0], 'Mod Name');
     assert.equal(line[2].slice(0, 5), 'a b c');
     assert.equal(line[2].length, 400);
+});
+
+test('the loaded-mods line (4.6): on the hub page only, with failed and skipped mods', async () => {
+    const f = fakePage({ 'js/mods/zulu/z.js': { ms: 2, fail: 'boom' } });
+    f.p.start();
+    f.deliver('BEAST_List', { ...LIST, skipped: [{ name: 'GoneMod', why: 'its overlay Gone/UI/GoneUI failed: LoadOverlay failed: no such overlay Gone/UI/GoneUI' }] });
+    await f.advance(ASK_MS + 50);
+    assert.equal(f.lines.length, 1);
+    assert.equal(f.lines[0][0], 'BEAST 0.1: AlphaMod 0.1, ZuluMod 0.2 (failed), GoneMod (skipped: its overlay Gone/UI/GoneUI failed: LoadOverlay failed: no...)');
+    assert.equal(f.lines[0][1], LINE_MS);
+    const g = fakePage();
+    g.p.start();
+    g.deliver('BEAST_List', { ...LIST, where: 'park' });
+    await g.advance(ASK_MS + 50);
+    assert.equal(g.lines.length, 0, 'no line on the park page');
+    assert.equal(modsLine({ beast: '1.0.0', mods: [], skipped: [] }, new Map()), 'BEAST 1: no mods');
+    assert.equal(modsLine({ beast: '0.10.0', mods: [{ name: 'A', version: '2.3.1' }], skipped: [] }, new Map()), 'BEAST 0.10: A 2.3.1');
 });
 
 test('without the game\'s engine the module starts nothing; its exports are safe to call', () => {

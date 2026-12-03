@@ -178,7 +178,7 @@ BEAST adds its own module to the list the same way, keeps the list (the game pas
 
 4.6. Versions and diagnostics.
 - `api.beast.version`. A mod that needs a newer BEAST, or another major version, is skipped (phase 1 plan 3.9: a mod for 0.1 loads on 0.2, not on 1.0), with the reason in the log and on screen.
-- A loaded-mods line, e.g. "BEAST 0.1: GeneLens 0.1", in the hub (where: guess; the game's version-string spot is to find).
+- A loaded-mods line, e.g. "BEAST 0.1: GeneLens 0.1", bottom left on the hub page for 20 s, naming skipped and failed mods too. The hub UI has no version-string spot to sit beside (phase 1 plan 9.6).
 - The log lists each mod: loaded, skipped (why) or failed (error).
 
 4.7. Shared page helpers, taken from PZ2QoL: the row-badge helpers (attach a mod's element to a game row so it survives the game's row recycling), the error banner, and the "field kit" stylesheet, so several mods can badge the same rows and look alike. The game redraws parts of its rows about 250 times a game frame on the Market (2.75). So on a redraw the row-badge helper does nothing but re-attach each mod's cached element, which preact drops on every redraw (PZ2QoL `badges.js`); no reads and no mod code. Beside that, it looks at the rows on screen once a frame and reads each row once, shared by every mod. It calls a mod's badge code only when the row's values have changed. PZ2QoL hooked every redraw: working every row out each time cost about 30 ms per game frame, and after its fixes being called about 260 times a game frame still cost about 1.2 ms (S12–S14, 2.76).

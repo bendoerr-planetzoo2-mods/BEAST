@@ -398,13 +398,18 @@ Core.Boot = function()
 		local fnBefore = function(oView) Swap.OnLoad(oView) end
 		Dispatcher.Hook("BEAST", { module = "UI2.ViewWrapper", func = "Load", before = fnBefore })
 		for _, tPage in ipairs(Pages.tPages) do
+			-- a controller loaded before BEAST whose Load isn't the game's: another
+			-- mod wrapped it first, as PZ2Guardian does (2.25): a conflict (4.5)
+			local bLoaded, tLoaded = pcall(function() return global.package.loaded[string.lower(tPage.sController)] end)
+			if bLoaded and type(tLoaded) == "table" then
+				log("info", "BEAST", tPage.sController .. " was loaded before BEAST booted")
+				if type(tLoaded.Load) == "function" and not Dispatcher.IsOriginal("UI2.ViewWrapper", "Load", tLoaded.Load) then
+					pcall(Swap.Conflict, tPage.sWhere, tPage.sController .. ".Load was wrapped by another mod before BEAST booted")
+				end
+			end
 			Dispatcher.Hook("BEAST", { module = tPage.sController, func = "Load", before = fnBefore,
 				wrapOnly = function(fn) return Dispatcher.IsOriginal("UI2.ViewWrapper", "Load", fn) end,
 				wrapOnlyWhy = "its Load isn't the ViewWrapper.Load BEAST first found (it was created after BEAST's hook, or another mod wrapped it)" })
-			local bLoaded, tLoaded = pcall(function() return global.package.loaded[string.lower(tPage.sController)] end)
-			if bLoaded and tLoaded ~= nil then
-				log("info", "BEAST", tPage.sController .. " was loaded before BEAST booted")
-			end
 		end
 	end
 	log("info", "BEAST", "BEAST " .. VERSION .. " booted")

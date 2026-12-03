@@ -87,7 +87,17 @@ Swap.ListFor = function(sWhere, sVia)
 			tMods[#tMods + 1] = { name = tRec.sName, version = tRec.sVersion, css = copy(tSpec.tCss), scripts = copy(tSpec.tScripts) }
 		end
 	end
-	return { where = sWhere, via = sVia, beast = Core and Core.VERSION or "?", mods = tMods }
+	-- skipped mods too, for the loaded-mods line (4.6): registration skips and overlay skips
+	local tSkipped = {}
+	for _, t in ipairs(Core and Core.Skipped() or {}) do
+		tSkipped[#tSkipped + 1] = { name = t.sName, why = t.sWhy }
+	end
+	for _, tRec in ipairs(Core and Core.Mods() or {}) do
+		if tRec.sStatus == "skipped" then
+			tSkipped[#tSkipped + 1] = { name = tRec.sName, why = tRec.sWhy }
+		end
+	end
+	return { where = sWhere, via = sVia, beast = Core and Core.VERSION or "?", mods = tMods, skipped = tSkipped }
 end
 
 -- a page report, "mod\tstatus\ttext" (beast.js; 5a BEAST_Report): into the
@@ -159,13 +169,42 @@ Swap.OnReady = function(oView, sWhere)
 		.. " page: " .. #tList.mods .. " mods; onPage called for " .. (#tCalled > 0 and global.table.concat(tCalled, ", ") or "none"))
 end
 
+-- another mod swapped a page BEAST serves (4.5): logged once per page and
+-- address, never worked around (no shim, decision j)
+Swap.Conflict = function(sWhere, sWhat)
+	W.tConflicts = W.tConflicts or {}
+	local sKey = sWhere .. "|" .. sWhat
+	if W.tConflicts[sKey] then
+		return
+	end
+	W.tConflicts[sKey] = true
+	W.nConflicts = (W.nConflicts or 0) + 1
+	log("warn", "BEAST", "conflict on the " .. sWhere .. " page: " .. sWhat .. ". Another mod swaps this page itself;"
+		.. " BEAST's mods are off on it, and which page shows depends on load order (4.5)")
+end
+
+local function viewName(oView)
+	local bOk, s = pcall(function() return oView.tInitSettings.sViewName end)
+	return bOk and s or nil
+end
+
 -- before the game's page loader: swap a page BEAST serves
 Swap.OnLoad = function(oView)
 	if type(oView) ~= "table" then
 		return
 	end
-	local tPage = pageFor(oView.sViewAddress)
+	local sAddress = oView.sViewAddress
+	local tPage = pageFor(sAddress)
 	if tPage == nil then
+		-- a page BEAST serves, known by its view's identity, at an address that
+		-- is neither the game's nor BEAST's: another mod swapped it (4.5)
+		local Pages = need("BEAST.Pages")
+		local sName = viewName(oView)
+		for _, t in ipairs(Pages and Pages.tPages or {}) do
+			if sName ~= nil and t.sViewName == sName and sAddress ~= t.sLauncher then
+				Swap.Conflict(t.sWhere, "view " .. sName .. " opened " .. tostring(sAddress) .. " instead of " .. t.sAddress)
+			end
+		end
 		return
 	end
 	local Overlays = need("BEAST.Overlays")
