@@ -38,4 +38,18 @@ for _, e in ipairs(oHub.tSent) do
 end
 check(sPong == "pong 1 from Lua on the hub page (onPage call 1)", "the page event answers: " .. tostring(sPong))
 
+-- the S17 "Copy BEAST log" button: the log to the clipboard through Lua
+local sClipboard = nil
+api.input = { CopyToClipboard = function(s) sClipboard = s end }
+oHub.tListeners.ThirdTest_CopyLog[1]("hub")
+local sResult = nil
+for _, e in ipairs(oHub.tSent) do
+	if e[1] == "ThirdTest_CopyResult" then
+		sResult = e[2]
+	end
+end
+check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST log copied by ThirdTest at ") ~= nil
+	and string.find(sClipboard, "\tinfo\tBEAST\tBEAST 0.1.0 booted", 1, true) ~= nil, "the log is on the clipboard, one tab-separated line per entry")
+check(sResult ~= nil and string.find(sResult, "^copied %d+ log lines") ~= nil, "the page hears the result: " .. tostring(sResult))
+
 G.done("test_thirdtest")

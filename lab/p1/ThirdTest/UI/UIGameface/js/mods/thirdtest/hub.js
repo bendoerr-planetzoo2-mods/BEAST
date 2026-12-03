@@ -2,6 +2,7 @@
 // - badges every Trading and Storage row through BEAST's row helper: "T3" and the animal's first letter;
 // - asks its Lua side (registered in onPage) for a pong, and reports it to BEAST's log.
 import { report } from '/js/beast/beast.js';
+import { addCopyButton } from '/js/mods/thirdtest/copy.js';
 import { addRowBadge } from '/js/beast/rows.js';
 
 let rendered = 0;
@@ -36,3 +37,5 @@ const ping = setInterval(() => {
     }
     engine.trigger('ThirdTest_Ping', 'hub');
 }, 1000);
+
+addCopyButton('hub');

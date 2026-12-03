@@ -1,5 +1,6 @@
 // ThirdTest's park page script (phase 1 plan 9.4; test equipment). Loaded by BEAST's beast.js.
 import { report } from '/js/beast/beast.js';
+import { addCopyButton } from '/js/mods/thirdtest/copy.js';
 
 report('ThirdTest', 'info', 'park script ran');
 
@@ -15,3 +16,5 @@ const ping = setInterval(() => {
     }
     engine.trigger('ThirdTest_Ping', 'park');
 }, 1000);
+
+addCopyButton('park');
