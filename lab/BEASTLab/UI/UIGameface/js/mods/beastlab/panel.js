@@ -7,8 +7,11 @@
 // Page scripts of test packs report with window.BEASTLab.report(test, check, status, detail).
 // Buttons test packs registered (Results.AddAction) show in a row under the header; a click
 // sends BEASTLab_Action with the button's id, and the lab's Lua runs it on the next frame.
+// Since 0.5.0 the query also says how many test-pack page scripts this page has imported;
+// the Lua answers with the list (BEASTLab_Scripts) when it has more, and the panel imports
+// each new one once (Results.AddPageScript).
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.1';
 const PAGE_LINES = 10;
 const ANSWER_MS = 10000;
 const QUERY_MS = 1000;
@@ -45,6 +48,8 @@ let actionsEl = null;
 let actionsKey = '';
 let offset = 0;
 let answered = false;
+let scriptsKnown = 0;
+const imported = new Set();
 const startedAt = Date.now();
 
 function el(tag, style, text) {
@@ -269,6 +274,18 @@ function start() {
             render();
         }
     });
+    engine.on('BEASTLab_Scripts', text => {
+        const paths = String(text).split('\n').filter(p => p);
+        scriptsKnown = paths.length;
+        for (const path of paths) {
+            if (imported.has(path)) continue;
+            imported.add(path);
+            const name = path.split('/').slice(-2).join('/');
+            import(path).then(
+                () => report('lab', `page script ${name} (${where()})`, 'ok', `imported ${path}`),
+                err => report('lab', `page script ${name} (${where()})`, 'fail', `import ${path} failed: ${String((err && err.message) || err)}`));
+        }
+    });
     engine.on('BEASTLab_CopyResult', result => {
         clearTimeout(busyTimer);
         busy = false;
@@ -282,7 +299,7 @@ function start() {
         // the game's UI may re-render the body: put the panel back if it was removed
         if (document.body && !root.parentNode) document.body.appendChild(root);
         if (document.body && !chip.parentNode) document.body.appendChild(chip);
-        send('BEASTLab_Query', known);
+        send('BEASTLab_Query', `${known}|${scriptsKnown}`);
         if (!answered) render();
     }, QUERY_MS);
 }
