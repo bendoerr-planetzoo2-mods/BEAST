@@ -295,7 +295,7 @@ BEAST adds its own module to the list the same way, and calls `Main.CallOnConten
 | 4 | X11, then X13 | Storage size, mod-owned pages |
 | 5 | X18 | Whether 4.12d needs a debounce |
 | 6 | X14–X17 | Speed (X17 needs the profiler build, 5.5) |
-| 7 | X19 | Lua fetching from the game, the other half of X14 |
+| 7 | X19 | Lua fetching from the game, the other half of X14 (session S11, runbook `docs/experiments/2026-12-03 S11 X19 Lua fetching from the game.md`) |
 | last | X10 | Low odds (2.34) |
 
 5.7. Results so far:
