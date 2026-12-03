@@ -164,6 +164,7 @@ X16 and X17 remain in step 6. X16 compares page refreshes with mods on and off, 
 
   Every value was found.
 - c. **The rows appear quickly.** A list written by Lua showed its rows on the page 2 frames after the write.
+- c2. **A page read shows in the Lua frame** (added after the session, from the session paste; review of PR #10). In `screen-each 2500`, a 146.8 ms synchronous page read (median) went with a longest Lua frame of 170 ms on the main menu (quiet 26 ms), and 148.9 ms with 205 ms in the park (quiet 57 ms). The Lua write ran before the case's quiet window opened, so those frames belong to the read.
 - d. **PZ2QoL's share (for X17).** PZ2QoL reads rows this way, so one full pass over the owner's Storage costs it about 15 ms, and over the park's Animals list about 32 ms.
 
 9.4. X15, Lua to the page (median ms; main menu / park):
