@@ -1,5 +1,5 @@
 -----------------------------------------------------------------------
---  Offline test of FileTest 0.1.0 (lab/x10) with BEASTLab 0.5.2, as
+--  Offline test of FileTest 0.1.1 (lab/x10) with BEASTLab 0.5.2, as
 --  session S16 runs them, with stand-ins for the game: the three
 --  api.debug file calls over an in-memory file system (some folders
 --  writable, some not), the lab's page, worlds and the clipboard.
@@ -270,7 +270,7 @@ end
 bootPack()
 check(type(Pack.AddContentToCall) == "function", "FileTest's database module loads")
 check(#tContent == 1, "FileTest put one entry in the hook list, once")
-check(status("setup") == "ok" and has("setup", "FileTest 0.1.0"), "Setup reported: " .. detail("setup"))
+check(status("setup") == "ok" and has("setup", "FileTest 0.1.1"), "Setup reported: " .. detail("setup"))
 check(has("setup", "ReadStringFromFile yes, WriteStringToFile yes, GetFilesOfType yes"), "Setup names the three file calls: " .. detail("setup"))
 check(select(2, string.gsub(Results.PageText(), "#action\tx10%-read\tX10: read files back", "")) == 1, "the read button")
 check(select(2, string.gsub(Results.PageText(), "#action\tx10%-write\tX10: write test files", "")) == 1, "the write button")
@@ -346,6 +346,17 @@ check(status("file config local") == "ok" and has("file config local", "FOUND fr
 check(status("reads") == "ok" and has("reads", "read #1 at") and has("reads", "from an earlier start 3"), "the restart's summary: " .. detail("reads"))
 check(status("file run") == "info" and has("file run", "not there"), "a refused path stays not there: " .. detail("file run"))
 
+-- a write that fails while a file from the earlier start is there must
+-- not hide that file (review of PR #13)
+tWritable["/usr/data/Config_Local/"] = nil
+press("x10-write")
+check(status("write config local") == "fail" and has("write config local", "write false; read back: read true") and has("write config local", ", DIFFERENT text"), "a failed write over an earlier file: " .. detail("write config local"))
+check(status("write save") == "ok", "a write that worked in the same press: " .. detail("write save"))
+press("x10-read")
+check(status("file config local") == "ok" and has("file config local", "FOUND from an earlier start: \"BEAST X10 config local: write #1"), "the earlier file still counts after a failed write: " .. detail("file config local"))
+check(status("file save") == "info" and has("file save", "found, written this start"), "the file written this start: " .. detail("file save"))
+check(status("reads") == "ok" and has("reads", "test files found 3, from an earlier start 1"), "the summary after a failed write: " .. detail("reads"))
+
 -----------------------------------------------------------------------
 -- 6. the calls returning text alone, then raising errors
 -----------------------------------------------------------------------
@@ -358,7 +369,7 @@ press("x10-write")
 check(status("known pack manifest") == "fail" and has("known pack manifest", "error: "), "a raising read reported: " .. detail("known pack manifest"))
 check(status("write data") == "fail" and has("write data", "error: "), "a raising write reported: " .. detail("write data"))
 check(status("list *.txt in /usr/docs/") == "fail" and has("list *.txt in /usr/docs/", "error: "), "a raising listing reported: " .. detail("list *.txt in /usr/docs/"))
-check(status("writes") == "fail" and has("writes", "write #1 at") and has("writes", "0 of 11 written"), "write summary after errors: " .. detail("writes"))
+check(status("writes") == "fail" and has("writes", "write #2 at") and has("writes", "0 of 11 written"), "write summary after errors: " .. detail("writes"))
 check(line("action x10-read", "lab") ~= "fail" and line("action x10-write", "lab") ~= "fail", "no error escaped to the lab")
 sMode = "normal"
 

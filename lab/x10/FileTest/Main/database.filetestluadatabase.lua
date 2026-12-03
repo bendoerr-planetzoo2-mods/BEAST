@@ -22,6 +22,12 @@
 --  Each button copies the results to the clipboard before its first
 --  file call and when it ends.
 --
+--  0.1.1 (after S16, from the review of PR #13): a test file counts as
+--  "written this start" only when a write this start worked and the
+--  file holds that text. Before, a failed write hid a file from an
+--  earlier start, which is the pass. S16 ran 0.1.0; retail refused
+--  every write, so its results stand.
+--
 --  Writes only its own files, BEAST_X10_<tag>.txt, and never into
 --  Saves\. Reports show a Steam id (17 digits) as <id>.
 --  Uninstall: delete Win64\ovldata\FileTest while the game is closed,
@@ -41,7 +47,7 @@ local table    = global.table
 -- error at this file's top level crashes the game at start-up (2.55).
 local Pack = module(...)
 
-local VERSION = "0.1.0"
+local VERSION = "0.1.1"
 local TEST    = "X10"
 local MARK    = "BEAST X10"
 local ID17    = "%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d"   -- a Steam id: 17 digits
@@ -257,7 +263,7 @@ local function readAll(sPage)
 			local bOk, s, sLine = readOne(sPath)
 			if bOk and string.sub(s, 1, #MARK) == MARK then
 				nFound = nFound + 1
-				if S.tWritten[t.sTag] then
+				if S.tWritten[t.sTag] == s then
 					report("file " .. t.sTag, "info", "read #" .. n .. ": found, written this start: \"" .. clean(s, 90) .. "\"")
 				else
 					nEarlier = nEarlier + 1
@@ -288,11 +294,11 @@ local function writeAll(sPage)
 			report("write " .. t.sTag, "fail", "write #" .. n .. ": refused: never write into Saves (" .. t.sPath .. ")")
 		else
 			nTried = nTried + 1
-			S.tWritten[t.sTag] = true
 			local sText = MARK .. " " .. t.sTag .. ": write #" .. n .. " at " .. timeText() .. " in world " .. worldName()
 			local bWrote, sW = writeOne(sText, sPath)
 			if bWrote then
 				nWrote = nWrote + 1
+				S.tWritten[t.sTag] = sText    -- only a write that worked; readAll compares the text
 			end
 			local bRead, s, sR = readOne(sPath)
 			local bSame = bRead and s == sText

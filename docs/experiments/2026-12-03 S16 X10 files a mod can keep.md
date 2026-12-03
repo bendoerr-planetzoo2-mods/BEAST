@@ -25,7 +25,7 @@ Status: run 2026-12-03 (S16, two starts). **X10 fails**: retail disables the deb
   - reads each test file back.
 - **X10: write test files**: writes `BEAST_X10_<tag>.txt` to 11 places (table 1.2), then reads each back.
 
-1.4. **The Steam id.** No game Lua call returns it. FileTest takes it from `GetGameOwner` if that holds 17 digits, else from the listing of `/usr/save/`. Without it, the two `<id>` paths are skipped and reported as skipped. Reports show the id as `<id>`.
+1.4. **The Steam id.** No game Lua call we found returns the owner's id (game Lua sees other players' ids, as `nSteamID`). FileTest takes it from `GetGameOwner` if that holds 17 digits, else from the listing of `/usr/save/`. Without it, the two `<id>` paths are skipped and reported as skipped. Reports show the id as `<id>`.
 
 1.5. One start to write and one start to read back, about 5 minutes. The main menu only, no park.
 
@@ -136,11 +136,13 @@ The restart read (4.6, 4.7) was replaced by start 2: start 1 already showed that
 8.4. **No file reached the disk.** A search of `C:\Users\Rowl` and the install folder found no `BEAST_X10*` before the session or after either start.
 
 8.5. **What it means.**
-- The message is the same for every mount and path, so retail refuses the call before it resolves the path. October's `false` (2.21) was the same refusal; PZ2QoL's store didn't read the second return value.
+- The message is the same for every mount and path, so retail refuses the call before it resolves the path. October's `false` (2.21) was almost certainly the same refusal, but that is inferred: October's game was 1.0.4, and PZ2QoL's store didn't keep the second return value.
 - Reading is off too: a mod can't read plain data files it ships, or the game's config files. A mod's data goes in its Lua or its OVL.
-- `api.player.GetGameOwner()` returns 42 on the hub: a local player number, not the Steam id. No game Lua call gives the Steam id.
+- `api.player.GetGameOwner()` returns 42 on the hub: a local player number, not the Steam id. No game Lua call we found gives the owner's Steam id; game Lua does see other players' ids (`nSteamID` in the globe's player info, `startscreen.shared.startscreenhud.lua`, and in `GuestAPI:GetVIPAvatarData`, `components.ui.guestinfopopup.lua`).
 - By 1.6: X10 fails, the profile stays the only store, and 2.21 is closed.
 
 8.6. **A 0-byte dump at launch is normal.** Start 2 made a 0-byte `.dmp` in the crash folder 1 s after launch, and it was gone after the clean quit: the crash handler makes the file at start. Only a dump left after the quit counts.
 
 8.7. **After the session.** No `BEAST_X10*` file on disk. FileTest and BEASTLab removed; PZ2QoL (`4b1a3b4` profiler build) and PZ2Guardian 1.2.2 back, sha256 equal. The profile was saved by the game at 16:09:50 (17,946 bytes; backup `player-S16`, 17,974 bytes).
+
+8.8. **FileTest 0.1.1 (after S16, from the review of PR #13).** In 0.1.0 a write that failed still marked its file "written this start", so a file left from an earlier start would have read as "written this start" instead of the pass. 0.1.1 counts a file as this start's only when a write worked and the file holds that text; `test_x10.lua` covers it (49 checks). Moot for S16: retail refused every write. S16 ran 0.1.0 (`c93de1b8fe38`).
