@@ -251,6 +251,7 @@ BEAST adds its own module to the list the same way, and calls `Main.CallOnConten
 | X16 | What does a page refresh cost with mods on it? | Open Storage with 250 animals, switch tabs, sort, scroll, page the Market; vanilla, then PZ2QoL, then BEAST with GeneLens badges | The longest gap between page frames and the count of frames over 33 ms, per action and setup |
 | X17 | Where does PZ2QoL spend its time today around refreshes? (baseline) | Needs a profiler build first (5.5). Then PZ2QoL's own script profiler (clock button or Ctrl+Shift+P) in Halcyon Kalahari Cradle #2 (the owner's slowest zoo), through the runs in 5.5 | Its top rows and spikes, written here; the starting point for 5.4 |
 | X18 | How many profile saves does a burst cost when the game merges requests (2.30)? | A dummy pack calls `RequestSaveMainPlayer` (a) 50 times in one frame, (b) once a frame for 10 s, (c) once per move through a simulated Auto mode run; count the writes of `Saves\player` (its modified time and Steam's cloud list). S8 counted them inside the game's Lua instead (the file's time shows only the last write) | Saves per case written here; decides whether 4.12d needs a debounce |
+| X19 | How long does Lua take to fetch animal data from the game? S9 timed only data Lua already holds (2.67); asked by the owner 2026-12-03 | A test pack times, per animal: (a) `api.ui2.GetDataStoreContextAsTable` on the Storage, Market and park Animals lists, as PZ2QoL's Lister reads them (its October crashes came from this call while the game rebuilt the list: call it only on a list that has settled); (b) the animal API calls Kin's scan makes, for every animal in a park | Time per animal each way, against the page's screen read (2.66). Decides whether pages read the screen (5.4d) or a mod's Lua fetches and sends tables |
 
 5.1. Installs only with the owner's approval, game closed, after backing up the mods already in `ovldata` (AGENTS.md 2.1). Every page-swapping mod out for each test session: PZ2QoL (1.6) and PZ2Guardian (it takes the park HUD, 2.25); except X16's PZ2QoL run and X17, which need it in (X17 with the profiler build, 5.5).
 
@@ -265,7 +266,7 @@ BEAST adds its own module to the list the same way, and calls `Main.CallOnConten
 - d. Data a screen already shows is read from the screen, in slices of at most 5 ms a frame (2.66); Lua sends what the screen doesn't have, as tables, at most about 250 animals a frame (2.67). Decided by X14 and X15 (S9).
 
 5.5. X17 procedure (deferred by the owner, 2026-12-01).
-- a. **Profiler build first** (2.26): add a `--profiler` option to `tools/build_pz2qol.py` that turns on the profiler alone (Lua init, clock button, Ctrl+Shift+P) without the tracer DLLs; build it from the installed code (a2f0f56); install with the owner's OK, game closed, current build backed up. It stays off until Start, so it can stay installed. Without the debug log, "Log snapshot" shows its lines in the panel; results are screenshots.
+- a. **Profiler build first** (2.26): add a `--profiler` option to `tools/build_pz2qol.py` that turns on the profiler alone (Lua init, clock button, Ctrl+Shift+P) without the tracer DLLs; build it from the installed code (a2f0f56); install with the owner's OK, game closed, current build backed up. It stays off until Start, so it can stay installed. Without the debug log, "Log snapshot" shows its lines in the panel; results are screenshots. Done 2026-12-03: PZ2QoL `447aa37` (`--profiler` adds `pz2qol.buildflags.lua`; the page shows the button and takes the key once Lua's profiler answers), built and verified, not yet pushed or installed.
 - b. **Setup:** Halcyon Kalahari Cradle #2, a minute or two after loading; profiler with Deep off, Window 300 frames, the All tab; Start.
 - c. **Runs,** each after Reset, with a screenshot of the panel about 5 s after the action and of the "Log snapshot" lines:
 
@@ -292,6 +293,7 @@ BEAST adds its own module to the list the same way, and calls `Main.CallOnConten
 | 4 | X11, then X13 | Storage size, mod-owned pages |
 | 5 | X18 | Whether 4.12d needs a debounce |
 | 6 | X14–X17 | Speed (X17 needs the profiler build, 5.5) |
+| 7 | X19 | Lua fetching from the game, the other half of X14 |
 | last | X10 | Low odds (2.34) |
 
 5.7. Results so far:
