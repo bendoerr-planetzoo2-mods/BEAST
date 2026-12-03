@@ -38,7 +38,7 @@ end
 G.reset()
 G.addPack("AlphaMod", G.modPack(function(fnAdd) fnAdd(mod("AlphaMod", { version = "1.0.0" })) end))
 G.addPack("ZuluMod", G.modPack(function(fnAdd)
-	fnAdd(mod("ZuluMod", { version = "0.2", hub = { css = { "css/mods/zulu" }, scripts = { "js/mods/zulu/a.js" } },
+	fnAdd(mod("ZuluMod", { version = "0.2", hub = { css = { "css/mods/zulu.css" }, scripts = { "js/mods/zulu/a.js" } },
 		park = { scripts = { "js/mods/zulu/b.js" } }, onPage = function() end }))
 end))
 G.start({ "AlphaMod", "BEAST", "Content0", "ZuluMod" })
@@ -51,7 +51,7 @@ check(beastEntries() == 1, "BEAST's entry is in the content list once")
 check(G.nExpensive == 0, "no hook returned true (2.41)")
 local tZulu = Core.Mods()[2]
 check(tZulu.sVersion == "0.2.0" and tZulu.sNeeds == "0.1.0", "versions kept in normal form")
-check(tZulu.tHub.tCss[1] == "css/mods/zulu" and tZulu.tHub.tScripts[1] == "js/mods/zulu/a.js" and tZulu.tPark.tScripts[1] == "js/mods/zulu/b.js",
+check(tZulu.tHub.tCss[1] == "css/mods/zulu.css" and tZulu.tHub.tScripts[1] == "js/mods/zulu/a.js" and tZulu.tPark.tScripts[1] == "js/mods/zulu/b.js",
 	"hub and park lists copied")
 check(Core.Mods()[1].tHub == nil and type(tZulu.fnOnPage) == "function", "no hub table when none given; onPage kept")
 check(G.logHas("BEAST 0.1.0 booted") and G.logHas("2 mods registered from 2 AddBEASTMod entries: AlphaMod 1.0.0, ZuluMod 0.2.0"),
@@ -158,6 +158,8 @@ local tBad = {
 	{ mod("GapScripts", { park = { scripts = { [1] = "a.js", [3] = "b.js" } } }), "skipped mod GapScripts: park.scripts is not a list" },
 	{ mod("HubTypo", { hub = { script = { "a.js" } } }), "skipped mod HubTypo: hub has an unknown field script" },
 	{ setmetatable({}, { __index = function() error("no reading me") end }), "its table couldn't be read" },
+	{ mod("UpPath", { hub = { scripts = { "js/../x.js" } } }), "skipped mod UpPath: hub.scripts \"js/../x.js\" is not a js/....js path" },
+	{ mod("CssPath", { park = { css = { "mods/x.css" } } }), "skipped mod CssPath: park.css \"mods/x.css\" is not a css/....css path" },
 	{ mod("Extra", { depends = {}, priority = 1 }), "unknown AddBEASTMod fields ignored: depends, priority" },
 	{ mod("Last"), nil },
 }
@@ -170,13 +172,13 @@ local bOk, sErr = pcall(G.start, { "BadMod", "BEAST" })
 check(bOk, "bad tables never raise: " .. tostring(sErr))
 Core = require("BEAST.Core")
 check(names(Core.Mods()) == "Good,Extra,Last", "only the good mods registered: " .. names(Core.Mods()))
-check(#Core.Skipped() == 18, "18 skipped: " .. #Core.Skipped())
+check(#Core.Skipped() == 20, "20 skipped: " .. #Core.Skipped())
 for _, c in ipairs(tBad) do
 	if c[2] ~= nil then
 		check(G.logHas(c[2]), "logged: " .. c[2])
 	end
 end
-check(G.logHas("3 mods registered from 1 AddBEASTMod entries") and G.logHas("18 skipped"), "the summary line counts them")
+check(G.logHas("3 mods registered from 1 AddBEASTMod entries") and G.logHas("20 skipped"), "the summary line counts them")
 
 -----------------------------------------------------------------------
 -- 5. A mod whose AddBEASTMod throws doesn't stop the packs after it

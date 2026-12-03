@@ -154,7 +154,7 @@ local BEASTEntry = {                  -- only BEAST's names: never the whole Lua
             version = "0.1.0",
             needsBEAST = "0.1",
             overlay = "GeneLens/UI/GeneLensUI",
-            hub = { css = { "css/mods/genelens" }, scripts = { "js/mods/genelens/badges.js" } },
+            hub = { css = { "css/mods/genelens.css" }, scripts = { "js/mods/genelens/badges.js" } },
         })
     end,
 }

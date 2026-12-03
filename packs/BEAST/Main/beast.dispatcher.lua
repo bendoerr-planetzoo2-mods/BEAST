@@ -152,6 +152,16 @@ local function wrap(tModule, target, rec, fnNow)
 	tModule[target.sFunc] = fnOurs
 	rec.sState, rec.fnOriginal, rec.fnOurs = "ours", fnNow, fnOurs
 	target.nInstalls = target.nInstalls + 1
+	target.tOriginals[fnNow] = true
+end
+
+-- a target made with wrapOnly is wrapped only while wrapOnly(fn) is true
+local function declined(target, fnNow)
+	if target.fnWrapOnly == nil then
+		return false
+	end
+	local bOk, bWrap = pcall(target.fnWrapOnly, fnNow)
+	return not (bOk and bWrap)
 end
 
 local function ensure(tMod, tModule, sRoute)
@@ -170,7 +180,12 @@ local function ensure(tMod, tModule, sRoute)
 	for sFunc, target in pairs(tMod.tTargets) do
 		local rec = tTab.tFn[sFunc]
 		local fnNow = tModule[sFunc]
-		if rec == nil or rec.sState == "absent" then
+		if (rec == nil or rec.sState == "absent" or rec.sState == "declined") and type(fnNow) == "function" and declined(target, fnNow) then
+			if rec == nil or rec.sState ~= "declined" or rec.fnSeen ~= fnNow then
+				tTab.tFn[sFunc] = { sState = "declined", fnSeen = fnNow }
+				log("info", target.sName .. ": not wrapped (" .. sRoute .. "): " .. target.sWrapOnly)
+			end
+		elseif rec == nil or rec.sState == "absent" or rec.sState == "declined" then
 			if type(fnNow) == "function" then
 				rec = rec or {}
 				tTab.tFn[sFunc] = rec
@@ -233,12 +248,15 @@ end
 -- API (internal to BEAST in phase 1)
 -----------------------------------------------------------------------
 
--- tSpec: { module = "UI2.ViewWrapper", func = "Load", before = fn, after = fn, order = n }
+-- tSpec: { module = "UI2.ViewWrapper", func = "Load", before = fn, after = fn, order = n,
+--          wrapOnly = fn(fnNow) -> bool, wrapOnlyWhy = "text" }
+-- wrapOnly (set by the target's first hook): the function is wrapped
+-- only while it returns true, checked again on every sweep
 -- Returns true, or false and the reason. Never raises.
 Dispatcher.Hook = function(sMod, tSpec)
 	if type(sMod) ~= "string" or type(tSpec) ~= "table" or type(tSpec.module) ~= "string" or type(tSpec.func) ~= "string"
 		or (tSpec.before ~= nil and type(tSpec.before) ~= "function") or (tSpec.after ~= nil and type(tSpec.after) ~= "function")
-		or (tSpec.before == nil and tSpec.after == nil) then
+		or (tSpec.before == nil and tSpec.after == nil) or (tSpec.wrapOnly ~= nil and type(tSpec.wrapOnly) ~= "function") then
 		local sWhy = "a hook needs a mod name, module, func, and a before or after function"
 		log("error", "hook refused from " .. tostring(sMod) .. ": " .. sWhy)
 		return false, sWhy
@@ -251,7 +269,8 @@ Dispatcher.Hook = function(sMod, tSpec)
 	end
 	local target = tMod.tTargets[tSpec.func]
 	if target == nil then
-		target = { sFunc = tSpec.func, sName = tSpec.module .. "." .. tSpec.func, tList = {}, nBefore = 0, nAfter = 0, nInstalls = 0 }
+		target = { sFunc = tSpec.func, sName = tSpec.module .. "." .. tSpec.func, tList = {}, nBefore = 0, nAfter = 0, nInstalls = 0,
+			tOriginals = {}, fnWrapOnly = tSpec.wrapOnly, sWrapOnly = tostring(tSpec.wrapOnlyWhy or "its wrapOnly test said no") }
 		tMod.tTargets[tSpec.func] = target
 	end
 	D.nSeq = D.nSeq + 1
@@ -295,6 +314,13 @@ Dispatcher.InstallRequireHook = function()
 		end
 	end
 	log("info", "require" .. (type(fnTryRequire) == "function" and " and tryrequire" or "") .. " hooked")
+end
+
+-- true when fn is a game function BEAST wrapped at sModule.sFunc (on any of its tables)
+Dispatcher.IsOriginal = function(sModule, sFunc, fn)
+	local tMod = D.tModules[string.lower(tostring(sModule))]
+	local target = tMod and tMod.tTargets[sFunc]
+	return target ~= nil and fn ~= nil and target.tOriginals[fn] == true
 end
 
 Dispatcher.EnsureAll = function(sRoute)

@@ -196,6 +196,17 @@ local function pageSpec(v, sWhere)
 	if tScripts == nil then
 		return nil, sWhyScripts
 	end
+	-- paths under the page's UIGameface root, inside the mod's own folders
+	for _, s in ipairs(tCss) do
+		if not string.find(s, "^css/[%w_%-/%.]+%.css$") or string.find(s, "%.%.") or string.find(s, "//") then
+			return nil, sWhere .. ".css \"" .. string.sub(s, 1, 80) .. "\" is not a css/....css path"
+		end
+	end
+	for _, s in ipairs(tScripts) do
+		if not string.find(s, "^js/[%w_%-/%.]+%.js$") or string.find(s, "%.%.") or string.find(s, "//") then
+			return nil, sWhere .. ".scripts \"" .. string.sub(s, 1, 80) .. "\" is not a js/....js path"
+		end
+	end
 	for k in pairs(v) do
 		if not PAGE_FIELDS[k] then
 			return nil, sWhere .. " has an unknown field " .. tostring(k)
@@ -359,6 +370,25 @@ Core.Boot = function()
 		if Dispatcher ~= nil then
 			Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnPrepareToShutdown",
 				before = function() Overlays.UnloadAll() end })
+		end
+	end
+	-- the launcher swap (4.3) on the base page loader. A page controller
+	-- created before this hook copied the game's Load (2.52), so each
+	-- controller's own Load is hooked too, but only while it is still the
+	-- game's original: never over BEAST's dispatcher (a controller created
+	-- later copies that) or another mod's wrapper (phase 1 plan 9.2)
+	local Swap, Pages = need("BEAST.Swap"), need("BEAST.Pages")
+	if Dispatcher ~= nil and Swap ~= nil and Pages ~= nil then
+		local fnBefore = function(oView) Swap.OnLoad(oView) end
+		Dispatcher.Hook("BEAST", { module = "UI2.ViewWrapper", func = "Load", before = fnBefore })
+		for _, tPage in ipairs(Pages.tPages) do
+			Dispatcher.Hook("BEAST", { module = tPage.sController, func = "Load", before = fnBefore,
+				wrapOnly = function(fn) return Dispatcher.IsOriginal("UI2.ViewWrapper", "Load", fn) end,
+				wrapOnlyWhy = "its Load isn't the game's original ViewWrapper.Load (it was created after BEAST's hook, or another mod wrapped it)" })
+			local bLoaded, tLoaded = pcall(function() return global.package.loaded[string.lower(tPage.sController)] end)
+			if bLoaded and tLoaded ~= nil then
+				log("info", "BEAST", tPage.sController .. " was loaded before BEAST booted")
+			end
 		end
 	end
 	log("info", "BEAST", "BEAST " .. VERSION .. " booted")
