@@ -204,4 +204,30 @@ collectgarbage("collect")
 check(tProbe[1] == nil, "nothing in BEAST keeps a page object alive")
 check(count(W.tHooked) == 0 and count(W.tDone) == 0, "BEAST's view tables let it go")
 
+-----------------------------------------------------------------------
+-- 6. Page reports (BEAST_Report, plan 5a): into the log and the mod's page status
+-----------------------------------------------------------------------
+G.reset()
+packs()
+G.start({ "AlphaMod", "BEAST", "ZuluMod" })
+oHub = open(controller("UI.Controllers.FrontEndUI"), HUB)
+oHub:_Ready()
+check(#oHub.tListeners.BEAST_Report == 1, "a BEAST_Report listener per view")
+local fnReport = oHub.tListeners.BEAST_Report[1]
+W = require("BEAST.Swap").State()
+check(not W.tStarted[oHub], "no 'started' yet")
+fnReport("BEAST\tstarted\tbeast.js 0.1.0 on the hub page: 1 mods via push")
+fnReport("AlphaMod\tloaded\t0.1.0: 2 files in 3.0 ms")
+fnReport("ZuluMod\tfail\tjs/mods/zulu/park.js: SyntaxError")
+fnReport("no tabs at all")
+fnReport(nil)
+check(W.tStarted[oHub] == true, "'BEAST started' is recorded for the view (stage e)")
+local Core = require("BEAST.Core")
+check(Core.Mod("AlphaMod").tPages.hub == "loaded" and Core.Mod("ZuluMod").tPages.hub == "failed", "each mod's page status kept")
+check(G.logHas("info AlphaMod: hub page: loaded: 0.1.0: 2 files in 3.0 ms"), "a loaded report is logged as info under the mod")
+check(G.logHas("error ZuluMod: hub page: fail: js/mods/zulu/park.js: SyntaxError"), "a fail report is logged as an error")
+check(G.logHas("info ?: hub page: info: no tabs at all"), "a line without fields is kept whole")
+check(G.logHas("a page report that isn't text (nil)"), "a report that isn't text is logged")
+check(W.nReports == 5, "reports counted")
+
 G.done("test_swap")

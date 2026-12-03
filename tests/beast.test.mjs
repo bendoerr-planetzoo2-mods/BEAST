@@ -1,0 +1,205 @@
+// Node test of js/beast/beast.js (phase 1 plan step 5; spec 4.4): the list by push and by ask; a second
+// list (ready firing twice, 2.58) imports nothing again; a failing import; an import that never settles;
+// reports held until Lua listens, "BEAST started" first (stage e).
+// Run from the repo root:  node --test tests/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createPage, ASK_MS, GIVE_UP_MS, LOAD_MS, VERSION, report as moduleReport, page as modulePage } from '../packs/BEAST/UI/UIGameface/js/beast/beast.js';
+
+// a page with a fake engine and a clock that moves only when told
+function fakePage(scripts = {}) {
+    let now = 0;
+    let nextId = 1;
+    const timers = new Map(); // id -> { at, fn, every }
+    const handlers = {};
+    const sent = [];
+    const imported = [];
+    const styles = [];
+    const env = {
+        engine: {
+            on: (name, fn) => { handlers[name] = fn; },
+            trigger: (name, arg) => { sent.push([name, arg]); },
+        },
+        now: () => now,
+        setInterval: (fn, n) => { const id = nextId++; timers.set(id, { at: now + n, fn, every: n }); return id; },
+        clearInterval: id => timers.delete(id),
+        setTimeout: (fn, n) => { const id = nextId++; timers.set(id, { at: now + n, fn }); return id; },
+        clearTimeout: id => timers.delete(id),
+        importScript: path => {
+            imported.push(path);
+            const s = scripts[path] || { ms: 5 };
+            if (s.never) return new Promise(() => {});
+            return new Promise((resolve, reject) => {
+                env.setTimeout(() => (s.fail ? reject(new Error(s.fail)) : resolve({})), s.ms);
+            });
+        },
+        addStyle: (path, onError) => {
+            styles.push(path);
+            if (path.includes('missing')) onError(new Error('failed to load'));
+        },
+    };
+    const settle = () => new Promise(r => setImmediate(r));
+    // move the clock in 1 ms steps, running due timers and letting promises settle
+    async function advance(n) {
+        for (let i = 0; i < n; i++) {
+            now += 1;
+            for (const [id, t] of [...timers]) {
+                if (timers.has(id) && t.at <= now) {
+                    if (t.every) t.at += t.every;
+                    else timers.delete(id);
+                    t.fn();
+                }
+            }
+            await settle();
+        }
+        await settle();
+    }
+    const p = createPage(env);
+    return {
+        p, env, sent, imported, styles, advance,
+        deliver: (name, arg) => handlers[name](arg),
+        reports: () => sent.filter(e => e[0] === 'BEAST_Report').map(e => e[1]),
+        asks: () => sent.filter(e => e[0] === 'BEAST_Hello').length,
+    };
+}
+
+const LIST = {
+    where: 'hub', via: 'push', beast: '0.1.0',
+    mods: [
+        { name: 'AlphaMod', version: '0.1.0', css: ['css/mods/alpha.css'], scripts: ['js/mods/alpha/a.js', 'js/mods/alpha/b.js'] },
+        { name: 'ZuluMod', version: '0.2.0', css: [], scripts: ['js/mods/zulu/z.js'] },
+    ],
+};
+
+test('the list by push: reports wait for it, "BEAST started" first, mods load in order', async () => {
+    const f = fakePage();
+    f.p.start();
+    f.p.report('Early', 'info', 'before the list');
+    await f.advance(10);
+    assert.equal(f.reports().length, 0, 'nothing is sent before a list arrives (Lua not listening yet)');
+    f.deliver('BEAST_List', LIST);
+    assert.equal(f.imported.length, 0, 'nothing loads inside the engine.on handler');
+    await f.advance(ASK_MS + 50);
+    const r = f.reports();
+    assert.match(r[0], /^Early\tinfo\tbefore the list$/, 'queued reports are flushed first');
+    assert.match(r[1], new RegExp(`^BEAST\tstarted\tbeast.js ${VERSION} on the hub page: 2 mods via push`));
+    assert.deepEqual(f.imported, ['js/mods/alpha/a.js', 'js/mods/alpha/b.js', 'js/mods/zulu/z.js']);
+    assert.deepEqual(f.styles, ['css/mods/alpha.css']);
+    assert.match(r[2], /^AlphaMod\tloaded\t0\.1\.0: 3 files in /);
+    assert.match(r[3], /^ZuluMod\tloaded\t0\.2\.0: 1 files in /);
+    assert.match(r[4], /^BEAST\tloaded\t2 of 2 mods loaded on the hub page; imports took .* ms, BEAST's own page work .* ms$/);
+    assert.equal(f.p.page().where, 'hub');
+    assert.equal(f.p.page().status.get('ZuluMod'), 'loaded');
+});
+
+test('the list by ask: BEAST_Hello every ASK_MS until it arrives', async () => {
+    const f = fakePage();
+    f.p.start();
+    await f.advance(ASK_MS * 3);
+    assert.equal(f.asks(), 3);
+    assert.equal(f.sent.find(e => e[0] === 'BEAST_Hello')[1], VERSION);
+    f.deliver('BEAST_List', { ...LIST, via: 'ask' });
+    await f.advance(ASK_MS * 4);
+    assert.equal(f.asks(), 3, 'no more asks once the list is in');
+    assert.match(f.reports()[0], /via ask .* 3 asks$/);
+    assert.equal(f.imported.length, 3);
+});
+
+test('a second list (ready firing again, 2.58) loads nothing again', async () => {
+    const f = fakePage();
+    f.p.start();
+    f.deliver('BEAST_List', LIST);
+    f.deliver('BEAST_List', { ...LIST, via: 'ask' });
+    await f.advance(ASK_MS + 50);
+    f.deliver('BEAST_List', LIST);
+    await f.advance(100);
+    assert.deepEqual(f.imported, ['js/mods/alpha/a.js', 'js/mods/alpha/b.js', 'js/mods/zulu/z.js'], 'each script imported once');
+    assert.deepEqual(f.styles, ['css/mods/alpha.css'], 'each stylesheet added once');
+    assert.equal(f.p.page().extraLists, 2);
+    assert.equal(f.reports().filter(l => l.startsWith('BEAST\tstarted')).length, 1);
+});
+
+test('a failing import: that mod fails, the next one loads', async () => {
+    const f = fakePage({ 'js/mods/alpha/a.js': { ms: 3, fail: 'SyntaxError: bad token' } });
+    f.p.start();
+    f.deliver('BEAST_List', LIST);
+    await f.advance(ASK_MS + 100);
+    const r = f.reports();
+    assert.match(r.find(l => l.startsWith('AlphaMod')), /^AlphaMod\tfail\tjs\/mods\/alpha\/a\.js: SyntaxError: bad token$/);
+    assert.ok(f.imported.includes('js/mods/alpha/b.js'), "the mod's other script still loads");
+    assert.match(r.find(l => l.startsWith('ZuluMod')), /^ZuluMod\tloaded/);
+    assert.match(r.at(-1), /1 of 2 mods loaded/);
+    assert.equal(f.p.page().status.get('AlphaMod'), 'failed');
+});
+
+test('an import that never settles is given up after LOAD_MS; the next mod then loads', async () => {
+    const f = fakePage({ 'js/mods/alpha/b.js': { never: true } });
+    f.p.start();
+    f.deliver('BEAST_List', LIST);
+    await f.advance(ASK_MS + LOAD_MS - 100);
+    assert.ok(!f.imported.includes('js/mods/zulu/z.js'), 'waiting on the stuck import');
+    await f.advance(200);
+    assert.ok(f.imported.includes('js/mods/zulu/z.js'), 'the next mod loads after the limit');
+    await f.advance(50);
+    assert.match(f.reports().find(l => l.startsWith('AlphaMod')), new RegExp(`js/mods/alpha/b\\.js timed out after ${LOAD_MS} ms`));
+    assert.match(f.reports().find(l => l.startsWith('ZuluMod')), /^ZuluMod\tloaded/);
+});
+
+test('a missing stylesheet is reported and blocks nothing', async () => {
+    const f = fakePage();
+    f.p.start();
+    f.deliver('BEAST_List', { where: 'park', via: 'push', mods: [{ name: 'Styled', version: '1', css: ['css/mods/missing.css'], scripts: ['js/mods/s/s.js'] }] });
+    await f.advance(ASK_MS + 50);
+    assert.ok(f.reports().some(l => /^Styled\tfail\tstylesheet css\/mods\/missing\.css: failed to load$/.test(l)));
+    assert.deepEqual(f.imported, ['js/mods/s/s.js']);
+});
+
+test('no list within GIVE_UP_MS: asking stops, a late list still loads', async () => {
+    const f = fakePage();
+    f.p.start();
+    await f.advance(GIVE_UP_MS + ASK_MS * 2);
+    const nAsks = f.asks();
+    await f.advance(ASK_MS * 4);
+    assert.equal(f.asks(), nAsks, 'no asks after giving up');
+    assert.equal(f.reports().length, 0, 'the give-up report waits for Lua to listen');
+    f.deliver('BEAST_List', LIST);
+    await f.advance(ASK_MS + 50);
+    const r = f.reports();
+    assert.match(r[0], /^BEAST\tfail\tno list from BEAST's Lua within 30 s; still listening$/);
+    assert.match(r[1], /^BEAST\tstarted/);
+    assert.equal(f.imported.length, 3);
+});
+
+test('lists that aren\'t one are reported and ignored; a JSON string and an object for an empty table work', async () => {
+    const f = fakePage();
+    f.p.start();
+    f.deliver('BEAST_List', 42);
+    f.deliver('BEAST_List', 'not json');
+    f.deliver('BEAST_List', JSON.stringify({ where: 'park', via: 'ask', mods: {} }));
+    await f.advance(ASK_MS + 50);
+    const r = f.reports();
+    assert.match(r[0], /^BEAST\tfail\ta list that isn't one: number$/);
+    assert.match(r[1], /^BEAST\tfail\ta list that isn't one: not json$/);
+    assert.match(r[2], /^BEAST\tstarted\tbeast\.js .* on the park page: 0 mods via ask/);
+    assert.match(r[3], /0 of 0 mods loaded on the park page/);
+});
+
+test('report fields: tabs and newlines become spaces, long text is cut', async () => {
+    const f = fakePage();
+    f.p.start();
+    f.deliver('BEAST_List', { where: 'hub', mods: [] });
+    await f.advance(ASK_MS + 10);
+    f.p.report('Mod\tName', 'info', 'a\tb\nc' + 'x'.repeat(1000));
+    const line = f.reports().at(-1).split('\t');
+    assert.equal(line.length, 3);
+    assert.equal(line[0], 'Mod Name');
+    assert.equal(line[2].slice(0, 5), 'a b c');
+    assert.equal(line[2].length, 400);
+});
+
+test('without the game\'s engine the module starts nothing; its exports are safe to call', () => {
+    assert.equal(globalThis.engine, undefined);
+    moduleReport('X', 'info', 'nobody listens');
+    assert.equal(modulePage().where, null);
+    assert.equal(modulePage().version, VERSION);
+});

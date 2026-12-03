@@ -456,3 +456,8 @@ end
 Core.Skipped = function()
 	return S.tSkipped
 end
+
+-- a registered mod's record by name, or nil
+Core.Mod = function(sName)
+	return S.tModsByName[sName]
+end

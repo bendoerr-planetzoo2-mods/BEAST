@@ -20,6 +20,7 @@ local type         = global.type
 local tostring     = global.tostring
 local ipairs       = global.ipairs
 local setmetatable = global.setmetatable
+local string       = global.string
 
 local Swap = module(...)
 
@@ -34,8 +35,10 @@ if type(S.tSwap) ~= "table" then
 		tKept = {},                                    -- where -> reason the game's page was kept
 		tHooked = setmetatable({}, { __mode = "k" }),  -- views whose ready work is registered
 		tDone = setmetatable({}, { __mode = "k" }),    -- views whose ready work has run
+		tStarted = setmetatable({}, { __mode = "k" }), -- views whose beast.js reported "started" (stage e)
 		nPushes = 0,
 		nAnswers = 0,
+		nReports = 0,
 	}
 end
 local W = S.tSwap
@@ -87,6 +90,31 @@ Swap.ListFor = function(sWhere, sVia)
 	return { where = sWhere, via = sVia, beast = Core and Core.VERSION or "?", mods = tMods }
 end
 
+-- a page report, "mod\tstatus\ttext" (beast.js; 5a BEAST_Report): into the
+-- log, and the mod's status on this page
+local LEVELS = { fail = "error", error = "error", warn = "warn" }
+Swap.OnReport = function(oView, sWhere, vLine)
+	W.nReports = W.nReports + 1
+	if type(vLine) ~= "string" then
+		log("warn", "BEAST", "a page report that isn't text (" .. type(vLine) .. ") from the " .. sWhere .. " page")
+		return
+	end
+	local sMod, sStatus, sText = string.match(vLine, "^([^\t]*)\t([^\t]*)\t(.*)$")
+	if sMod == nil then
+		sMod, sStatus, sText = "?", "info", vLine
+	end
+	if sMod == "BEAST" and sStatus == "started" then
+		W.tStarted[oView] = true
+	end
+	local Core = need("BEAST.Core")
+	local tRec = Core and Core.Mod and Core.Mod(sMod)
+	if tRec ~= nil and (sStatus == "loaded" or sStatus == "fail") then
+		tRec.tPages = tRec.tPages or {}
+		tRec.tPages[sWhere] = sStatus == "loaded" and "loaded" or "failed"
+	end
+	log(LEVELS[sStatus] or "info", sMod, sWhere .. " page: " .. sStatus .. ": " .. sText)
+end
+
 -- the view's ready callback: once per view. The hub and park views load once,
 -- from ViewWrapper.Init; FrontEndUI and HUDUI never call Load or Unload again
 -- (build 27037565). A second onPage on the same view would register the mods'
@@ -108,6 +136,16 @@ Swap.OnReady = function(oView, sWhere)
 			end
 		end
 	end
+	pcall(function()
+		-- callbacks get (callback argument, event argument): take the event's (as the lab does)
+		oView:AddEventListener("BEAST_Report", 1, function(a, b)
+			local v = b
+			if v == nil and type(a) ~= "table" then
+				v = a
+			end
+			Swap.OnReport(oView, sWhere, v)
+		end, oView)
+	end)
 	pcall(function()
 		oView:AddEventListener("BEAST_Hello", 1, function()
 			W.nAnswers = W.nAnswers + 1
