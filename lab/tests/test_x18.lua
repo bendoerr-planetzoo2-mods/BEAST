@@ -1,6 +1,6 @@
 -----------------------------------------------------------------------
 --  Offline test of the X18 packs as session S8 runs them (BEASTLab
---  0.4.0, SaveTest 0.1.0 from lab/x18) with stand-ins for the game.
+--  0.4.0, SaveTest 0.1.1 from lab/x18) with stand-ins for the game.
 --
 --  Run from the repo root with a Lua 5.3 interpreter, e.g. cobra-tools':
 --    lua.exe lab\tests\test_x18.lua           the session; the engine calls
@@ -104,6 +104,7 @@ local sClipboard = nil
 local nInCallback = 0
 local bSuspended = false
 local bFailNext = false
+local bRaiseAfterStart = false   -- the game's start call raises once, after starting a save
 
 local function engineCall(fn, ...)
 	nInCallback = nInCallback + 1
@@ -271,6 +272,10 @@ function GameSave._TryFulfilSaveRequests(self)
 			self.bSaveInProgress = true
 			self.bSaveRequested = false
 			api.save.RequestSave(oPlayer, { type = oType, unique = true, oncomplete = function(tResult) self:_OnSaveComplete(tResult) end })
+			if bRaiseAfterStart then
+				bRaiseAfterStart = false
+				error("stand-in: error after the save started")
+			end
 		end
 	end
 end
@@ -420,7 +425,7 @@ end
 
 -- 3. Setup
 callOnContent("Setup")
-check(line("X18", "setup") == "ok" and has("setup", "SaveTest 0.1.0"), "Setup reported: " .. detail("setup"))
+check(line("X18", "setup") == "ok" and has("setup", "SaveTest 0.1.1"), "Setup reported: " .. detail("setup"))
 check(has("setup", "saves before Setup (SavePlayer hook): 1"), "the save before Setup counted apart: " .. detail("setup"))
 if bNoClass then
 	check(line("X18", "hooks") == "fail" and has("hooks", "counted by the SavePlayer hook alone"), "no save class: reported: " .. detail("hooks"))
@@ -577,6 +582,26 @@ for _ in pairs(tPlayer.tData) do
 end
 check(nKeys == 2 and tPlayer.tData.Settings.sKeep == tDataBefore, "the profile's tData untouched")
 check(nGameTicks > 0, "the game's own OnAdvance still runs")
+
+-- 8b. the game's start call raises after starting a save (review of PR #8):
+-- the error reaches the engine unchanged, and the next scheduler call
+-- clears the start-call flag, so the save's SavePlayer hook isn't taken
+-- for "inside the start call" (the pack loses track of that one save)
+if not bNoClass then
+	local nOutside = S.nHooksOutside
+	bRaiseAfterStart = true
+	fnGameRequestSave()
+	local bOk, sErr = pcall(frame)
+	check(not bOk and string.find(tostring(sErr), "stand-in: error after the save started", 1, true) ~= nil,
+		"the game's error reaches the engine unchanged: " .. tostring(sErr))
+	frames(1)
+	check(S.bInTry == false and (S.nTryHooks or 0) == 0, "the next scheduler call clears the start-call flag")
+	if not bInCall then
+		check(S.nHooksOutside == nOutside + 1, "the save's SavePlayer hook counted outside a save: " .. S.nHooksOutside - nOutside)
+	end
+	frames(1)
+	check(not oGameSave.bSaveInProgress and not oGameSave.bSaveRequested, "the game's scheduler idle again")
+end
 
 -- 9. quit: OnPrepareToShutdown (the lab's wrapper runs SaveTest's step), then the Shutdown hooks
 local coShut = coroutine.create(function() GameScript.OnPrepareToShutdown({}) end)

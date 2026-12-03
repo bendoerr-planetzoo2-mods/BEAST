@@ -58,7 +58,7 @@ local math     = global.math
 -- error at this file's top level crashes the game at start-up (2.55).
 local Pack = module(...)
 
-local VERSION     = "0.1.0"
+local VERSION     = "0.1.1"
 local TEST        = "X18"
 local CLASS_KEYS  = { "api.gamesave", "API.GameSave" }
 local QUIET       = 3      -- seconds with no save wanted or running before a case
@@ -274,6 +274,14 @@ end
 
 local function onScheduler(oSave)
 	S.oSave = oSave
+	if S.bInTry then
+		-- the last start call raised (its error went on to the engine, 4.10a)
+		-- and never cleared the flag; clear it here, on the next scheduler
+		-- call (every frame, spec 2.65), so later SavePlayer hooks aren't
+		-- taken for "inside the start call" (0.1.1, review of PR #8)
+		S.bInTry = false
+		S.nTryHooks = 0
+	end
 	S.nSched = S.nSched + 1
 	local p = placeStats()
 	p.nSched = p.nSched + 1

@@ -118,8 +118,11 @@ Results here (section 8) and in the spec: 2.30 (how often the scheduler runs, ho
 - d. Frames: during the cases, no longest frame was more than 4 ms over the quiet time before it, below 1.4's 5 ms. One comparison is weak: the main menu's quiet time before case b held a 211 ms frame, and case b's 44 ms longest frame is above the main menu's other cases (22–30 ms). The decision rests on c, not on frames.
 - e. The game's `SavePlayer` hook ran once for every save (267), in the frame the save started, after the start call. None ran outside a save.
 - f. Saving was never suspended: no wanted save was held back on the main menu or in a park.
-- g. The game's own requests: 3 in about 3 minutes on the main menu, 1 when the park opened, and 2 while quitting (one save, before `OnPrepareToShutdown`). Totals at quit: 1,373 requests (6 the game's), 267 saves, 0 failed.
+- g. The game's own requests: 3 in about 3 minutes on the main menu, 1 when the park opened, and 2 while quitting (one save, finished before `OnPrepareToShutdown`). Totals at quit: 1,373 requests (6 the game's), 267 saves, 0 failed.
+- h. The owner quit straight from the park: the park was still the current world at 349.3 s, 4.1 s before `OnPrepareToShutdown`, too short for a trip to the main menu. The game's two quit requests came after that. Which game code asked is not known, and a quit from the main menu was not seen. This is the only quit 4.12d's quit rule rests on, so the spec now asks for a save itself when the world ends (4.12d) and leaves one check open (5.7).
 
 8.5. Outside the test:
 - a. The reporter's folder held two dumps from play before the session (2026-12-02 21:56 and 2026-12-03 07:47, both with PZ2QoL and PZ2Guardian installed). They are not from S8. Copied to `C:\Users\Rowl\PZ2CrashDumps`.
 - b. The owner sees PZ2QoL's "Autosave failed" now and then in normal play. That is a park autosave (`api.save.RequestAutosave`), a different path from the profile saves counted here. Not investigated in S8.
+
+8.6. After the session (review of PR #8): SaveTest 0.1.1 clears its "inside the start call" flag on the next scheduler call if the game's start call raises (0.1.0 left it set, so later `SavePlayer` hooks would have been miscounted). No start call raised in S8 (267 saves, none failed), so the results stand. `test_x18.lua` checks it: session 336, incall 335, noclass 326, error 338.
