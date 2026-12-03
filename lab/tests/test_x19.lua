@@ -1,5 +1,5 @@
 -----------------------------------------------------------------------
---  Offline test of FetchTest 0.1.0 (lab/x19) with BEASTLab 0.5.1, as
+--  Offline test of FetchTest 0.1.1 (lab/x19) with BEASTLab 0.5.2, as
 --  session S11 runs them, with stand-ins for the game: the DataStore
 --  lists (read-only: GetNoCreateDataStoreContext and
 --  GetDataStoreContextAsTable), the park's world APIs, worlds, the
@@ -267,7 +267,7 @@ for _ = 1, 1000 do
 end
 check(#tContent == 1, "FetchTest put one entry in the hook list, once")
 tContent[1].Setup()
-check(line("setup") == "ok" and has("setup", "FetchTest 0.1.0"), "Setup reported: " .. detail("setup"))
+check(line("setup") == "ok" and has("setup", "FetchTest 0.1.1"), "Setup reported: " .. detail("setup"))
 check(select(2, string.gsub(Results.PageText(), "#action\tx19%-fetch\tX19: time Lua's fetches", "")) == 1, "one panel button")
 
 check(line("lua numbers") == "info" and has("lua numbers", "0.07 prints as"), "the Lua number types reported: " .. detail("lua numbers"))
@@ -287,8 +287,11 @@ end
 -----------------------------------------------------------------------
 sWorld = "sandbox"
 tLists["management/animals/animals/list"] = makeRows(520, "geneticsTooltip")
-Results.QueueAction("x19-fetch", "park")
+-- 0.1.1: in S11 the park's clicks came through the hub page's panel; the
+-- place comes from the world, so this is a park run
+Results.QueueAction("x19-fetch", "hub")
 frame()
+check(has("run (park)", "in world sandbox (clicked on the hub page)"), "a click from the hub page in a park world starts a park run")
 check(line("run (park)") == "info" and has("run (park)", "run #1 started") and has("run (park)", "lists: park animals"), "the park run starts: " .. detail("run (park)"))
 check(line("lua list storage (park)") == "info" and has("lua list storage (park)", "not on screen"), "lists not on screen are reported, not read")
 Results.QueueAction("x19-fetch", "park")
@@ -338,14 +341,24 @@ sStatus = runUntilDone("hub")
 check(sStatus == "ok", "the hub run ends: " .. detail("run (hub)"))
 check(line("lua list storage (hub)") == "ok" and has("lua list storage (hub)", "199 rows") and has("lua list storage (hub)", "20.0 us a row"), "Storage read from Lua: " .. detail("lua list storage (hub)"))
 check(line("lua list market (hub)") == "fail" and has("lua list market (hub)", "the list went away during the run"), "a list dropped mid-run is not read: " .. detail("lua list market (hub)"))
+-- 0.1.1: a later run with Storage off screen keeps Storage's earlier result
+for _ = 1, 20 do
+	frame()
+end
+tLists["hubAnimalsData/animalStorageData/list"] = nil
+Results.QueueAction("x19-fetch", "hub")
+runUntilDone("hub")
+check(line("lua list storage (hub)") == "ok" and has("lua list storage (hub)", "199 rows"), "a later 'not on screen' doesn't replace an earlier result: " .. detail("lua list storage (hub)"))
 check(nCreates == 0, "still nothing created in the DataStore")
 
 -----------------------------------------------------------------------
 -- 4. refusals and stops
 -----------------------------------------------------------------------
-Results.QueueAction("x19-fetch", "page")
+sWorld = "loadingscreen"
+Results.QueueAction("x19-fetch", "hub")
 frame()
-check(line("run") == "fail", "a press off the hub and parks is refused")
+check(line("run") == "fail" and has("run", "pressed in world loadingscreen"), "a press on the loading screen is refused: " .. detail("run"))
+sWorld = "startscreenglobe"
 sWorld = "sandbox"
 bNoWorldAPIs = true
 Results.QueueAction("x19-fetch", "park")

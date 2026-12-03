@@ -107,4 +107,66 @@ Results go here (section 8) and in the spec: a fact for the fetch costs, 5.4d (b
 
 ## 8. Results
 
-Not run yet.
+8.1. Bottom line so far, from two starts (2026-12-03, 12:43 to 12:58):
+- **Lua reads the game's screen lists at 55 to 64 µs a row, and gets every value in the row.** Storage: 245 rows in 13.5 ms. The park's Animals list: 531 to 534 rows in 32 to 34 ms, 106 values a row. The page read only 14 to 21 values a row, at 57 to 73 µs (2.66).
+- **The game's Lua numbers are 32-bit floats** (integers 64-bit). 0.07 prints as `0.070000000298023224` with `%.17g` and as `0.07` with `tostring`.
+- **The animal API calls were not timed.** Every click in the park came through the hub page's panel, so FetchTest 0.1.0 ran its hub steps (8.4).
+- **Both quits crashed**, with the same signature as S9's (8.5).
+
+8.2. Session:
+
+| Item | Result |
+|---|---|
+| Installed | BEASTLab 0.5.1 (`Main.ovl` `c5f051f5d7d4`, `UI` `2dda15533243`; built from `main` `b973d67`), FetchTest 0.1.0 (`Main.ovl` `74841844a79c`). PZ2QoL and PZ2Guardian out (equal to their backups) |
+| Profile backup | `saves-backup\player-S11`, 18,009 bytes, sha256 `ca49885394f3109d…` |
+| Start 1 | 12:43 to 12:53:39. Storage runs, then the Market, then the park's Animals list (every click came from the hub page). Crashed at the quit from the park |
+| Start 2 | 12:54:18 to 12:58:50. The park first, the Animals list, one click: it came from the hub page too. Crashed at the quit from the park |
+| Restored | Both packs removed; PZ2QoL and PZ2Guardian back, sha256 equal |
+
+8.3. Lua reading the game's lists (`GetDataStoreContextAsTable`, median/max of 5):
+
+| List | Rows | Read | A row | Values a row (nested tables) |
+|---|---|---|---|---|
+| Storage | 245 | 13.5/17.5 ms | 55.2 µs | 94 (14) |
+| Park Animals (start 1) | 531 | 33.9/37.2 ms | 63.8 µs | 106 (17) |
+| Park Animals (start 2) | 534 | 31.6/35.6 ms | 59.1 µs | 106 (17) |
+
+- a. **Every row had its genes**, under `genetics` in Storage and in the zoo list's own form. A row's keys start `IUCNstatus, age, animalIconSource, appeal, auctionPrice, …` in Storage, and `age, ageShort, animalIconSource, animalType, appeal, canRename, contracepted, …` in the Animals list.
+- b. **The cost per value.** About 0.6 µs a value from Lua, against 2.8 to 4 µs a value on the page (2.66). Per row the two cost about the same, but Lua gets five to seven times the values.
+- c. **No crash during any read.** Every read was of a still list (1.5).
+- d. **The Market result was lost.** A later run's "not on screen" replaced it (fixed in 0.1.1).
+
+8.4. **The clicks came through the hub page.**
+- The lab's panel shows on both the hub page and the park page, at the same spot. The hub page lives on while a park is open (2.47).
+- In S11 every click in the park arrived from the hub page, in both starts, even before any visit to Animal Trading & Storage. In S8 and S9 the park's clicks came from the park page; why the two pages traded places here is not known.
+- FetchTest 0.1.1 takes the place from the game's world instead, and says which page was clicked.
+
+8.5. **The quit crashes.**
+- Both dumps match S9's exactly: an access violation reading 0x1d8 at `PlanetZoo2.exe+0x1d3a3da`, on a game worker thread (`fTask W1`, `W2`), with the park world deactivating and no Lua running. Kept as `C:\Users\Rowl\PZ2CrashDumps\2026-12-03_125339_S11quit_3d60502d.dmp` and `…_125850_S11quit_f45d4764.dmp`.
+- So far three of three quits from a park with lab 0.5.x installed crashed: S9 (0.5.0 with SpeedTest) and S11 (0.5.1 with FetchTest, twice). The quits with lab 0.4.0 (S8) or without the lab (S10, three times) were clean.
+- FetchTest uses none of 0.5's page services. So the suspect is something 0.5 does on its own: it keeps strong references to the page objects (`tListening`, `Results.tPages`), which keeps the park's page object alive after the game drops it. Kitten flagged those references on PR #9.
+- **Lab 0.5.2 holds both weakly.**
+
+## 9. S11b: the animal calls, and the quit with lab 0.5.2
+
+9.1. Installed: BEASTLab 0.5.2 and FetchTest 0.1.1 (built from `phase0/x19`). Checked offline:
+- `test_lab.lua` (71 checks): the weak tables, and a page nothing else holds is let go.
+- `test_x19.lua` (34 checks): a click from the hub page in a park world starts a park run; a later "not on screen" keeps an earlier result.
+- The other lab tests still pass.
+
+9.2. **Reading the quits:**
+- **Two clean quits from a park:** the strong references were very likely the cause. 0.5.2 stays.
+- **A crash:** lab 0.5 does something else wrong. The next check is the same steps with lab 0.4.0, which FetchTest can use too: it needs only buttons and the tick.
+
+9.3. Steps (owner). New lines appear at the bottom; a run's line is updated where it first appeared:
+
+| Step | Do | Wait for |
+|---|---|---|
+| 1 | Launch. On the main menu, wait for the lab panel | `X19 · setup` (ok, "FetchTest 0.1.1: Setup at …") |
+| 2 | Open Halcyon Kalahari Cradle #2; when it has loaded, wait 30 s | — |
+| 3 | Zoo management → **Animals** list; leave it still for 5 s; press **X19: time Lua's fetches**; leave everything still | a new line `X19 · run (park)`, info "run #1 started at … in world sandbox (clicked on the … page)"; then the **same line** turns **ok**: "run #1: done at …" (about 30 s). Below it: `X19 · animal api (park)` and `X19 · animal genes and parents (park)`, both ok |
+| 4 | Press **Copy results**, paste into chat | — |
+| 5 | Quit to the desktop **from the park's menu**. Say whether the game closed cleanly or the crash reporter appeared | — |
+| 6 | Launch again, open the same park, wait 30 s, quit from the park's menu again. Say how it closed | — |
+
+9.4. Results: not run yet.

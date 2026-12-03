@@ -25,6 +25,11 @@
 --  (GetNoCreateDataStoreContext), and copies the results to the clipboard
 --  before its first read.
 --
+--  0.1.1 (after S11's first starts): the place comes from the game's world,
+--  not from the page that was clicked (in S11 the park's clicks came
+--  through the hub page's panel), and a later "not on screen" no longer
+--  replaces a list's earlier result.
+--
 --  Reads only; writes nothing to saves, the profile or the DataStore.
 --  Uninstall: delete Win64\ovldata\FetchTest while the game is closed.
 -----------------------------------------------------------------------
@@ -44,7 +49,7 @@ local math     = global.math
 -- error at this file's top level crashes the game at start-up (2.55).
 local Pack = module(...)
 
-local VERSION   = "0.1.0"
+local VERSION   = "0.1.1"
 local TEST      = "X19"
 local REPEATS   = 5
 local GAP       = 15       -- frames between two measurements
@@ -60,10 +65,11 @@ local LISTS = {
 -- start-up (spec 2.46), and a second run must not start over.
 local S = global.FetchTestState
 if type(S) ~= "table" then
-	S = { bEntryAdded = false, bSetup = false, nFileRuns = 0, nRun = 0, run = nil, tLastTick = nil }
+	S = { bEntryAdded = false, bSetup = false, nFileRuns = 0, nRun = 0, run = nil, tLastTick = nil, tListOk = {} }
 	global.FetchTestState = S
 end
 S.nFileRuns = S.nFileRuns + 1
+S.tListOk = S.tListOk or {}
 
 -----------------------------------------------------------------------
 -- Helpers
@@ -201,7 +207,10 @@ local function listSteps(r, tList)
 	local ui2 = api.ui2
 	local bOk, ctx = pcall(ui2.GetNoCreateDataStoreContext, table.unpack(tList.tPath))
 	if not bOk or ctx == nil then
-		report("lua list " .. tList.sName .. " (" .. r.sWhere .. ")", "info", "not on screen (the game hasn't made the list): open it and press again to time it")
+		local sCheck = "lua list " .. tList.sName .. " (" .. r.sWhere .. ")"
+		if not S.tListOk[sCheck] then
+			report(sCheck, "info", "not on screen (the game hasn't made the list): open it and press again to time it")
+		end
 		return {}
 	end
 	local m = { tTimes = {}, nRows = nil, sShape = nil, nValues = nil, nTables = nil, nGenes = 0, sErr = nil }
@@ -256,6 +265,7 @@ local function listSteps(r, tList)
 			report(sCheck, "fail", "GetDataStoreContextAsTable failed: " .. tostring(m.sErr))
 			return
 		end
+		S.tListOk[sCheck] = true
 		report(sCheck, "ok", string.format("%d rows: GetDataStoreContextAsTable %s ms (median/max of %d) = %s a row; a row has %d values in %d nested tables; genes in %d of %d rows; first row's keys: %s",
 			m.nRows or 0, spreadText(m.tTimes), #m.tTimes, usEach(m.tTimes, m.nRows), m.nValues or 0, m.nTables or 0, m.nGenes, m.nRows or 0, m.sShape or ""))
 	end
@@ -390,9 +400,22 @@ end
 -- A run: the steps for this place, one per frame after a gap; the tick
 -- keeps the longest Lua frame against the quiet time before
 -----------------------------------------------------------------------
-local function startRun(sWhere)
-	if sWhere ~= "hub" and sWhere ~= "park" then
-		report("run", "fail", "pressed on the " .. tostring(sWhere) .. " page: press it in a park or in Animal Trading & Storage")
+-- the place from the game's world: the hub world is the main menu and
+-- Animal Trading & Storage; any other playable world is a park
+local function placeOfWorld()
+	local s = worldName()
+	if s == "startscreenglobe" then
+		return "hub"
+	elseif s == "loadingscreen" or s == "introsequence" or s == "nil" or s == "?" then
+		return nil
+	end
+	return "park"
+end
+
+local function startRun(sPage)
+	local sWhere = placeOfWorld()
+	if sWhere == nil then
+		report("run", "fail", "pressed in world " .. worldName() .. " (on the " .. tostring(sPage) .. " page): press it in a park or in Animal Trading & Storage")
 		return
 	end
 	if S.run ~= nil then
@@ -419,8 +442,8 @@ local function startRun(sWhere)
 		end
 	end
 	r.sLists = #tFound > 0 and table.concat(tFound, ", ") or "none on screen"
-	report("run (" .. sWhere .. ")", "info", string.format("run #%d started at %s: %d steps (lists: %s); about %d s; leave the screen still",
-		r.n, timeText(), #r.tSteps, r.sLists, math.ceil((QUIET + #r.tSteps * (GAP + 1)) / 30)))
+	report("run (" .. sWhere .. ")", "info", string.format("run #%d started at %s in world %s (clicked on the %s page): %d steps (lists: %s); about %d s; leave the screen still",
+		r.n, timeText(), r.sWorld, tostring(sPage), #r.tSteps, r.sLists, math.ceil((QUIET + #r.tSteps * (GAP + 1)) / 30)))
 end
 
 local function endRun(r, bOk, sText)
@@ -490,7 +513,7 @@ local function setup()
 		report("lua numbers", "info", string.format("0.07 prints as %.17g (%%.17g), %.14g (%%.14g), %s (tostring); 0.1 + 0.2 == 0.3: %s; math.maxinteger %s; math.type(1) %s",
 			0.07, 0.07, tostring(0.07), tostring(0.1 + 0.2 == 0.3), tostring(math.maxinteger), tostring(math.type(1))))
 	end)
-	R.AddAction("x19-fetch", "X19: time Lua's fetches", function(sWhere) startRun(sWhere) end)
+	R.AddAction("x19-fetch", "X19: time Lua's fetches", function(sPage) startRun(sPage) end)
 	R.AddTick("x19", tick)
 end
 

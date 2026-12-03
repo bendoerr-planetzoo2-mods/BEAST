@@ -43,7 +43,7 @@ local setmetatable = global.setmetatable
 -- error at this file's top level crashes the game at start-up (2.55).
 local BEASTLab = module(...)
 
-local VERSION      = "0.5.1"
+local VERSION      = "0.5.2"
 local OVERLAY_NAME = "BEASTLabUI"
 local OVERLAY_PATH = "BEASTLab/UI/BEASTLabUI"
 local CHECK_PAGE   = "coui://UIGameface/BEASTLab/check.html"
@@ -72,10 +72,11 @@ if type(tState) ~= "table" then
 	global.BEASTLabState = tState
 end
 -- 0.5.0: the pages listening now, by place, and the test packs' events
--- each page object already listens for. A page the game has shut down
--- (ViewWrapper.Shutdown sets its view to nil) is forgotten at the next
--- look (0.5.1), so the weak keys can let it go.
-tState.tListening = tState.tListening or {}
+-- each page object already listens for. Both hold page objects weakly
+-- (0.5.2): the game must be free to drop a page. A page the game has shut
+-- down (ViewWrapper.Shutdown sets its view to nil) is also forgotten at
+-- the next look (0.5.1).
+tState.tListening = tState.tListening or setmetatable({}, { __mode = "v" })   -- weak (0.5.2)
 tState.tEventsOn = tState.tEventsOn or setmetatable({}, { __mode = "k" })
 tState.nEventsSeen = tState.nEventsSeen or 0
 tState.nRuns = tState.nRuns + 1

@@ -55,6 +55,7 @@
 --      then forgotten, 0.5.1).
 -----------------------------------------------------------------------
 local global   = _G
+local setmetatable = global.setmetatable
 local api      = global.api
 local pcall    = global.pcall
 local tostring = global.tostring
@@ -66,7 +67,7 @@ local table    = global.table
 
 local Results = module(...)
 
-Results.VERSION = "0.5.1"
+Results.VERSION = "0.5.2"
 
 local MAX_ENTRIES = 400
 local MAX_TEST = 40
@@ -90,7 +91,10 @@ S.tShutdowns = S.tShutdowns or {}
 S.tPageScripts = S.tPageScripts or {}
 S.tPageEvents = S.tPageEvents or {}
 S.nPageEvents = S.nPageEvents or 0
-S.tPages = S.tPages or {}
+-- the page objects by place, held weakly (0.5.2): the lab must never keep
+-- a page the game has dropped (S9 and S11 crashed at the quit from a park
+-- with 0.5.0 and 0.5.1, which held them strongly; S8's 0.4.0 didn't)
+S.tPages = S.tPages or setmetatable({}, { __mode = "v" })
 
 -- seconds since the game started (the Lua side has no clock time: no os.date)
 local function now()
