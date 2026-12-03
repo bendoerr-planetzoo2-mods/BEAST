@@ -23,7 +23,7 @@ Status: run 2026-12-03 (S10). X16 done for no mods and PZ2QoL (10.3); X17 done i
 
 1.4. **Why a new pack.** The lab can't be used: it shows its panel by taking over the hub page, as PZ2QoL does, and only one can. FrameWatch has no page:
 - it times every game frame from Lua and names the screen each frame belongs to;
-- S9 showed that page work lengthens the Lua frame by about the same amount, so Lua frame times stand in for page refreshes.
+- A Lua frame's interval is the whole game frame, so it measures what the player feels. Page work shows in it: in S9's `screen-each 2500` case a 147 ms synchronous page read went with a longest Lua frame of 170 ms on the main menu (149 and 205 ms in the park). If page work ever ran off the main thread, these numbers would understate PZ2QoL's cost, not overstate it.
 
 1.5. **How the results are used.** X16 gives each action's longest frame and count of slow frames, without and with PZ2QoL. X17 names PZ2QoL's costly functions. Together they show:
 - what BEAST must beat (5.4c);
@@ -125,9 +125,9 @@ FrameWatch copies only when the world changes (opening Animal Trading & Storage,
 - **X16: PZ2QoL roughly triples the cost of a Storage refresh, and slows the Market tab for as long as it is open.**
   - Sorting Storage: 210 ms without mods, 623 ms with PZ2QoL. Scrolling: 236 ms against 644 ms.
   - On the Market tab every frame takes 42 ms with PZ2QoL, against 17 ms without: 24 fps instead of 60.
-  - In the park PZ2QoL adds about 4% (49 ms to 51 ms a frame).
+  - In the park the mean frame was about 4% longer with PZ2QoL (49 ms to 51 ms). That compares two starts, so it isn't separated from start-to-start drift.
   - Spec 5.4c's target is at most 10% over no mods.
-- **X17: in the park, PZ2QoL's steady cost is about 1 to 2 ms a frame**, and its spikes come from JSON and whole-list reads. Kin's encoding takes 23 to 33 ms; a Kin chunk on the page 31 to 55 ms; the species board's render 64 ms; the Animals list read (`zoo.js`) 35 ms. These are the costs S9 measured (2.66, 2.67).
+- **X17: in the park, PZ2QoL's steady cost is about 1 to 2 ms a frame**, and its spikes come from JSON, whole-list reads and the species board's render. Kin's encoding takes 23 to 33 ms; a Kin chunk on the page 31 to 55 ms; the species board's render 64 ms; the Animals list read (`zoo.js`) 35 ms. These are the costs S9 measured (2.66, 2.67).
   - Where PZ2QoL's hub time goes is still open: Ctrl+Shift+P did nothing in Animal Trading & Storage, so runs D to F didn't run (10.5).
 
 10.2. Session (2026-12-03, Steam build 27037565):
@@ -141,7 +141,7 @@ FrameWatch copies only when the world changes (opening Animal Trading & Storage,
 | Restored | FrameWatch removed; PZ2QoL 91e3eb9 and PZ2Guardian back, sha256 equal to their backups |
 | Owner's steps | As section 4. The owner also clicked the Release Groups and Rewards tabs in part 1, and stayed longer on some screens in part 2. So the visits differ in length; compare the longest frames and the means, not counts |
 
-10.3. X16, the same actions in Halcyon Kalahari Cradle #2 (FrameWatch, Lua frame times; longest frame of the action, or the mean while on a screen):
+10.3. X16, the same actions in Halcyon Kalahari Cradle #2 (FrameWatch, Lua frame times; longest frame of the action, or the mean while on a screen). One sample per action and one start per setup: the Animals list row shows a single longest frame can move by about 90 ms either way, so read the large gaps (Storage, the Market tab), not the small ones:
 
 | Action | No mods (part 1) | PZ2QoL (part 2) |
 |---|---|---|
@@ -159,7 +159,7 @@ FrameWatch copies only when the world changes (opening Animal Trading & Storage,
 
 - a. **The game's own refreshes are heavy too.** Without mods they cost 200 to 600 ms (Storage sort, Market page, Animals list sort). PZ2QoL adds most on top of Storage and on the Market tab.
 - b. **On the Market tab PZ2QoL costs about 25 ms in every frame.** It is not one refresh: the mean is high while the tab is open (also with the profiler on, part 3, 86 s on the tab). Which PZ2QoL features run there was not profiled (10.5).
-- c. **The profiler itself costs about 7 ms a frame** in the park (mean 58 ms with it on in part 3, against 51 ms in part 2).
+- c. **With the profiler on, the park's mean frame was about 7 ms longer** (58 ms in part 3 against 51 ms in part 2). That compares two starts, so it isn't separated from start-to-start drift. The profiler's own timed cost is 0.56 to 0.73 ms (10.4b); more of its cost may sit outside what it times.
 
 10.4. X17, PZ2QoL's script profiler in the park (Window 300 frames; the panel's numbers about 5 s after each action):
 
@@ -172,7 +172,7 @@ FrameWatch copies only when the world changes (opening Animal Trading & Storage,
 
 - a. **The engine is most of every frame.** "Rest of frame", native work and GPU wait, is 89 to 94% in every run. All game Lua is 2.4 to 5.5 ms.
 - b. **PZ2QoL's steady cost is about 1 to 2 ms a frame,** after taking off the profiler's own 0.56 to 0.73 ms. Spec 5.4a's target for BEAST and all its mods is under 0.5 ms.
-- c. **Every spike over 5.4b's 5 ms is JSON or a whole-list read.** Kin's JSON encode is 23 to 33 ms, the page parsing Kin's chunks 31 to 55 ms, the list timer reading the Animals list 35 ms, the board's render 64 ms. S9 measured both kinds: field-by-field screen reads cost about 57 µs a row (2.66, 32 ms for this park's 555 rows), and Lua tables avoid the encode (2.67).
+- c. **Every spike over 5.4b's 5 ms is JSON, a whole-list read, or the species board's render.** Kin's JSON encode is 23 to 33 ms, the page parsing Kin's chunks 31 to 55 ms, the list timer reading the Animals list 35 ms, the board's render 64 ms. S9 measured both kinds: field-by-field screen reads cost about 57 µs a row (2.66, 32 ms for this park's 555 rows), and Lua tables avoid the encode (2.67).
 
 10.5. **Not done.** In Animal Trading & Storage, Ctrl+Shift+P showed nothing, so runs D to F were skipped.
 - Lua sends the profiler's data to every PZ2QoL page, so the page knew of the profiler. Either the key didn't reach the hub page, or the panel opened out of sight behind the hub's screens. Not known which.

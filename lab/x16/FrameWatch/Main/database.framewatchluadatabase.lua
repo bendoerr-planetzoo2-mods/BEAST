@@ -8,8 +8,9 @@
 --
 --  It is Lua only: no page, no overlay, no lab. It runs beside PZ2QoL
 --  and PZ2Guardian, which take the hub and park pages (the lab can't).
---  Session S9 showed the game's Lua frame tracks the page's frame: page
---  work lengthens the Lua frame by about the same.
+--  A Lua frame's interval is the whole game frame, page work included:
+--  in S9 a 147 ms page read went with a 170 ms longest Lua frame. If page
+--  work ran off the main thread, these numbers would understate it.
 --    - the frame: a wrapper on Game.GameScript's OnAdvance (empty; the
 --      game calls it every frame in every place, spec 2.37, 2.49);
 --      PZ2QoL doesn't wrap it
