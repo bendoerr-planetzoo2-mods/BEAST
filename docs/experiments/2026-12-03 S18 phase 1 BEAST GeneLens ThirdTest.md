@@ -218,3 +218,13 @@ Read off screenshots, so a digit may be misread. A row that differs is checked a
 9.4 b. **Left over:**
 - The third sort (Species, after Maturity) is slower with the mods in every run: B 147, D1 158, B2 159 ms against 127 and 127 without. The medians pass; the cause isn't known.
 - On the Market tab, components outside the rows update all the time, so scans now run about 9 times a second (45 ms per 10 s). It's under 5.4a, with room for a later trim.
+
+9.5. **B3** (2026-12-04, agent with computer use; BEAST `2d9e96c`, the shipped build with the hook untimed, the badge box moved into the row's name column; Gene Lens, ThirdTest, FrameWatch). Quit clean (10:01:19; no dump).
+
+| Check | Seen |
+|---|---|
+| Badge place | At the right end of the name column, centred on the row, Gene Lens's badge over ThirdTest's chip; no badge crosses a list edge, first row included |
+| C15 | Storage sorts 127, 139, 159 ms: median **139, +6%** (as B2). Market pages 291, 276, 288: median 288 (no mods 281, +2.5%, inside A1–A3's 275–288) |
+| C14 | Menus 0.005–0.011 ms a game frame; Storage 0.037–0.049; Market 0.128–0.153; worst pass 2.68 ms |
+
+9.5 a. **The "cut" first-row badge was mostly text not drawn.** With the box inside the row, the first visible row's last badge element (ThirdTest's chip here; in D1, Gene Lens's badge, then the only one) still showed without its text, after opening a tab, every sort and every scroll. Moving the mouse over that row made the text appear, and it stayed. So the text is in the page and the game's UI doesn't redraw it until something in the row changes. Gene Lens's badge on its own would show it the same way.
