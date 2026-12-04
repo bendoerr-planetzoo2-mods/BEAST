@@ -250,3 +250,30 @@ Read off screenshots, so a digit may be misread. A row that differs is checked a
 9.7 a. **Reading.** When BEAST changes its elements outside the game's own row update, the game's UI doesn't reliably lay out or draw them: new elements mostly work except the first row's text; changes in place mostly don't. The game's own row text and PZ2QoL (which changes its badge inside the game's update, `afterUpdate`) don't show it. Not proven which step of the game's UI drops the work; an in-page JS console (BEAST Debug) would let the live page be inspected and fixes tried without a build per try.
 
 9.6 b. **Left open: the first visible row's badge text is sometimes not drawn** (about 1 change in 3): the right badge, tier colour and bars, no text, until the mouse passes over the row. It is the game's UI not drawing new text in that row; a style change and a re-insert of the box didn't wake it. Cosmetic; recorded for a later try (a fresh element a moment later, or text drawn as an image).
+
+9.8. **Console session** (2026-12-04 11:41–12:03, agent with computer use; BEAST `fae4fc3` (code of `01255a8`), BEAST Console 0.1.0, Gene Lens `e9db14d`; Kalahari Cradle #2, Market pages 1–19). Quit clean (12:03:52; no dump). The owner's mods stay out until this work is done (owner, 2026-12-04).
+
+9.8 a. **BEAST Console works in game.**
+- The header reads `BEAST Console 0.1.0 · eval: Function`: `new Function` runs.
+- Typing, paste and Enter work. Copy through Lua copied 1,431 characters.
+- Every probe ran: `rows()`, `first()`, `dump()`, `stats()`, `actions()`, `copy()`, `MutationObserver`, `await frames()`.
+- Gameface facts it found are in spec 2.77.
+
+9.8 b. **Handling lessons.** Fixes for 0.1.1 are in plan 9.18.
+- The chip often needs a hover and a second click.
+- The panel grows upward from the bottom right, so the text box moves and the panel covers the Trading price column. Clicks inside the panel stay in it. Clear shrinks it.
+- **With no page element focused, Enter on Trading selects the focused row** (it opened Fritz's detail panel, with Adopt). Before every Enter, zoom to check the line sits in the console's box.
+
+9.8 c. **First-row text (9.6 b), what the console showed** (spec 2.78):
+
+| Check | Result |
+|---|---|
+| How often | The first row's badge showed shapes and no text after 17 of 19 list changes (opening Trading, pages 2–19). The two that drew were shoals (`– B –`). Higher than B6's 3 in 9 |
+| The page | Text nodes present, laid out (score 30.7×19.2 px), white or brown, opacity 1, visible; the same tree as row 2. The box's rect is right from the first check, 50 ms after the change, and doesn't move after |
+| Drawn by | Any repaint of that screen region a few seconds later: a near-transparent element laid over the badge for 100 ms at 2 s or 5 s after the change; a style change on the badge or its box typed seconds later; the mouse over the row (the game re-renders it with `hover`) |
+| Not drawn by | Repaints in the first second (the overlay at 0.3 s and 1 s); style changes on the box from a timer 0.3–3 s after the change (four tries); a background on the box from the start; Gene Lens without its `box-shadow` (a style rule); a class toggle or a text change on the text element undone within two frames; BEAST's passes moved out of `requestAnimationFrame` |
+| Timing | After a page click the list stays empty for about 1 s while the page loads; BEAST builds the badges as the rows appear |
+
+9.8 d. **Reading.** The text is in the page and laid out; Gameface doesn't draw it in that row until the region is repainted at least about 2 s after the badges are built, and nothing repaints it by itself. Why (fonts, images or the list loading) isn't known. The shadow is ruled out: with no shadow the text was still missing, and removing the shadow only helped because it repainted.
+
+9.8 e. **Fix proposed (plan 9.18), not built:** BEAST's row helper lays one near-transparent element over the boxes it changed, for 100 ms, about 2.5 s after the change. That is a repaint, no change to any mod, a few DOM writes per list change. Test in the next session over 10 or more changes, with the mouse off the list.
