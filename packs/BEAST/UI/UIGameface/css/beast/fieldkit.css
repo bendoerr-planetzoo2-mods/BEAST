@@ -35,6 +35,7 @@
   margin-top: 0.08rem;
   margin-bottom: 0.08rem;
 }
+
 /* a small rounded label, the shape of PZ2QoL's score badge */
 .BEAST_chip, .BEAST_chip * {
   display: flex;

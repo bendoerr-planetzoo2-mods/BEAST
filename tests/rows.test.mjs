@@ -108,7 +108,7 @@ function fakePage(n = 3, list = MARKET) {
         helper, env, options, data, rowEls, reports, frame, setAnimal, update,
         reads: () => reads,
         resetReads: () => { reads = 0; },
-        box: i => rowEls[i].querySelector(HOST_SELECTOR).childNodes.find(c => c.className.split(' ').includes(BOX_CLASS)) || null,
+        box: i => rowEls[i].querySelector(HOST_SELECTOR).childNodes.find(c => c.className === BOX_CLASS) || null,
         host: i => rowEls[i].querySelector(HOST_SELECTOR),
         advance: ms => { now += ms; },
     };
@@ -402,25 +402,22 @@ test('a component inside a row is looked up once; an element not yet in the page
     assert.equal(p.reads(), 1, "row 1 marked for the next pass: one id read");
 });
 
-test("REDRAW_MS after a box's badges change, the box is taken out of its row and put back (S18 B4)", async () => {
-    const { REDRAW_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
-    const p = fakePage(1);
-    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
-    p.frame();                                     // the first scan builds the badge
-    const host = p.host(0);
+test('a host the game replaced (left in a detached part that still has a parent) is found anew in its row (S18 B4)', () => {
+    const p = fakePage(2);
+    const a = { n: 0 };
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
+    p.frame();
+    const row = p.rowEls[0];
+    const oldHost = p.host(0);
     const box = p.box(0);
-    let puts = 0;
-    const append = host.appendChild.bind(host);
-    host.appendChild = c => { if (c === box) puts += 1; return append(c); };
+    assert.ok(box, 'the badge is in the first host');
+    const detached = new El('ListItem_content');   // the game re-renders the list item: the old part leaves the row
+    detached.appendChild(oldHost);
+    const newHost = new El(HOST_SELECTOR.slice(1));
+    row.appendChild(newHost);
+    assert.equal(oldHost.parentNode, detached, 'the old host still has a parent');
+    p.update(0);                                   // the row's own update
     p.frame();
-    assert.equal(puts, 0, `not before ${REDRAW_MS[0]} ms`);
-    p.advance(REDRAW_MS[0]);
-    p.frame();
-    assert.equal(puts, 1, `put back ${REDRAW_MS[0]} ms after the change`);
-    assert.equal(p.box(0), box, 'still in its row');
-    p.advance(REDRAW_MS[1] - REDRAW_MS[0]);
-    p.frame();
-    assert.equal(puts, 2, `and again ${REDRAW_MS[1]} ms after`);
-    for (let k = 0; k < 20; k++) p.frame(100);
-    assert.equal(puts, 2, 'no more until the badges change again');
+    assert.equal(box.parentNode, newHost, 'the box moved to the host now in the row');
+    assert.equal(a.n, 2, 'same animal: no mod code');
 });

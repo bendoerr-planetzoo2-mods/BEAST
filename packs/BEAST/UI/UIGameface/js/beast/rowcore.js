@@ -30,15 +30,11 @@ export const ROW_SELECTOR = '.MarketAnimalListItem_root';
 // first row's badge through its text.
 export const HOST_SELECTOR = '.ListItem_labelContainer';
 export const BOX_CLASS = 'BEAST_rowBadges';
-// S18 B3, B4: right after a list changes (a tab, a page, a sort, a scroll) the game's UI keeps the first rows'
-// old layout for BEAST's box: its text isn't drawn, and on opening Storage the first row showed the second
-// row's badge. Moving the mouse over the row fixed both; a style change on the box (opacity) didn't. So
-// REDRAW_MS after a box's badges change, the box is taken out of its row and put back, which lays it out anew.
-export const REDRAW_MS = [100, 500];
 export const PASS_MS = 16;          // at most one pass over the updated rows this often
 export const SCAN_MS = 500;         // a scan of the whole page for rows this often (rows mounted without an update)
 export const SCAN_SOON_MS = 100;    // after an update outside a row, a scan no sooner than this after the last one
 const PARENT_STEPS = 8;             // how far up from an updated component's element a row is looked for
+const HOST_STEPS = 12;              // how far up from a row's host its row is looked for (hostInRow)
 export const REWORK_MS = 10000;     // every row worked out again this often
 export const STATS_MS = 10000;      // timing reported this often (C14)
 // A pass or scan stops working rows out after this long; the rest wait for the next pass, PASS_MS later.
@@ -98,7 +94,6 @@ export function createRows(env) {
     let dirty = new Set();                 // rows whose components updated since the last pass
     let rowsSeen = 0;                      // rows the last scan found
     let scanSoon = false;                  // a component outside any row updated since the last scan
-    const redraws = new Map();             // box -> { at, step }: redraws still to come (REDRAW_MS)
     const stats = { since: 0, passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, calls: 0, callMs: 0, reattach: 0, reattachMs: 0 };
 
     function key(b) {
@@ -206,24 +201,16 @@ export function createRows(env) {
         }
         while (e.box.firstChild) e.box.removeChild(e.box.firstChild);
         for (const el of els) e.box.appendChild(el);
-        redraws.set(e.box, { at: env.now(), step: 0 });
     }
 
-    // each box whose badges changed is taken out of its row and put back, REDRAW_MS later, so the game's UI
-    // lays it out anew (S18 B4)
-    function redrawFrame() {
-        if (redraws.size === 0) return;
-        const t = env.now();
-        for (const [box, r] of redraws) {
-            if (t - r.at < REDRAW_MS[r.step]) continue;
-            const host = box.parentNode;
-            if (host) {
-                host.removeChild(box);
-                host.appendChild(box);
-            }
-            r.step += 1;
-            if (r.step >= REDRAW_MS.length) redraws.delete(box);
+    // the host is still in this row. The game can replace the label container, or the list item around it;
+    // the old one then sits in a detached part of the page that still has parents of its own, and a box left
+    // there never shows (S18 B4: the first visible row lost its badge)
+    function hostInRow(rowEl, host) {
+        for (let n = host, i = 0; n && i < HOST_STEPS; n = n.parentNode, i++) {
+            if (n === rowEl) return true;
         }
+        return false;
     }
 
     function lookRow(rowEl) {
@@ -233,7 +220,7 @@ export function createRows(env) {
         const ctxKey = e !== undefined && e.ctx === ctx ? e.ctxKey : source.keyOf(ctx);
         const screen = source.screenOf(ctxKey);
         if (!screen) return clearRow(rowEl, e);
-        if (e === undefined || !e.host || e.host.parentNode === null) {
+        if (e === undefined || !e.host || !hostInRow(rowEl, e.host)) {
             const host = rowEl.querySelector(HOST_SELECTOR);
             if (!host) return clearRow(rowEl, e);
             if (e === undefined) {
@@ -336,7 +323,6 @@ export function createRows(env) {
     }
 
     function frame() {
-        redrawFrame();
         maybePass();
         env.requestFrame(frame);
     }
