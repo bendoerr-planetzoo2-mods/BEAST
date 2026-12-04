@@ -190,11 +190,41 @@ oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
 oHub:_Ready()
 local bOk, sErr = pcall(G.advance, FailSafe.SHOW_TRIES + 5)
 check(bOk, "a missing dialog stack never raises into the game: " .. tostring(sErr))
-check(FailSafe.State().sNoticeState == "failed" and G.logHas("the notice couldn't be shown (") and G.logHas("this log is the record"),
-	"after SHOW_TRIES frames the notice is given up and logged")
+check(FailSafe.State().sNoticeState == "pending" and G.logHas("the notice waits for a world that can show a dialog"),
+	"no world that can show a dialog (the intro, S19): the notice waits, past SHOW_TRIES")
 G.bNoDialogStack = false
+G.advance(1)
+check(#G.tDialogs == 1 and FailSafe.State().sNoticeState == "shown", "shown as soon as a world can show it")
+
+-- the dialog itself throws: given up after SHOW_TRIES, logged
+G.reset()
+packs()
+G.tOverlayRules.BEASTUI = { bNeverLoads = true }
+G.start({ "AlphaMod", "BEAST" })
+FailSafe = require("BEAST.FailSafe")
+local fnShow = G.DialogStack.ShowDialog
+G.DialogStack.ShowDialog = function() error("ShowDialog failed") end
+oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
+oHub:_Ready()
+bOk, sErr = pcall(G.advance, FailSafe.SHOW_TRIES + 5)
+check(bOk and FailSafe.State().sNoticeState == "failed" and G.logHas("the notice couldn't be shown (") and G.logHas("this log is the record"),
+	"a dialog that throws: given up after SHOW_TRIES frames and logged")
+G.DialogStack.ShowDialog = fnShow
 G.advance(10)
 check(#G.tDialogs == 0, "and not shown later")
+
+-- no world that can show a dialog for WAIT_ADVANCES frames: given up, logged
+G.reset()
+packs()
+G.bNoDialogStack = true
+G.tOverlayRules.BEASTUI = { bNeverLoads = true }
+G.start({ "AlphaMod", "BEAST" })
+FailSafe = require("BEAST.FailSafe")
+oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
+oHub:_Ready()
+G.advance(FailSafe.WAIT_ADVANCES + 5)
+check(FailSafe.State().sNoticeState == "failed" and G.logHas("no world could show the notice in"), "never a world that can show it: given up after WAIT_ADVANCES, logged")
+G.bNoDialogStack = false
 
 -----------------------------------------------------------------------
 -- Idle: nothing pending, the frame watch returns at once
