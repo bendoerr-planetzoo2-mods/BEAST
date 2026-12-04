@@ -10,10 +10,19 @@ G.DIRS[#G.DIRS + 1] = "packs/BEASTDebug/Main/"
 local check = G.check
 
 G.reset()
-G.addPack("AlphaMod", G.modPack(function(fnAdd)
-	fnAdd({ name = "AlphaMod", version = "0.2.0", needsBEAST = "0.1", hub = { scripts = { "js/mods/alpha/a.js" } } })
-	fnAdd({ name = "FutureMod", version = "1.0", needsBEAST = "0.9" })
-end))
+-- AlphaMod also hooks a game function (phase 2 step 1): BEAST Debug shows the hook and its calls
+package.preload["Game.Thing"] = function() return { Advance = function() end } end
+G.addPack("AlphaMod", { AddContentToCall = function(t)
+	table.insert(t, {
+		AddBEASTMod = function(fnAdd)
+			fnAdd({ name = "AlphaMod", version = "0.2.0", needsBEAST = "0.1", hub = { scripts = { "js/mods/alpha/a.js" } } })
+			fnAdd({ name = "FutureMod", version = "1.0", needsBEAST = "0.9" })
+		end,
+		AddBEASTHooks = function(fnAdd)
+			fnAdd({ module = "Game.Thing", func = "Advance", before = function() end })
+		end,
+	})
+end })
 G.start({ "AlphaMod", "BEAST", "BEASTDebug", "Content0" })
 local Core = require("BEAST.Core")
 local tRec = Core.Mod("BEASTDebug")
@@ -64,6 +73,8 @@ oHub.tListeners.BEASTDebug_Get[1]("0")
 t = lastLog()
 check(#t.entries == 200 and t.entries[200].text == "line 300", "at most 200 lines an answer, the newest kept")
 
+require("Game.Thing").Advance()
+require("Game.Thing").Advance()
 local sClipboard = nil
 api.input = { CopyToClipboard = function(s) sClipboard = s end }
 oHub.tListeners.BEASTDebug_Copy[1]("copy")
@@ -76,6 +87,8 @@ end
 check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 0.1.0, BEAST Debug 0.1.0: copied at ") ~= nil, "the copy's first line")
 check(string.find(sClipboard, "\nPacks (4): AlphaMod, BEAST, BEASTDebug, Content0\n", 1, true) ~= nil, "the pack list copied")
 check(string.find(sClipboard, "\nMod FutureMod : skipped (needs BEAST 0.9.0", 1, true) ~= nil, "mods and why copied")
+check(string.find(sClipboard, "\nMod AlphaMod 0.2.0: ready; hooks: Game.Thing.Advance before: 2 calls\n", 1, true) ~= nil,
+	"each mod's hooks copied with their forms and call counts")
 local nKept = #(Log.ReadAll())
 local _, nTabbed = string.gsub(sClipboard, "\n%d+\t", "")
 check(string.find(sClipboard, "\tinfo\ttest\tline 300", 1, true) ~= nil and string.find(sClipboard, "\nLog: " .. nKept .. " entries", 1, true) ~= nil

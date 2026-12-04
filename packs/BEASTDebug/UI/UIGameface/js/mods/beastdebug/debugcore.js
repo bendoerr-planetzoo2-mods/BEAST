@@ -94,7 +94,7 @@ export function createDebugPanel(env) {
         } else {
             for (const m of state.mods) {
                 body.appendChild(el('div', LINE + `color:${m.status === 'skipped' ? COLORS.warn : COLORS.info};`,
-                    `${m.name} ${m.version}: ${m.status}${m.why ? ` (${m.why})` : ''}${m.pages ? `; pages: ${m.pages}` : ''}`));
+                    `${m.name} ${m.version}: ${m.status}${m.why ? ` (${m.why})` : ''}${m.pages ? `; pages: ${m.pages}` : ''}${m.hooks ? `; hooks: ${m.hooks}` : ''}`));
             }
             if (!state.mods.length) body.appendChild(el('div', LINE, 'no mods'));
         }

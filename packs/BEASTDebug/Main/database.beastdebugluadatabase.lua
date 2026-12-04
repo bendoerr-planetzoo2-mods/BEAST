@@ -59,18 +59,39 @@ local function pageText(tPages)
 	return table.concat(t, ", ")
 end
 
--- every mod BEAST knows: registered, ready, skipped (why), and how each page went
+-- each mod's hooks on game functions, with their forms and call counts
+-- (phase 2 plan step 1: a hook that never runs shows 0 calls, 2.40)
+local function hookTexts()
+	local Dispatcher = beast("BEAST.Dispatcher")
+	local tBy = {}
+	if Dispatcher == nil or Dispatcher.Status == nil then
+		return tBy
+	end
+	local bOk, tStatus = pcall(Dispatcher.Status)
+	for _, target in ipairs(bOk and tStatus or {}) do
+		for _, h in ipairs(target.tHooks) do
+			tBy[h.sMod] = tBy[h.sMod] or {}
+			table.insert(tBy[h.sMod], target.sName .. " " .. tostring(h.sForms) .. ": " .. tostring(h.nCalls) .. " calls"
+				.. ((h.nErrors or 0) > 0 and (", " .. h.nErrors .. " errors") or "") .. (h.bOff and " (off)" or ""))
+		end
+	end
+	return tBy
+end
+
+-- every mod BEAST knows: registered, ready, skipped (why), how each page went, and its hooks
 local function mods()
 	local Core = beast("BEAST.Core")
 	local tOut = {}
 	if Core == nil then
 		return tOut
 	end
+	local tHooks = hookTexts()
 	for _, r in ipairs(Core.Mods()) do
-		tOut[#tOut + 1] = { name = r.sName, version = r.sVersion, status = r.sStatus, why = r.sWhy or "", pages = pageText(r.tPages) }
+		tOut[#tOut + 1] = { name = r.sName, version = r.sVersion, status = r.sStatus, why = r.sWhy or "", pages = pageText(r.tPages),
+			hooks = table.concat(tHooks[r.sName] or {}, "; ") }
 	end
 	for _, r in ipairs(Core.Skipped()) do
-		tOut[#tOut + 1] = { name = r.sName, version = "", status = "skipped", why = r.sWhy or "", pages = "" }
+		tOut[#tOut + 1] = { name = r.sName, version = "", status = "skipped", why = r.sWhy or "", pages = "", hooks = "" }
 	end
 	return tOut
 end
@@ -115,6 +136,7 @@ local function copyText()
 	for _, m in ipairs(t.mods) do
 		tLines[#tLines + 1] = "Mod " .. m.name .. " " .. m.version .. ": " .. m.status
 			.. (m.why ~= "" and (" (" .. m.why .. ")") or "") .. (m.pages ~= "" and ("; pages: " .. m.pages) or "")
+			.. ((m.hooks or "") ~= "" and ("; hooks: " .. m.hooks) or "")
 	end
 	-- the whole log, not only the last MAX_SEND
 	local Log = beast("BEAST.Log")

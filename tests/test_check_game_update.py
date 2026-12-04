@@ -85,10 +85,20 @@ class CheckGameUpdate(unittest.TestCase):
         self.assertEqual(cgu.main(["--old", self.old, "--new", self.old, "--pages", self.pages]), 0)
         self.assertEqual(cgu.main(["--old", self.old, "--new", os.path.join(self.tmp.name, "nope"), "--pages", self.pages]), 2)
 
+    def test_a_mods_own_modules(self):
+        # --module: a module a mod hooks joins the comparison (phase 2 plan G11)
+        write(self.old, "lua/Content0/managers.testmanager.lua", lua("1", "M.Advance = 1\n"))
+        write(self.new, "lua/Content0/managers.testmanager.lua", lua("2", "M.Advance = 2\n"))
+        r = {name: result for name, _, result in cgu.compare(self.old, self.new, self.pages, ["Managers.TestManager", "UI2.ViewWrapper"])}
+        self.assertEqual(r["Managers.TestManager"], "changed")
+        self.assertEqual(list(r).count("UI2.ViewWrapper"), 1)
+        self.assertEqual(cgu.main(["--old", self.old, "--new", self.old, "--pages", self.pages, "--module", "Managers.TestManager"]), 0)
+
     def test_beast_pages_lists_every_hook(self):
         # the real data module: every hooked module and the page files are in the list
         modules, files = cgu.dependencies(cgu.DEFAULT_PAGES)
-        for m in ("UI2.ViewWrapper", "UI.Controllers.FrontEndUI", "UI.Controllers.HUDUI", "Game.GameScript", "Database.Main"):
+        for m in ("UI2.ViewWrapper", "UI.Controllers.FrontEndUI", "UI.Controllers.HUDUI", "Game.GameScript", "Database.Main",
+                  "Environment.Environment", "GameHelpers.ModeHelper"):
             self.assertIn(m, modules)
         for f in ("ui/Frontend.html", "ui/HUD.html", "ui/js/common/lib/preact.js"):
             self.assertIn(f, files)

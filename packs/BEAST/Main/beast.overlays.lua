@@ -210,6 +210,11 @@ end
 local function skip(tRec, sWhy)
 	tRec.sStatus, tRec.sWhy = "skipped", sWhy
 	log("warn", "skipped mod " .. tRec.sName .. ": " .. sWhy)
+	-- a mod skipped after its hooks went in (an overlay that failed late): its hooks go off too
+	local bOk, Dispatcher = pcall(global.require, "BEAST.Dispatcher")
+	if bOk and type(Dispatcher) == "table" and Dispatcher.SwitchOffMod ~= nil then
+		pcall(Dispatcher.SwitchOffMod, tRec.sName, "the mod was skipped: " .. sWhy)
+	end
 end
 
 local function settle(tRec)
