@@ -357,7 +357,7 @@ Session runbooks and results: `docs/experiments/`.
 |---|---|---|
 | 0 | Experiments X1–X4, X6–X11 and X13–X19, in the order of 5.6 (X17 needs a profiler build first, 5.5a). Done 2026-12-03 (S1–S16); X16's run with GeneLens badges moved to phase 1 | Results written here; 5.4 targets confirmed |
 | 1 | BEAST v0: pages (4A, less 4.9a), versions, BEAST Debug v0 (the log, the pack list), the fail-safe (4.18) and the update check (4.19); GeneLens step 1 (score badges on Trading and Storage rows; HistoryColorsFix dropped, 2.9). Plan: `docs/2026-12-03 Phase 1 plan.md` | Both load beside a dummy third mod, within 5.4a–c (X16's run with GeneLens badges included) |
-| 2 | BEAST game layer (4B): patch hook, ticks, save storage, world events; the shared data layer (4.17); BEAST Debug's script profiler; the search fix (second mod) if it needs 4B | Two dummy mods share a patched function and a tick; GeneLens's badges read through the data layer, within 5.4's targets |
+| 2 | BEAST game layer (4B): patch hook, ticks, save storage, world events; the shared data layer (4.17); BEAST Debug's script profiler; the search fix (second mod) if it needs 4B. Plan: `docs/2026-12-04 Phase 2 plan.md` (draft) | Two dummy mods share a patched function and a tick; GeneLens's badges read through the data layer, within 5.4's targets |
 | 3 | First game-logic mod: the zoo helpers (Autosave, stuck aquarium animals, crash guard; section 8) | Works with PZ2QoL removed; its PZ2QoL features switched off |
 | 4 | Mod-owned pages (4.9a); the Market mod, then the breeding mod (Kin, Species board, Auto mode); PZ2QoL and PZ2Guardian retired when the breeding mod works | Owner's daily play runs without PZ2QoL and without PZ2Guardian |
 | 5 | Share | Owner's call (Nexus; tell Mike) |
