@@ -1,6 +1,6 @@
 # Session S19: BEAST's failure paths (phase 1 C1, C3, C5–C7, C11)
 
-Status: run 2026-12-04 by the agent with computer use (owner: "Start S19"). Results in section 7: every failure path passes after two fixes; a missing overlay file is fatal (7.2).
+Status: run 2026-12-04 by the agent with computer use (owner: "Start S19"). Results in section 7: every failure path passes after fixes; a missing overlay file is fatal (7.2), now never asked for (7.8).
 
 ## 1. Bottom line
 
@@ -129,8 +129,14 @@ Every notice came once, right after Continue on the game's own notice, headed `B
 - **The game:** the hub page was PZ2QoL's, with no BEAST chips. Quit clean.
 - **Not covered:** the park page and PZ2Guardian's wrapper weren't visited.
 
-7.7. **Left over:**
-- **Mistyped overlay paths are fatal.** BEAST can't check whether an overlay file exists (Lua can't read files, 2.21). It can check the pack part of the path against the loaded packs (2.13), which catches a misnamed pack but not a missing UI file. Recommendation: add that check and say so in the readme for mod makers.
-- **The notice's last sentence** points at BEAST Debug, which is off in a fail-safe run. Recommendation: say "BEAST's log" only when BEAST Debug can show it, or drop the sentence.
+7.7. **Open items after the run, and what became of them:**
+- **Mistyped overlay paths are fatal.** Fixed in `662b540`: BEAST asks only for `<Pack>/UI/<Pack>UI` of a loaded pack, and the readme tells mod makers. BEAST still can't see whether the file exists (Lua can't read files, 2.21), so a pack registered with an overlay but built without UI files still crashes.
+- **The notice pointed at BEAST Debug**, which is off in a fail-safe run. Fixed in `662b540`: the notice offers **Copy BEAST's log**.
 - **Stage (b)** can't be forced safely in game (7.2); its offline tests stand.
-- **The loaded-mods line** is dark on the main menu's green globe; readable in a zoom only.
+- **The loaded-mods line** is dark on the main menu's green globe; readable in a zoom only. Cosmetic; not changed.
+
+7.8. **Check of the fixes** (13:23–13:27; BEAST `662b540`; FailTest with two more mods, FailOddUI (`FailTest/UI/FailOtherUI`) and FailGonePack (`FailGone/UI/FailGoneUI`); Gene Lens, BEAST Debug, BEAST Console, PZ2QoL, PZ2Guardian). **Passes.**
+- **No crash at start-up.** The log, copied by the notice's button, reads `skipped mod FailOddUI: overlay "FailTest/UI/FailOtherUI" is not <Pack>/UI/<Pack>UI (FailTest/UI/FailTestUI)…` and `skipped mod FailGonePack: overlay "FailGone/UI/FailGoneUI": no content pack FailGone is loaded…`, then `4 of 4 mod overlays mapped`.
+- **The notice:** headed `BEAST: another mod swaps a page`, with buttons **OK** and **Copy BEAST's log**. Copy put the whole log (28 entries) on the clipboard.
+- **The park with PZ2Guardian:** the park loaded; PZ2Guardian's "Mods" panel showed beside the pause menu. The quit from the park was clean (13:27:06).
+- **Seen in the log:** `Game.GameScript.OnPrepareToShutdown was wrapped over by another mod`, which is PZ2QoL or PZ2Guardian wrapping over BEAST's dispatcher. BEAST leaves it alone (4.10), and the quit was clean.
