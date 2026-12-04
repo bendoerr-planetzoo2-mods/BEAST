@@ -30,6 +30,12 @@ export const ROW_SELECTOR = '.MarketAnimalListItem_root';
 // first row's badge through its text.
 export const HOST_SELECTOR = '.ListItem_labelContainer';
 export const BOX_CLASS = 'BEAST_rowBadges';
+// S18 B3: the game's UI sometimes doesn't draw new text in a row's badges (the first visible row's last
+// element) until something in that row changes; moving the mouse over the row drew it. So after a box's badges
+// change, the box carries REDRAW_CLASS (opacity 0.99, fieldkit.css) for REDRAW_HOLD_MS, REDRAW_MS after the change.
+export const REDRAW_CLASS = 'BEAST_redraw';
+export const REDRAW_MS = [0, 300];
+export const REDRAW_HOLD_MS = 50;
 export const PASS_MS = 16;          // at most one pass over the updated rows this often
 export const SCAN_MS = 500;         // a scan of the whole page for rows this often (rows mounted without an update)
 export const SCAN_SOON_MS = 100;    // after an update outside a row, a scan no sooner than this after the last one
@@ -93,6 +99,8 @@ export function createRows(env) {
     let dirty = new Set();                 // rows whose components updated since the last pass
     let rowsSeen = 0;                      // rows the last scan found
     let scanSoon = false;                  // a component outside any row updated since the last scan
+    const redraws = new Map();             // box -> { at, step }: redraws still to come (REDRAW_MS)
+    let redrawn = [];                      // [box, until]: boxes carrying REDRAW_CLASS now
     const stats = { since: 0, passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, calls: 0, callMs: 0, reattach: 0, reattachMs: 0 };
 
     function key(b) {
@@ -200,6 +208,29 @@ export function createRows(env) {
         }
         while (e.box.firstChild) e.box.removeChild(e.box.firstChild);
         for (const el of els) e.box.appendChild(el);
+        redraws.set(e.box, { at: env.now(), step: 0 });
+    }
+
+    // a style change on each box whose badges changed, so the game's UI draws their text (REDRAW_MS)
+    function redrawFrame() {
+        const t = env.now();
+        if (redrawn.length) {
+            redrawn = redrawn.filter(([box, until]) => {
+                if (t < until) return true;
+                box.className = BOX_CLASS;
+                return false;
+            });
+        }
+        if (redraws.size === 0) return;
+        for (const [box, r] of redraws) {
+            if (t - r.at < REDRAW_MS[r.step]) continue;
+            if (box.parentNode) {
+                box.className = `${BOX_CLASS} ${REDRAW_CLASS}`;
+                redrawn.push([box, t + REDRAW_HOLD_MS]);
+            }
+            r.step += 1;
+            if (r.step >= REDRAW_MS.length) redraws.delete(box);
+        }
     }
 
     function lookRow(rowEl) {
@@ -312,6 +343,7 @@ export function createRows(env) {
     }
 
     function frame() {
+        redrawFrame();
         maybePass();
         env.requestFrame(frame);
     }

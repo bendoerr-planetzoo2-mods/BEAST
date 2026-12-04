@@ -108,7 +108,7 @@ function fakePage(n = 3, list = MARKET) {
         helper, env, options, data, rowEls, reports, frame, setAnimal, update,
         reads: () => reads,
         resetReads: () => { reads = 0; },
-        box: i => rowEls[i].querySelector(HOST_SELECTOR).childNodes.find(c => c.className === BOX_CLASS) || null,
+        box: i => rowEls[i].querySelector(HOST_SELECTOR).childNodes.find(c => c.className.split(' ').includes(BOX_CLASS)) || null,
         host: i => rowEls[i].querySelector(HOST_SELECTOR),
         advance: ms => { now += ms; },
     };
@@ -400,4 +400,27 @@ test('a component inside a row is looked up once; an element not yet in the page
     p.options.afterUpdate(later);
     p.frame();
     assert.equal(p.reads(), 1, "row 1 marked for the next pass: one id read");
+});
+
+test('after a box\'s badges change it carries REDRAW_CLASS for REDRAW_HOLD_MS, at each REDRAW_MS (S18 B3)', async () => {
+    const { REDRAW_CLASS, REDRAW_MS, REDRAW_HOLD_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
+    const p = fakePage(1);
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
+    p.frame();                                     // the first scan builds the badge
+    const box = p.box(0);
+    const on = () => box.className.split(' ').includes(REDRAW_CLASS);
+    assert.equal(box.className, BOX_CLASS, 'not in the frame it was built');
+    p.frame();
+    assert.ok(on(), 'the next frame');
+    p.frame(REDRAW_HOLD_MS - 1);
+    assert.ok(on(), `held for ${REDRAW_HOLD_MS} ms`);
+    p.frame(1);
+    assert.equal(box.className, BOX_CLASS, 'then off');
+    p.advance(REDRAW_MS[1]);
+    p.frame();
+    assert.ok(on(), `again ${REDRAW_MS[1]} ms after the change`);
+    p.frame(REDRAW_HOLD_MS);
+    assert.equal(box.className, BOX_CLASS);
+    for (let k = 0; k < 20; k++) p.frame(100);
+    assert.equal(box.className, BOX_CLASS, 'no more until the badges change again');
 });
