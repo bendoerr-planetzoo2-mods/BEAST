@@ -25,7 +25,10 @@
 // with setRowSource().
 
 export const ROW_SELECTOR = '.MarketAnimalListItem_root';
-export const HOST_SELECTOR = '.MarketAnimalListItem_listRoot';
+// the box goes in the row's name column (the game's ListItem label container, position: relative), at its
+// right end and inside the row. S18: astride the row's top edge, PZ2QoL's place, the list's top edge cut the
+// first row's badge through its text.
+export const HOST_SELECTOR = '.ListItem_labelContainer';
 export const BOX_CLASS = 'BEAST_rowBadges';
 export const PASS_MS = 16;          // at most one pass over the updated rows this often
 export const SCAN_MS = 500;         // a scan of the whole page for rows this often (rows mounted without an update)
