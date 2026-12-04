@@ -1,0 +1,207 @@
+-----------------------------------------------------------------------
+--  Offline test of the launcher swap and the mod list (phase 1 plan
+--  step 4; spec 4.3, 4.4, 4.18): the hub and park pages swapped, others
+--  not; FrontEndUI loaded twice (2.57) still swaps; a controller created
+--  before BEAST's hook (2.52) swaps through its own Load; no swap when
+--  the check fails; the list pushed once per view and answered on ask;
+--  page objects held only weakly.  Run:  lua.exe tests\test_swap.lua
+-----------------------------------------------------------------------
+local G = dofile("tests/standins.lua")
+local check = G.check
+
+local HUB, PARK, WIDGETS = "coui://UIGameface/Frontend.html", "coui://UIGameface/HUD.html", "coui://UIGameface/Widgets.html"
+local tPageCalls = {}
+
+local function packs()
+	G.addPack("AlphaMod", G.modPack(function(fnAdd)
+		fnAdd({ name = "AlphaMod", version = "0.1.0", needsBEAST = "0.1", overlay = "AlphaMod/UI/AlphaModUI",
+			hub = { css = { "css/mods/alpha.css" }, scripts = { "js/mods/alpha/hub.js" } },
+			park = { scripts = { "js/mods/alpha/park.js" } },
+			onPage = function(oView, sWhere) tPageCalls[#tPageCalls + 1] = "Alpha:" .. sWhere end })
+	end))
+	G.addPack("ZuluMod", G.modPack(function(fnAdd)
+		fnAdd({ name = "ZuluMod", version = "0.2", needsBEAST = "0.1", park = { scripts = { "js/mods/zulu/park.js" } },
+			onPage = function() error("zulu onPage broken") end })
+		fnAdd({ name = "GoneMod", version = "0.1", needsBEAST = "0.1", overlay = "Gone/UI/GoneUI", hub = { scripts = { "js/mods/gone/a.js" } } })
+	end))
+	G.tOverlayRules.GoneUI = { bLoadThrows = true }
+end
+
+-- a page controller module, as the game's: a subclass of ViewWrapper (2.52)
+local function controller(sName)
+	package.preload[sName] = function() return G.subclass(require("UI2.ViewWrapper")) end
+	return require(sName)
+end
+
+local function open(Class, sAddress, tOrder)
+	local o = Class:new()
+	o:Init({ sViewName = "Test", sViewAddress = sAddress, fnOnReadyCallback = function()
+		if tOrder then
+			tOrder[#tOrder + 1] = "game"
+		end
+	end })
+	return o
+end
+
+local function sent(o, sName)
+	local t = {}
+	for _, e in ipairs(o.tSent) do
+		if e[1] == sName then
+			t[#t + 1] = e[2]
+		end
+	end
+	return t
+end
+
+local function names(tList)
+	local t = {}
+	for _, m in ipairs(tList.mods) do
+		t[#t + 1] = m.name
+	end
+	return table.concat(t, ",")
+end
+
+local function count(t)
+	local n = 0
+	for _ in pairs(t) do
+		n = n + 1
+	end
+	return n
+end
+
+-----------------------------------------------------------------------
+-- 1. The hub and park pages are swapped; the list is pushed once per view
+-----------------------------------------------------------------------
+G.reset()
+packs()
+G.start({ "AlphaMod", "BEAST", "ZuluMod" })
+local FrontEndUI = controller("UI.Controllers.FrontEndUI")
+local HUDUI = controller("UI.Controllers.HUDUI")
+local tOrder = {}
+local oHub = open(FrontEndUI, HUB, tOrder)
+check(oHub.sLoaded == "coui://UIGameface/BEASTFrontend.html", "the hub page loads BEAST's launcher: " .. tostring(oHub.sLoaded))
+check(G.logHas("UI.Controllers.FrontEndUI.Load: not wrapped (require)"), "a controller created after the hook isn't hooked itself (it copied the dispatcher)")
+local Swap = require("BEAST.Swap")
+oHub.tOnReadyCallbacks[1] = (function(fn) return function() tOrder[#tOrder + 1] = "BEAST"; fn() end end)(oHub.tOnReadyCallbacks[1])
+oHub:_Ready()
+check(table.concat(tOrder, ",") == "BEAST,game", "BEAST's ready work runs before the game's (4.4): " .. table.concat(tOrder, ","))
+local tLists = sent(oHub, "BEAST_List")
+check(#tLists == 1 and tLists[1].where == "hub" and tLists[1].via == "push" and tLists[1].beast == "0.1.0", "one list pushed at ready")
+check(names(tLists[1]) == "AlphaMod", "the hub list: mods ready with hub files (" .. names(tLists[1]) .. ")")
+local m = tLists[1].mods[1]
+check(m.version == "0.1.0" and m.css[1] == "css/mods/alpha.css" and m.scripts[1] == "js/mods/alpha/hub.js", "a mod's entry: version, css, scripts")
+check(table.concat(tPageCalls, ",") == "Alpha:hub", "onPage called for ready mods: " .. table.concat(tPageCalls, ","))
+check(G.logHas("ZuluMod: onPage (hub) failed: ") and G.logHas("zulu onPage broken"), "a failing onPage is logged; the list still goes")
+check(not G.logHas("GoneMod") or G.logHas("skipped mod GoneMod"), "a mod whose overlay failed is skipped")
+
+-- ready fires again (2.58): nothing runs twice
+oHub:_Ready()
+oHub:_Ready()
+check(#sent(oHub, "BEAST_List") == 1 and #tPageCalls == 1, "ready firing again pushes nothing and calls no onPage again")
+check(#oHub.tListeners.BEAST_Hello == 1, "one BEAST_Hello listener per view")
+
+-- the page asks
+oHub.tListeners.BEAST_Hello[1]("hello")
+tLists = sent(oHub, "BEAST_List")
+check(#tLists == 2 and tLists[2].via == "ask" and names(tLists[2]) == "AlphaMod", "an ask is answered with the list")
+
+-- the park page
+local oPark = open(HUDUI, PARK)
+check(oPark.sLoaded == "coui://UIGameface/BEASTHUD.html", "the park page loads BEAST's launcher")
+oPark:_Ready()
+tLists = sent(oPark, "BEAST_List")
+check(#tLists == 1 and tLists[1].where == "park" and names(tLists[1]) == "AlphaMod,ZuluMod", "the park list: " .. names(tLists[1]))
+
+-- a page BEAST doesn't serve
+local ViewWrapper = require("UI2.ViewWrapper")
+local oWidgets = open(ViewWrapper, WIDGETS)
+check(oWidgets.sLoaded == WIDGETS and oWidgets.tOnReadyCallbacks[2] == nil, "other pages are left alone")
+check(Swap.State().tSwaps.hub == 1 and Swap.State().tSwaps.park == 1, "one swap each")
+
+-- every hooked function is in BEAST.Pages (the update check's list can't drift)
+local tListed = {}
+for _, h in ipairs(require("BEAST.Pages").tHooks) do
+	tListed[h.sModule .. "." .. h.sFunc] = true
+end
+local bAllListed, sMissing = true, ""
+for _, t in ipairs(require("BEAST.Dispatcher").Status()) do
+	if not tListed[t.sName] then
+		bAllListed, sMissing = false, sMissing .. " " .. t.sName
+	end
+end
+check(bAllListed, "every hook is listed in BEAST.Pages.tHooks:" .. sMissing)
+
+-----------------------------------------------------------------------
+-- 2. FrontEndUI loaded again into a new table (2.57)
+-----------------------------------------------------------------------
+package.loaded["ui.controllers.frontendui"] = nil
+package.loaded["UI.Controllers.FrontEndUI"] = nil
+local FrontEndUI2 = controller("UI.Controllers.FrontEndUI")
+check(FrontEndUI2 ~= FrontEndUI, "a new controller table")
+local nBefore = Swap.State().tSwaps.hub
+local oHub2 = open(FrontEndUI2, HUB)
+check(oHub2.sLoaded == "coui://UIGameface/BEASTFrontend.html" and Swap.State().tSwaps.hub == nBefore + 1, "the new table swaps, once")
+
+-----------------------------------------------------------------------
+-- 3. Controllers created before BEAST boots (2.52, stage d)
+-----------------------------------------------------------------------
+G.reset()
+tPageCalls = {}
+packs()
+local VW = require("UI2.ViewWrapper")
+package.loaded["ui.controllers.frontendui"] = G.subclass(VW)                 -- copied the game's Load
+local HUDEarly = G.subclass(VW)
+local fnCopied = HUDEarly.Load
+HUDEarly.Load = function(self, ...)                                         -- another mod's wrapper (as PZ2Guardian)
+	self.sViewAddress = "coui://UIGameface/OtherHUD.html"
+	return fnCopied(self, ...)
+end
+package.loaded["ui.controllers.hudui"] = HUDEarly
+G.start({ "AlphaMod", "BEAST", "ZuluMod" })
+check(G.logHas("UI.Controllers.FrontEndUI was loaded before BEAST booted"), "an early controller is logged")
+check(G.logHas("UI.Controllers.FrontEndUI.Load: dispatcher in place (already loaded)"), "its own Load (the game's original) is hooked")
+check(G.logHas("UI.Controllers.HUDUI.Load: not wrapped (already loaded)"), "a controller Load another mod wrapped is not hooked")
+oHub = open(require("UI.Controllers.FrontEndUI"), HUB)
+check(oHub.sLoaded == "coui://UIGameface/BEASTFrontend.html", "an early controller's page is still swapped")
+check(require("BEAST.Swap").State().tSwaps.hub == 1, "swapped once, not once per hook layer")
+oPark = open(HUDEarly, PARK)
+check(oPark.sLoaded == "coui://UIGameface/OtherHUD.html", "the other mod's page wins on its controller (step 6 reports it)")
+
+-----------------------------------------------------------------------
+-- 4. No swap when the check page didn't answer (4.18)
+-----------------------------------------------------------------------
+G.reset()
+tPageCalls = {}
+packs()
+G.bCheckSilent = true
+G.start({ "AlphaMod", "BEAST", "ZuluMod" })
+oHub = open(controller("UI.Controllers.FrontEndUI"), HUB)
+oHub:_Ready()
+check(oHub.sLoaded == HUB and #sent(oHub, "BEAST_List") == 0 and #tPageCalls == 0, "the game's page stays; no list, no onPage")
+check(G.logHas("the game's hub page kept (BEAST's overlay mapped, check nocheck); BEAST's mods are off there"), "the kept page is logged")
+oHub = open(require("UI.Controllers.FrontEndUI"), HUB)
+local _, nKept = string.gsub(G.logText(), "page kept", "")
+check(nKept == 1, "logged once per page, not per load")
+
+-----------------------------------------------------------------------
+-- 5. Page objects are held only weakly (4.18)
+-----------------------------------------------------------------------
+G.reset()
+packs()
+G.start({ "AlphaMod", "BEAST", "ZuluMod" })
+FrontEndUI = controller("UI.Controllers.FrontEndUI")
+local tProbe = setmetatable({}, { __mode = "v" })
+do
+	local o = open(FrontEndUI, HUB)
+	o:_Ready()
+	tProbe[1] = o
+end
+local W = require("BEAST.Swap").State()
+check(count(W.tHooked) == 1 and count(W.tDone) == 1, "the view is tracked while it lives")
+G.tViews = {}
+collectgarbage("collect")
+collectgarbage("collect")
+check(tProbe[1] == nil, "nothing in BEAST keeps a page object alive")
+check(count(W.tHooked) == 0 and count(W.tDone) == 0, "BEAST's view tables let it go")
+
+G.done("test_swap")

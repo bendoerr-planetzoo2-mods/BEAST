@@ -1,0 +1,355 @@
+-----------------------------------------------------------------------
+--  Stand-ins for the game, shared by BEAST's offline tests.
+--
+--  Run a test from the repo root with a Lua 5.3 interpreter, e.g.
+--  cobra-tools' lua.exe:  lua.exe tests\test_core.lua
+--  A test file starts with:  local G = dofile("tests/standins.lua")
+--
+--  What stands in, and what it follows in the game:
+--   - module(): a module file's bare globals resolve in its module table
+--     after module(...) (spec 2.56); a loaded module keeps its table when
+--     its file runs again (2.46);
+--   - require keyed in lower case, tryrequire, and a searcher over the
+--     packs' Main folders;
+--   - Database.Main: InitContentToCall and CallOnContent as in the game's
+--     database.main.lua (each pack's AddContentToCall gets the same list;
+--     CallOnContent calls each entry without self and without pcall,
+--     and counts hooks that return true, 2.41);
+--   - api: time, content (the loaded pack names), debug.
+--  Grade: offline. These can hide game behaviour.
+-----------------------------------------------------------------------
+local G = {}
+
+G.DIRS = { "packs/BEAST/Main/" }
+G.nPassed, G.nFailed = 0, 0
+G.nTime = 0             -- api.time.GetTotalTimeUnscaled
+G.tPacks = {}           -- api.content.GetLoadedContentPackDebugNames
+G.nExpensive = 0        -- hooks that returned true
+
+function G.check(bOk, sWhat)
+	if bOk then
+		G.nPassed = G.nPassed + 1
+	else
+		G.nFailed = G.nFailed + 1
+		print("FAIL: " .. sWhat)
+	end
+end
+
+function G.done(sName)
+	print(string.format("%s: %d passed, %d failed", sName, G.nPassed, G.nFailed))
+	os.exit(G.nFailed == 0 and 0 or 1)
+end
+
+-- the keys in package.loaded before any test module, kept by reset()
+local tBaseLoaded = {}
+for k in pairs(package.loaded) do
+	tBaseLoaded[k] = true
+end
+
+function module(sName)
+	local sKey = string.lower(sName)
+	local t = package.loaded[sKey]
+	if type(t) ~= "table" then
+		t = {}
+		package.loaded[sKey] = t
+	end
+	local fnCaller = debug.getinfo(2, "f").func
+	for i = 1, 255 do
+		local sUp = debug.getupvalue(fnCaller, i)
+		if sUp == nil then
+			break
+		end
+		if sUp == "_ENV" then
+			debug.setupvalue(fnCaller, i, t)
+			break
+		end
+	end
+	return t
+end
+
+local function findFile(sName)
+	for _, sDir in ipairs(G.DIRS) do
+		local sFile = sDir .. string.lower(sName) .. ".lua"
+		local f = io.open(sFile, "r")
+		if f then
+			f:close()
+			return sFile
+		end
+	end
+	return nil
+end
+
+table.insert(package.searchers, 2, function(sName)
+	local sFile = findFile(sName)
+	if sFile == nil then
+		return "\n\tnot in any test pack"
+	end
+	return function(...)
+		local t = assert(loadfile(sFile))(...)
+		return t or package.loaded[string.lower(sName)]
+	end
+end)
+
+local fnLuaRequire = require
+require = function(sName)
+	local sKey = string.lower(sName)
+	if package.loaded[sKey] ~= nil then
+		return package.loaded[sKey]
+	end
+	local t = fnLuaRequire(sName)
+	package.loaded[sKey] = t
+	return t
+end
+
+tryrequire = function(sName)
+	local bOk, t = pcall(require, sName)
+	return bOk and t or nil
+end
+-- BEAST wraps both at boot; reset() puts these back
+G.fnRequire, G.fnTryRequire = require, tryrequire
+
+-- overlays: G.tOverlayRules[sName] = { bLoadThrows, bNeverLoads, bMapThrows, nLoadFrames (default 2) }
+G.tOverlays = {}
+G.tOverlayRules = {}
+G.tUiCalls = {}
+local function uiCall(s)
+	G.tUiCalls[#G.tUiCalls + 1] = s
+end
+
+api = {
+	time = { GetTotalTimeUnscaled = function() return G.nTime end },
+	content = { GetLoadedContentPackDebugNames = function() return G.tPacks end },
+	debug = { IsDebugAllowed = function() return false end, Trace = function() end, Warning = function() end },
+	ui2 = {
+		LoadOverlay = function(sName, sPath)
+			uiCall("load " .. sName)
+			local tRule = G.tOverlayRules[sName] or {}
+			if tRule.bLoadThrows then
+				error("no such overlay " .. tostring(sPath))
+			end
+			G.tOverlays[sName] = { sPath = sPath, nFrames = 0, tRule = tRule }
+		end,
+		IsOverlayLoaded = function(sName)
+			local t = G.tOverlays[sName]
+			return t ~= nil and not t.tRule.bNeverLoads and t.nFrames >= (t.tRule.nLoadFrames or 2)
+		end,
+		MapResources = function(sName)
+			uiCall("map " .. sName)
+			if G.tOverlays[sName].tRule.bMapThrows then
+				error("map failed")
+			end
+			G.tOverlays[sName].bMapped = true
+		end,
+		UnmapResources = function(sName)
+			uiCall("unmap " .. sName)
+			if G.tOverlays[sName] then
+				G.tOverlays[sName].bMapped = false
+			end
+		end,
+		AreResourcesUnmapped = function(sName)
+			return not (G.tOverlays[sName] and G.tOverlays[sName].bMapped)
+		end,
+		UnloadOverlay = function(sName)
+			uiCall("unload " .. sName)
+			if G.tOverlays[sName] then
+				G.tOverlays[sName].bUnloaded = true
+			end
+		end,
+	},
+}
+
+-- the game's class rule (common.object _object_class, 2.52): a subclass
+-- copies its parent's functions when it is created
+function G.subclass(super)
+	local class = {}
+	class.__index = class
+	for k, v in pairs(super) do
+		if class[k] == nil then
+			class[k] = v
+		end
+	end
+	return setmetatable(class, { __index = super })
+end
+
+-- UI2.ViewWrapper as ui2.viewwrapper.lua has it (the parts BEAST uses):
+-- Init stores sViewAddress, calls self:Load() and then adds the game's
+-- ready callback; Load opens the address; ready runs every callback, on
+-- every ready event (2.58)
+G.tViews = {}
+local function makeViewWrapper()
+	local ViewWrapper = {}
+	ViewWrapper.__index = ViewWrapper
+	function ViewWrapper:new() return setmetatable({}, self) end
+	function ViewWrapper:Init(t)
+		self.tInitSettings = t
+		self.sViewAddress = t.sViewAddress
+		self.tOnReadyCallbacks = {}
+		self.tListeners = {}
+		self.tSent = {}
+		self:Load()
+		if t.fnOnReadyCallback then
+			table.insert(self.tOnReadyCallbacks, t.fnOnReadyCallback)
+		end
+		G.tViews[#G.tViews + 1] = self
+	end
+	function ViewWrapper:Load() self.sLoaded = self.sViewAddress end
+	function ViewWrapper:RunWhenReady(fn) table.insert(self.tOnReadyCallbacks, fn) end
+	function ViewWrapper:Shutdown() self.bShut = true end
+	function ViewWrapper:AddEventListener(sName, nArgs, fn, arg)
+		self.tListeners[sName] = self.tListeners[sName] or {}
+		table.insert(self.tListeners[sName], function(v) fn(arg, v) end)
+	end
+	function ViewWrapper:TriggerEventAtNextAdvance(sName, v) self.tSent[#self.tSent + 1] = { sName, v } end
+	function ViewWrapper:_Ready()
+		self.bReady = true
+		for _, fn in ipairs(self.tOnReadyCallbacks) do
+			fn()
+		end
+	end
+	return ViewWrapper
+end
+
+-- one frame: time moves, overlays load, check pages answer when their overlay is mapped
+function G.frame()
+	G.nTime = G.nTime + 1 / 60
+	for _, t in pairs(G.tOverlays) do
+		t.nFrames = t.nFrames + 1
+	end
+	for _, o in ipairs(G.tViews) do
+		if not o.bReady and not o.bShut and not G.bCheckSilent then
+			local sPack = string.match(o.sLoaded or "", "^coui://UIGameface/(%w+)/check%.html$")
+			local t = sPack and G.tOverlays[sPack .. "UI"]
+			if t and t.bMapped then
+				o:_Ready()
+			end
+		end
+	end
+end
+
+-- runs fn on a coroutine like the game's start-up one: each yield is a frame
+function G.onCoroutine(fn)
+	local co = coroutine.create(fn)
+	for _ = 1, 100000 do
+		local bOk, sErr = coroutine.resume(co)
+		if not bOk then
+			error(sErr, 0)
+		end
+		if coroutine.status(co) == "dead" then
+			return
+		end
+		G.nFrames = (G.nFrames or 0) + 1
+		G.frame()
+	end
+	error("coroutine never finished")
+end
+
+-- Database.Main, after the game's database.main.lua
+local tContentToCall = {}
+local Main = {}
+Main.InitContentToCall = function()
+	tContentToCall = {}
+	for _, sPack in ipairs(api.content.GetLoadedContentPackDebugNames()) do
+		local database = tryrequire("Database." .. sPack .. "LuaDatabase")
+		if database ~= nil and database.AddContentToCall ~= nil then
+			database.AddContentToCall(tContentToCall)
+		end
+	end
+end
+Main.CallOnContent = function(sMethod, ...)
+	for _, value in pairs(tContentToCall) do
+		if value[sMethod] ~= nil then
+			if value[sMethod](...) == true then
+				G.nExpensive = G.nExpensive + 1
+			end
+		end
+	end
+end
+G.Main = Main
+
+function G.contentList()
+	return tContentToCall
+end
+
+-- a mod pack: its LuaDatabase inserts a table holding only AddBEASTMod (spec 4.1)
+function G.modPack(fnAddMod)
+	return {
+		AddContentToCall = function(t)
+			table.insert(t, { AddBEASTMod = fnAddMod })
+		end,
+	}
+end
+
+-- a pack's database module, as the game would find it for sPack
+function G.addPack(sPack, tDatabase)
+	package.loaded[string.lower("Database." .. sPack .. "LuaDatabase")] = tDatabase
+end
+
+-- a fresh game: no BEAST state, no test modules loaded
+function G.reset()
+	for k in pairs(package.loaded) do
+		if not tBaseLoaded[k] then
+			package.loaded[k] = nil
+		end
+	end
+	for k in pairs(package.preload) do
+		package.preload[k] = nil
+	end
+	package.loaded["database.main"] = Main
+	require, tryrequire = G.fnRequire, G.fnTryRequire
+	BEASTState = nil
+	api.beast = nil
+	G.nTime = 0
+	G.nFrames = 0
+	G.nExpensive = 0
+	G.tOverlays, G.tOverlayRules, G.tUiCalls, G.tViews = {}, {}, {}, {}
+	G.bCheckSilent = false
+	tContentToCall = {}
+	-- game modules: loaded before mods (2.45) or later, through require
+	G.ViewWrapper = makeViewWrapper()
+	package.preload["UI2.ViewWrapper"] = function() return G.ViewWrapper end
+	G.GameScript = { OnAdvance = function() end, OnPrepareToShutdown = function() G.tUiCalls[#G.tUiCalls + 1] = "game prepares to shut down" end }
+	package.loaded["game.gamescript"] = G.GameScript
+end
+
+-- a game start on the start-up coroutine: InitContentToCall (each pack's
+-- database file runs at its first tryrequire there, in pack order), then
+-- fnBetween (if any), then Setup on every entry
+function G.start(tPacks, fnBetween)
+	G.tPacks = tPacks
+	G.onCoroutine(function()
+		Main.InitContentToCall()
+		if fnBetween ~= nil then
+			fnBetween()
+		end
+		Main.CallOnContent("Setup")
+	end)
+end
+
+-- the quit's first step: the game calls GameScript.OnPrepareToShutdown
+function G.quit()
+	G.onCoroutine(function()
+		G.GameScript.OnPrepareToShutdown(G.GameScript)
+	end)
+end
+
+-- runs a module's file again into its existing table (spec 2.46)
+function G.rerun(sName)
+	local sFile = assert(findFile(sName), "no file for " .. sName)
+	assert(loadfile(sFile))(sName)
+end
+
+-- the log's texts joined, for searching
+function G.logText()
+	local Log = require("BEAST.Log")
+	local t = {}
+	for _, e in ipairs((Log.ReadAll())) do
+		t[#t + 1] = e.sLevel .. " " .. e.sSource .. ": " .. e.sText
+	end
+	return table.concat(t, "\n")
+end
+
+function G.logHas(sPlain)
+	return string.find(G.logText(), sPlain, 1, true) ~= nil
+end
+
+return G
