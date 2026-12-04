@@ -10,7 +10,8 @@
 --  - sWhere: "intro" (world introsequence), "hub" (startscreenglobe: the
 --    main menu, franchise screens, and Trading & Storage from a park,
 --    2.50), "loading" (another world with no script), else "park". In the
---    intro and on a loading screen only where = "any" ticks run. BEAST
+--    intro and on a loading screen only where = "any" ticks run. The name
+--    and the script check use one world handle a frame (GetActive). BEAST
 --    logs each world change with its name (S20 checks the names).
 --  - nDelta: OnAdvance's argument, summed over any frames the budget
 --    deferred the tick, so a mod adding it up loses no time.
@@ -77,9 +78,21 @@ local function log(sLevel, sSource, sText)
 	end
 end
 
+-- BEAST's modules, looked up once: require is BEAST's own wrapper, which
+-- re-checks every hooked module after each call, so a require every frame
+-- would cost a sweep outside the tick budget (Kitten on #22)
+local tModules = {}
 local function need(sName)
-	local bOk, t = pcall(global.require, sName)
-	return (bOk and type(t) == "table") and t or nil
+	local t = tModules[sName]
+	if t ~= nil then
+		return t
+	end
+	local bOk, tLoaded = pcall(global.require, sName)
+	if bOk and type(tLoaded) == "table" then
+		tModules[sName] = tLoaded
+		return tLoaded
+	end
+	return nil
 end
 
 -----------------------------------------------------------------------
@@ -109,27 +122,32 @@ end
 -----------------------------------------------------------------------
 -- Where the player is
 -----------------------------------------------------------------------
-local function worldName()
-	local bOk, s = pcall(function() return api.world.GetCurrent() end)
-	if not bOk or s == nil then
-		bOk, s = pcall(function() return api.world.GetActive() end)
+-- one world a frame, asked once: its name and its script come from the same
+-- handle, so a frame mid-change never mixes two worlds (Kitten on #22).
+-- GetActive gives the name (2.80: introsequence); GetCurrent if it gives nothing
+local function activeWorld()
+	local bOk, w = pcall(function() return api.world.GetActive() end)
+	if bOk and w ~= nil then
+		return w
 	end
-	return (bOk and s ~= nil) and tostring(s) or "?"
+	bOk, w = pcall(function() return api.world.GetCurrent() end)
+	return (bOk and w ~= nil) and w or nil
 end
 
-local function hasScript()
-	local bOk, script = pcall(function() return api.world.GetScript(api.world.GetActive()) end)
+local function hasScript(w)
+	local bOk, script = pcall(function() return api.world.GetScript(w) end)
 	return bOk and script ~= nil
 end
 
 local function whereNow()
-	local sWorld = worldName()
+	local w = activeWorld()
+	local sWorld = w ~= nil and tostring(w) or "?"
 	local sWhere
 	if sWorld == "introsequence" then
 		sWhere = "intro"
 	elseif sWorld == "startscreenglobe" then
 		sWhere = "hub"
-	elseif not hasScript() then
+	elseif w == nil or not hasScript(w) then
 		sWhere = "loading"
 	else
 		sWhere = "park"

@@ -90,6 +90,34 @@ G.advance(3)
 check(callSet() == "any@hub,any@hub,any@hub,hub@hub,hub@hub,hub@hub", "every frame")
 check(countLog("world startscreenglobe") == 2, "a world is logged when it changes, not every frame")
 
+-- the runner calls no require on a frame: BEAST's require wrapper re-checks every
+-- hooked module after each call, a cost outside the tick budget (Kitten on #22)
+local fnRequire = require
+local nRequires = 0
+require = function(...)
+	nRequires = nRequires + 1
+	return fnRequire(...)
+end
+G.advance(10)
+require = fnRequire
+check(nRequires == 0, "ten frames of ticks call require " .. nRequires .. " times")
+calls()
+
+-- one world a frame: the name and the script check ask the same world (Kitten on #22)
+local tAsked = {}
+local fnGetScript = api.world.GetScript
+api.world.GetScript = function(w)
+	tAsked[#tAsked + 1] = tostring(w)
+	return fnGetScript(w)
+end
+G.sWorld = "franchise"
+G.advance(1)
+api.world.GetScript = fnGetScript
+check(tAsked[1] == "franchise" and callSet() == "any@park,park@park", "the script check asks about the world the name came from")
+G.sWorld = "startscreenglobe"
+G.advance(1)
+calls()
+
 -- nDelta is OnAdvance's argument
 local tDeltas = {}
 game({ mod("DeltaMod", tick("d", "any", nil, 0, false, tDeltas)) })
