@@ -239,4 +239,14 @@ Read off screenshots, so a digit may be misread. A row that differs is checked a
 
 9.6 a. **The real bug, fixed in `01255a8`.** With the box in the label container (`2d9e96c`), BEAST checked a host only for "has no parent". When the game re-renders a list item, the old label container stays in a detached part of the page that still has parents, so the box stayed there, out of sight, or the row showed a stale copy. Now the host must still be inside its row (`hostInRow`); a Node test covers it and fails on the old check. Both redraw nudges are dropped: neither changed anything.
 
+9.7. **Tests A and B, and `-dwebui`** (2026-12-04, agent with computer use; scratch builds, not committed; BEAST `01255a8` plus one change each, Gene Lens; same checks as B6). All quits clean (11:09:37, 11:15:32). A 0-byte `.dmp` the crash handler makes at each start went away at each clean exit.
+
+| Run | Change | First rows |
+|---|---|---|
+| `-dwebui` | Launched once with it (`steam://run/3219030//-dwebui/`, Steam asked to confirm) | No port opened (8884, 9444 or any). Neither `PlanetZoo2.exe` nor `cohtml.WindowsDesktop.dll` holds "webui": retail has no Gameface inspector switch |
+| A | A closing, nearly invisible `.` element after the mods' badges in every box | **No change**: first row without text on page 2, page 3 and the Maturity sort, as B6. Not the last element's place |
+| B | `render(row, previous)`: Gene Lens updates its badge in place (text node values, classes, bar heights); BEAST leaves the same elements where they are | **First row right** on the sorts and the second scroll (Mablevi `90 B 87` after the Maturity sort). **Other rows broke**: after the sorts rows 2–4 showed a narrow empty pill; pages 2 and 3 a blank white pill on the first row. Hovering a broken row didn't mend it |
+
+9.7 a. **Reading.** When BEAST changes its elements outside the game's own row update, the game's UI doesn't reliably lay out or draw them: new elements mostly work except the first row's text; changes in place mostly don't. The game's own row text and PZ2QoL (which changes its badge inside the game's update, `afterUpdate`) don't show it. Not proven which step of the game's UI drops the work; an in-page JS console (BEAST Debug) would let the live page be inspected and fixes tried without a build per try.
+
 9.6 b. **Left open: the first visible row's badge text is sometimes not drawn** (about 1 change in 3): the right badge, tier colour and bars, no text, until the mouse passes over the row. It is the game's UI not drawing new text in that row; a style change and a re-insert of the box didn't wake it. Cosmetic; recorded for a later try (a fresh element a moment later, or text drawn as an image).
