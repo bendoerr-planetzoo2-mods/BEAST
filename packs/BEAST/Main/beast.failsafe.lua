@@ -45,12 +45,14 @@ local E_SECONDS         = 20    -- and seconds: (e) needs both, frames against a
 local FALLBACK_ADVANCES = 1800  -- frames after boot to try the notice without a hub page
 local SHOW_TRIES        = 300   -- frames to keep trying the dialog before logging that it failed
 local NOTICE_HEADER     = "BEAST: mods are off"
+local CONFLICT_HEADER   = "BEAST: another mod swaps a page"
 
 FailSafe.E_ADVANCES = E_ADVANCES
 FailSafe.E_SECONDS = E_SECONDS
 FailSafe.FALLBACK_ADVANCES = FALLBACK_ADVANCES
 FailSafe.SHOW_TRIES = SHOW_TRIES
 FailSafe.NOTICE_HEADER = NOTICE_HEADER
+FailSafe.CONFLICT_HEADER = CONFLICT_HEADER
 
 local S = global.BEASTState
 if type(S) ~= "table" then
@@ -160,9 +162,13 @@ local function showNotice()
 	local IDialogStack = global.require("Interfaces.IDialogStack")
 	local worldScript = api.world.GetScript(api.world.GetActive())
 	local dialogStack = worldScript.tEnvironment:RequireInterface("Interfaces.IDialogStack")
-	local sText = "BEAST switched its mods off for this run; the game works as without them. "
-		.. table.concat(F.tNotice, "; ") .. ". BEAST Debug's log has the details."
-	local tData = { header = plain(NOTICE_HEADER), secondaryLabel = plain(sText),
+	-- a stage switches every mod off; a conflict alone only the page another mod swaps (4.5)
+	local sHeader, sText = NOTICE_HEADER, "BEAST switched its mods off for this run; the game works as without them. "
+	if not F.bModsOff then
+		sHeader, sText = CONFLICT_HEADER, "Another mod swaps a page BEAST serves, so BEAST's mods are off on that page: "
+	end
+	sText = sText .. table.concat(F.tNotice, "; ") .. ". BEAST Debug's log has the details."
+	local tData = { header = plain(sHeader), secondaryLabel = plain(sText),
 		items = { { id = "ok", label = plain("OK"), inputName = "UI_Select" } } }
 	local tListener = {}
 	dialogStack:ShowDialog(IDialogStack.Priority_Gameplay, tData, tListener, function() end)

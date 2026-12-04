@@ -171,6 +171,9 @@ G.advance(require("BEAST.FailSafe").FALLBACK_ADVANCES)
 check(#G.tDialogs == 1 and string.find(notice(), "the hub page: view FrontEnd opened coui://UIGameface/OtherFrontend.html", 1, true),
 	"the conflict is in the notice: " .. notice())
 check(not require("BEAST.FailSafe").ModsOff(), "a conflict doesn't switch BEAST's other pages off")
+check(G.tDialogs[1].tData.header == require("BEAST.FailSafe").Plain(require("BEAST.FailSafe").CONFLICT_HEADER)
+	and string.find(notice(), "Another mod swaps a page BEAST serves, so BEAST's mods are off on that page: the hub page: ", 1, true),
+	"a conflict alone says so, not 'mods are off for this run': " .. notice())
 oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
 check(oPark.sLoaded == "coui://UIGameface/BEASTHUD.html", "the park page is still BEAST's")
 
