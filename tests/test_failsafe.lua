@@ -61,9 +61,9 @@ local function checkEarlyStage(sStage, sWhy)
 	check(#G.tDialogs == 1 and G.tDialogs[1].tData.header == "[STRING_LITERAL:Value=|" .. FailSafe.NOTICE_HEADER .. "|]" and G.tDialogs[1].nPriority == 4,
 		"(" .. sStage .. ") one notice through the dialog stack, at the next frame")
 	local tData = G.tDialogs[1] and G.tDialogs[1].tData or { items = { {} } }
-	check(string.find(tostring(tData.secondaryLabel), "^%[STRING_LITERAL:Value=|[^|%[%]]+|%]$") ~= nil
+	check(string.find(tostring(tData.secondaryLabel), "^%[STRING_LITERAL:Value=|[^|%[%]{}]+|%]$") ~= nil
 		and tData.items[1].label == "[STRING_LITERAL:Value=|OK|]",
-		"(" .. sStage .. ") plain text in the game's literal key, no | [ ] inside (S17b 9.5)")
+		"(" .. sStage .. ") plain text in the game's literal key, no | [ ] { } inside (S17b 9.5)")
 	check(string.find(notice(), "(" .. sStage .. ") ", 1, true) ~= nil, "(" .. sStage .. ") the notice names the stage: " .. notice())
 	local oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
 	oPark:_Ready()
@@ -205,5 +205,9 @@ local F = require("BEAST.FailSafe").State()
 local nBefore = F.nAdvances
 G.advance(100)
 check(F.nAdvances == nBefore, "idle frames do no fail-safe work")
+
+-- Plain: the key's marks and the game's format braces never reach the text (S19)
+check(FailSafe.Plain("a {b} [c] |d|") == "[STRING_LITERAL:Value=|a /b/ /c/ /d/|]", "Plain replaces | [ ] { } with /: " .. FailSafe.Plain("a {b} [c] |d|"))
+check(FailSafe.Plain(12) == "[STRING_LITERAL:Value=|12|]", "Plain takes any value as text")
 
 G.done("test_failsafe")

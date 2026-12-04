@@ -147,9 +147,11 @@ end
 -- the game reads UI strings as text keys ("[Key]"). Plain text goes in its
 -- literal key, "[STRING_LITERAL:Value=|text|]", as the game's own code does
 -- (45 places). Bare text, and bare "|text|", came out as "Parse error in ..."
--- in S17 and S17b (runbook 8.5, 9.5). | [ ] can't be in the text
+-- in S17 and S17b (runbook 8.5, 9.5). | [ ] { } can't be in the text (the
+-- key's own marks, and the game's format braces; PZ2QoL's literal() strips
+-- the same)
 local function plain(s)
-	local sText = string.gsub(tostring(s), "[|%[%]]", "/")
+	local sText = string.gsub(tostring(s), "[|%[%]{}]", "/")
 	return "[STRING_LITERAL:Value=|" .. sText .. "|]"
 end
 FailSafe.Plain = plain
