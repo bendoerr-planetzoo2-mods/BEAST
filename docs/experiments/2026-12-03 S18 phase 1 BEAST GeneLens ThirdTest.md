@@ -185,6 +185,20 @@ Read off screenshots, so a digit may be misread. A row that differs is checked a
 - FrameWatch's results were read from the clipboard right after Trading & Storage closed (5.8).
 - B's main menu ran at 27 ms a frame for about 45 s because the game window started in the background (BEAST's timing lines: 151 game frames per 10 s there). It doesn't touch C15's actions; A3's window was brought forward at once (16.8 ms).
 
-9.2 b. **Where the Storage sort's 16 ms goes: not proven.** BEAST's own timed work in the 10 s windows around the sorts was 3–5 ms in all (passes and the mods' calls), spread over several passes. The rest is outside what BEAST times. Leading guess: the layout of the badge boxes (Gene Lens's pill, four bars and labels, and ThirdTest's chip) when the game redraws the sorted rows. A B run with Gene Lens only and `TIME_REATTACH` on would split BEAST's re-attach hook, ThirdTest and the badge layout.
+9.2 b. **Where the Storage sort's 16 ms goes: BEAST's re-attach hook (found in D1, 9.3).** In B, BEAST's timed work around the sorts was 3–5 ms (passes and the mods' calls). The re-attach hook wasn't timed (`TIME_REATTACH` off).
 
-9.2 c. ThirdTest's chip on the first visible row sometimes showed as an empty pill (several screenshots, Storage and Trading). Test equipment; not looked into.
+9.2 c. The first visible row's badge box is cut off by the top of the list (D1's screenshots: Gene Lens's score hidden, only part of the bars showing). In B this showed as ThirdTest's chip looking like an empty pill. Not looked into yet.
+
+9.3. **D1, diagnostic** (2026-12-04, agent with computer use, same moves as B and A3; BEAST `a2d3645` built with `TIME_REATTACH = true`, Gene Lens, BEAST Debug for its Copy (panel closed during the actions), FrameWatch; no ThirdTest). Quit clean (07:53:10; no dump).
+
+| Check | Seen |
+|---|---|
+| Storage sort | 137, 146, 158 ms (median **146**; B 147; no mods 131). **ThirdTest isn't the cost** |
+| Market next page | 273, 275, 310 (median 275; no mods 281) |
+| Re-attach hook, around each sort | **7.0, 6.8, 10.7 ms** per 10 s window, against passes of 3.5–4.6 ms (mods' calls 2.7–3.2 ms). The hook runs inside the game's re-render, so together they make about the 15 ms the sort frame gains |
+| Re-attach hook, elsewhere | Franchise screens and loading (no rows on screen): **148–607 ms per 10 s, 0.25–1.65 ms a game frame**, over 5.4a's 0.5 ms. Opening Trading & Storage 245 ms; Market tab 84–97 ms per 10 s (0.14–0.16 ms a game frame; page work in all 0.24–0.27). Storage, quiet: 0–1.7 ms |
+| Re-attaches | **0** in every window: the hook never had to put a box back |
+
+9.3 a. **Cause.** `rowsUnder()` in `rowcore.js`: for an updated component that isn't inside a row, it runs `querySelectorAll` for rows over the component's whole subtree, on every update. The game's menus update many such components every frame. B carried the same cost untimed. C14's B figures (9.2) leave it out, so **C14 isn't met either** on the franchise screens.
+
+9.3 b. **Fix proposed (not made):** in the hook, do nothing for a component outside a row except ask the next pass for a scan, and return at once while the last scan found no rows. A row component keeps its cached parent walk. Then measure again: B (BEAST, Gene Lens, ThirdTest) with `TIME_REATTACH` on, against A2 and A3.
