@@ -37,6 +37,8 @@ BEAST doesn't support mods that swap the same pages themselves, such as PZ2QoL a
 
 BEAST Debug (`packs/BEASTDebug`) is for mod makers: BEAST's log, the loaded packs and each mod's status, with Copy.
 
+BEAST Console (`packs/BEASTConsole`) is for mod makers too: a JS console on the main menu and hub page, with helpers for the Trading and Storage rows.
+
 ## Licence
 
 MIT ([LICENSE](LICENSE)). Credits: [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md).
