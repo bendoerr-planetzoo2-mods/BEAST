@@ -140,3 +140,9 @@ Every notice came once, right after Continue on the game's own notice, headed `B
 - **The notice:** headed `BEAST: another mod swaps a page`, with buttons **OK** and **Copy BEAST's log**. Copy put the whole log (28 entries) on the clipboard.
 - **The park with PZ2Guardian:** the park loaded; PZ2Guardian's "Mods" panel showed beside the pause menu. The quit from the park was clean (13:27:06).
 - **Seen in the log:** `Game.GameScript.OnPrepareToShutdown was wrapped over by another mod`, which is PZ2QoL or PZ2Guardian wrapping over BEAST's dispatcher. BEAST leaves it alone (4.10), and the quit was clean.
+
+7.9. **Check of review C's badge comparison** (2026-12-04 14:19–14:24; BEAST `7a6ff02`, Gene Lens, BEAST Console, BEAST Debug; Kalahari Cradle #2, Trading). **Passes.**
+- **Gameface lists attributes.** A Gene Lens badge reported `attributes.length` 1 and an `item()` function, with `class=GeneLens_badge tier_great market`. So `sameTree` compares attributes in game; the class, title and style fallback isn't used there.
+- **No blink:** the first row (Aadhya) kept its text in 14 checks over about 20 s, which spans at least one 10 s rebuild.
+- **Rebuilt badges are kept:** `rowStats()` sampled every second for 25 s read 0 repaints throughout, while Gene Lens's `render` ran 11 times per 10 s window.
+- **Quit:** clean from the park (14:24:22; no dump).
