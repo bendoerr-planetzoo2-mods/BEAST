@@ -188,7 +188,12 @@ BEAST adds its own module to the list the same way, keeps the list (the game pas
 - **Timing.** It reports its own time every 10 s (`BEAST timing`), and Lua logs it per game frame (C14).
 - **Field kit.** `css/beast/fieldkit.css`, which `beast.js` loads first, has `.BEAST_rowBadges`, `.BEAST_chip` and `.BEAST_banner`.
 
-4.8. BEAST Debug. A separate pack, installed only while developing: the kit's checkpoint log (`dbg\trace.log`), the full pack list from `GetLoadedContentPackDebugNames` (2.13), the script profiler, and later a small in-game panel. Players never need it. Phase 1 (phase 1 plan 3.3, 3.4, 3.12): no `trace.log`, because Lua can't write files (X10); the log lives in memory, and BEAST Debug shows it and copies it; the profiler comes in phase 2, with the tick. The profiler must not depend on the native tracer DLLs (2.26): installing BEAST Debug alone turns it on, on any PC, with no compiler needed.
+4.8. BEAST Debug. A separate pack, installed only while developing: the kit's checkpoint log (`dbg\trace.log`), the full pack list from `GetLoadedContentPackDebugNames` (2.13), the script profiler, and later a small in-game panel. Players never need it. Phase 1 (phase 1 plan 3.3, 3.4, 3.12): no `trace.log`, because Lua can't write files (X10); the log lives in memory, and BEAST Debug shows it and copies it; the profiler comes in phase 2, with the tick. The profiler must not depend on the native tracer DLLs (2.26): installing BEAST Debug alone turns it on, on any PC, with no compiler needed. Version 0.1.0 (phase 1 plan step 9, 9.10) is a pack that registers through BEAST. A **BEAST** chip, top right on the hub page, opens a panel with three views:
+- BEAST's log, a page of 12 lines at a time;
+- every loaded pack;
+- each mod's status.
+
+**Copy** puts all of it on the clipboard through Lua.
 
 4.9. Install rule (readme and Nexus page). One `BEAST` folder in `ovldata`; a newer BEAST replaces the old one; never two copies. Mods say "needs BEAST 0.1 or a newer 0.x" (phase 1 plan 3.9).
 

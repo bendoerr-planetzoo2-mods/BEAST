@@ -1,0 +1,85 @@
+-----------------------------------------------------------------------
+--  Offline test of BEAST Debug's Lua (packs/BEASTDebug; phase 1 plan
+--  step 9; spec 4.8): it registers through BEAST, answers the page with
+--  the log since a number, the full pack list (2.13) and each mod's
+--  status, and copies everything to the clipboard.
+--  Run:  lua.exe tests\test_debug.lua
+-----------------------------------------------------------------------
+local G = dofile("tests/standins.lua")
+G.DIRS[#G.DIRS + 1] = "packs/BEASTDebug/Main/"
+local check = G.check
+
+G.reset()
+G.addPack("AlphaMod", G.modPack(function(fnAdd)
+	fnAdd({ name = "AlphaMod", version = "0.2.0", needsBEAST = "0.1", hub = { scripts = { "js/mods/alpha/a.js" } } })
+	fnAdd({ name = "FutureMod", version = "1.0", needsBEAST = "0.9" })
+end))
+G.start({ "AlphaMod", "BEAST", "BEASTDebug", "Content0" })
+local Core = require("BEAST.Core")
+local tRec = Core.Mod("BEASTDebug")
+check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.1.0", "BEAST Debug registered through BEAST")
+check(tRec.tHub ~= nil and tRec.tHub.tScripts[1] == "js/mods/beastdebug/panel.js" and tRec.tPark == nil, "its panel on the hub page only (2.74)")
+
+package.preload["UI.Controllers.FrontEndUI"] = function() return G.subclass(require("UI2.ViewWrapper")) end
+local oHub = require("UI.Controllers.FrontEndUI"):new()
+oHub:Init({ sViewName = "FrontEnd", sViewAddress = "coui://UIGameface/Frontend.html" })
+oHub:_Ready()
+check(oHub.tListeners.BEASTDebug_Get ~= nil and oHub.tListeners.BEASTDebug_Copy ~= nil, "its page events registered in onPage")
+
+local function lastLog()
+	local t = nil
+	for _, e in ipairs(oHub.tSent) do
+		if e[1] == "BEAST_Log" then
+			t = e[2]
+		end
+	end
+	return t
+end
+
+local Log = require("BEAST.Log")
+oHub.tListeners.BEASTDebug_Get[1]("0")
+local t = lastLog()
+check(t ~= nil and t.beast == "0.1.0" and t.debug == "0.1.0", "an answer with both versions")
+check(t.seq == Log.Count() and #t.entries == Log.Count() and t.entries[1].n == 1, "every log line since 0: " .. tostring(t and #t.entries))
+check(type(t.entries[1].text) == "string" and t.entries[1].level ~= nil and t.entries[1].t ~= nil, "entries carry number, time, level, source, text")
+check(#t.packs == 4 and t.packs[1] == "AlphaMod" and t.packs[4] == "Content0", "the full pack list (2.13), the game's own included")
+local tMods = {}
+for _, m in ipairs(t.mods) do
+	tMods[m.name] = m
+end
+check(tMods.AlphaMod and tMods.AlphaMod.status == "ready" and tMods.BEASTDebug and tMods.BEASTDebug.status == "ready", "ready mods listed")
+check(tMods.FutureMod and tMods.FutureMod.status == "skipped" and string.find(tMods.FutureMod.why, "needs BEAST 0.9.0", 1, true), "skipped mods listed with why")
+
+local nSeq = t.seq
+oHub.tListeners.BEASTDebug_Get[1](tostring(nSeq))
+check(#lastLog().entries == 0, "nothing new after the last number")
+Log.Append("warn", "test", "one new line")
+oHub.tListeners.BEASTDebug_Get[1](tostring(nSeq))
+t = lastLog()
+check(#t.entries == 1 and t.entries[1].text == "one new line" and t.entries[1].level == "warn", "only the new line")
+for i = 1, 300 do
+	Log.Append("info", "test", "line " .. i)
+end
+oHub.tListeners.BEASTDebug_Get[1]("0")
+t = lastLog()
+check(#t.entries == 200 and t.entries[200].text == "line 300", "at most 200 lines an answer, the newest kept")
+
+local sClipboard = nil
+api.input = { CopyToClipboard = function(s) sClipboard = s end }
+oHub.tListeners.BEASTDebug_Copy[1]("copy")
+local sResult = nil
+for _, e in ipairs(oHub.tSent) do
+	if e[1] == "BEASTDebug_CopyResult" then
+		sResult = e[2]
+	end
+end
+check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 0.1.0, BEAST Debug 0.1.0: copied at ") ~= nil, "the copy's first line")
+check(string.find(sClipboard, "\nPacks (4): AlphaMod, BEAST, BEASTDebug, Content0\n", 1, true) ~= nil, "the pack list copied")
+check(string.find(sClipboard, "\nMod FutureMod : skipped (needs BEAST 0.9.0", 1, true) ~= nil, "mods and why copied")
+local nKept = #(Log.ReadAll())
+local _, nTabbed = string.gsub(sClipboard, "\n%d+\t", "")
+check(string.find(sClipboard, "\tinfo\ttest\tline 300", 1, true) ~= nil and string.find(sClipboard, "\nLog: " .. nKept .. " entries", 1, true) ~= nil
+	and nTabbed == nKept and nKept > 200, "the whole log copied (" .. nTabbed .. " lines), not only the last 200")
+check(sResult ~= nil and string.find(sResult, "^copied %d+ lines") ~= nil, "the page hears the result: " .. tostring(sResult))
+
+G.done("test_debug")
