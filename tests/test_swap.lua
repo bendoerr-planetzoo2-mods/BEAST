@@ -308,5 +308,10 @@ G.advance(300)
 fnReport("BEAST\ttiming\twindow=5000 passes=300 passMs=1.500 passMax=0.100 calls=0 callMs=0.000 reattach=2500 reattachMs=3.000")
 local T = require("BEAST.Swap").State().tTiming.hub
 check(T.nFrames == 300 and math.abs(T.nPerFrame - 0.015) < 1e-6, "the next window counts from the last report; timed re-attaches included")
+G.advance(100)
+fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=0 reattachMs=-1 repaints=2 repaintMs=0.200")
+T = require("BEAST.Swap").State().tTiming.hub
+check(T.nFrames == 100 and math.abs(T.nPerFrame - 0.01) < 1e-6 and G.logHas("10 passes and 4 scans and 2 repaints (0.2 ms) in 2000 ms"),
+	"the late repaints are their own figure, and part of the frame's work (review C)")
 
 G.done("test_swap")

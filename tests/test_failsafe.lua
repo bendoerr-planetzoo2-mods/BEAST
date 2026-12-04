@@ -222,8 +222,15 @@ G.start({ "AlphaMod", "BEAST" })
 FailSafe = require("BEAST.FailSafe")
 oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
 oHub:_Ready()
-G.advance(FailSafe.WAIT_ADVANCES + 5)
-check(FailSafe.State().sNoticeState == "failed" and G.logHas("no world could show the notice in"), "never a world that can show it: given up after WAIT_ADVANCES, logged")
+-- a fast machine: WAIT_ADVANCES frames at 144 fps (about 250 s) aren't enough on their own (review C)
+for _ = 1, FailSafe.WAIT_ADVANCES + 5 do
+	G.advance(1)
+	G.nTime = G.nTime - (1 / 60 - 1 / 144)
+end
+check(FailSafe.State().sNoticeState == "pending", "WAIT_ADVANCES frames in under WAIT_SECONDS: still waiting")
+G.advance(math.ceil(FailSafe.WAIT_SECONDS * 60))
+check(FailSafe.State().sNoticeState == "failed" and G.logHas("no world could show the notice in 36000 frames and 600 s"),
+	"never a world that can show it: given up once both WAIT_ADVANCES and WAIT_SECONDS passed, logged")
 G.bNoDialogStack = false
 
 -----------------------------------------------------------------------

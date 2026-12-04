@@ -155,8 +155,9 @@ Swap.OnTiming = function(oView, sWhere, sText)
 	local nNow = FailSafe and FailSafe.Frames() or 0
 	local nFrames = nNow - (W.tTimingFrames[oView] or W.tPushFrames[oView] or nNow)
 	W.tTimingFrames[oView] = nNow
-	-- the mods' calls run inside the passes and scans, so callMs is part of them
-	local nWork = (t.passMs or 0) + (t.scanMs or 0) + math.max(t.reattachMs or -1, 0)
+	-- the mods' calls run inside the passes and scans, so callMs is part of them;
+	-- the late repaints (spec 2.78) are their own figure (review C)
+	local nWork = (t.passMs or 0) + (t.scanMs or 0) + math.max(t.reattachMs or -1, 0) + (t.repaintMs or 0)
 	local sPer = nFrames > 0 and string.format("%.3f ms a game frame over %d game frames", nWork / nFrames, nFrames)
 		or "game frames unknown"
 	W.tTiming[sWhere] = { nPerFrame = nFrames > 0 and nWork / nFrames or nil, nWorst = t.passMax, nWorstScan = t.scanMax, nFrames = nFrames, sText = sText }
@@ -165,7 +166,8 @@ Swap.OnTiming = function(oView, sWhere, sText)
 		.. ((t.reattachMs or -1) >= 0 and ("; re-attaches " .. tostring(t.reattachMs) .. " ms") or "; re-attaches not timed")
 		.. "); worst pass " .. tostring(t.passMax) .. " ms" .. (t.scanMax and (", worst scan " .. tostring(t.scanMax) .. " ms") or "")
 		.. "; " .. tostring(t.reattach) .. " re-attaches; " .. tostring(t.passes) .. " passes and "
-		.. tostring(t.scans or 0) .. " scans in " .. tostring(t.window) .. " ms")
+		.. tostring(t.scans or 0) .. " scans" .. (t.repaintMs and (" and " .. tostring(t.repaints) .. " repaints (" .. tostring(t.repaintMs) .. " ms)") or "")
+		.. " in " .. tostring(t.window) .. " ms")
 end
 
 -- the view's ready callback: once per view. The hub and park views load once,

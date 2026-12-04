@@ -45,6 +45,7 @@ local E_SECONDS         = 20    -- and seconds: (e) needs both, frames against a
 local FALLBACK_ADVANCES = 1800  -- frames after boot to try the notice without a hub page
 local SHOW_TRIES        = 300   -- frames to keep trying the dialog before logging that it failed
 local WAIT_ADVANCES     = 36000 -- frames to wait for a world that can show a dialog (none in the intro, S19)
+local WAIT_SECONDS      = 600   -- and seconds: given up only once both pass, whatever the frame rate (review C)
 local NOTICE_HEADER     = "BEAST: mods are off"
 local CONFLICT_HEADER   = "BEAST: another mod swaps a page"
 
@@ -53,6 +54,7 @@ FailSafe.E_SECONDS = E_SECONDS
 FailSafe.FALLBACK_ADVANCES = FALLBACK_ADVANCES
 FailSafe.SHOW_TRIES = SHOW_TRIES
 FailSafe.WAIT_ADVANCES = WAIT_ADVANCES
+FailSafe.WAIT_SECONDS = WAIT_SECONDS
 FailSafe.NOTICE_HEADER = NOTICE_HEADER
 FailSafe.CONFLICT_HEADER = CONFLICT_HEADER
 
@@ -247,11 +249,13 @@ local function tick()
 		if not bHave or dialogStack == nil then
 			-- no world that can show a dialog yet (the intro): wait, don't count a try
 			F.nWaits = (F.nWaits or 0) + 1
+			local nNow = now()
 			if F.nWaits == 1 then
+				F.nWaitStart = nNow
 				log("info", "the notice waits for a world that can show a dialog (" .. tostring(bHave and "none yet" or dialogStack) .. ")")
-			elseif F.nWaits >= WAIT_ADVANCES then
+			elseif F.nWaits >= WAIT_ADVANCES and (nNow and F.nWaitStart) and nNow - F.nWaitStart >= WAIT_SECONDS then
 				F.sNoticeState = "failed"
-				log("error", "no world could show the notice in " .. WAIT_ADVANCES .. " frames; this log is the record (3.13)")
+				log("error", "no world could show the notice in " .. WAIT_ADVANCES .. " frames and " .. WAIT_SECONDS .. " s; this log is the record (3.13)")
 			end
 			return
 		end

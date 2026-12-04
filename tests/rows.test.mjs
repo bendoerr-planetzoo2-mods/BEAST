@@ -312,7 +312,7 @@ test('timing is reported every STATS_MS through BEAST_Report (C14)', () => {
     const t = p.reports.find(r => r[1] === 'timing');
     assert.ok(t, 'a timing report');
     assert.equal(t[0], 'BEAST');
-    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1 repaints=\d+$/);
+    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ scanMax=[\d.]+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1 repaints=\d+ repaintMs=[\d.]+$/);
 });
 
 test('the source is replaceable (plan 3.6)', () => {
@@ -525,4 +525,49 @@ test('a rework that gives the same badge keeps the element on the row and queues
     assert.equal(p.box(0).childNodes[0].textContent, 'Animal0 age 4');
     assert.ok(p.helper._repaintsQueued() > queued, 'and its repaint queued');
     assert.ok(t.list.length > 0);
+});
+
+test('a row that throws in a pass is reported once and the pass goes on to the other rows (review B)', () => {
+    const p = fakePage(3);
+    const a = { n: 0 };
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
+    p.frame();
+    const before = a.n;
+    Object.defineProperty(p.rowEls[0], '_component', { get() { throw new Error('row 0 is broken'); } });
+    p.setAnimal(0, 'New0');
+    p.setAnimal(2, 'New2');
+    p.update(0);
+    p.update(2);
+    p.frame();
+    assert.equal(p.reports.filter(r => r[1] === 'fail' && r[2].includes('row 0 is broken')).length, 1, 'reported once');
+    assert.ok(p.box(2).childNodes[0].textContent === 'AlphaMod:New2' && a.n > before, 'row 2 still worked out in the same pass');
+});
+
+// an element whose DOM lists its attributes, as a browser's does
+function withAttrs(el, attrs) {
+    const list = Object.entries(attrs).map(([name, value]) => ({ name, value }));
+    el.attributes = { length: list.length, item: i => list[i] };
+    el.getAttribute = n => (n in attrs ? attrs[n] : null);
+    return el;
+}
+
+test('a rebuilt badge that differs only in an attribute replaces the old one; equal attributes keep it (review C)', () => {
+    const p = fakePage(1);
+    let tier = '3';
+    p.helper.addRowBadge({
+        mod: 'AlphaMod', id: 'a', screens: ['market'],
+        render() {
+            const el = new El('AlphaMod_badge');
+            el.textContent = 'same text';
+            return withAttrs(el, { class: 'AlphaMod_badge', 'data-tier': tier });
+        },
+    });
+    p.frame();
+    const first = p.box(0).childNodes[0];
+    p.frame(REWORK_MS);
+    assert.equal(p.box(0).childNodes[0], first, 'equal attributes: the element stays');
+    tier = '4';
+    p.frame(REWORK_MS);
+    assert.notEqual(p.box(0).childNodes[0], first, 'data-tier changed: a new element, though class and text are the same');
+    assert.equal(p.box(0).childNodes[0].getAttribute('data-tier'), '4');
 });

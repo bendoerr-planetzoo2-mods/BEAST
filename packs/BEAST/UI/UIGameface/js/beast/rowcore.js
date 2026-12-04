@@ -109,8 +109,8 @@ export function createRows(env) {
     let scanSoon = false;                  // a component outside any row updated since the last scan
     let repaintQueue = [];                 // { due, box }: boxes to repaint (spec 2.78)
     let repaintTimer = null;
-    const stats = { since: 0, passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, calls: 0, callMs: 0, reattach: 0, reattachMs: 0,
-        repaints: 0 };
+    const stats = { since: 0, passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, calls: 0, callMs: 0, reattach: 0,
+        reattachMs: 0, repaints: 0, repaintMs: 0 };
 
     function key(b) {
         return `${b.mod}/${b.id}`;
@@ -197,10 +197,8 @@ export function createRows(env) {
         } catch (err) {
             env.report('BEAST', 'fail', `row badges repaint: ${String((err && err.message) || err)}`);
         }
-        // counted with the passes, so the timing Lua logs (C14) includes it
-        const ms = env.now() - t;
-        stats.passMs += ms;
-        if (ms > stats.passMax) stats.passMax = ms;
+        // its own figure, apart from passes and scans (review C); Lua adds it to the frame's work (C14)
+        stats.repaintMs += env.now() - t;
         armRepaint();
     }
 
@@ -264,12 +262,30 @@ export function createRows(env) {
         };
     }
 
-    // two element trees alike: tags, classes, titles, inline styles, text (at most SAME_DEPTH levels)
+    // every attribute's name and value alike, or null when the DOM can't list them (then class, title and style
+    // are compared as properties instead). Review C: an icon's src or a data-* change must count
+    function sameAttributes(a, b) {
+        const aa = a.attributes;
+        const ba = b.attributes;
+        if (!aa || !ba || typeof aa.length !== 'number' || typeof b.getAttribute !== 'function') return null;
+        if (aa.length !== ba.length) return false;
+        for (let i = 0; i < aa.length; i++) {
+            const at = typeof aa.item === 'function' ? aa.item(i) : aa[i];
+            if (!at || typeof at.name !== 'string') return null;
+            if (b.getAttribute(at.name) !== at.value) return false;
+        }
+        return true;
+    }
+
+    // two element trees alike: tags, attributes (or classes, titles and inline styles), text (at most SAME_DEPTH levels)
     function sameTree(a, b, depth) {
         if (!a || !b || a.nodeType !== b.nodeType) return false;
         if (a.nodeType === 3) return a.nodeValue === b.nodeValue;
         if (a.nodeType !== 1 || depth > SAME_DEPTH) return false;
-        if (a.tagName !== b.tagName || a.className !== b.className || (a.title || '') !== (b.title || '')) return false;
+        if (a.tagName !== b.tagName) return false;
+        const attrs = sameAttributes(a, b);
+        if (attrs === false) return false;
+        if (a.className !== b.className || (a.title || '') !== (b.title || '')) return false;
         if (((a.style && a.style.cssText) || '') !== ((b.style && b.style.cssText) || '')) return false;
         const ka = a.childNodes;
         const kb = b.childNodes;
@@ -364,25 +380,27 @@ export function createRows(env) {
     function report() {
         const window = env.now() - stats.since;
         env.report('BEAST', 'timing', `window=${window.toFixed(0)} passes=${stats.passes} passMs=${stats.passMs.toFixed(3)}`
-            + ` passMax=${stats.passMax.toFixed(3)} scans=${stats.scans} scanMs=${stats.scanMs.toFixed(3)}`
+            + ` passMax=${stats.passMax.toFixed(3)} scans=${stats.scans} scanMs=${stats.scanMs.toFixed(3)} scanMax=${stats.scanMax.toFixed(3)}`
             + ` calls=${stats.calls} callMs=${stats.callMs.toFixed(3)}`
             + ` reattach=${stats.reattach} reattachMs=${env.timeReattach ? stats.reattachMs.toFixed(3) : '-1'}`
-            + ` repaints=${stats.repaints}`);
-        Object.assign(stats, { since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, calls: 0, callMs: 0,
-            reattach: 0, reattachMs: 0, repaints: 0 });
+            + ` repaints=${stats.repaints} repaintMs=${stats.repaintMs.toFixed(3)}`);
+        Object.assign(stats, { since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, calls: 0, callMs: 0,
+            reattach: 0, reattachMs: 0, repaints: 0, repaintMs: 0 });
     }
 
     function timed(t, isScan) {
         // the work's own time; the mods' calls inside it are also counted apart (calls, callMs)
         const ms = env.now() - t;
+        // passes and scans apart: a full-page scan is the expected worst case (review B)
         if (isScan) {
             stats.scans += 1;
             stats.scanMs += ms;
+            if (ms > stats.scanMax) stats.scanMax = ms;
         } else {
             stats.passes += 1;
             stats.passMs += ms;
+            if (ms > stats.passMax) stats.passMax = ms;
         }
-        if (ms > stats.passMax) stats.passMax = ms;
         if (t - stats.since >= STATS_MS) report();
     }
 
@@ -392,14 +410,20 @@ export function createRows(env) {
         lastPass = t;
         const list = dirty;
         dirty = new Set();
-        try {
-            for (const rowEl of list) {
-                // over the budget, the rest wait for the next pass (5.4b)
-                if (env.now() - t >= PASS_BUDGET_MS) dirty.add(rowEl);
-                else if (rowEl.parentNode) lookRow(rowEl);
+        let failed = false;
+        for (const rowEl of list) {
+            // over the budget, the rest wait for the next pass (5.4b)
+            if (env.now() - t >= PASS_BUDGET_MS) {
+                dirty.add(rowEl);
+                continue;
             }
-        } catch (err) {
-            env.report('BEAST', 'fail', `row badges: ${String((err && err.message) || err)}`);
+            // one row that throws doesn't drop the rest of the pass (review B)
+            try {
+                if (rowEl.parentNode) lookRow(rowEl);
+            } catch (err) {
+                if (!failed) env.report('BEAST', 'fail', `row badges: ${String((err && err.message) || err)}`);
+                failed = true;
+            }
         }
         timed(t, false);
     }
@@ -415,16 +439,29 @@ export function createRows(env) {
         lastPass = t;
         dirty = new Set();
         scanSoon = false;
+        let failed = false;
+        const fail = err => {
+            if (!failed) env.report('BEAST', 'fail', `row badges: ${String((err && err.message) || err)}`);
+            failed = true;
+        };
+        let list = [];
         try {
-            const list = env.document.querySelectorAll(ROW_SELECTOR);
-            rowsSeen = list.length;
-            for (let i = 0; i < list.length; i++) {
-                // over the budget, the rest wait for the next pass (5.4b)
-                if (env.now() - t >= PASS_BUDGET_MS) dirty.add(list[i]);
-                else lookRow(list[i]);
-            }
+            list = env.document.querySelectorAll(ROW_SELECTOR);
         } catch (err) {
-            env.report('BEAST', 'fail', `row badges: ${String((err && err.message) || err)}`);
+            fail(err);
+        }
+        rowsSeen = list.length;
+        for (let i = 0; i < list.length; i++) {
+            // over the budget, the rest wait for the next pass (5.4b)
+            if (env.now() - t >= PASS_BUDGET_MS) {
+                dirty.add(list[i]);
+                continue;
+            }
+            try {
+                lookRow(list[i]);
+            } catch (err) {
+                fail(err);
+            }
         }
         timed(t, true);
     }
