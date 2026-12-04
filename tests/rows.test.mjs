@@ -341,3 +341,63 @@ test('a pass stops working rows out after PASS_BUDGET_MS; the rest follow in the
     assert.ok(p.helper.stats().passMax <= PASS_BUDGET_MS + 1, `no pass longer than the budget plus one row: ${p.helper.stats().passMax}`);
     for (let i = 0; i < 10; i++) assert.ok(p.box(i), `row ${i} has its badge`);
 });
+
+test('an update outside a row searches nothing; a scan follows within SCAN_SOON_MS (S18 D1)', async () => {
+    const { SCAN_SOON_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
+    const p = fakePage();
+    const a = { n: 0 };
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
+    p.frame();                                     // the first scan: every row
+    const list = p.rowEls[0].parentNode;
+    let searches = 0;
+    const search = list.querySelectorAll.bind(list);
+    list.querySelectorAll = sel => { searches += 1; return search(sel); };
+    p.setAnimal(1, 'Sorted');                      // the list re-sorted: new animals, rows not updated one by one
+    for (let k = 0; k < 50; k++) p.options.afterUpdate({ base: list });   // the list and its parents update
+    assert.equal(searches, 0, 'no search for rows in the hook');
+    p.frame();
+    assert.equal(a.n, 3, 'not before SCAN_SOON_MS');
+    p.advance(SCAN_SOON_MS);
+    p.frame();
+    assert.equal(searches, 1, 'one scan');
+    assert.equal(a.n, 4, 'the scan sees the new animal');
+    assert.equal(p.box(1).childNodes[0].textContent, 'AlphaMod:Sorted');
+    p.advance(SCAN_SOON_MS);
+    p.frame();
+    assert.equal(searches, 1, 'no update since: no early scan');
+});
+
+test('no rows at the last scan: the hook returns at once (S18 D1: the franchise screens)', () => {
+    const q = fakePage(0);
+    q.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
+    q.frame();                                     // the first scan: no rows
+    let touched = 0;
+    const menu = { get base() { touched += 1; return new El('Menu'); } };
+    for (let k = 0; k < 1000; k++) q.options.afterUpdate(menu);
+    assert.equal(touched, 0, 'not even the component read');
+    q.frame();
+    assert.equal(q.helper.stats().scans, 1, 'no extra scan');
+});
+
+test('a component inside a row is looked up once; an element not yet in the page is looked up again', () => {
+    const p = fakePage();
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
+    p.frame();
+    let walks = 0;
+    const host = p.host(0);
+    const timer = new El('Timer');
+    const parent = { get parentNode() { walks += 1; return host; }, classList: { contains: () => false } };
+    timer.parentNode = parent;                     // a timer label inside row 0, one level down
+    const component = { base: timer };
+    for (let k = 0; k < 100; k++) p.options.afterUpdate(component);
+    assert.equal(walks, 1, 'the row is remembered for the component');
+    p.frame();                                     // the pass over row 0
+    const loose = new El('Loose');                 // rendered, not yet in the page
+    const later = { base: loose };
+    p.options.afterUpdate(later);
+    p.host(1).appendChild(loose);                  // then mounted into row 1
+    p.resetReads();
+    p.options.afterUpdate(later);
+    p.frame();
+    assert.equal(p.reads(), 1, "row 1 marked for the next pass: one id read");
+});

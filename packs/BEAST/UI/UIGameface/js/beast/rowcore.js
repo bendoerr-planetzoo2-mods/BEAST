@@ -5,8 +5,12 @@
 // The game's Repeater recycles its rows, and preact drops foreign children whenever it re-renders one.
 // The Market updates its rows' components about 250 times a game frame (spec 2.75), and preact calls
 // options.afterUpdate after every update. So the helper keeps two paths apart:
-//  - afterUpdate, attach only: for the rows under the updated component, put BEAST's badge box back
-//    if preact dropped it. No DataStore reads, no mod code: one DOM property read per row.
+//  - afterUpdate, attach only: for an updated component inside a row, put BEAST's badge box back if
+//    preact dropped it. No DataStore reads, no mod code: one DOM property read. An update outside any row
+//    (a list re-sorted or paged, a menu) searches nothing: it asks for a scan within SCAN_SOON_MS. While
+//    the last scan found no rows, the hook returns at once. S18 D1: searching each updated component's
+//    subtree for rows cost 7-11 ms per Storage sort, inside the game's re-render, and 0.25-1.65 ms a game
+//    frame on the franchise screens, where there are no rows;
 //  - a pass, at most once every PASS_MS (the page draws at its own rate, often faster than the game,
 //    spec 2.76), over the rows that updated since the last one: each row's identity read once for all
 //    mods (its animal's id), and a mod's render() called only when the row's animal changed;
@@ -25,6 +29,8 @@ export const HOST_SELECTOR = '.MarketAnimalListItem_listRoot';
 export const BOX_CLASS = 'BEAST_rowBadges';
 export const PASS_MS = 16;          // at most one pass over the updated rows this often
 export const SCAN_MS = 500;         // a scan of the whole page for rows this often (rows mounted without an update)
+export const SCAN_SOON_MS = 100;    // after an update outside a row, a scan no sooner than this after the last one
+const PARENT_STEPS = 8;             // how far up from an updated component's element a row is looked for
 export const REWORK_MS = 10000;     // every row worked out again this often
 export const STATS_MS = 10000;      // timing reported this often (C14)
 // A pass or scan stops working rows out after this long; the rest wait for the next pass, PASS_MS later.
@@ -71,8 +77,8 @@ export function createRows(env) {
     let source = env.source;
     const badges = [];
     const rows = new WeakMap();            // row element -> entry
-    const rowOfComponent = new WeakMap();  // component -> { base, list }
-    const NO_ROWS = [];
+    const rowOfComponent = new WeakMap();  // component -> { base, row }: the row its element is in, or null
+    const ROW_CLASS = ROW_SELECTOR.slice(1);
     const identity = [...DEFAULT_IDENTITY];
     const identityAt = [...DEFAULT_IDENTITY_AT];
     const extraIdentity = [];              // fields mods asked for, read beside the id
@@ -82,6 +88,8 @@ export function createRows(env) {
     let lastScan = -Infinity;
     let lastRework = 0;
     let dirty = new Set();                 // rows whose components updated since the last pass
+    let rowsSeen = 0;                      // rows the last scan found
+    let scanSoon = false;                  // a component outside any row updated since the last scan
     const stats = { since: 0, passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, calls: 0, callMs: 0, reattach: 0, reattachMs: 0 };
 
     function key(b) {
@@ -89,40 +97,43 @@ export function createRows(env) {
     }
 
     // ----- attach only (afterUpdate) -----
-    function rowsUnder(component) {
-        if (!component) return NO_ROWS;
+    // the row the component's element is in, or null. Remembered per component while its element stays the
+    // same; "in no row" only once the walk went PARENT_STEPS up (an element not yet in the page may join a row)
+    function rowOf(component) {
         const base = component.base;
+        if (!base) return null;
         const known = rowOfComponent.get(component);
-        if (known !== undefined && known.base === base) return known.list;
-        if (!base || !base.querySelectorAll) return NO_ROWS;
-        for (let n = base, i = 0; n && i < 8; n = n.parentNode, i++) {
-            if (n.classList && n.classList.contains(ROW_SELECTOR.slice(1))) {
-                const list = [n];
-                rowOfComponent.set(component, { base, list });
-                return list;
+        if (known !== undefined && known.base === base) return known.row;
+        let n = base;
+        for (let i = 0; n && i < PARENT_STEPS; n = n.parentNode, i++) {
+            if (n.classList && n.classList.contains(ROW_CLASS)) {
+                rowOfComponent.set(component, { base, row: n });
+                return n;
             }
         }
-        if (base.childElementCount === 0) {
-            rowOfComponent.set(component, { base, list: NO_ROWS });
-            return NO_ROWS;
-        }
-        return base.querySelectorAll(ROW_SELECTOR);
+        if (n) rowOfComponent.set(component, { base, row: null });
+        return null;
     }
 
     function reattach(component) {
-        const list = rowsUnder(component);
-        for (let i = 0; i < list.length; i++) {
-            const rowEl = list[i];
-            dirty.add(rowEl);
-            const e = rows.get(rowEl);
-            if (e !== undefined && e.box.parentNode !== e.host && e.box.childNodes.length) {
-                e.host.appendChild(e.box);
-                stats.reattach += 1;
-            }
+        if (!component) return;
+        const rowEl = rowOf(component);
+        if (rowEl === null) {
+            // a list re-sorted or paged, or any other component: the next pass scans (SCAN_SOON_MS)
+            scanSoon = true;
+            return;
+        }
+        dirty.add(rowEl);
+        const e = rows.get(rowEl);
+        if (e !== undefined && e.box.parentNode !== e.host && e.box.childNodes.length) {
+            e.host.appendChild(e.box);
+            stats.reattach += 1;
         }
     }
 
     function afterUpdate(component) {
+        // no rows at the last scan (menus, the park): nothing to keep; the scan finds rows that mount
+        if (rowsSeen === 0) return;
         if (!env.timeReattach) {
             reattach(component);
             return;
@@ -275,8 +286,10 @@ export function createRows(env) {
         lastScan = t;
         lastPass = t;
         dirty = new Set();
+        scanSoon = false;
         try {
             const list = env.document.querySelectorAll(ROW_SELECTOR);
+            rowsSeen = list.length;
             for (let i = 0; i < list.length; i++) {
                 // over the budget, the rest wait for the next pass (5.4b)
                 if (env.now() - t >= PASS_BUDGET_MS) dirty.add(list[i]);
@@ -290,7 +303,8 @@ export function createRows(env) {
 
     function maybePass() {
         const t = env.now();
-        if (t - lastScan >= SCAN_MS) scan();
+        const since = t - lastScan;
+        if (since >= SCAN_MS || (scanSoon && since >= SCAN_SOON_MS && t - lastPass >= PASS_MS)) scan();
         else if (dirty.size > 0 && t - lastPass >= PASS_MS) pass();
     }
 
