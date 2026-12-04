@@ -9,8 +9,10 @@
 --   (d) ViewWrapper missing or changed: BEAST's hook on its Load isn't
 --       in place once the module has loaded;
 --   (e) beast.js threw or never started: no "BEAST started" report within
---       E_ADVANCES game frames of the list push (page timers barely run
---       while a page loads, 2.53, so frames are counted, not page time).
+--       E_ADVANCES game frames and E_SECONDS of the list push (page timers
+--       barely run while a page loads, 2.53, so game frames and the game
+--       clock are counted, not page time; frames only, E_NOCLOCK_ADVANCES,
+--       if the clock gives no time).
 --  Stages a-d leave the game's own launchers; after (e) the game's page
 --  survives (beast.js is a separate module script) and later pages stay
 --  the game's. Either way BEAST's mods are off for the rest of the run.
@@ -46,6 +48,10 @@ local FALLBACK_ADVANCES = 1800  -- frames after boot to try the notice without a
 local SHOW_TRIES        = 300   -- frames to keep trying the dialog before logging that it failed
 local WAIT_ADVANCES     = 36000 -- frames to wait for a world that can show a dialog (none in the intro, S19)
 local WAIT_SECONDS      = 600   -- and seconds: given up only once both pass, whatever the frame rate (review C)
+-- with no game clock, stage (e) and the wait count frames only, three times as many: without this a nil
+-- clock would mean (e) never fires and the wait never gives up (Kitten's note on #17, #18)
+local E_NOCLOCK_ADVANCES    = 3 * E_ADVANCES
+local WAIT_NOCLOCK_ADVANCES = 3 * WAIT_ADVANCES
 local NOTICE_HEADER     = "BEAST: mods are off"
 local CONFLICT_HEADER   = "BEAST: another mod swaps a page"
 
@@ -55,6 +61,8 @@ FailSafe.FALLBACK_ADVANCES = FALLBACK_ADVANCES
 FailSafe.SHOW_TRIES = SHOW_TRIES
 FailSafe.WAIT_ADVANCES = WAIT_ADVANCES
 FailSafe.WAIT_SECONDS = WAIT_SECONDS
+FailSafe.E_NOCLOCK_ADVANCES = E_NOCLOCK_ADVANCES
+FailSafe.WAIT_NOCLOCK_ADVANCES = WAIT_NOCLOCK_ADVANCES
 FailSafe.NOTICE_HEADER = NOTICE_HEADER
 FailSafe.CONFLICT_HEADER = CONFLICT_HEADER
 
@@ -135,6 +143,15 @@ local function now()
 	return (bOk and type(n) == "number") and n or nil
 end
 
+-- the clock gave no time: said once a run (stage e and the notice's wait then count frames only)
+local function noClock()
+	if not F.bNoClockLogged then
+		F.bNoClockLogged = true
+		log("warn", "the game clock (api.time.GetTotalTimeUnscaled) gave no time: stage (e) counts " .. E_NOCLOCK_ADVANCES
+			.. " frames only, and the notice's wait " .. WAIT_NOCLOCK_ADVANCES)
+	end
+end
+
 FailSafe.Watch = function(oView, sWhere)
 	F.tWatch[oView] = { sWhere = sWhere, nAdvances = 0, nStart = now() }
 end
@@ -181,7 +198,8 @@ local function copyLog()
 		return
 	end
 	local tAll, nDropped = Log.ReadAll()
-	local tLines = { "BEAST log, copied from BEAST's notice at " .. string.format("%.1f", api.time.GetTotalTimeUnscaled()) .. " s: "
+	local nNow = now()
+	local tLines = { "BEAST log, copied from BEAST's notice at " .. (nNow and string.format("%.1f", nNow) or "?") .. " s: "
 		.. #tAll .. " entries" .. ((nDropped or 0) > 0 and (", " .. nDropped .. " older ones dropped") or "") }
 	for _, e in ipairs(tAll) do
 		tLines[#tLines + 1] = e.nSeq .. "\t" .. (e.nTime and string.format("%.2f", e.nTime) or "?") .. "\t" .. e.sLevel .. "\t" .. e.sSource .. "\t" .. e.sText
@@ -234,11 +252,16 @@ local function tick()
 			else
 				t.nAdvances = t.nAdvances + 1
 				local nNow = now()
-				local nSeconds = (nNow and t.nStart) and (nNow - t.nStart) or 0
-				if t.nAdvances > E_ADVANCES and nSeconds > E_SECONDS then
+				local bClock = nNow ~= nil and t.nStart ~= nil
+				if not bClock then
+					noClock()
+				end
+				if (bClock and t.nAdvances > E_ADVANCES and nNow - t.nStart > E_SECONDS)
+					or (not bClock and t.nAdvances > E_NOCLOCK_ADVANCES) then
 					F.tWatch[oView] = nil
-					FailSafe.Stage("e", "beast.js on the " .. t.sWhere .. " page didn't start within " .. E_ADVANCES .. " frames and "
-						.. E_SECONDS .. " s of its list")
+					FailSafe.Stage("e", "beast.js on the " .. t.sWhere .. " page didn't start within "
+						.. (bClock and (E_ADVANCES .. " frames and " .. E_SECONDS .. " s")
+							or (E_NOCLOCK_ADVANCES .. " frames (the game clock gave no time)")) .. " of its list")
 				end
 			end
 		end
@@ -253,9 +276,18 @@ local function tick()
 			if F.nWaits == 1 then
 				F.nWaitStart = nNow
 				log("info", "the notice waits for a world that can show a dialog (" .. tostring(bHave and "none yet" or dialogStack) .. ")")
-			elseif F.nWaits >= WAIT_ADVANCES and (nNow and F.nWaitStart) and nNow - F.nWaitStart >= WAIT_SECONDS then
-				F.sNoticeState = "failed"
-				log("error", "no world could show the notice in " .. WAIT_ADVANCES .. " frames and " .. WAIT_SECONDS .. " s; this log is the record (3.13)")
+			else
+				local bClock = nNow ~= nil and F.nWaitStart ~= nil
+				if not bClock then
+					noClock()
+				end
+				if (bClock and F.nWaits >= WAIT_ADVANCES and nNow - F.nWaitStart >= WAIT_SECONDS)
+					or (not bClock and F.nWaits >= WAIT_NOCLOCK_ADVANCES) then
+					F.sNoticeState = "failed"
+					log("error", "no world could show the notice in "
+						.. (bClock and (WAIT_ADVANCES .. " frames and " .. WAIT_SECONDS .. " s")
+							or (WAIT_NOCLOCK_ADVANCES .. " frames (the game clock gave no time)")) .. "; this log is the record (3.13)")
+				end
 			end
 			return
 		end

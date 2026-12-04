@@ -234,6 +234,59 @@ check(FailSafe.State().sNoticeState == "failed" and G.logHas("no world could sho
 G.bNoDialogStack = false
 
 -----------------------------------------------------------------------
+-- No game clock (Kitten's note on #17, #18): stage (e) and the wait count
+-- frames only, three times as many, instead of never firing
+-----------------------------------------------------------------------
+G.reset()
+packs()
+G.bNoClock = true
+G.start({ "AlphaMod", "BEAST" })
+FailSafe = require("BEAST.FailSafe")
+check(FailSafe.E_NOCLOCK_ADVANCES == 3 * FailSafe.E_ADVANCES and FailSafe.WAIT_NOCLOCK_ADVANCES == 3 * FailSafe.WAIT_ADVANCES,
+	"the frames-only limits are three times the frame limits")
+oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
+oHub:_Ready()
+G.advance(FailSafe.E_NOCLOCK_ADVANCES - 10)
+check(not FailSafe.ModsOff() and #G.tDialogs == 0, "(e) without a clock: not before E_NOCLOCK_ADVANCES frames")
+check(G.logHas("the game clock (api.time.GetTotalTimeUnscaled) gave no time: stage (e) counts 1800 frames only, and the notice's wait 108000"),
+	"a missing clock is logged")
+G.advance(20)
+check(FailSafe.State().tStages.e ~= nil and G.logHas("didn't start within 1800 frames (the game clock gave no time) of its list"),
+	"(e) without a clock: recorded after E_NOCLOCK_ADVANCES frames, and says why")
+G.advance(1)
+check(#G.tDialogs == 1 and string.find(notice(), "(e) ", 1, true), "(e) without a clock: one notice")
+local sNoClockCopy = nil
+api.input = { CopyToClipboard = function(s) sNoClockCopy = s end }
+G.tDialogs[1].fnCallback(G.tDialogs[1].tSelf, "copy")
+check(type(sNoClockCopy) == "string" and string.find(sNoClockCopy, "^BEAST log, copied from BEAST's notice at %? s: ") ~= nil,
+	"Copy works without a clock: " .. tostring(sNoClockCopy and string.sub(sNoClockCopy, 1, 60)))
+local nLogged = 0
+for _, e in ipairs((require("BEAST.Log").ReadAll())) do
+	if string.find(e.sText, "gave no time: stage (e) counts", 1, true) then
+		nLogged = nLogged + 1
+	end
+end
+check(nLogged == 1, "the missing clock is logged once a run, not every frame: " .. nLogged)
+
+-- no clock and no world that can show a dialog: the wait gives up after WAIT_NOCLOCK_ADVANCES frames
+G.reset()
+packs()
+G.bNoClock = true
+G.bNoDialogStack = true
+G.tOverlayRules.BEASTUI = { bNeverLoads = true }
+G.start({ "AlphaMod", "BEAST" })
+FailSafe = require("BEAST.FailSafe")
+oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
+oHub:_Ready()
+G.advance(FailSafe.WAIT_ADVANCES + 5)
+check(FailSafe.State().sNoticeState == "pending", "the wait without a clock: WAIT_ADVANCES frames alone aren't enough")
+G.advance(FailSafe.WAIT_NOCLOCK_ADVANCES - FailSafe.WAIT_ADVANCES)
+check(FailSafe.State().sNoticeState == "failed" and G.logHas("no world could show the notice in 108000 frames (the game clock gave no time)"),
+	"the wait without a clock: given up after WAIT_NOCLOCK_ADVANCES frames, logged")
+G.bNoDialogStack = false
+G.bNoClock = false
+
+-----------------------------------------------------------------------
 -- Idle: nothing pending, the frame watch returns at once
 -----------------------------------------------------------------------
 G.reset()

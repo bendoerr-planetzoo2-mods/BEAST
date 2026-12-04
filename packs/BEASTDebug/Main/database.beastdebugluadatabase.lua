@@ -107,8 +107,10 @@ end
 -- everything as text, for the clipboard
 local function copyText()
 	local t = answer(0)
+	-- the clock may give no time; the copy still works (as BEAST's own notice copy)
+	local bClock, nNow = pcall(function() return api.time.GetTotalTimeUnscaled() end)
 	local tLines = { "BEAST " .. t.beast .. ", BEAST Debug " .. VERSION .. ": copied at "
-		.. string.format("%.1f", api.time.GetTotalTimeUnscaled()) .. " s" }
+		.. ((bClock and type(nNow) == "number") and string.format("%.1f", nNow) or "?") .. " s" }
 	tLines[#tLines + 1] = "Packs (" .. #t.packs .. "): " .. table.concat(t.packs, ", ")
 	for _, m in ipairs(t.mods) do
 		tLines[#tLines + 1] = "Mod " .. m.name .. " " .. m.version .. ": " .. m.status
