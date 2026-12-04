@@ -23,6 +23,8 @@ local G = {}
 G.DIRS = { "packs/BEAST/Main/" }
 G.nPassed, G.nFailed = 0, 0
 G.nTime = 0             -- api.time.GetTotalTimeUnscaled
+G.nPerf = 0             -- api.time.GetPerformanceTimer, in ms
+G.sWorld = "startscreenglobe"
 G.tPacks = {}           -- api.content.GetLoadedContentPackDebugNames
 G.nExpensive = 0        -- hooks that returned true
 
@@ -117,13 +119,30 @@ local function uiCall(s)
 end
 
 api = {
-	time = { GetTotalTimeUnscaled = function() if G.bNoClock then return nil end return G.nTime end },
+	time = {
+		GetTotalTimeUnscaled = function() if G.bNoClock then return nil end return G.nTime end,
+		-- the performance timer (ticks' budgets, 3.3): G.nPerf in ms, moved by test code
+		-- (a tick's cost) and by G.nPerfStep on every read
+		GetPerformanceTimer = function()
+			if G.bNoPerfTimer then
+				return nil
+			end
+			G.nPerf = G.nPerf + (G.nPerfStep or 0)
+			return G.nPerf
+		end,
+		DiffPerformanceTimers = function(a, b) return a - b end,
+		PerformanceTimeToMilliseconds = function(n) return n end,
+	},
 	content = { GetLoadedContentPackDebugNames = function() return G.tPacks end },
 	debug = { IsDebugAllowed = function() return false end, Trace = function() end, Warning = function() end },
 	-- the world and its dialog stack (the fail-safe notice, 3.13)
 	world = {
-		GetActive = function() return "startscreenglobe" end,
+		GetActive = function() return G.sWorld end,
+		GetCurrent = function() return G.sWorld end,
 		GetScript = function()
+			if G.bNoWorldScript then
+				return nil
+			end
 			if G.bNoDialogStack then
 				error("no world script yet")
 			end
@@ -329,6 +348,9 @@ function G.reset()
 	api.beast = nil
 	G.nTime = 0
 	G.bNoClock = false      -- true: the clock gives no time (nil)
+	G.nPerf, G.nPerfStep, G.bNoPerfTimer = 0, 0, false
+	G.sWorld = "startscreenglobe" -- api.world.GetCurrent / GetActive
+	G.bNoWorldScript = false      -- true: the world has no script (the intro, 2.80)
 	G.nFrames = 0
 	G.nExpensive = 0
 	G.tOverlays, G.tOverlayRules, G.tUiCalls, G.tViews = {}, {}, {}, {}
