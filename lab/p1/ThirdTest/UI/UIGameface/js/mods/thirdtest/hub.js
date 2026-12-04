@@ -1,5 +1,6 @@
 // ThirdTest's hub page script (phase 1 plan 9.4; test equipment). Loaded by BEAST's beast.js.
-// - badges every Trading and Storage row through BEAST's row helper: "T3" and the animal's first letter;
+// - badges every Trading and Storage row through BEAST's row helper: "T3" and the animal's appeal, the number
+//   in the row's star column, so the owner can see the chip follows its animal (a name is a text key, S17 8.1 d);
 // - asks its Lua side (registered in onPage) for a pong, and reports it to BEAST's log.
 import { report } from '/js/beast/beast.js';
 import { addCopyButton } from '/js/mods/thirdtest/copy.js';
@@ -16,7 +17,8 @@ addRowBadge({
         rendered += 1;
         const el = document.createElement('div');
         el.className = 'BEAST_chip ThirdTest_chip';
-        el.textContent = `T3 ${String(row.get('name') || '?').slice(0, 1)}`;
+        const appeal = row.get('appeal');
+        el.textContent = `T3 ${appeal == null ? '?' : Math.round(Number(appeal))}`;
         return el;
     },
 });

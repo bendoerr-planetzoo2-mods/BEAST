@@ -38,3 +38,11 @@ Pages.tDepends = {
 	{ sModule = "Interfaces.IDialogStack", sWhy = "the fail-safe notice's priorities (3.13)" },
 	{ sModule = "Managers.DialogStackManager", sWhy = "the fail-safe notice: ShowDialog's data (3.13)" },
 }
+
+-- game page files BEAST's page code relies on (paths in a game source pack)
+Pages.tPageFiles = {
+	{ sFile = "ui/js/common/lib/preact.js", sWhy = "options.afterUpdate: the row helper's re-attach (4.7)" },
+	{ sFile = "ui/js/common/core/DataStore.js", sWhy = "getValue: the row helper's reads (4.7)" },
+	{ sFile = "ui/js/project/modules/AnimalMarket/Components/MarketAnimalListItem.js", sWhy = "the row and host classes the row helper finds (4.7)" },
+	{ sFile = "ui/js/project/modules/Frontend/FrontendModule.js", sWhy = "the Build label the loaded-mods line sits above (4.6)" },
+}

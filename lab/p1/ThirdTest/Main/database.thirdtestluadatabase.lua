@@ -62,7 +62,7 @@ local BEASTEntry = {
 	AddBEASTMod = function(fnAdd)
 		fnAdd({
 			name = "ThirdTest",
-			version = "0.1.0",
+			version = "0.1.1",
 			needsBEAST = "0.1",
 			overlay = "ThirdTest/UI/ThirdTestUI",
 			hub = { css = { "css/mods/thirdtest.css" }, scripts = { "js/mods/thirdtest/hub.js" } },

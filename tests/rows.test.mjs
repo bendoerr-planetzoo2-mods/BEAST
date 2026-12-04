@@ -4,7 +4,7 @@
 // Run from the repo root:  node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRows, screenSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PASS_MS, REWORK_MS, STATS_MS, MAX_ERRORS, DEFAULT_IDENTITY, DEFAULT_IDENTITY_AT }
+import { createRows, screenSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PASS_MS, SCAN_MS, REWORK_MS, STATS_MS, MAX_ERRORS }
     from '../packs/BEAST/UI/UIGameface/js/beast/rowcore.js';
 import { createBanner, MAX_LINES } from '../packs/BEAST/UI/UIGameface/js/beast/banner.js';
 
@@ -72,6 +72,7 @@ function fakePage(n = 3, list = MARKET) {
     }
     function setAnimal(i, name, l = list) {
         const k = [...l, i].join('/');
+        data.set(`${k}|id`, `${name}#${i}`);
         data.set(`${k}|name`, name);
         data.set(`${k}|species`, 'Warthog');
         data.set(`${k}|auctionPrice`, 1000 + i);
@@ -101,8 +102,10 @@ function fakePage(n = 3, list = MARKET) {
         const run = frames.splice(0);
         for (const fn of run) fn();
     }
+    // the game re-renders a row (its data changed): afterUpdate for a component inside it
+    const update = i => options.afterUpdate({ base: rowEls[i].querySelector(HOST_SELECTOR) });
     return {
-        helper, env, options, data, rowEls, reports, frame, setAnimal,
+        helper, env, options, data, rowEls, reports, frame, setAnimal, update,
         reads: () => reads,
         resetReads: () => { reads = 0; },
         box: i => rowEls[i].querySelector(HOST_SELECTOR).childNodes.find(c => c.className === BOX_CLASS) || null,
@@ -161,20 +164,47 @@ test('a re-render that drops the box gets it back in the same update, with no da
     assert.equal(p.helper.stats().reattach, 1);
 });
 
-test('one identity read per row per pass; mod code only when the animal changes (a recycled row)', () => {
+test('a pass reads only the rows that updated, one id each; mod code only when the animal changes', () => {
     const p = fakePage();
     const a = { n: 0 };
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
-    p.frame();
+    p.frame();                                     // the first scan: every row
+    assert.equal(a.n, 3);
     p.resetReads();
     p.frame();
-    const perRow = DEFAULT_IDENTITY.length + DEFAULT_IDENTITY_AT.length;
-    assert.equal(p.reads(), 3 * perRow, 'identity only: one read of each identity value per row');
-    assert.equal(a.n, 3, 'no mod code when nothing changed');
-    p.setAnimal(1, 'Recycled');                    // the Repeater puts another animal in row 1
     p.frame();
+    assert.equal(p.reads(), 0, 'no updates, no scan due: nothing read');
+    p.update(0);
+    p.update(2);
+    p.frame();
+    assert.equal(p.reads(), 2, 'two rows updated: one id read each');
+    assert.equal(a.n, 3, 'same animals: no mod code');
+    p.setAnimal(1, 'Recycled');                    // the Repeater puts another animal in row 1, and re-renders it
+    p.update(1);
+    p.resetReads();
+    p.frame();
+    assert.equal(p.reads(), 2, "its id, and the mod's own read of the name");
     assert.equal(a.n, 4, 'only the changed row is worked out');
     assert.equal(p.box(1).childNodes[0].textContent, 'AlphaMod:Recycled');
+});
+
+test('a scan every SCAN_MS finds rows that never updated; an empty page costs two scans a second', () => {
+    const p = fakePage(2);
+    const a = { n: 0 };
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
+    p.frame();
+    p.setAnimal(1, 'Quiet');                       // changed with no update (as a row mounted without one)
+    p.frame();
+    assert.equal(a.n, 2, 'not seen before the scan');
+    p.advance(SCAN_MS);
+    p.frame();
+    assert.equal(a.n, 3, 'the scan sees it');
+    const q = fakePage(0);
+    q.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
+    for (let k = 0; k < 125; k++) q.frame(8);      // one second of page frames at 125 fps
+    const st = q.helper.stats();
+    assert.equal(st.passes, 0, 'no updated rows: no passes');
+    assert.ok(st.scans >= 2 && st.scans <= 3, `scans in a second: ${st.scans}`);
 });
 
 test('passes are capped at one every PASS_MS, however fast the page draws (2.76)', () => {
@@ -182,7 +212,10 @@ test('passes are capped at one every PASS_MS, however fast the page draws (2.76)
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
     p.frame();
     const n0 = p.helper.stats().passes;
-    for (let k = 0; k < 10; k++) p.frame(4);       // a page at 250 fps
+    for (let k = 0; k < 10; k++) {                 // a page at 250 fps whose rows update every frame (the Market, 2.75)
+        p.update(k % 3);
+        p.frame(4);
+    }
     assert.equal(p.helper.stats().passes - n0, 2, '40 ms of page frames: 2 passes');
 });
 
@@ -202,6 +235,7 @@ test('screens: a storage-only badge stays off market rows; rows on other lists g
     r.frame();
     assert.ok(r.box(0), 'storage rows get it');
     r.rowEls[0]._component.props.context = ['hubAnimalsData', 'animalHistoryData', 'list', 0];
+    r.update(0);
     r.frame();
     assert.equal(r.box(0), null, 'a row moved to another list loses the box');
 });
@@ -213,6 +247,7 @@ test("a mod's badge that throws: reported, off after MAX_ERRORS; the other mod's
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
     for (let k = 0; k < MAX_ERRORS + 2; k++) {
         p.setAnimal(0, `Animal${k}x`);
+        p.update(0);
         p.frame();
     }
     const bad = p.reports.filter(r => r[0] === 'BadMod');
@@ -231,6 +266,7 @@ test('every REWORK_MS every row is worked out again; a mod can add identity valu
     p.frame();
     assert.equal(a.n, 2);
     p.data.set(`${[...MARKET, 0].join('/')}|age`, 4);
+    p.update(0);
     p.frame();
     assert.equal(a.n, 3, "a change in a mod's identity value redoes the row");
     p.advance(REWORK_MS);
@@ -249,7 +285,7 @@ test('timing is reported every STATS_MS through BEAST_Report (C14)', () => {
     const t = p.reports.find(r => r[1] === 'timing');
     assert.ok(t, 'a timing report');
     assert.equal(t[0], 'BEAST');
-    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1$/);
+    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1$/);
 });
 
 test('the source is replaceable (plan 3.6)', () => {

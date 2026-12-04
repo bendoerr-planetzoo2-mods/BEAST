@@ -8,9 +8,13 @@
 //  - afterUpdate, attach only: for the rows under the updated component, put BEAST's badge box back
 //    if preact dropped it. No DataStore reads, no mod code: one DOM property read per row.
 //  - a pass, at most once every PASS_MS (the page draws at its own rate, often faster than the game,
-//    spec 2.76): every row on screen is looked at once, its identity read once for all mods, and a
-//    mod's render() called only when the row's animal changed, or every REWORK_MS (ages and other
-//    values outside the identity).
+//    spec 2.76), over the rows that updated since the last one: each row's identity read once for all
+//    mods (its animal's id), and a mod's render() called only when the row's animal changed;
+//  - a scan of the whole page every SCAN_MS, for rows mounted without an update, and to work every row
+//    out again every REWORK_MS (ages and other values outside the identity).
+// S17 (runbook 8.4): a page-wide row search and five identity reads on every pass cost 0.35-0.83 ms a
+// game frame on Trading and Storage; hence passes over updated rows only, one id read, and the scan
+// twice a second.
 // Each row gets one box (.BEAST_rowBadges, placed by fieldkit.css), and every mod's element goes inside
 // it in a stated order (order, then mod name), so several mods badge the same row without overlap.
 // Where the row's data comes from is the source, replaceable (plan 3.6): phase 2's data layer plugs in
@@ -19,11 +23,13 @@
 export const ROW_SELECTOR = '.MarketAnimalListItem_root';
 export const HOST_SELECTOR = '.MarketAnimalListItem_listRoot';
 export const BOX_CLASS = 'BEAST_rowBadges';
-export const PASS_MS = 16;          // at most one pass this often (about once a 60 fps game frame)
-export const FALLBACK_MS = 500;     // a pass from a timer too, in case animation frames stall
+export const PASS_MS = 16;          // at most one pass over the updated rows this often
+export const SCAN_MS = 500;         // a scan of the whole page for rows this often (rows mounted without an update)
 export const REWORK_MS = 10000;     // every row worked out again this often
 export const STATS_MS = 10000;      // timing reported this often (C14)
 export const MAX_ERRORS = 3;        // a mod's badge is switched off after this many errors
+// a row's identity: its animal's id (the game's selection events use it), else these values
+export const ID_FIELD = 'id';
 export const DEFAULT_IDENTITY = ['name', 'species', 'auctionPrice', 'auctionIsConservationCredits'];
 export const DEFAULT_IDENTITY_AT = [[['genetics', 'longevity'], 'value']];
 
@@ -64,13 +70,16 @@ export function createRows(env) {
     const rows = new WeakMap();            // row element -> entry
     const rowOfComponent = new WeakMap();  // component -> { base, list }
     const NO_ROWS = [];
-    let identity = [...DEFAULT_IDENTITY];
-    let identityAt = [...DEFAULT_IDENTITY_AT];
+    const identity = [...DEFAULT_IDENTITY];
+    const identityAt = [...DEFAULT_IDENTITY_AT];
+    const extraIdentity = [];              // fields mods asked for, read beside the id
     let generation = 0;
     let installed = false;
     let lastPass = -Infinity;
+    let lastScan = -Infinity;
     let lastRework = 0;
-    const stats = { since: 0, passes: 0, passMs: 0, passMax: 0, calls: 0, callMs: 0, reattach: 0, reattachMs: 0 };
+    let dirty = new Set();                 // rows whose components updated since the last pass
+    const stats = { since: 0, passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, calls: 0, callMs: 0, reattach: 0, reattachMs: 0 };
 
     function key(b) {
         return `${b.mod}/${b.id}`;
@@ -100,7 +109,9 @@ export function createRows(env) {
     function reattach(component) {
         const list = rowsUnder(component);
         for (let i = 0; i < list.length; i++) {
-            const e = rows.get(list[i]);
+            const rowEl = list[i];
+            dirty.add(rowEl);
+            const e = rows.get(rowEl);
             if (e !== undefined && e.box.parentNode !== e.host && e.box.childNodes.length) {
                 e.host.appendChild(e.box);
                 stats.reattach += 1;
@@ -128,6 +139,12 @@ export function createRows(env) {
 
     function identityOf(ctx) {
         let s = '';
+        const id = source.get(ctx, ID_FIELD);
+        if (id !== undefined && id !== null && id !== '') {
+            s = `id:${id}|`;
+            for (const f of extraIdentity) s += `${source.get(ctx, f)}|`;
+            return s;
+        }
         for (const f of identity) s += `${source.get(ctx, f)}|`;
         for (const [path, f] of identityAt) s += `${source.get(ctx.concat(path), f)}|`;
         return s;
@@ -206,34 +223,66 @@ export function createRows(env) {
     function report() {
         const window = env.now() - stats.since;
         env.report('BEAST', 'timing', `window=${window.toFixed(0)} passes=${stats.passes} passMs=${stats.passMs.toFixed(3)}`
-            + ` passMax=${stats.passMax.toFixed(3)} calls=${stats.calls} callMs=${stats.callMs.toFixed(3)}`
+            + ` passMax=${stats.passMax.toFixed(3)} scans=${stats.scans} scanMs=${stats.scanMs.toFixed(3)}`
+            + ` calls=${stats.calls} callMs=${stats.callMs.toFixed(3)}`
             + ` reattach=${stats.reattach} reattachMs=${env.timeReattach ? stats.reattachMs.toFixed(3) : '-1'}`);
-        Object.assign(stats, { since: env.now(), passes: 0, passMs: 0, passMax: 0, calls: 0, callMs: 0, reattach: 0, reattachMs: 0 });
+        Object.assign(stats, { since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, calls: 0, callMs: 0,
+            reattach: 0, reattachMs: 0 });
     }
 
+    function timed(t, isScan) {
+        // the work's own time; the mods' calls inside it are also counted apart (calls, callMs)
+        const ms = env.now() - t;
+        if (isScan) {
+            stats.scans += 1;
+            stats.scanMs += ms;
+        } else {
+            stats.passes += 1;
+            stats.passMs += ms;
+        }
+        if (ms > stats.passMax) stats.passMax = ms;
+        if (t - stats.since >= STATS_MS) report();
+    }
+
+    // the rows that updated since the last pass
     function pass() {
+        const t = env.now();
+        lastPass = t;
+        const list = dirty;
+        dirty = new Set();
+        try {
+            for (const rowEl of list) {
+                if (rowEl.parentNode) lookRow(rowEl);
+            }
+        } catch (err) {
+            env.report('BEAST', 'fail', `row badges: ${String((err && err.message) || err)}`);
+        }
+        timed(t, false);
+    }
+
+    // every row on the page
+    function scan() {
         const t = env.now();
         if (t - lastRework >= REWORK_MS) {
             lastRework = t;
             generation += 1;
         }
+        lastScan = t;
         lastPass = t;
+        dirty = new Set();
         try {
             const list = env.document.querySelectorAll(ROW_SELECTOR);
             for (let i = 0; i < list.length; i++) lookRow(list[i]);
         } catch (err) {
             env.report('BEAST', 'fail', `row badges: ${String((err && err.message) || err)}`);
         }
-        // the pass's own time, less the mods' calls inside it (counted apart)
-        const ms = env.now() - t;
-        stats.passes += 1;
-        stats.passMs += ms;
-        if (ms > stats.passMax) stats.passMax = ms;
-        if (t - stats.since >= STATS_MS) report();
+        timed(t, true);
     }
 
     function maybePass() {
-        if (env.now() - lastPass >= PASS_MS) pass();
+        const t = env.now();
+        if (t - lastScan >= SCAN_MS) scan();
+        else if (dirty.size > 0 && t - lastPass >= PASS_MS) pass();
     }
 
     function frame() {
@@ -252,13 +301,14 @@ export function createRows(env) {
             try {
                 afterUpdate(component);
             } catch (e) {
-                // the pass puts boxes back too
+                // the scan puts boxes back too
             }
         };
         env.requestFrame(frame);
+        // in case animation frames stall (a hidden page)
         env.setInterval(() => {
-            if (env.now() - lastPass >= FALLBACK_MS / 2) pass();
-        }, FALLBACK_MS);
+            if (env.now() - lastScan >= SCAN_MS) scan();
+        }, SCAN_MS);
     }
 
     // spec 4.7: { mod, id, screens: ['market', 'storage'], order, identity: [field], render(row) -> Element|null }
@@ -280,6 +330,7 @@ export function createRows(env) {
         badges.sort((x, y) => x.order - y.order || (x.mod < y.mod ? -1 : x.mod > y.mod ? 1 : 0) || (x.id < y.id ? -1 : 1));
         for (const f of Array.isArray(spec.identity) ? spec.identity : []) {
             if (typeof f === 'string' && !identity.includes(f)) identity.push(f);
+            if (typeof f === 'string' && !extraIdentity.includes(f)) extraIdentity.push(f);
         }
         generation += 1;
         install();
@@ -297,6 +348,7 @@ export function createRows(env) {
         identityFields: () => [...identity],
         // for tests
         _pass: pass,
+        _scan: scan,
         _maybePass: maybePass,
         _afterUpdate: c => env.options.afterUpdate(c),
     };

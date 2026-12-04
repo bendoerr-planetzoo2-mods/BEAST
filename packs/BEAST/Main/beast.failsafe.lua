@@ -126,14 +126,22 @@ FailSafe.Watch = function(oView, sWhere)
 	F.tWatch[oView] = { sWhere = sWhere, nAdvances = 0 }
 end
 
+-- the game reads UI strings as text keys ("[Key]"); plain text goes between
+-- pipes, as the game's own code does for names ("|" .. sAuthorString .. "|").
+-- Bare text came out as "Parse error in ..." in S17 (8.5)
+local function plain(s)
+	return "|" .. string.gsub(tostring(s), "|", "/") .. "|"
+end
+FailSafe.Plain = plain
+
 local function showNotice()
 	local IDialogStack = global.require("Interfaces.IDialogStack")
 	local worldScript = api.world.GetScript(api.world.GetActive())
 	local dialogStack = worldScript.tEnvironment:RequireInterface("Interfaces.IDialogStack")
 	local sText = "BEAST switched its mods off for this run; the game works as without them. "
 		.. table.concat(F.tNotice, "; ") .. ". BEAST Debug's log has the details."
-	local tData = { header = NOTICE_HEADER, secondaryLabel = sText,
-		items = { { id = "ok", label = "OK", inputName = "UI_Select" } } }
+	local tData = { header = plain(NOTICE_HEADER), secondaryLabel = plain(sText),
+		items = { { id = "ok", label = plain("OK"), inputName = "UI_Select" } } }
 	local tListener = {}
 	dialogStack:ShowDialog(IDialogStack.Priority_Gameplay, tData, tListener, function() end)
 	return sText

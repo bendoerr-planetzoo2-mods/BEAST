@@ -145,14 +145,16 @@ Swap.OnTiming = function(oView, sWhere, sText)
 	local nNow = FailSafe and FailSafe.Frames() or 0
 	local nFrames = nNow - (W.tTimingFrames[oView] or W.tPushFrames[oView] or nNow)
 	W.tTimingFrames[oView] = nNow
-	local nWork = (t.passMs or 0) + (t.callMs or 0) + math.max(t.reattachMs or -1, 0)
+	-- the mods' calls run inside the passes and scans, so callMs is part of them
+	local nWork = (t.passMs or 0) + (t.scanMs or 0) + math.max(t.reattachMs or -1, 0)
 	local sPer = nFrames > 0 and string.format("%.3f ms a game frame over %d game frames", nWork / nFrames, nFrames)
 		or "game frames unknown"
 	W.tTiming[sWhere] = { nPerFrame = nFrames > 0 and nWork / nFrames or nil, nWorst = t.passMax, nFrames = nFrames, sText = sText }
-	log("info", "BEAST", "page work on the " .. sWhere .. " page: " .. sPer .. " (passes " .. tostring(t.passMs) .. " ms, mod calls "
-		.. tostring(t.callMs) .. " ms" .. ((t.reattachMs or -1) >= 0 and (", re-attaches " .. tostring(t.reattachMs) .. " ms") or ", re-attaches not timed")
-		.. "); worst pass " .. tostring(t.passMax) .. " ms; " .. tostring(t.reattach) .. " re-attaches; " .. tostring(t.passes) .. " passes in "
-		.. tostring(t.window) .. " ms")
+	log("info", "BEAST", "page work on the " .. sWhere .. " page: " .. sPer .. " (passes " .. tostring(t.passMs) .. " ms, scans "
+		.. tostring(t.scanMs or 0) .. " ms, of which mod calls " .. tostring(t.callMs) .. " ms"
+		.. ((t.reattachMs or -1) >= 0 and ("; re-attaches " .. tostring(t.reattachMs) .. " ms") or "; re-attaches not timed")
+		.. "); worst pass " .. tostring(t.passMax) .. " ms; " .. tostring(t.reattach) .. " re-attaches; " .. tostring(t.passes) .. " passes and "
+		.. tostring(t.scans or 0) .. " scans in " .. tostring(t.window) .. " ms")
 end
 
 -- the view's ready callback: once per view. The hub and park views load once,

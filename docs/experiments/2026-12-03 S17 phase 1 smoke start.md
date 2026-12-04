@@ -160,3 +160,40 @@ The mods' calls were 0.1–2.1 ms per 10 s; the passes are the cost. On Trading 
 - the row helper's cost as built (8.4).
 
 The fixes are tested in a short re-run, S17b, before step 9.
+
+## 9. S17b: the re-run after the fixes
+
+9.1. **What changed** (plan 9.9; BEAST `phase1/b-pages`, ThirdTest 0.1.1):
+- the row helper passes over updated rows only, reads one `id`, and scans every 500 ms;
+- the dialog's text is in pipes;
+- the mods line sits above the Build label;
+- ThirdTest's chip shows the row's appeal, the number in its star column.
+
+The same session routine as section 3, with profile copy `player-S17b`.
+
+9.2. **Start 1** (BEAST and ThirdTest 0.1.1):
+
+| Step | Do | Wait for |
+|---|---|---|
+| 9.2.1 | Launch. Stay on the main menu | Just above the game's **Build 1.0.13…** label, bottom left: **`BEAST 0.1: ThirdTest 0.1.1`**, staying while the main menu shows |
+| 9.2.2 | Open **Animal Trading & Storage** from the main menu | The mods line is gone (the game hides its Build label there) |
+| 9.2.3 | **Storage** tab. Check a few rows: each chip reads **`T3`** and the same number as that row's star column. Scroll, sort by another column, search | The numbers stay with their rows' star values. Say if a chip flickers, goes missing or lags |
+| 9.2.4 | **Trading** tab: the same checks; then leave it open, untouched, for 30 s | — |
+| 9.2.5 | Click **Copy BEAST log**, paste into chat | **`copied N log lines`** |
+| 9.2.6 | Back to the main menu, then quit to the desktop. Say whether it closed cleanly | The mods line shows again on the main menu |
+
+9.3. **Start 2** (the stage (c) build, rebuilt from the fixed BEAST):
+
+| Step | Do | Wait for |
+|---|---|---|
+| 9.3.1 | Launch. Stay on the main menu | A dialog headed **`BEAST: mods are off`**, its text **`BEAST switched its mods off for this run; the game works as without them. (c) BEAST's check page didn't answer in 180 frames. BEAST Debug's log has the details.`**, and an **OK** button. Screenshot, then press **OK** |
+| 9.3.2 | Quit to the desktop from the main menu. Say whether it closed cleanly | — |
+
+9.4. **Pass:**
+- the mods line above the Build label, shown only on the main menu;
+- the chips' numbers match the star column and follow their rows;
+- `page work on the hub page` under 0.1 ms a game frame on Trading and Storage, the worst pass under 2 ms (BEAST's share of C14's 0.5 ms, with room for GeneLens; the target is mine, for the PR to confirm);
+- the dialog's text readable;
+- both quits clean.
+
+9.5. **Results:** not run yet.

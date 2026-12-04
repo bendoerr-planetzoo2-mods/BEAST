@@ -222,3 +222,38 @@ test('without the game\'s engine the module starts nothing; its exports are safe
     assert.equal(modulePage().where, null);
     assert.equal(modulePage().version, VERSION);
 });
+
+test('the loaded-mods line follows the game\'s Build label (S17 8.3)', async () => {
+    const { createModsLine, LABEL_SELECTOR, FALLBACK_MS, LINE_MS: FALLBACK_LINE_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/modsline.js');
+    let now = 0;
+    const timers = [];
+    let label = null;
+    const body = { children: [], appendChild(c) { this.children.push(c); } };
+    const mk = () => ({ style: {}, classList: { contains: () => false } });
+    const doc = { body, createElement: () => mk(), querySelector: sel => (sel === LABEL_SELECTOR ? label : null) };
+    const env = { document: doc, now: () => now, setInterval: fn => { timers.push(fn); return timers.length; }, clearInterval: () => { timers.length = 0; }, setTimeout: (fn, n) => { timers.push(() => { if (now >= n) fn(); }); } };
+    const tick = () => timers.slice().forEach(fn => fn());
+    const line = createModsLine(env);
+    line.show('BEAST 0.1: ThirdTest 0.1');
+    assert.equal(line.state().shown, false, 'no label yet (loading): hidden');
+    label = { classList: { contains: c => c === 'hidden' && label.hidden }, hidden: false };
+    tick();
+    assert.equal(line.state().shown, true, 'shown while the Build label shows');
+    assert.equal(body.children[0].style.cssText.includes('bottom:2.2rem'), true, 'above the label');
+    label.hidden = true;
+    tick();
+    assert.equal(line.state().shown, false, 'hidden with the label (hub screens, a park)');
+    label.hidden = false;
+    tick();
+    assert.equal(line.state().shown, true, 'back on the main menu');
+    // a label never seen: bottom left once
+    label = null;
+    const line2 = createModsLine({ ...env, setInterval: fn => { timers.push(fn); return 1; } });
+    timers.length = 0;
+    line2.show('BEAST 0.1: no mods');
+    now = FALLBACK_MS;
+    tick();
+    assert.equal(line2.state().fellBack, true);
+    assert.equal(line2.state().shown, true);
+    assert.equal(FALLBACK_LINE_MS, 20000);
+});

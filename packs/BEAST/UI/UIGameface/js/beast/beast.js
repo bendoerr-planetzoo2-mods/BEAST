@@ -19,7 +19,10 @@ export const VERSION = '0.1.0';
 export const ASK_MS = 250;        // how often to ask for the list until it arrives
 export const GIVE_UP_MS = 30000;  // stop asking after this long (the list may still come)
 export const LOAD_MS = 10000;     // one script's import may take this long; then the next one loads
-export const LINE_MS = 20000;     // how long the loaded-mods line stays on the hub page (4.6)
+import { createModsLine, LINE_MS } from './modsline.js';
+
+export { LINE_MS };               // the loaded-mods line's fallback time (modsline.js)
+let modsLineCtl = null;
 export const FIELD_KIT = 'css/beast/fieldkit.css';   // BEAST's shared classes (4.7), before the mods' stylesheets
 const FIELD_MAX = 400;
 
@@ -143,9 +146,8 @@ export function createPage(env) {
         }
         report('BEAST', 'loaded', `${nLoaded} of ${mods.length} mods loaded on the ${l.where} page; imports took ${ms(tScripts)} ms`
             + `, BEAST's own page work ${ms(workMs)} ms`);
-        // the hub page carries the loaded-mods line, bottom left, for LINE_MS: the game
-        // shows no version string to sit beside (step 6), and the hub page stays drawn
-        // over a park, so the line doesn't stay
+        // the hub page carries the loaded-mods line, above the game's Build label and
+        // only while that label shows (modsline.js; S17 8.3)
         if (l.where === 'hub') {
             try {
                 env.showLine(modsLine(l, status), LINE_MS);
@@ -237,15 +239,17 @@ function gameEnv() {
             link.onerror = () => onError(new Error('failed to load'));
             (document.head || document.body || document.documentElement).appendChild(link);
         },
-        showLine: (text, n) => {
-            const line = document.createElement('div');
-            line.className = 'BEAST_modsLine';
-            line.textContent = text;
-            // inline, so the line needs no stylesheet; Gameface wants display set (fork ui-gameface.md)
-            line.style.cssText = 'display:flex;position:fixed;left:1rem;bottom:0.8rem;z-index:9999;pointer-events:none;'
-                + 'font-size:1.1rem;color:rgba(255,255,255,0.8);text-shadow:0 0 0.3rem rgba(0,0,0,0.9);';
-            (document.body || document.documentElement).appendChild(line);
-            globalThis.setTimeout(() => line.remove(), n);
+        showLine: text => {
+            if (modsLineCtl === null) {
+                modsLineCtl = createModsLine({
+                    document,
+                    now: () => Date.now(),
+                    setInterval: (fn, n) => globalThis.setInterval(fn, n),
+                    clearInterval: id => globalThis.clearInterval(id),
+                    setTimeout: (fn, n) => globalThis.setTimeout(fn, n),
+                });
+            }
+            modsLineCtl.show(text);
         },
     };
 }
