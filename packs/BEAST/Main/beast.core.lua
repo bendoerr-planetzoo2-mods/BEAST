@@ -30,7 +30,7 @@ local Core = module(...)
 local VERSION  = "0.1.0"
 local NAME_MAX = 40
 -- the AddBEASTMod fields BEAST knows (5a); others are logged and ignored
-local FIELDS   = { name = true, version = true, needsBEAST = true, overlay = true, hub = true, park = true, onPage = true }
+local FIELDS   = { name = true, version = true, needsBEAST = true, overlay = true, hub = true, park = true, onPage = true, tick = true }
 local PAGE_FIELDS = { css = true, scripts = true }
 
 Core.VERSION = VERSION
@@ -253,6 +253,19 @@ local function checkMod(tMod)
 	if sWhyPark ~= nil then
 		return nil, sWhyPark
 	end
+	-- a tick (4.11; phase 2 plan step 2): checked by BEAST.Tick
+	local tTick = nil
+	if tMod.tick ~= nil then
+		local Tick = need("BEAST.Tick")
+		if Tick == nil then
+			return nil, "it has a tick, and BEAST's tick module didn't load"
+		end
+		local sWhyTick
+		tTick, sWhyTick = Tick.Check(tMod.tick)
+		if tTick == nil then
+			return nil, sWhyTick
+		end
+	end
 	local tUnknown = {}
 	for k in pairs(tMod) do
 		if not FIELDS[k] then
@@ -268,6 +281,7 @@ local function checkMod(tMod)
 		tHub = tHub,
 		tPark = tPark,
 		fnOnPage = tMod.onPage,
+		tTick = tTick,
 		sStatus = "registered",
 	}, nil, tUnknown
 end
@@ -529,6 +543,13 @@ Core.Boot = function()
 	local FailSafe = need("BEAST.FailSafe")
 	if Dispatcher ~= nil and FailSafe ~= nil then
 		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", before = function() FailSafe.Tick() end })
+	end
+	-- the mods' ticks (4.11; phase 2 plan step 2), after the frame watch: their
+	-- own hook, so neither can switch the other off
+	local Tick = need("BEAST.Tick")
+	if Dispatcher ~= nil and Tick ~= nil then
+		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", order = 1,
+			before = function(_, nDelta) Tick.Run(nDelta) end })
 	end
 	-- the launcher swap (4.3) on the base page loader. A page controller
 	-- created before this hook copied the game's Load (2.52), so each

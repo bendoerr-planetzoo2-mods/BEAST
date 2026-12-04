@@ -87,8 +87,12 @@ local function mods()
 	end
 	local tHooks = hookTexts()
 	for _, r in ipairs(Core.Mods()) do
+		local t = r.tTick
+		local sTick = t and (t.sWhere .. ", budget " .. t.nBudget .. " ms: " .. t.nCalls .. " calls, slowest "
+			.. string.format("%.2f", t.nMaxMs) .. " ms, " .. t.nDeferred .. " waits" .. (t.nErrors > 0 and (", " .. t.nErrors .. " errors") or "")
+			.. (t.bOff and " (off)" or "")) or ""
 		tOut[#tOut + 1] = { name = r.sName, version = r.sVersion, status = r.sStatus, why = r.sWhy or "", pages = pageText(r.tPages),
-			hooks = table.concat(tHooks[r.sName] or {}, "; ") }
+			hooks = table.concat(tHooks[r.sName] or {}, "; "), tick = sTick }
 	end
 	for _, r in ipairs(Core.Skipped()) do
 		tOut[#tOut + 1] = { name = r.sName, version = "", status = "skipped", why = r.sWhy or "", pages = "", hooks = "" }
@@ -137,6 +141,7 @@ local function copyText()
 		tLines[#tLines + 1] = "Mod " .. m.name .. " " .. m.version .. ": " .. m.status
 			.. (m.why ~= "" and (" (" .. m.why .. ")") or "") .. (m.pages ~= "" and ("; pages: " .. m.pages) or "")
 			.. ((m.hooks or "") ~= "" and ("; hooks: " .. m.hooks) or "")
+			.. ((m.tick or "") ~= "" and ("; tick: " .. m.tick) or "")
 	end
 	-- the whole log, not only the last MAX_SEND
 	local Log = beast("BEAST.Log")
