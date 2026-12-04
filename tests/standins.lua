@@ -225,7 +225,7 @@ G.tDialogs = {}
 G.DialogStack = {
 	ShowDialog = function(self, nPriority, tData, tSelf, fnCallback)
 		assert(type(nPriority) == "number" and type(tData.header) == "string", "ShowDialog's asserts (dialogstackmanager.lua)")
-		G.tDialogs[#G.tDialogs + 1] = { nPriority = nPriority, tData = tData }
+		G.tDialogs[#G.tDialogs + 1] = { nPriority = nPriority, tData = tData, tSelf = tSelf, fnCallback = fnCallback }
 		return #G.tDialogs
 	end,
 }

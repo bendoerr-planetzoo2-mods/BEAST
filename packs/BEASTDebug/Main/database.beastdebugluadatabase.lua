@@ -1,0 +1,173 @@
+-----------------------------------------------------------------------
+--  Database.BEASTDebugLuaDatabase: BEAST Debug 0.1.0, BEAST's developer
+--  pack (spec 4.8; phase 1 plan step 9). Installed only while developing.
+--
+--  It registers with BEAST like any mod. Its page code (a small panel on
+--  BEAST's hub and park pages, not a view: plan 3.5) shows BEAST's log,
+--  every loaded content pack (GetLoadedContentPackDebugNames, 2.13) and
+--  each mod's status, and copies all of it to the clipboard through Lua
+--  (api.input.CopyToClipboard, as the lab's Copy results). Phase 1 has no
+--  trace.log (Lua can't write files, plan 3.4) and no profiler (3.12).
+--  Page events, registered once per view in onPage:
+--   BEASTDebug_Get  (the last log number the page has) -> BEAST_Log
+--                   { seq, dropped, entries, packs, mods, beast }
+--   BEASTDebug_Copy -> BEASTDebug_CopyResult (text)
+--  Writes nothing to saves. Uninstall: delete Win64\ovldata\BEASTDebug
+--  while the game is closed.
+-----------------------------------------------------------------------
+local global   = _G
+local api      = global.api
+local pcall    = global.pcall
+local type     = global.type
+local tostring = global.tostring
+local tonumber = global.tonumber
+local ipairs   = global.ipairs
+local string   = global.string
+local table    = global.table
+
+local Database = module(...)
+
+local VERSION  = "0.1.0"
+local MAX_SEND = 200   -- log entries in one answer; the page asks again for the rest
+
+local function beast(sName)
+	local bOk, t = pcall(global.require, sName)
+	return (bOk and type(t) == "table") and t or nil
+end
+
+local function packs()
+	local bOk, t = pcall(function() return api.content.GetLoadedContentPackDebugNames() end)
+	local tOut = {}
+	if bOk and type(t) == "table" then
+		for i, s in ipairs(t) do
+			tOut[i] = tostring(s)
+		end
+	end
+	return tOut
+end
+
+local function pageText(tPages)
+	if type(tPages) ~= "table" then
+		return ""
+	end
+	local t = {}
+	for _, sWhere in ipairs({ "hub", "park" }) do
+		if tPages[sWhere] ~= nil then
+			t[#t + 1] = sWhere .. " " .. tostring(tPages[sWhere])
+		end
+	end
+	return table.concat(t, ", ")
+end
+
+-- every mod BEAST knows: registered, ready, skipped (why), and how each page went
+local function mods()
+	local Core = beast("BEAST.Core")
+	local tOut = {}
+	if Core == nil then
+		return tOut
+	end
+	for _, r in ipairs(Core.Mods()) do
+		tOut[#tOut + 1] = { name = r.sName, version = r.sVersion, status = r.sStatus, why = r.sWhy or "", pages = pageText(r.tPages) }
+	end
+	for _, r in ipairs(Core.Skipped()) do
+		tOut[#tOut + 1] = { name = r.sName, version = "", status = "skipped", why = r.sWhy or "", pages = "" }
+	end
+	return tOut
+end
+
+-- the log entries after nAfter (at most MAX_SEND, the newest kept)
+local function answer(nAfter)
+	local Log = beast("BEAST.Log")
+	local Core = beast("BEAST.Core")
+	local tAll, nDropped = {}, 0
+	if Log ~= nil then
+		tAll, nDropped = Log.ReadAll()
+	end
+	local tEntries = {}
+	for _, e in ipairs(tAll) do
+		if e.nSeq > nAfter then
+			tEntries[#tEntries + 1] = { n = e.nSeq, t = e.nTime and string.format("%.2f", e.nTime) or "?",
+				level = e.sLevel, source = e.sSource, text = e.sText }
+		end
+	end
+	while #tEntries > MAX_SEND do
+		table.remove(tEntries, 1)
+	end
+	return {
+		beast = Core and Core.VERSION or "?",
+		debug = VERSION,
+		seq = Log and Log.Count() or 0,
+		dropped = nDropped,
+		entries = tEntries,
+		packs = packs(),
+		mods = mods(),
+	}
+end
+
+-- everything as text, for the clipboard
+local function copyText()
+	local t = answer(0)
+	local tLines = { "BEAST " .. t.beast .. ", BEAST Debug " .. VERSION .. ": copied at "
+		.. string.format("%.1f", api.time.GetTotalTimeUnscaled()) .. " s" }
+	tLines[#tLines + 1] = "Packs (" .. #t.packs .. "): " .. table.concat(t.packs, ", ")
+	for _, m in ipairs(t.mods) do
+		tLines[#tLines + 1] = "Mod " .. m.name .. " " .. m.version .. ": " .. m.status
+			.. (m.why ~= "" and (" (" .. m.why .. ")") or "") .. (m.pages ~= "" and ("; pages: " .. m.pages) or "")
+	end
+	-- the whole log, not only the last MAX_SEND
+	local Log = beast("BEAST.Log")
+	local tAll = Log and (Log.ReadAll()) or {}
+	tLines[#tLines + 1] = "Log: " .. #tAll .. " entries" .. (t.dropped > 0 and (", " .. t.dropped .. " older ones dropped") or "")
+	for _, e in ipairs(tAll) do
+		tLines[#tLines + 1] = e.nSeq .. "\t" .. (e.nTime and string.format("%.2f", e.nTime) or "?") .. "\t" .. e.sLevel
+			.. "\t" .. e.sSource .. "\t" .. e.sText
+	end
+	local sText = table.concat(tLines, "\n")
+	api.input.CopyToClipboard(sText)
+	return "copied " .. (#tLines - 1) .. " lines (" .. #sText .. " characters)"
+end
+
+-- callbacks get (callback argument, event argument): take the event's
+local function eventArg(a, b)
+	if b ~= nil then
+		return b
+	end
+	if type(a) ~= "table" then
+		return a
+	end
+	return nil
+end
+
+local function onPage(oView, sWhere)
+	oView:AddEventListener("BEASTDebug_Get", 1, function(a, b)
+		local nAfter = tonumber(eventArg(a, b)) or 0
+		local bOk, t = pcall(answer, nAfter)
+		if bOk then
+			pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_Log", t)
+		end
+	end, oView)
+	oView:AddEventListener("BEASTDebug_Copy", 1, function()
+		local bOk, sResult = pcall(copyText)
+		pcall(oView.TriggerEventAtNextAdvance, oView, "BEASTDebug_CopyResult", bOk and sResult or ("copy failed: " .. tostring(sResult)))
+	end, oView)
+end
+
+-- only BEAST's names (spec 4.1): the game calls every hook it finds here
+local BEASTEntry = {
+	AddBEASTMod = function(fnAdd)
+		fnAdd({
+			name = "BEASTDebug",
+			version = VERSION,
+			needsBEAST = "0.1",
+			overlay = "BEASTDebug/UI/BEASTDebugUI",
+			-- hub page only: it stays drawn over a park, and panel clicks in a
+			-- park arrive through it (spec 2.74)
+			hub = { scripts = { "js/mods/beastdebug/panel.js" } },
+			onPage = onPage,
+		})
+	end,
+}
+
+Database.AddContentToCall = function(tContentToCall)
+	pcall(table.insert, tContentToCall, BEASTEntry)
+end

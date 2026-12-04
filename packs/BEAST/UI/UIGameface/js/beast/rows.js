@@ -29,6 +29,7 @@ const rowsHelper = createRows({
     now: perf && typeof perf.now === 'function' ? () => perf.now() : () => Date.now(),
     requestFrame: fn => globalThis.requestAnimationFrame(fn),
     setInterval: (fn, n) => globalThis.setInterval(fn, n),
+    setTimeout: (fn, n) => globalThis.setTimeout(fn, n),
     document: globalThis.document,
     report,
     timeReattach: TIME_REATTACH,

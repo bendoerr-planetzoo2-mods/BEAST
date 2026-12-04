@@ -1,6 +1,8 @@
 -----------------------------------------------------------------------
 --  Database.ThirdTestLuaDatabase: ThirdTest, BEAST's dummy third mod
 --  (phase 1 plan steps 8 and 12, 9.4). Test equipment, not a product.
+--  0.2.0 (step 12): its chip sits beside Gene Lens's badge; one deliberate
+--  error, switched by FAIL in hub.js (a build copy only).
 --
 --  Registers with BEAST (spec 4.1): hub and park scripts, a stylesheet,
 --  and onPage, which registers a page event (ThirdTest_Ping, answered
@@ -62,7 +64,7 @@ local BEASTEntry = {
 	AddBEASTMod = function(fnAdd)
 		fnAdd({
 			name = "ThirdTest",
-			version = "0.1.2",
+			version = "0.2.0",
 			needsBEAST = "0.1",
 			overlay = "ThirdTest/UI/ThirdTestUI",
 			hub = { css = { "css/mods/thirdtest.css" }, scripts = { "js/mods/thirdtest/hub.js" } },

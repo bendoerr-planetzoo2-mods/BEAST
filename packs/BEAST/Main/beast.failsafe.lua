@@ -44,13 +44,19 @@ local E_ADVANCES        = 600   -- frames from the list push to "BEAST started" 
 local E_SECONDS         = 20    -- and seconds: (e) needs both, frames against a stalled clock, seconds against a fast machine (review B)
 local FALLBACK_ADVANCES = 1800  -- frames after boot to try the notice without a hub page
 local SHOW_TRIES        = 300   -- frames to keep trying the dialog before logging that it failed
+local WAIT_ADVANCES     = 36000 -- frames to wait for a world that can show a dialog (none in the intro, S19)
+local WAIT_SECONDS      = 600   -- and seconds: given up only once both pass, whatever the frame rate (review C)
 local NOTICE_HEADER     = "BEAST: mods are off"
+local CONFLICT_HEADER   = "BEAST: another mod swaps a page"
 
 FailSafe.E_ADVANCES = E_ADVANCES
 FailSafe.E_SECONDS = E_SECONDS
 FailSafe.FALLBACK_ADVANCES = FALLBACK_ADVANCES
 FailSafe.SHOW_TRIES = SHOW_TRIES
+FailSafe.WAIT_ADVANCES = WAIT_ADVANCES
+FailSafe.WAIT_SECONDS = WAIT_SECONDS
 FailSafe.NOTICE_HEADER = NOTICE_HEADER
+FailSafe.CONFLICT_HEADER = CONFLICT_HEADER
 
 local S = global.BEASTState
 if type(S) ~= "table" then
@@ -147,23 +153,61 @@ end
 -- the game reads UI strings as text keys ("[Key]"). Plain text goes in its
 -- literal key, "[STRING_LITERAL:Value=|text|]", as the game's own code does
 -- (45 places). Bare text, and bare "|text|", came out as "Parse error in ..."
--- in S17 and S17b (runbook 8.5, 9.5). | [ ] can't be in the text
+-- in S17 and S17b (runbook 8.5, 9.5). | [ ] { } can't be in the text (the
+-- key's own marks, and the game's format braces; PZ2QoL's literal() strips
+-- the same)
 local function plain(s)
-	local sText = string.gsub(tostring(s), "[|%[%]]", "/")
+	local sText = string.gsub(tostring(s), "[|%[%]{}]", "/")
 	return "[STRING_LITERAL:Value=|" .. sText .. "|]"
 end
 FailSafe.Plain = plain
 
-local function showNotice()
-	local IDialogStack = global.require("Interfaces.IDialogStack")
+-- the active world's dialog stack, or nil. The intro's world has no script
+-- (S19: the hub page is ready during the intro, so the notice must wait)
+local function dialogStackNow()
 	local worldScript = api.world.GetScript(api.world.GetActive())
-	local dialogStack = worldScript.tEnvironment:RequireInterface("Interfaces.IDialogStack")
-	local sText = "BEAST switched its mods off for this run; the game works as without them. "
-		.. table.concat(F.tNotice, "; ") .. ". BEAST Debug's log has the details."
-	local tData = { header = plain(NOTICE_HEADER), secondaryLabel = plain(sText),
-		items = { { id = "ok", label = plain("OK"), inputName = "UI_Select" } } }
+	local tEnv = worldScript and worldScript.tEnvironment
+	if tEnv == nil then
+		return nil
+	end
+	return tEnv:RequireInterface("Interfaces.IDialogStack")
+end
+
+-- BEAST's log to the clipboard (the notice's Copy button): BEAST Debug's panel
+-- is on BEAST's hub page, which a stage or another mod's page replaced
+local function copyLog()
+	local bOk, Log = pcall(global.require, "BEAST.Log")
+	if not bOk or type(Log) ~= "table" then
+		return
+	end
+	local tAll, nDropped = Log.ReadAll()
+	local tLines = { "BEAST log, copied from BEAST's notice at " .. string.format("%.1f", api.time.GetTotalTimeUnscaled()) .. " s: "
+		.. #tAll .. " entries" .. ((nDropped or 0) > 0 and (", " .. nDropped .. " older ones dropped") or "") }
+	for _, e in ipairs(tAll) do
+		tLines[#tLines + 1] = e.nSeq .. "\t" .. (e.nTime and string.format("%.2f", e.nTime) or "?") .. "\t" .. e.sLevel .. "\t" .. e.sSource .. "\t" .. e.sText
+	end
+	api.input.CopyToClipboard(table.concat(tLines, "\n"))
+	log("info", "the log was copied from the notice (" .. #tAll .. " entries)")
+end
+
+local function showNotice(dialogStack)
+	local IDialogStack = global.require("Interfaces.IDialogStack")
+	-- a stage switches every mod off; a conflict alone only the page another mod swaps (4.5)
+	local sHeader, sText = NOTICE_HEADER, "BEAST switched its mods off for this run; the game works as without them. "
+	if not F.bModsOff then
+		sHeader, sText = CONFLICT_HEADER, "Another mod swaps a page BEAST serves, so BEAST's mods are off on that page: "
+	end
+	sText = sText .. table.concat(F.tNotice, "; ") .. ". Copy BEAST's log for the details."
+	local tData = { header = plain(sHeader), secondaryLabel = plain(sText),
+		items = { { id = "ok", label = plain("OK"), inputName = "UI_Select" },
+			{ id = "copy", label = plain("Copy BEAST's log"), inputName = "UIGamepad_FaceButton_Left" } } }
 	local tListener = {}
-	dialogStack:ShowDialog(IDialogStack.Priority_Gameplay, tData, tListener, function() end)
+	-- the game calls back with the chosen item's id (helpers.servererrorhelper)
+	dialogStack:ShowDialog(IDialogStack.Priority_Gameplay, tData, tListener, function(_, sID)
+		if sID == "copy" then
+			pcall(copyLog)
+		end
+	end)
 	return sText
 end
 
@@ -201,7 +245,21 @@ local function tick()
 	end
 	-- the notice, once per run, when the hub page is ready
 	if F.sNoticeState == "pending" and (F.bHubReady or F.nAdvances > FALLBACK_ADVANCES) then
-		local bOk, sResult = pcall(showNotice)
+		local bHave, dialogStack = pcall(dialogStackNow)
+		if not bHave or dialogStack == nil then
+			-- no world that can show a dialog yet (the intro): wait, don't count a try
+			F.nWaits = (F.nWaits or 0) + 1
+			local nNow = now()
+			if F.nWaits == 1 then
+				F.nWaitStart = nNow
+				log("info", "the notice waits for a world that can show a dialog (" .. tostring(bHave and "none yet" or dialogStack) .. ")")
+			elseif F.nWaits >= WAIT_ADVANCES and (nNow and F.nWaitStart) and nNow - F.nWaitStart >= WAIT_SECONDS then
+				F.sNoticeState = "failed"
+				log("error", "no world could show the notice in " .. WAIT_ADVANCES .. " frames and " .. WAIT_SECONDS .. " s; this log is the record (3.13)")
+			end
+			return
+		end
+		local bOk, sResult = pcall(showNotice, dialogStack)
 		if bOk then
 			F.sNoticeState = "shown"
 			log("info", "notice shown: " .. tostring(sResult))

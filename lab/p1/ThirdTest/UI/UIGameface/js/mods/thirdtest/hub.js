@@ -2,9 +2,20 @@
 // - badges every Trading and Storage row through BEAST's row helper: "T3" and the animal's appeal, the number
 //   in the row's star column, so the owner can see the chip follows its animal (a name is a text key, S17 8.1 d);
 // - asks its Lua side (registered in onPage) for a pong, and reports it to BEAST's log.
+// Its chip sits after Gene Lens's badge on the same row (order 90 against Gene Lens's 10; plan step 12).
 import { report } from '/js/beast/beast.js';
 import { addCopyButton } from '/js/mods/thirdtest/copy.js';
 import { addRowBadge } from '/js/beast/rows.js';
+
+// One deliberate error, for BEAST's failure sessions (plan step 12, S19). Change it only in a build copy:
+//   'none'   nothing goes wrong (this build);
+//   'render' the chip's render throws: BEAST reports it and switches the chip off after 3 errors,
+//            and the other mods' badges stay;
+//   'import' this script throws as it loads: beast.js reports ThirdTest failed and loads the others.
+export const FAIL = 'none';
+if (FAIL === 'import') {
+    throw new Error('ThirdTest: a deliberate error as the script loads (FAIL = import)');
+}
 
 let rendered = 0;
 
@@ -15,6 +26,9 @@ addRowBadge({
     order: 90,
     render(row) {
         rendered += 1;
+        if (FAIL === 'render') {
+            throw new Error('ThirdTest: a deliberate error in render (FAIL = render)');
+        }
         const el = document.createElement('div');
         el.className = 'BEAST_chip ThirdTest_chip';
         // the game keeps appeal as display text with a thousands separator, not a number (S17b)
