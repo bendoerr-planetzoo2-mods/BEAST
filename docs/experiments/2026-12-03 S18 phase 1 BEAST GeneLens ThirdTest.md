@@ -1,6 +1,6 @@
 # Session S18: BEAST, Gene Lens and ThirdTest together (phase 1 C1, C13–C15)
 
-Status: running (start 1 done, 9.1). Phase 1 plan step 13.
+Status: done (results in section 9; C1's main-menu path in 9.10). Phase 1 plan step 13.
 
 ## 1. Bottom line
 
@@ -292,3 +292,19 @@ Read off screenshots, so a digit may be misread. A row that differs is checked a
 - the worst single piece of work stayed 1.8–3.6 ms (passes).
 
 9.9 b. **Left:** the first row's text appears up to about 2.5 s after its badge, once the page has loaded. Closed for phase 1; why Gameface needs the repaint stays unknown (spec 2.78).
+
+9.10. **C1's gap: Trading & Storage from the main menu** (2026-12-04 14:53–14:59, agent with computer use; BEAST and BEAST Debug `a089188`, Gene Lens `020af27`, ThirdTest 0.2.0, BEAST Console 0.1.0; the owner's mods out). **That path doesn't exist in build 27037565** (spec 2.81): Trading & Storage opens only with a park loaded. Everything else passes; one scan over 5.4b's 5 ms.
+
+| Check | Seen |
+|---|---|
+| Main menu | Loaded-mods line `BEAST 0.1: BEASTConsole 0.1, BEASTDebug 0.1, GeneLens 0.1, ThirdTest 0.2`. Log: `4 mods registered from 4 AddBEASTMod entries`, `4 of 4 mod overlays mapped`, `beast.js started on the hub page 2 frames and 0.04 s after its list`, `4 of 4 mods loaded on the hub page`. No missing-clock line. Page work 0.005–0.008 ms a game frame |
+| Main menu to Trading | Franchise, The Halcyon Collective: the parks tab, the reserves tab and a zoo's card (Travel to Zoo, edit, delete). No Trading & Storage entry. The game's code agrees: the hub draws its task bar only while a park is loaded (`HUBModule.js`, `isParkLoaded`), and `StartScreenHUD.SwitchToAnimalMarketOrStorageMode` refuses unless the market is enabled |
+| Park (Kalahari Cradle #2) | Park page swapped; `beast.js started on the park page 1 frames and 0.03 s after its list`; `1 of 1 mods loaded on the park page` (ThirdTest) |
+| Trading | Gene Lens's badge on every row: score, four bars, B, V. The bars are drawn, so the game sends genes as 0..1 (Gene Lens `73e6ce8` reads only that scale): Radomil's genes 58/75/83/83 show 75. A shoal shows `–`. ThirdTest's chip reads `T3 [AnimalLis…` (as in 9.1 e) |
+| Storage | Score, bars and B on every row; no V |
+| Page work, Trading and Storage | 0.036–0.181 ms a game frame (C14's 0.5 met); worst pass 2.15–2.24 ms; 2 repaints per change, 0.33–0.46 ms. **One scan took 17.6 ms**, in the window where Storage opened; every other scan stayed at or under 3.0 ms. Mod calls in that window: 1.6 ms in all. Cause not known: the 2 ms budget is checked between rows, so the time went inside one row or in the page query itself |
+| Quit | From the park, clean (14:59:50; one Steam process, no dump) |
+
+9.10 a. **C1 is met as far as the game allows.** The three quit paths are covered: from a park (S18, here) and from the main menu (S19, 9 times).
+
+9.10 b. **Open: the 17.6 ms scan.** Once in 10 windows on Trading and Storage; S18's B and B2 saw at most 3.3 ms. Next timing session: time the scan's page query apart from its rows, and open Storage several times.
