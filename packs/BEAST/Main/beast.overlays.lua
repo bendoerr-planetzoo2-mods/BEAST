@@ -235,15 +235,38 @@ Overlays.MapPending = function(tMods)
 	end
 end
 
+-- the content packs the game loaded (2.13), lower case; nil when the game
+-- won't say, and then only the path's form is checked
+local function loadedPacks()
+	local bOk, t = pcall(function() return api.content.GetLoadedContentPackDebugNames() end)
+	if not bOk or type(t) ~= "table" or #t == 0 then
+		return nil
+	end
+	local tSet = {}
+	for _, s in ipairs(t) do
+		tSet[string.lower(tostring(s))] = true
+	end
+	return tSet
+end
+
 -- in Setup, after registration: load every mod's overlay, then wait
--- (bounded) for them to map
+-- (bounded) for them to map. Asking the game for an overlay file that
+-- doesn't exist stops it at start-up (2.79), so BEAST asks only for the
+-- overlay its build tool makes, <Pack>/UI/<Pack>UI, of a loaded pack
 Overlays.LoadMods = function(tMods)
 	local nAsked = 0
+	local tPacks = loadedPacks()
 	for _, tRec in ipairs(tMods) do
 		if tRec.sStatus == "registered" and tRec.sOverlay ~= nil then
 			local sPack, sName = string.match(tRec.sOverlay, "^([%w_]+)/UI/([%w_]+)$")
 			if sName == nil then
-				skip(tRec, "overlay \"" .. tRec.sOverlay .. "\" is not <Pack>/UI/<Name>")
+				skip(tRec, "overlay \"" .. tRec.sOverlay .. "\" is not <Pack>/UI/<Pack>UI")
+			elseif string.lower(sName) ~= string.lower(sPack) .. "ui" then
+				skip(tRec, "overlay \"" .. tRec.sOverlay .. "\" is not <Pack>/UI/<Pack>UI (" .. sPack .. "/UI/" .. sPack .. "UI); BEAST asks for no other name, "
+					.. "because a missing overlay file stops the game at start-up")
+			elseif tPacks ~= nil and not tPacks[string.lower(sPack)] then
+				skip(tRec, "overlay \"" .. tRec.sOverlay .. "\": no content pack " .. sPack .. " is loaded; BEAST doesn't ask for it, "
+					.. "because a missing overlay file stops the game at start-up")
 			elseif sName == OWN_NAME then
 				skip(tRec, "overlay name " .. sName .. " is BEAST's")
 			elseif O.tList[sName] ~= nil then

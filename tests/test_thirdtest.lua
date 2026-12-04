@@ -13,7 +13,7 @@ ThirdTestState = nil
 G.start({ "BEAST", "ThirdTest" })
 local Core = require("BEAST.Core")
 local tRec = Core.Mod("ThirdTest")
-check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.1.2", "ThirdTest registered and ready")
+check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.2.0", "ThirdTest registered and ready")
 check(G.tOverlays.ThirdTestUI and G.tOverlays.ThirdTestUI.bMapped, "its overlay mapped")
 
 package.preload["UI.Controllers.FrontEndUI"] = function() return G.subclass(require("UI2.ViewWrapper")) end

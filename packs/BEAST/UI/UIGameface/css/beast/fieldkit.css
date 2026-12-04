@@ -12,22 +12,28 @@
 }
 
 /* the box BEAST's row helper puts on each Trading and Storage row; mods' badges go inside it,
-   in order, side by side. The row's list item is already position: relative. Never style the
-   row root itself: the game's Repeater places rows (PZ2QoL badges.js). */
+   in order, one under another. It sits in the row's name column (the game's label container,
+   already position: relative), at its right end and centred on the row's height, so neither
+   edge of the list can cut it. S18: astride the row's top edge (PZ2QoL's place), the list's top
+   edge cut the first row's badge through its text. Never style the game's own elements: the
+   game's Repeater places rows (PZ2QoL badges.js). */
 .BEAST_rowBadges, .BEAST_rowBadges * {
   display: flex;
 }
 .BEAST_rowBadges {
   position: absolute;
-  top: -0.3rem;
-  left: 6.5rem;
+  top: 0;
+  bottom: 0;
+  right: 0.6rem;
   z-index: 5;
-  flex-direction: row;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
   pointer-events: none;
 }
 .BEAST_rowBadges > * {
-  margin-right: 0.3rem;
+  margin-top: 0.08rem;
+  margin-bottom: 0.08rem;
 }
 
 /* a small rounded label, the shape of PZ2QoL's score badge */

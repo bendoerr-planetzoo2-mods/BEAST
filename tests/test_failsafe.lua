@@ -61,9 +61,9 @@ local function checkEarlyStage(sStage, sWhy)
 	check(#G.tDialogs == 1 and G.tDialogs[1].tData.header == "[STRING_LITERAL:Value=|" .. FailSafe.NOTICE_HEADER .. "|]" and G.tDialogs[1].nPriority == 4,
 		"(" .. sStage .. ") one notice through the dialog stack, at the next frame")
 	local tData = G.tDialogs[1] and G.tDialogs[1].tData or { items = { {} } }
-	check(string.find(tostring(tData.secondaryLabel), "^%[STRING_LITERAL:Value=|[^|%[%]]+|%]$") ~= nil
+	check(string.find(tostring(tData.secondaryLabel), "^%[STRING_LITERAL:Value=|[^|%[%]{}]+|%]$") ~= nil
 		and tData.items[1].label == "[STRING_LITERAL:Value=|OK|]",
-		"(" .. sStage .. ") plain text in the game's literal key, no | [ ] inside (S17b 9.5)")
+		"(" .. sStage .. ") plain text in the game's literal key, no | [ ] { } inside (S17b 9.5)")
 	check(string.find(notice(), "(" .. sStage .. ") ", 1, true) ~= nil, "(" .. sStage .. ") the notice names the stage: " .. notice())
 	local oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
 	oPark:_Ready()
@@ -171,6 +171,9 @@ G.advance(require("BEAST.FailSafe").FALLBACK_ADVANCES)
 check(#G.tDialogs == 1 and string.find(notice(), "the hub page: view FrontEnd opened coui://UIGameface/OtherFrontend.html", 1, true),
 	"the conflict is in the notice: " .. notice())
 check(not require("BEAST.FailSafe").ModsOff(), "a conflict doesn't switch BEAST's other pages off")
+check(G.tDialogs[1].tData.header == require("BEAST.FailSafe").Plain(require("BEAST.FailSafe").CONFLICT_HEADER)
+	and string.find(notice(), "Another mod swaps a page BEAST serves, so BEAST's mods are off on that page: the hub page: ", 1, true),
+	"a conflict alone says so, not 'mods are off for this run': " .. notice())
 oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
 check(oPark.sLoaded == "coui://UIGameface/BEASTHUD.html", "the park page is still BEAST's")
 
@@ -187,11 +190,48 @@ oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
 oHub:_Ready()
 local bOk, sErr = pcall(G.advance, FailSafe.SHOW_TRIES + 5)
 check(bOk, "a missing dialog stack never raises into the game: " .. tostring(sErr))
-check(FailSafe.State().sNoticeState == "failed" and G.logHas("the notice couldn't be shown (") and G.logHas("this log is the record"),
-	"after SHOW_TRIES frames the notice is given up and logged")
+check(FailSafe.State().sNoticeState == "pending" and G.logHas("the notice waits for a world that can show a dialog"),
+	"no world that can show a dialog (the intro, S19): the notice waits, past SHOW_TRIES")
 G.bNoDialogStack = false
+G.advance(1)
+check(#G.tDialogs == 1 and FailSafe.State().sNoticeState == "shown", "shown as soon as a world can show it")
+
+-- the dialog itself throws: given up after SHOW_TRIES, logged
+G.reset()
+packs()
+G.tOverlayRules.BEASTUI = { bNeverLoads = true }
+G.start({ "AlphaMod", "BEAST" })
+FailSafe = require("BEAST.FailSafe")
+local fnShow = G.DialogStack.ShowDialog
+G.DialogStack.ShowDialog = function() error("ShowDialog failed") end
+oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
+oHub:_Ready()
+bOk, sErr = pcall(G.advance, FailSafe.SHOW_TRIES + 5)
+check(bOk and FailSafe.State().sNoticeState == "failed" and G.logHas("the notice couldn't be shown (") and G.logHas("this log is the record"),
+	"a dialog that throws: given up after SHOW_TRIES frames and logged")
+G.DialogStack.ShowDialog = fnShow
 G.advance(10)
 check(#G.tDialogs == 0, "and not shown later")
+
+-- no world that can show a dialog for WAIT_ADVANCES frames: given up, logged
+G.reset()
+packs()
+G.bNoDialogStack = true
+G.tOverlayRules.BEASTUI = { bNeverLoads = true }
+G.start({ "AlphaMod", "BEAST" })
+FailSafe = require("BEAST.FailSafe")
+oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
+oHub:_Ready()
+-- a fast machine: WAIT_ADVANCES frames at 144 fps (about 250 s) aren't enough on their own (review C)
+for _ = 1, FailSafe.WAIT_ADVANCES + 5 do
+	G.advance(1)
+	G.nTime = G.nTime - (1 / 60 - 1 / 144)
+end
+check(FailSafe.State().sNoticeState == "pending", "WAIT_ADVANCES frames in under WAIT_SECONDS: still waiting")
+G.advance(math.ceil(FailSafe.WAIT_SECONDS * 60))
+check(FailSafe.State().sNoticeState == "failed" and G.logHas("no world could show the notice in 36000 frames and 600 s"),
+	"never a world that can show it: given up once both WAIT_ADVANCES and WAIT_SECONDS passed, logged")
+G.bNoDialogStack = false
 
 -----------------------------------------------------------------------
 -- Idle: nothing pending, the frame watch returns at once
@@ -205,5 +245,30 @@ local F = require("BEAST.FailSafe").State()
 local nBefore = F.nAdvances
 G.advance(100)
 check(F.nAdvances == nBefore, "idle frames do no fail-safe work")
+
+-- the notice's Copy button: BEAST's log to the clipboard (BEAST Debug's panel is off in every case the notice covers)
+G.reset()
+packs()
+G.tOverlayRules.BEASTUI = { bNeverLoads = true }
+G.start({ "AlphaMod", "BEAST" })
+FailSafe = require("BEAST.FailSafe")
+oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
+oHub:_Ready()
+G.advance(2)
+local tDlg = G.tDialogs[1]
+check(tDlg ~= nil and #tDlg.tData.items == 2 and tDlg.tData.items[2].id == "copy"
+	and tDlg.tData.items[2].label == FailSafe.Plain("Copy BEAST's log") and string.find(notice(), "Copy BEAST's log for the details.", 1, true) ~= nil,
+	"the notice offers Copy BEAST's log and says so: " .. notice())
+local sCopied = nil
+api.input = { CopyToClipboard = function(s) sCopied = s end }
+tDlg.fnCallback(tDlg.tSelf, "ok")
+check(sCopied == nil, "OK copies nothing")
+tDlg.fnCallback(tDlg.tSelf, "copy")
+check(type(sCopied) == "string" and string.find(sCopied, "^BEAST log, copied from BEAST's notice at ") ~= nil
+	and string.find(sCopied, "stage (b)", 1, true) ~= nil, "Copy puts BEAST's log on the clipboard: " .. tostring(sCopied and string.sub(sCopied, 1, 80)))
+
+-- Plain: the key's marks and the game's format braces never reach the text (S19)
+check(FailSafe.Plain("a {b} [c] |d|") == "[STRING_LITERAL:Value=|a /b/ /c/ /d/|]", "Plain replaces | [ ] { } with /: " .. FailSafe.Plain("a {b} [c] |d|"))
+check(FailSafe.Plain(12) == "[STRING_LITERAL:Value=|12|]", "Plain takes any value as text")
 
 G.done("test_failsafe")
