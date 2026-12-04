@@ -1,6 +1,6 @@
 # Session S17: BEAST's first start in game (phase 1 smoke)
 
-Status: run 2026-12-03 (S17: start 1 twice, then start 2). The page layer works on build 27037565, and so do the fail-safe and the dialog route. Four things to fix before step 9, the biggest being the row helper's cost (8.4). Phase 1 plan 3.14 and 9.4: the smoke start after step 8, review point B.
+Status: run 2026-12-03 (S17: start 1 twice, then start 2; S17b re-run, section 9). The page layer works on build 27037565, and so do the fail-safe and the dialog route. Four things to fix before step 9, the biggest being the row helper's cost (8.4). Phase 1 plan 3.14 and 9.4: the smoke start after step 8, review point B.
 
 ## 1. Bottom line
 
@@ -196,4 +196,18 @@ The same session routine as section 3, with profile copy `player-S17b`.
 - the dialog's text readable;
 - both quits clean.
 
-9.5. **Results:** not run yet.
+9.5. **Results** (run 2026-12-03, two starts). **The row helper passes; the dialog's text still fails.**
+
+| Check | Seen |
+|---|---|
+| Mods line | `BEAST 0.1: ThirdTest 0.1.1` sat just above the Build label on the main menu, was gone on Trading and Storage, and came back on the main menu (screenshot). Owner: match the label's font, and less noticeable. Fixed: the label's font, weight and colour, at opacity 0.4 |
+| Chips | One chip on every row, Trading and Storage; no flicker, none missing (owner). They read `T3 NaN`: the game keeps `appeal` as display text with a thousands separator, not a number. ThirdTest 0.1.2 shows the text. Whether chips follow their animals is left to S18, where GeneLens's scores are compared with PZ2QoL's row by row |
+| Row helper, main menu | **0.005–0.008 ms a game frame** (S17: 0.12–0.19): 20 scans per 10 s, no passes |
+| Row helper, Trading and Storage | **0.018–0.096 ms a game frame** (S17: 0.35–0.83), the most on Trading, whose rows redraw all the time (2.75): 345–522 passes per 10 s. Worst pass **0.7–2.0 ms** (S17: up to 5.8). Inside 9.4's bar |
+| Park | Swapped (84.1 s); `beast.js` started 7.1 s after its own start (2.53); ThirdTest's page event answered |
+| Dialog (start 2) | Shown once, after the hub page was ready. Text **still** "Parse error in …": a bare `\|text\|` is only a parameter's value, not text of its own. The game's own form for plain text is `[STRING_LITERAL:Value=\|text\|]` (45 places in its Lua). Fixed in `FailSafe.Plain` |
+| Quits | Start 1 (from the main menu, after a park): clean, 19:52:51. Start 2 (main menu): clean, 20:02:45. No dumps |
+
+9.6. Afterwards: BEAST and ThirdTest removed; PZ2QoL and PZ2Guardian back (sha256 equal); profile copy `saves-backup\player-S17b`.
+
+9.7. **Still to see in game:** the dialog's text in the literal form, and the mods line in the Build label's font. Both are small. S19 forces every stage, so it shows the dialog; S18's first start shows the mods line.

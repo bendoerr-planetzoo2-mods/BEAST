@@ -17,8 +17,9 @@ addRowBadge({
         rendered += 1;
         const el = document.createElement('div');
         el.className = 'BEAST_chip ThirdTest_chip';
+        // the game keeps appeal as display text with a thousands separator, not a number (S17b)
         const appeal = row.get('appeal');
-        el.textContent = `T3 ${appeal == null ? '?' : Math.round(Number(appeal))}`;
+        el.textContent = `T3 ${appeal == null ? '?' : String(appeal).slice(0, 10)}`;
         return el;
     },
 });

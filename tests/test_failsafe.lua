@@ -58,11 +58,12 @@ local function checkEarlyStage(sStage, sWhy)
 	oHub:_Ready()
 	check(#G.tDialogs == 0, "(" .. sStage .. ") nothing shown inside the view callback")
 	G.advance(1)
-	check(#G.tDialogs == 1 and G.tDialogs[1].tData.header == "|" .. FailSafe.NOTICE_HEADER .. "|" and G.tDialogs[1].nPriority == 4,
+	check(#G.tDialogs == 1 and G.tDialogs[1].tData.header == "[STRING_LITERAL:Value=|" .. FailSafe.NOTICE_HEADER .. "|]" and G.tDialogs[1].nPriority == 4,
 		"(" .. sStage .. ") one notice through the dialog stack, at the next frame")
 	local tData = G.tDialogs[1] and G.tDialogs[1].tData or { items = { {} } }
-	check(string.find(tostring(tData.secondaryLabel), "^|[^|]+|$") ~= nil and tData.items[1].label == "|OK|",
-		"(" .. sStage .. ") plain text between pipes, no pipe inside (S17 8.5)")
+	check(string.find(tostring(tData.secondaryLabel), "^%[STRING_LITERAL:Value=|[^|%[%]]+|%]$") ~= nil
+		and tData.items[1].label == "[STRING_LITERAL:Value=|OK|]",
+		"(" .. sStage .. ") plain text in the game's literal key, no | [ ] inside (S17b 9.5)")
 	check(string.find(notice(), "(" .. sStage .. ") ", 1, true) ~= nil, "(" .. sStage .. ") the notice names the stage: " .. notice())
 	local oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
 	oPark:_Ready()

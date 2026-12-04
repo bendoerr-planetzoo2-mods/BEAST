@@ -126,11 +126,13 @@ FailSafe.Watch = function(oView, sWhere)
 	F.tWatch[oView] = { sWhere = sWhere, nAdvances = 0 }
 end
 
--- the game reads UI strings as text keys ("[Key]"); plain text goes between
--- pipes, as the game's own code does for names ("|" .. sAuthorString .. "|").
--- Bare text came out as "Parse error in ..." in S17 (8.5)
+-- the game reads UI strings as text keys ("[Key]"). Plain text goes in its
+-- literal key, "[STRING_LITERAL:Value=|text|]", as the game's own code does
+-- (45 places). Bare text, and bare "|text|", came out as "Parse error in ..."
+-- in S17 and S17b (runbook 8.5, 9.5). | [ ] can't be in the text
 local function plain(s)
-	return "|" .. string.gsub(tostring(s), "|", "/") .. "|"
+	local sText = string.gsub(tostring(s), "[|%[%]]", "/")
+	return "[STRING_LITERAL:Value=|" .. sText .. "|]"
 end
 FailSafe.Plain = plain
 

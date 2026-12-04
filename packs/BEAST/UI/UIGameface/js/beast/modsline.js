@@ -36,9 +36,11 @@ export function createModsLine(env) {
         if (el === null) {
             el = env.document.createElement('div');
             el.className = 'BEAST_modsLine';
-            // inline, so it needs no stylesheet; above the Build label (0.56rem from the corner)
+            // inline, so it needs no stylesheet; above the Build label (0.56rem from the corner), in the label's
+            // own font and colour, a little fainter than it (owner, S17b: match it, less noticeable)
             el.style.cssText = 'display:none;position:fixed;left:0.5555555556rem;bottom:2.2rem;z-index:9999;pointer-events:none;'
-                + 'font-size:1rem;color:rgba(255,255,255,0.85);text-shadow:0 0 0.3rem rgba(0,0,0,0.9);';
+                + 'font-family:StandardFont,StandardFont_fallback1,StandardFont_fallback2;font-size:1.1111111111em;'
+                + 'font-weight:bold;color:var(--white, #ffffff);opacity:0.4;';
             (env.document.body || env.document.documentElement).appendChild(el);
         }
         el.textContent = text;
