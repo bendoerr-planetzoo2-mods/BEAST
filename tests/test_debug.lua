@@ -82,4 +82,12 @@ check(string.find(sClipboard, "\tinfo\ttest\tline 300", 1, true) ~= nil and stri
 	and nTabbed == nKept and nKept > 200, "the whole log copied (" .. nTabbed .. " lines), not only the last 200")
 check(sResult ~= nil and string.find(sResult, "^copied %d+ lines") ~= nil, "the page hears the result: " .. tostring(sResult))
 
+-- no game clock: the copy still works, its time shown as "?"
+G.bNoClock = true
+sClipboard = nil
+oHub.tListeners.BEASTDebug_Copy[1]("copy")
+check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 0.1.0, BEAST Debug 0.1.0: copied at %? s") ~= nil,
+	"the copy works without a clock: " .. tostring(sClipboard and string.sub(sClipboard, 1, 60)))
+G.bNoClock = false
+
 G.done("test_debug")
