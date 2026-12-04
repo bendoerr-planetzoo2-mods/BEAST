@@ -201,4 +201,20 @@ Read off screenshots, so a digit may be misread. A row that differs is checked a
 
 9.3 a. **Cause.** `rowsUnder()` in `rowcore.js`: for an updated component that isn't inside a row, it runs `querySelectorAll` for rows over the component's whole subtree, on every update. The game's menus update many such components every frame. B carried the same cost untimed. C14's B figures (9.2) leave it out, so **C14 isn't met either** on the franchise screens.
 
-9.3 b. **Fix proposed (not made):** in the hook, do nothing for a component outside a row except ask the next pass for a scan, and return at once while the last scan found no rows. A row component keeps its cached parent walk. Then measure again: B (BEAST, Gene Lens, ThirdTest) with `TIME_REATTACH` on, against A2 and A3.
+9.3 b. **Fix** (`7f0d3ee`, plan 9.16): in the hook, a component outside a row only asks for a scan within 100 ms; while the last scan found no rows, the hook returns at once. A row component keeps its cached parent walk. Measured again in B2 (9.4).
+
+9.4. **B2** (2026-12-04, agent with computer use, same moves; BEAST `7f0d3ee` built with `TIME_REATTACH = true`, Gene Lens, ThirdTest, FrameWatch: B's set). Quit clean (09:46:59; no dump). The run waited about 50 minutes on the Market tab for a clipboard grant; that doesn't touch the actions. **C14 and C15 met.**
+
+| Check | Seen |
+|---|---|
+| C15: Storage sort | 131, 139, 159 ms: median **139**, **+6%** on the no-mods 131 (B 147, +12%) |
+| C15: Market next page | 231, 225, 292: median 231 (no mods 281) |
+| C15: Storage scroll | No frame of 50 ms or more |
+| C14 (re-attach hook included and timed) | Menus, franchise screens, loading: 0.005–0.056 ms a game frame, the hook **0.0 ms** in every window (D1: up to 1.65 ms a game frame). Storage: 0.039–0.055, the hook 0–4.3 ms per 10 s around the sorts (D1: 7–11). Market tab: **0.232–0.297 ms a game frame**, the hook 60–91 ms and scans 41–49 ms per 10 s. Worst pass 2.18 ms |
+| Badges | Right after every sort, scroll and page (score and B as before the fix) |
+
+9.4 a. The timing build costs a little itself (two clock reads per hook call), so the shipped build is at or below these figures.
+
+9.4 b. **Left over:**
+- The third sort (Species, after Maturity) is slower with the mods in every run: B 147, D1 158, B2 159 ms against 127 and 127 without. The medians pass; the cause isn't known.
+- On the Market tab, components outside the rows update all the time, so scans now run about 9 times a second (45 ms per 10 s). It's under 5.4a, with room for a later trim.
