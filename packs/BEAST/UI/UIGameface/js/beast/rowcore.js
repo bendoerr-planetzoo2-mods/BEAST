@@ -45,6 +45,7 @@ export const STATS_MS = 10000;      // timing reported this often (C14)
 // S18: Gene Lens building 15-20 badges at once took one pass to 5.7 ms, over spec 5.4b's 5 ms.
 export const PASS_BUDGET_MS = 2;
 export const MAX_ERRORS = 3;        // a mod's badge is switched off after this many errors
+export const SAME_DEPTH = 8;        // levels compared when a rebuilt badge may equal the one on the row
 // the late repaint (spec 2.78): at 2 s and 5 s it drew the text in game, at 0.3 s and 1 s it didn't
 export const REPAINT_MS = [2500, 5000];
 export const REPAINT_HOLD_MS = 100;
@@ -263,6 +264,23 @@ export function createRows(env) {
         };
     }
 
+    // two element trees alike: tags, classes, titles, inline styles, text (at most SAME_DEPTH levels)
+    function sameTree(a, b, depth) {
+        if (!a || !b || a.nodeType !== b.nodeType) return false;
+        if (a.nodeType === 3) return a.nodeValue === b.nodeValue;
+        if (a.nodeType !== 1 || depth > SAME_DEPTH) return false;
+        if (a.tagName !== b.tagName || a.className !== b.className || (a.title || '') !== (b.title || '')) return false;
+        if (((a.style && a.style.cssText) || '') !== ((b.style && b.style.cssText) || '')) return false;
+        const ka = a.childNodes;
+        const kb = b.childNodes;
+        if (ka.length !== kb.length) return false;
+        if (ka.length === 0) return (a.textContent || '') === (b.textContent || '');
+        for (let i = 0; i < ka.length; i++) {
+            if (!sameTree(ka[i], kb[i], depth + 1)) return false;
+        }
+        return true;
+    }
+
     function work(e) {
         const row = rowView(e.ctx, e.ctxKey, e.screen);
         const els = [];
@@ -284,8 +302,13 @@ export function createRows(env) {
             stats.callMs += env.now() - t;
             if (el) els.push(el);
         }
+        // the same badges as on the row (the 10 s rework, mostly): keep the elements there, so nothing changes on
+        // screen and nothing needs repainting (a new first-row badge stays blank until its repaint, spec 2.78)
+        const kids = e.box.childNodes;
+        if (kids.length === els.length && els.every((el, i) => sameTree(el, kids[i], 0))) return false;
         while (e.box.firstChild) e.box.removeChild(e.box.firstChild);
         for (const el of els) e.box.appendChild(el);
+        return true;
     }
 
     // the host is still in this row. The game can replace the label container, or the list item around it;
@@ -324,8 +347,7 @@ export function createRows(env) {
             e.screen = screen;
             e.ident = ident;
             e.gen = generation;
-            work(e);
-            changed = true;
+            changed = work(e);
         }
         e.ctx = ctx;
         if (e.box.childNodes.length) {

@@ -11,6 +11,8 @@ import { createBanner, MAX_LINES } from '../packs/BEAST/UI/UIGameface/js/beast/b
 
 class El {
     constructor(className = '') {
+        this.nodeType = 1;
+        this.tagName = 'DIV';
         this.className = className;
         this.childNodes = [];
         this.parentNode = null;
@@ -498,4 +500,29 @@ test('no change, no repaint; a box gone from the page or without a size is skipp
     p.update(0);
     p.frame();
     assert.ok(p.helper._repaintsQueued() > queued, 'a new animal on the row queues a repaint');
+});
+
+test('a rework that gives the same badge keeps the element on the row and queues no repaint; a changed value replaces it', () => {
+    const p = fakePage();
+    const t = timers(p);
+    p.helper.addRowBadge({
+        mod: 'AlphaMod', id: 'a', screens: ['market'],
+        render(row) {
+            const el = new El('AlphaMod_badge');
+            el.textContent = `${row.get('name')} age ${row.get('age')}`;
+            return el;
+        },
+    });
+    p.frame();
+    const first = p.box(0).childNodes[0];
+    const queued = p.helper._repaintsQueued();
+    p.frame(REWORK_MS);
+    assert.equal(p.box(0).childNodes[0], first, 'the same element stays');
+    assert.equal(p.helper._repaintsQueued(), queued, 'nothing changed on screen: no repaint');
+    p.data.set(`${['hubAnimalsData', 'animalMarketData', 'list', 0].join('/')}|age`, 4);
+    p.frame(REWORK_MS);
+    assert.notEqual(p.box(0).childNodes[0], first, 'a changed value: a new element');
+    assert.equal(p.box(0).childNodes[0].textContent, 'Animal0 age 4');
+    assert.ok(p.helper._repaintsQueued() > queued, 'and its repaint queued');
+    assert.ok(t.list.length > 0);
 });
