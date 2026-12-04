@@ -20,6 +20,9 @@ local type         = global.type
 local tostring     = global.tostring
 local ipairs       = global.ipairs
 local setmetatable = global.setmetatable
+local string       = global.string
+local tonumber     = global.tonumber
+local math         = global.math
 
 local Swap = module(...)
 
@@ -34,8 +37,13 @@ if type(S.tSwap) ~= "table" then
 		tKept = {},                                    -- where -> reason the game's page was kept
 		tHooked = setmetatable({}, { __mode = "k" }),  -- views whose ready work is registered
 		tDone = setmetatable({}, { __mode = "k" }),    -- views whose ready work has run
+		tStarted = setmetatable({}, { __mode = "k" }), -- views whose beast.js reported "started" (stage e)
+		tPushFrames = setmetatable({}, { __mode = "k" }),   -- view -> game frame of its list push
+		tTimingFrames = setmetatable({}, { __mode = "k" }), -- view -> game frame of its last timing report
+		tTiming = {},                                       -- where -> last page timing (C14)
 		nPushes = 0,
 		nAnswers = 0,
+		nReports = 0,
 	}
 end
 local W = S.tSwap
@@ -84,7 +92,80 @@ Swap.ListFor = function(sWhere, sVia)
 			tMods[#tMods + 1] = { name = tRec.sName, version = tRec.sVersion, css = copy(tSpec.tCss), scripts = copy(tSpec.tScripts) }
 		end
 	end
-	return { where = sWhere, via = sVia, beast = Core and Core.VERSION or "?", mods = tMods }
+	-- skipped mods too, for the loaded-mods line (4.6): registration skips and overlay skips
+	local tSkipped = {}
+	for _, t in ipairs(Core and Core.Skipped() or {}) do
+		tSkipped[#tSkipped + 1] = { name = t.sName, why = t.sWhy }
+	end
+	for _, tRec in ipairs(Core and Core.Mods() or {}) do
+		if tRec.sStatus == "skipped" then
+			tSkipped[#tSkipped + 1] = { name = tRec.sName, why = tRec.sWhy }
+		end
+	end
+	return { where = sWhere, via = sVia, beast = Core and Core.VERSION or "?", mods = tMods, skipped = tSkipped }
+end
+
+-- a page report, "mod\tstatus\ttext" (beast.js; 5a BEAST_Report): into the
+-- log, and the mod's status on this page
+local LEVELS = { fail = "error", error = "error", warn = "warn" }
+Swap.OnReport = function(oView, sWhere, vLine)
+	W.nReports = W.nReports + 1
+	if type(vLine) ~= "string" then
+		log("warn", "BEAST", "a page report that isn't text (" .. type(vLine) .. ") from the " .. sWhere .. " page")
+		return
+	end
+	local sMod, sStatus, sText = string.match(vLine, "^([^\t]*)\t([^\t]*)\t(.*)$")
+	if sMod == nil then
+		sMod, sStatus, sText = "?", "info", vLine
+	end
+	if sMod == "BEAST" and sStatus == "started" then
+		W.tStarted[oView] = true
+		-- stage (e)'s margin, measured (review B): frames and seconds since the push
+		local FailSafe = need("BEAST.FailSafe")
+		if FailSafe ~= nil and FailSafe.SinceWatch ~= nil then
+			local nFrames, nSeconds = FailSafe.SinceWatch(oView)
+			if nFrames ~= nil then
+				log("info", "BEAST", "beast.js started on the " .. sWhere .. " page " .. nFrames .. " frames and "
+					.. (nSeconds and string.format("%.2f", nSeconds) or "?") .. " s after its list (stage e needs "
+					.. FailSafe.E_ADVANCES .. " frames and " .. FailSafe.E_SECONDS .. " s)")
+			end
+		end
+	end
+	if sMod == "BEAST" and sStatus == "timing" then
+		Swap.OnTiming(oView, sWhere, sText)
+		return
+	end
+	local Core = need("BEAST.Core")
+	local tRec = Core and Core.Mod and Core.Mod(sMod)
+	if tRec ~= nil and (sStatus == "loaded" or sStatus == "fail") then
+		tRec.tPages = tRec.tPages or {}
+		tRec.tPages[sWhere] = sStatus == "loaded" and "loaded" or "failed"
+	end
+	log(LEVELS[sStatus] or "info", sMod, sWhere .. " page: " .. sStatus .. ": " .. sText)
+end
+
+-- the row helper's timing (rowcore.js, every 10 s), per game frame (C14, 2.76):
+-- the page knows its own work, Lua knows how many game frames went by
+Swap.OnTiming = function(oView, sWhere, sText)
+	local t = {}
+	for k, v in string.gmatch(sText, "(%a+)=(%-?[%d%.]+)") do
+		t[k] = tonumber(v)
+	end
+	local FailSafe = need("BEAST.FailSafe")
+	local nNow = FailSafe and FailSafe.Frames() or 0
+	local nFrames = nNow - (W.tTimingFrames[oView] or W.tPushFrames[oView] or nNow)
+	W.tTimingFrames[oView] = nNow
+	-- the mods' calls run inside the passes and scans, so callMs is part of them
+	local nWork = (t.passMs or 0) + (t.scanMs or 0) + math.max(t.reattachMs or -1, 0)
+	local sPer = nFrames > 0 and string.format("%.3f ms a game frame over %d game frames", nWork / nFrames, nFrames)
+		or "game frames unknown"
+	W.tTiming[sWhere] = { nPerFrame = nFrames > 0 and nWork / nFrames or nil, nWorst = t.passMax, nWorstScan = t.scanMax, nFrames = nFrames, sText = sText }
+	log("info", "BEAST", "page work on the " .. sWhere .. " page: " .. sPer .. " (passes " .. tostring(t.passMs) .. " ms, scans "
+		.. tostring(t.scanMs or 0) .. " ms, of which mod calls " .. tostring(t.callMs) .. " ms"
+		.. ((t.reattachMs or -1) >= 0 and ("; re-attaches " .. tostring(t.reattachMs) .. " ms") or "; re-attaches not timed")
+		.. "); worst pass " .. tostring(t.passMax) .. " ms" .. (t.scanMax and (", worst scan " .. tostring(t.scanMax) .. " ms") or "")
+		.. "; " .. tostring(t.reattach) .. " re-attaches; " .. tostring(t.passes) .. " passes and "
+		.. tostring(t.scans or 0) .. " scans in " .. tostring(t.window) .. " ms")
 end
 
 -- the view's ready callback: once per view. The hub and park views load once,
@@ -96,6 +177,10 @@ Swap.OnReady = function(oView, sWhere)
 		return
 	end
 	W.tDone[oView] = true
+	local FailSafe = need("BEAST.FailSafe")
+	if FailSafe ~= nil and sWhere == "hub" then
+		FailSafe.OnHubReady()
+	end
 	local Core = need("BEAST.Core")
 	local tCalled = {}
 	for _, tRec in ipairs(Core and Core.Mods() or {}) do
@@ -109,6 +194,16 @@ Swap.OnReady = function(oView, sWhere)
 		end
 	end
 	pcall(function()
+		-- callbacks get (callback argument, event argument): take the event's (as the lab does)
+		oView:AddEventListener("BEAST_Report", 1, function(a, b)
+			local v = b
+			if v == nil and type(a) ~= "table" then
+				v = a
+			end
+			Swap.OnReport(oView, sWhere, v)
+		end, oView)
+	end)
+	pcall(function()
 		oView:AddEventListener("BEAST_Hello", 1, function()
 			W.nAnswers = W.nAnswers + 1
 			pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_List", Swap.ListFor(sWhere, "ask"))
@@ -117,8 +212,35 @@ Swap.OnReady = function(oView, sWhere)
 	local tList = Swap.ListFor(sWhere, "push")
 	local bOk, sErr = pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_List", tList)
 	W.nPushes = W.nPushes + 1
+	if bOk and FailSafe ~= nil then
+		FailSafe.Watch(oView, sWhere)
+		W.tPushFrames[oView] = FailSafe.Frames()
+	end
 	log(bOk and "info" or "error", "BEAST", "list " .. (bOk and "pushed" or ("not pushed: " .. tostring(sErr))) .. " to the " .. sWhere
 		.. " page: " .. #tList.mods .. " mods; onPage called for " .. (#tCalled > 0 and global.table.concat(tCalled, ", ") or "none"))
+end
+
+-- another mod swapped a page BEAST serves (4.5): logged once per page and
+-- address, never worked around (no shim, decision j)
+Swap.Conflict = function(sWhere, sWhat)
+	W.tConflicts = W.tConflicts or {}
+	local sKey = sWhere .. "|" .. sWhat
+	if W.tConflicts[sKey] then
+		return
+	end
+	W.tConflicts[sKey] = true
+	W.nConflicts = (W.nConflicts or 0) + 1
+	log("warn", "BEAST", "conflict on the " .. sWhere .. " page: " .. sWhat .. ". Another mod swaps this page itself;"
+		.. " BEAST's mods are off on it, and which page shows depends on load order (4.5)")
+	local FailSafe = need("BEAST.FailSafe")
+	if FailSafe ~= nil then
+		FailSafe.Conflict(sWhere, sWhat)
+	end
+end
+
+local function viewName(oView)
+	local bOk, s = pcall(function() return oView.tInitSettings.sViewName end)
+	return bOk and s or nil
 end
 
 -- before the game's page loader: swap a page BEAST serves
@@ -126,18 +248,41 @@ Swap.OnLoad = function(oView)
 	if type(oView) ~= "table" then
 		return
 	end
-	local tPage = pageFor(oView.sViewAddress)
+	local sAddress = oView.sViewAddress
+	local tPage = pageFor(sAddress)
 	if tPage == nil then
+		-- a page BEAST serves, known by its view's identity, at an address that
+		-- is neither the game's nor BEAST's: another mod swapped it (4.5)
+		local Pages = need("BEAST.Pages")
+		local sName = viewName(oView)
+		for _, t in ipairs(Pages and Pages.tPages or {}) do
+			if sName ~= nil and t.sViewName == sName and sAddress ~= t.sLauncher then
+				Swap.Conflict(t.sWhere, "view " .. sName .. " opened " .. tostring(sAddress) .. " instead of " .. t.sAddress)
+			end
+		end
 		return
 	end
+	-- the fail-safe (4.18): the game's page stays when BEAST's overlay or
+	-- check page isn't ready, or a stage switched the mods off
 	local Overlays = need("BEAST.Overlays")
+	local FailSafe = need("BEAST.FailSafe")
+	local sWhy = nil
 	if Overlays == nil or not Overlays.OwnReady() then
 		local O = Overlays and Overlays.State() or nil
-		local sWhy = "BEAST's overlay " .. tostring(O and O.sOwn) .. ", check " .. tostring(O and O.sOwnResult)
+		sWhy = "BEAST's overlay " .. tostring(O and O.sOwn) .. ", check " .. tostring(O and O.sOwnResult)
+	elseif FailSafe == nil or FailSafe.ModsOff() then
+		sWhy = "the fail-safe switched BEAST's mods off"
+	end
+	if sWhy ~= nil then
 		if W.tKept[tPage.sWhere] == nil then
 			log("warn", "BEAST", "the game's " .. tPage.sWhere .. " page kept (" .. sWhy .. "); BEAST's mods are off there")
 		end
 		W.tKept[tPage.sWhere] = sWhy
+		-- the notice waits for the hub page to be ready (3.13)
+		if tPage.sWhere == "hub" and FailSafe ~= nil and not W.tHooked[oView] then
+			W.tHooked[oView] = true
+			oView:RunWhenReady(function() FailSafe.OnHubReady() end)
+		end
 		return
 	end
 	local Core = need("BEAST.Core")

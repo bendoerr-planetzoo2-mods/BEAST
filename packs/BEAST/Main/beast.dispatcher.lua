@@ -326,6 +326,19 @@ Dispatcher.IsOriginal = function(sModule, sFunc, fn)
 	return target ~= nil and fn ~= nil and target.tOriginals[fn] == true
 end
 
+-- true when BEAST's dispatcher is on the loaded module's function (or under
+-- another mod's wrapper, which still calls it)
+Dispatcher.InPlace = function(sModule, sFunc)
+	local tMod = D.tModules[string.lower(tostring(sModule))]
+	if tMod == nil then
+		return false
+	end
+	local tModule = loadedModule(tMod)
+	local tTab = type(tModule) == "table" and tMod.tTables[tModule] or nil
+	local rec = tTab and tTab.tFn[sFunc] or nil
+	return rec ~= nil and (rec.sState == "ours" or rec.sState == "left")
+end
+
 Dispatcher.EnsureAll = function(sRoute)
 	pcall(ensureAll, sRoute or "asked")
 end

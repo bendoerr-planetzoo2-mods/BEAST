@@ -204,4 +204,109 @@ collectgarbage("collect")
 check(tProbe[1] == nil, "nothing in BEAST keeps a page object alive")
 check(count(W.tHooked) == 0 and count(W.tDone) == 0, "BEAST's view tables let it go")
 
+-----------------------------------------------------------------------
+-- 6. Page reports (BEAST_Report, plan 5a): into the log and the mod's page status
+-----------------------------------------------------------------------
+G.reset()
+packs()
+G.start({ "AlphaMod", "BEAST", "ZuluMod" })
+oHub = open(controller("UI.Controllers.FrontEndUI"), HUB)
+oHub:_Ready()
+check(#oHub.tListeners.BEAST_Report == 1, "a BEAST_Report listener per view")
+local fnReport = oHub.tListeners.BEAST_Report[1]
+W = require("BEAST.Swap").State()
+check(not W.tStarted[oHub], "no 'started' yet")
+fnReport("BEAST\tstarted\tbeast.js 0.1.0 on the hub page: 1 mods via push")
+fnReport("AlphaMod\tloaded\t0.1.0: 2 files in 3.0 ms")
+fnReport("ZuluMod\tfail\tjs/mods/zulu/park.js: SyntaxError")
+fnReport("no tabs at all")
+fnReport(nil)
+check(W.tStarted[oHub] == true, "'BEAST started' is recorded for the view (stage e)")
+local Core = require("BEAST.Core")
+check(Core.Mod("AlphaMod").tPages.hub == "loaded" and Core.Mod("ZuluMod").tPages.hub == "failed", "each mod's page status kept")
+check(G.logHas("info AlphaMod: hub page: loaded: 0.1.0: 2 files in 3.0 ms"), "a loaded report is logged as info under the mod")
+check(G.logHas("error ZuluMod: hub page: fail: js/mods/zulu/park.js: SyntaxError"), "a fail report is logged as an error")
+check(G.logHas("info ?: hub page: info: no tabs at all"), "a line without fields is kept whole")
+check(G.logHas("a page report that isn't text (nil)"), "a report that isn't text is logged")
+check(W.nReports == 5, "reports counted")
+tLists = sent(oHub, "BEAST_List")
+check(#tLists[1].skipped == 1 and tLists[1].skipped[1].name == "GoneMod" and string.find(tLists[1].skipped[1].why, "LoadOverlay failed", 1, true),
+	"the list carries the skipped mods and why (4.6)")
+
+-----------------------------------------------------------------------
+-- 7. Conflicts (4.5): another mod swapped a page BEAST serves
+-----------------------------------------------------------------------
+-- PZ2QoL's way (2.3): the controller's Init rewrites sViewAddress, before Load
+G.reset()
+packs()
+G.start({ "AlphaMod", "BEAST", "ZuluMod" })
+local VW2 = require("UI2.ViewWrapper")
+local QoLFrontEnd = G.subclass(VW2)
+QoLFrontEnd.Init = function(self, t)
+	if t.sViewAddress == HUB then
+		t.sViewAddress = "coui://UIGameface/PZ2QoLFrontend.html"
+	end
+	return VW2.Init(self, t)
+end
+local function openNamed(Class, sAddress, sName)
+	local o = Class:new()
+	o:Init({ sViewName = sName, sViewAddress = sAddress })
+	return o
+end
+oHub = openNamed(QoLFrontEnd, HUB, "FrontEnd")
+check(oHub.sLoaded == "coui://UIGameface/PZ2QoLFrontend.html", "the other mod's page shows; BEAST doesn't work around it")
+check(G.logHas("conflict on the hub page: view FrontEnd opened coui://UIGameface/PZ2QoLFrontend.html instead of coui://UIGameface/Frontend.html"),
+	"a known view at an unknown address is a conflict")
+openNamed(QoLFrontEnd, HUB, "FrontEnd")
+local _, nConflicts = string.gsub(G.logText(), "conflict on the hub page", "")
+check(nConflicts == 1, "logged once")
+openNamed(VW2, "coui://UIGameface/SomeModPanel.html", "SomeModPanel")
+check(require("BEAST.Swap").State().nConflicts == 1, "another mod's own view is not a conflict")
+
+-- PZ2Guardian's way (2.25): the controller's Load wrapped before BEAST booted
+G.reset()
+packs()
+VW = require("UI2.ViewWrapper")
+HUDEarly = G.subclass(VW)
+fnCopied = HUDEarly.Load
+HUDEarly.Load = function(self, ...)
+	self.sViewAddress = "coui://UIGameface/GuardianHUD.html"
+	return fnCopied(self, ...)
+end
+package.loaded["ui.controllers.hudui"] = HUDEarly
+G.start({ "AlphaMod", "BEAST", "ZuluMod" })
+check(G.logHas("conflict on the park page: UI.Controllers.HUDUI.Load was wrapped by another mod before BEAST booted"), "a wrapped controller found at boot")
+-- and a wrapper added after BEAST's hook: BEAST's dispatcher still sees the view open at the other address
+G.reset()
+packs()
+G.start({ "AlphaMod", "BEAST", "ZuluMod" })
+HUDUI = controller("UI.Controllers.HUDUI")
+local fnDispatcherCopy = HUDUI.Load
+HUDUI.Load = function(self, ...)
+	self.sViewAddress = "coui://UIGameface/GuardianHUD.html"
+	return fnDispatcherCopy(self, ...)
+end
+oPark = openNamed(HUDUI, PARK, "HUD")
+check(oPark.sLoaded == "coui://UIGameface/GuardianHUD.html" and G.logHas("conflict on the park page: view HUD opened coui://UIGameface/GuardianHUD.html"),
+	"a wrapper added later is seen when the page opens")
+
+-----------------------------------------------------------------------
+-- 8. The row helper's timing, per game frame (C14, 2.76)
+-----------------------------------------------------------------------
+G.reset()
+packs()
+G.start({ "AlphaMod", "BEAST", "ZuluMod" })
+oHub = open(controller("UI.Controllers.FrontEndUI"), HUB)
+oHub:_Ready()
+fnReport = oHub.tListeners.BEAST_Report[1]
+fnReport("BEAST\tstarted\tbeast.js 0.1.0")
+G.advance(600)
+fnReport("BEAST\ttiming\twindow=10000 passes=600 passMs=2.400 passMax=0.200 scans=20 scanMs=0.600 scanMax=0.300 calls=10 callMs=0.600 reattach=5000 reattachMs=-1")
+check(G.logHas("page work on the hub page: 0.005 ms a game frame over 600 game frames (passes 2.4 ms, scans 0.6 ms, of which mod calls 0.6 ms; re-attaches not timed); worst pass 0.2 ms, worst scan 0.3 ms; 5000 re-attaches; 600 passes and 20 scans"),
+	"timing logged per game frame: " .. (G.logText():match("page work[^\n]*") or "none"))
+G.advance(300)
+fnReport("BEAST\ttiming\twindow=5000 passes=300 passMs=1.500 passMax=0.100 calls=0 callMs=0.000 reattach=2500 reattachMs=3.000")
+local T = require("BEAST.Swap").State().tTiming.hub
+check(T.nFrames == 300 and math.abs(T.nPerFrame - 0.015) < 1e-6, "the next window counts from the last report; timed re-attaches included")
+
 G.done("test_swap")
