@@ -117,7 +117,7 @@ local function uiCall(s)
 end
 
 api = {
-	time = { GetTotalTimeUnscaled = function() return G.nTime end },
+	time = { GetTotalTimeUnscaled = function() if G.bNoClock then return nil end return G.nTime end },
 	content = { GetLoadedContentPackDebugNames = function() return G.tPacks end },
 	debug = { IsDebugAllowed = function() return false end, Trace = function() end, Warning = function() end },
 	-- the world and its dialog stack (the fail-safe notice, 3.13)
@@ -328,6 +328,7 @@ function G.reset()
 	BEASTState = nil
 	api.beast = nil
 	G.nTime = 0
+	G.bNoClock = false      -- true: the clock gives no time (nil)
 	G.nFrames = 0
 	G.nExpensive = 0
 	G.tOverlays, G.tOverlayRules, G.tUiCalls, G.tViews = {}, {}, {}, {}
