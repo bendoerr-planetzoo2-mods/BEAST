@@ -31,6 +31,7 @@ BEAST Debug is in start 1 only (plan 3.15). About 10 minutes for part 1 and 6 fo
 - **Measure.** For each action, the median of the three longest frames.
 - **Pass.** B's median is at most 10% above the mean of A1, A2 and A3.
 - **Too noisy.** If A1 and A2 differ by more than 10% on an action, that action can't decide C15. It goes in the plan's section 9, not as a pass.
+- **A1 stayed on the Trading tab** (FrameWatch's screens show no `HubAnimalStorage` in A1). So the Storage actions use A2 and A3: their spread is checked after B, and B is judged against their mean (still A-B-A). The Market next page uses A1, A2 and A3 as planned.
 
 1.5. **Gene Lens against PZ2QoL.** The owner screenshotted PZ2QoL's badges on Storage before PZ2QoL came out (2026-12-03, Halcyon Kalahari Cradle #3, sorted by Species). Gene Lens uses PZ2QoL's score code unchanged and reads the same row values, so each animal's score and B must match (section 7). Names will show without PZ2QoL's gene digits: "Omorose", not "9288 Omorose 9999".
 
@@ -86,7 +87,7 @@ BEAST Debug is in start 1 only (plan 3.15). About 10 minutes for part 1 and 6 fo
 | 5.5 | **Scroll** down one screen, three times (5 s each) |
 | 5.6 | **Trading** tab (5 s). **Next page** three times (5 s each) |
 | 5.7 | **B only:** click ThirdTest's **Copy BEAST log** and paste it into chat (C14's timing lines) |
-| 5.8 | Close Trading & Storage, wait 5 s, quit to the desktop from the park's menu. Paste the clipboard (FrameWatch's results). Say whether it closed cleanly |
+| 5.8 | Close Trading & Storage, wait 5 s, quit to the desktop from the park's menu. Paste the clipboard (FrameWatch's results). Say whether it closed cleanly. **From B on:** paste the clipboard as soon as Trading & Storage has closed and the park shows, then quit. FrameWatch copies its results at every world change, so that copy holds every Trading & Storage frame; in A2 the 37 s from the close to the quit left about 10 s of room in its 400-frame list |
 
 ## 6. After each start (agent)
 
@@ -163,3 +164,27 @@ Read off screenshots, so a digit may be misread. A row that differs is checked a
 9.1 d. **Fixed before start B:** a pass or scan now stops working rows out after 2 ms (`PASS_BUDGET_MS`), and the rest follow in the next passes, 16 ms later (`rows.test.mjs`). Gene Lens builds about 15–20 badges at once when a list opens or re-sorts, at about 0.25 ms each.
 
 9.1 e. ThirdTest's chip reads `T3 [AnimalLis…`: the game's `appeal` value is a text key with the number inside, not display text. That's test equipment, and harmless.
+
+9.2. **Part 2** (2026-12-04; A1, A2 by the owner; B, A3 by the agent with computer use; B: BEAST `a2d3645` (the code of `0c613d6`), Gene Lens `e9db14d`, ThirdTest 0.2.0, FrameWatch). **C14 passes. C15: the Market page and the Storage scroll pass; the Storage sort is 12% slower with the mods, over the 10% target.** Raw figures: the notes folder, `2026-12-04_S18-part2-framewatch-raw.md`.
+
+| Check | Seen |
+|---|---|
+| Zoo | Halcyon Kalahari Cradle **#2** in all four starts (the owner's largest zoo; 5.3 said #3, start 1 used #3). The park ran at 52–55 ms a frame in all four |
+| C14 | B, Trading and Storage open: **0.030–0.094 ms a game frame** in every 10 s window (BEAST, Gene Lens and ThirdTest). Main menu 0.004–0.018 ms. Worst pass **3.29 ms** (Storage opening), then 3.09; the rest at most 2.2 ms. 0 re-attaches |
+| C15: Storage sort | Median of the three longest frames: A2 133 ms, A3 129 (3% apart; mean 131); **B 147 (145, 167, 147): +12%**. B's lowest (145) is above all six no-mods frames (127–138) |
+| C15: Storage scroll | B and A3: no frame of 50 ms or more (FrameWatch's floor). A2's scrolls, by hand: at most 76 ms. No worse with the mods |
+| C15: Market next page | A1 280, A2 288, A3 275 (5% apart; mean 281); **B 254: 10% faster** |
+| Badges | Gene Lens's badge and ThirdTest's chip on every Storage and Trading row, through three sorts, three screens of scrolling and three Market pages |
+| Quits | All four from the park: clean (06:56:03, 07:17:17, 07:32:28, 07:40:44; no dump) |
+| Mods line | `BEAST 0.1: GeneLens 0.1, ThirdTest 0.2` above the Build label |
+
+9.2 a. **Method changes.**
+- A1 stayed on the Trading tab (1.4), so the Storage sort uses A2 and A3.
+- B and A3 were run by the agent with computer use, at the same clock times between steps. Its screenshots cost nothing FrameWatch lists in the hub (no frame of 50 ms or more at their times); in the park one raised frames from about 52 to 58–67 ms for half a second.
+- A wheel scroll from computer use moves the list one row, whatever its ticks, so "one screen" was ten wheel scrolls in a row. B and A3 scrolled the same rows; A2's hand scroll differs.
+- FrameWatch's results were read from the clipboard right after Trading & Storage closed (5.8).
+- B's main menu ran at 27 ms a frame for about 45 s because the game window started in the background (BEAST's timing lines: 151 game frames per 10 s there). It doesn't touch C15's actions; A3's window was brought forward at once (16.8 ms).
+
+9.2 b. **Where the Storage sort's 16 ms goes: not proven.** BEAST's own timed work in the 10 s windows around the sorts was 3–5 ms in all (passes and the mods' calls), spread over several passes. The rest is outside what BEAST times. Leading guess: the layout of the badge boxes (Gene Lens's pill, four bars and labels, and ThirdTest's chip) when the game redraws the sorted rows. A B run with Gene Lens only and `TIME_REATTACH` on would split BEAST's re-attach hook, ThirdTest and the badge layout.
+
+9.2 c. ThirdTest's chip on the first visible row sometimes showed as an empty pill (several screenshots, Storage and Trading). Test equipment; not looked into.
