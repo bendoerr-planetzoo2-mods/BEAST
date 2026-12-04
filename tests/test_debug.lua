@@ -15,7 +15,8 @@ package.preload["Game.Thing"] = function() return { Advance = function() end } e
 G.addPack("AlphaMod", { AddContentToCall = function(t)
 	table.insert(t, {
 		AddBEASTMod = function(fnAdd)
-			fnAdd({ name = "AlphaMod", version = "0.2.0", needsBEAST = "0.1", hub = { scripts = { "js/mods/alpha/a.js" } } })
+			fnAdd({ name = "AlphaMod", version = "0.2.0", needsBEAST = "0.1", hub = { scripts = { "js/mods/alpha/a.js" } },
+				tick = { fn = function() end } })
 			fnAdd({ name = "FutureMod", version = "1.0", needsBEAST = "0.9" })
 		end,
 		AddBEASTHooks = function(fnAdd)
@@ -87,8 +88,8 @@ end
 check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 0.1.0, BEAST Debug 0.1.0: copied at ") ~= nil, "the copy's first line")
 check(string.find(sClipboard, "\nPacks (4): AlphaMod, BEAST, BEASTDebug, Content0\n", 1, true) ~= nil, "the pack list copied")
 check(string.find(sClipboard, "\nMod FutureMod : skipped (needs BEAST 0.9.0", 1, true) ~= nil, "mods and why copied")
-check(string.find(sClipboard, "\nMod AlphaMod 0.2.0: ready; hooks: Game.Thing.Advance before: 2 calls\n", 1, true) ~= nil,
-	"each mod's hooks copied with their forms and call counts")
+check(string.find(sClipboard, "\nMod AlphaMod 0.2.0: ready; hooks: Game.Thing.Advance before: 2 calls; tick: any, budget 0.25 ms: ", 1, true) ~= nil,
+	"each mod's hooks copied with their forms and call counts, and its tick")
 local nKept = #(Log.ReadAll())
 local _, nTabbed = string.gsub(sClipboard, "\n%d+\t", "")
 check(string.find(sClipboard, "\tinfo\ttest\tline 300", 1, true) ~= nil and string.find(sClipboard, "\nLog: " .. nKept .. " entries", 1, true) ~= nil
