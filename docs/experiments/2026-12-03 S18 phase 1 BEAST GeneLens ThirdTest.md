@@ -228,3 +228,15 @@ Read off screenshots, so a digit may be misread. A row that differs is checked a
 | C14 | Menus 0.005–0.011 ms a game frame; Storage 0.037–0.049; Market 0.128–0.153; worst pass 2.68 ms |
 
 9.5 a. **The "cut" first-row badge was mostly text not drawn.** With the box inside the row, the first visible row's last badge element (ThirdTest's chip here; in D1, Gene Lens's badge, then the only one) still showed without its text, after opening a tab, every sort and every scroll. Moving the mouse over that row made the text appear, and it stayed. So the text is in the page and the game's UI doesn't redraw it until something in the row changes. Gene Lens's badge on its own would show it the same way.
+
+9.6. **B4–B6: the first rows** (2026-12-04, agent with computer use; BEAST and Gene Lens only, the real-world set; checks after opening Trading, two pages, opening Storage, three sorts and two scrolls, the mouse kept off the list). Each quit clean (10:25:07, 10:30:37, 10:35:21; no dump).
+
+| Run | BEAST | Seen |
+|---|---|---|
+| B4 | `79e3a8b`: one frame of `opacity: 0.99` on a box, on the next frame and 300 ms after its badges change | First row without text on 5 of 6 changes. **On opening Storage the first row (Mandisa) showed the second row's badge (Babusi's 77/B 76) and Babusi's row none**; B3 did the same |
+| B5 | `7b05b79`: the box taken out and put back 100 and 500 ms after a change | The same. Then, Storage opened again: the first row had **no box at all**, and hovering it showed none |
+| B6 | `01255a8`: a host the game replaced is found anew in the row; no nudge | **Storage opens right** (Mandisa 69/B 63, Babusi 77/B 76); every row has its own badge. The first row's text is still missing on 3 of 9 changes (page 3, sort 2, one scroll) |
+
+9.6 a. **The real bug, fixed in `01255a8`.** With the box in the label container (`2d9e96c`), BEAST checked a host only for "has no parent". When the game re-renders a list item, the old label container stays in a detached part of the page that still has parents, so the box stayed there, out of sight, or the row showed a stale copy. Now the host must still be inside its row (`hostInRow`); a Node test covers it and fails on the old check. Both redraw nudges are dropped: neither changed anything.
+
+9.6 b. **Left open: the first visible row's badge text is sometimes not drawn** (about 1 change in 3): the right badge, tier colour and bars, no text, until the mouse passes over the row. It is the game's UI not drawing new text in that row; a style change and a re-insert of the box didn't wake it. Cosmetic; recorded for a later try (a fresh element a moment later, or text drawn as an image).
