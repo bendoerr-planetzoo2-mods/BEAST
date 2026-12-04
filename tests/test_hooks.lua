@@ -246,6 +246,27 @@ check(status("PassMod", "Game.Thing.Fail").nErrors == 1, "and the replacement co
 calls()
 check(Thing:Probe() == false, "before and after only: the original runs outside any pcall (4.10a)")
 
+-- a mod that catches the original's error and rethrows it the usual way, error(e):
+-- a string gains a position prefix; it is still the original's, never the mod's (Kitten on #21)
+hookPack("RethrowMod", { mod("RethrowMod") }, function(fnAdd)
+	fnAdd({ module = "Game.Thing", func = "Fail", around = function(fnNext, self, err)
+		local bOk, e = pcall(fnNext, self, err)
+		if not bOk then
+			error(e)
+		end
+	end })
+end)
+Dispatcher = freshGame({ "BEAST", "RethrowMod" })
+Thing = require("Game.Thing")
+for _ = 1, 3 do
+	bOk, e = pcall(Thing.Fail, Thing, "plain message")
+end
+check(not bOk and e == "plain message", "a plain error(e) rethrow: the caller gets the original's string, no prefix: " .. tostring(e))
+bOk, e = pcall(Thing.Fail, Thing, tErr)
+check(not bOk and e == tErr, "and a table error is the same table")
+check(status("RethrowMod").nErrors == 0 and not status("RethrowMod").bOff, "the rethrows count against no mod, and it stays on")
+calls()
+
 -----------------------------------------------------------------------
 -- 5. Yielding through around (the game's code runs on coroutines, 2.41)
 -----------------------------------------------------------------------

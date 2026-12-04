@@ -16,7 +16,9 @@
 --    results, as though that around were absent; either way it counts
 --    against the mod. The original's own error passes through unchanged:
 --    BEAST records it, re-raises it with error(e, 0) and counts it against
---    no mod; a different error an around raises instead is the mod's.
+--    no mod, also when a mod caught it and rethrew it with a plain
+--    error(e), which prefixes a string with a position; a different error
+--    an around raises instead is the mod's.
 --  - A hook that throws 3 times is switched off and logged. A mod that is
 --    skipped, or every mod when the fail-safe switches them off, has its
 --    hooks switched off too.
@@ -127,6 +129,19 @@ local function activeArounds(target)
 	return t
 end
 
+-- e is the original's error coming back up: the same value, or (a string)
+-- the same text after a position prefix, as a mod's plain error(e) adds
+-- when it catches the original's error and rethrows it (Kitten on #21)
+local function isOriginalError(e, origErr)
+	if rawequal(e, origErr) then
+		return true
+	end
+	if type(e) == "string" and type(origErr) == "string" and #e > #origErr then
+		return string.sub(e, -#origErr) == origErr
+	end
+	return false
+end
+
 -- the around chain for one call (phase 2 plan 3.11, step 1). Returns the
 -- call's results packed, or raises the original's own error unchanged
 local function runAround(target, fnOriginal, tArounds, ...)
@@ -173,9 +188,10 @@ local function runAround(target, fnOriginal, tArounds, ...)
 			return table.unpack(tR, 2, tR.n)
 		end
 		local e = tR[2]
-		if call.bOrigFailed and rawequal(e, call.origErr) then
-			-- the original's own error, passing through: not the mod's
-			error(e, 0)
+		if call.bOrigFailed and isOriginalError(e, call.origErr) then
+			-- the original's own error, passing through: not the mod's. The
+			-- caller gets the original's value, without any prefix a rethrow added
+			error(call.origErr, 0)
 		end
 		fault(target, h, "around", e)
 		if not bNext then
