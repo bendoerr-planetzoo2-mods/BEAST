@@ -123,7 +123,15 @@ check(calls() == "Watch,fail", "before ran, the original threw, after didn't run
 bOk, e = pcall(Thing.Fail, Thing, "plain message")
 check(not bOk and e == "plain message", "a string error is unchanged too: " .. tostring(e))
 calls()
-check(not G.logHas("Watch's hook"), "the game's error is not counted against a hook")
+local nWatchErrors = nil
+for _, t in ipairs(Dispatcher.Status()) do
+	for _, h in ipairs(t.tHooks) do
+		if h.sMod == "Watch" then
+			nWatchErrors = h.nErrors
+		end
+	end
+end
+check(nWatchErrors == 0 and not G.logHas("Watch's hook on Game.Thing.Fail switched off"), "the game's error is not counted against a hook")
 
 -- the original runs outside any pcall: no pcall on its call stack
 Dispatcher = freshGame()

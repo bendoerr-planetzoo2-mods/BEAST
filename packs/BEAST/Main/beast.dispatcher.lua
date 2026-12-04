@@ -4,19 +4,38 @@
 --  repatch rules (lab 0.3.3).
 --
 --  - Each hooked function gets one dispatcher. It runs the hooks' before
---    code, the game's original, then their after code. Each hook runs in
---    its own pcall; the original runs outside any pcall, so the game's
---    own errors reach the caller exactly as without BEAST (4.10a).
---  - A hook that throws 3 times is switched off and logged.
+--    code, then the around chain with the game's original innermost, then
+--    their after code (phase 2 plan 3.11, step 1). Each hook runs in its
+--    own pcall. With no around hook the original runs outside any pcall,
+--    so the game's own errors reach the caller exactly as without BEAST
+--    (4.10a).
+--  - around(fnNext, ...) wraps the call: lower order outside. fnNext runs
+--    the next around or the original and returns its results. The
+--    original runs at most once a call. An around that throws before
+--    fnNext: BEAST calls fnNext itself; after: the caller gets fnNext's
+--    results, as though that around were absent; either way it counts
+--    against the mod. The original's own error passes through unchanged:
+--    BEAST records it, re-raises it with error(e, 0) and counts it against
+--    no mod, also when a mod caught it and rethrew it with a plain
+--    error(e), which prefixes a string with a position; a different error
+--    an around raises instead is the mod's.
+--  - A hook that throws 3 times is switched off and logged. A mod that is
+--    skipped, or every mod when the fail-safe switches them off, has its
+--    hooks switched off too.
 --  - Hooks run in a stated order: order (lower first), then mod name;
 --    never registration order (the engine's pack order, 2.35).
+--  - BEAST also re-checks after each environment manager load and around
+--    ModeHelper.SetModes (4.10), through its own hooks (InstallRoutes).
+--  - A mod's hook on a module that is already loaded is logged as a
+--    warning: callers that cached the function before may never reach it
+--    (2.40). Its call count shows whether it runs.
 --  - After every require and tryrequire, BEAST checks each hooked module
 --    and puts its dispatcher back where it is missing (2.57): the table
 --    is new; the function is back to the original; or the module's file
 --    ran again into the same table (its other functions are new too).
 --    A function another mod wrapped over (only it changed) is logged
 --    once and never wrapped again (4.10).
---  - Closed to mods until phase 2 (no AddBEASTHooks yet).
+--  - Mods hook through AddBEASTHooks, collected by BEAST.Core in Setup.
 --  State lives in BEASTState.tDispatch (2.46).
 -----------------------------------------------------------------------
 local global       = _G
@@ -26,6 +45,8 @@ local tostring     = global.tostring
 local tonumber     = global.tonumber
 local pairs        = global.pairs
 local ipairs       = global.ipairs
+local error        = global.error
+local rawequal     = global.rawequal
 local setmetatable = global.setmetatable
 local string       = global.string
 local table        = global.table
@@ -96,6 +117,98 @@ local function runHooks(target, sWhen, ...)
 	end
 end
 
+-- the around hooks still on, outermost first (tList is sorted), or nil
+local function activeArounds(target)
+	local t = nil
+	for _, h in ipairs(target.tList) do
+		if h.around ~= nil and not h.bOff then
+			t = t or {}
+			t[#t + 1] = h
+		end
+	end
+	return t
+end
+
+-- e is the original's error coming back up: the same value, or (a string)
+-- the same text after a position prefix, as a mod's plain error(e) adds
+-- when it catches the original's error and rethrows it (Kitten on #21)
+local function isOriginalError(e, origErr)
+	if rawequal(e, origErr) then
+		return true
+	end
+	if type(e) == "string" and type(origErr) == "string" and #e > #origErr then
+		return string.sub(e, -#origErr) == origErr
+	end
+	return false
+end
+
+-- the around chain for one call (phase 2 plan 3.11, step 1). Returns the
+-- call's results packed, or raises the original's own error unchanged
+local function runAround(target, fnOriginal, tArounds, ...)
+	local call = { bOrigCalled = false, bOrigFailed = false }
+	-- the original, at most once a call; its error is recorded, so it can be
+	-- told from a mod's when it comes back up through a mod's pcall
+	local function original(...)
+		if call.bOrigCalled then
+			if call.bOrigFailed then
+				error(call.origErr, 0)
+			end
+			return table.unpack(call.tOrig, 1, call.tOrig.n)
+		end
+		call.bOrigCalled = true
+		local tR = table.pack(pcall(fnOriginal, ...))
+		if not tR[1] then
+			call.bOrigFailed, call.origErr = true, tR[2]
+			error(tR[2], 0)
+		end
+		call.tOrig = table.pack(table.unpack(tR, 2, tR.n))
+		return table.unpack(tR, 2, tR.n)
+	end
+	local step
+	step = function(i, ...)
+		local h = tArounds[i]
+		if h == nil then
+			return original(...)
+		end
+		local bNext, tNext = false, nil
+		local function fnNext(...)
+			if bNext then
+				if tNext == nil then
+					error(call.origErr, 0)
+				end
+				return table.unpack(tNext, 1, tNext.n)
+			end
+			bNext = true
+			tNext = table.pack(step(i + 1, ...))
+			return table.unpack(tNext, 1, tNext.n)
+		end
+		h.nCalls = h.nCalls + 1
+		local tR = table.pack(pcall(h.around, fnNext, ...))
+		if tR[1] then
+			return table.unpack(tR, 2, tR.n)
+		end
+		local e = tR[2]
+		if call.bOrigFailed and isOriginalError(e, call.origErr) then
+			-- the original's own error, passing through: not the mod's. The
+			-- caller gets the original's value, without any prefix a rethrow added
+			error(call.origErr, 0)
+		end
+		fault(target, h, "around", e)
+		if not bNext then
+			-- it threw before fnNext: BEAST calls it once itself
+			return step(i + 1, ...)
+		end
+		if tNext == nil then
+			-- fnNext raised the original's error and the mod raised another
+			-- instead: the caller gets the original's, as without this around
+			error(call.origErr, 0)
+		end
+		-- it threw after fnNext: the caller gets fnNext's results
+		return table.unpack(tNext, 1, tNext.n)
+	end
+	return table.pack(step(1, ...))
+end
+
 -- one per (table, function): it keeps the original it wrapped, so a
 -- module's new table gets a dispatcher of its own
 local function makeDispatcher(target, fnOriginal)
@@ -103,7 +216,14 @@ local function makeDispatcher(target, fnOriginal)
 		if target.nBefore > 0 then
 			pcall(runHooks, target, "before", ...)
 		end
-		local tResult = table.pack(fnOriginal(...))
+		local tArounds = target.nAround > 0 and activeArounds(target) or nil
+		local tResult
+		if tArounds ~= nil then
+			tResult = runAround(target, fnOriginal, tArounds, ...)
+		else
+			-- no around: the original outside any pcall (4.10a)
+			tResult = table.pack(fnOriginal(...))
+		end
 		if target.nAfter > 0 then
 			pcall(runHooks, target, "after", ...)
 		end
@@ -248,16 +368,20 @@ end
 -- API (internal to BEAST in phase 1)
 -----------------------------------------------------------------------
 
--- tSpec: { module = "UI2.ViewWrapper", func = "Load", before = fn, after = fn, order = n,
+local function fnOrNil(v)
+	return v == nil or type(v) == "function"
+end
+
+-- tSpec: { module = "UI2.ViewWrapper", func = "Load", before = fn, after = fn, around = fn(fnNext, ...), order = n,
 --          wrapOnly = fn(fnNow) -> bool, wrapOnlyWhy = "text" }
 -- wrapOnly (set by the target's first hook): the function is wrapped
 -- only while it returns true, checked again on every sweep
 -- Returns true, or false and the reason. Never raises.
 Dispatcher.Hook = function(sMod, tSpec)
 	if type(sMod) ~= "string" or type(tSpec) ~= "table" or type(tSpec.module) ~= "string" or type(tSpec.func) ~= "string"
-		or (tSpec.before ~= nil and type(tSpec.before) ~= "function") or (tSpec.after ~= nil and type(tSpec.after) ~= "function")
-		or (tSpec.before == nil and tSpec.after == nil) or (tSpec.wrapOnly ~= nil and type(tSpec.wrapOnly) ~= "function") then
-		local sWhy = "a hook needs a mod name, module, func, and a before or after function"
+		or not fnOrNil(tSpec.before) or not fnOrNil(tSpec.after) or not fnOrNil(tSpec.around)
+		or (tSpec.before == nil and tSpec.after == nil and tSpec.around == nil) or not fnOrNil(tSpec.wrapOnly) then
+		local sWhy = "a hook needs a mod name, module, func, and a before, after or around function"
 		log("error", "hook refused from " .. tostring(sMod) .. ": " .. sWhy)
 		return false, sWhy
 	end
@@ -269,14 +393,14 @@ Dispatcher.Hook = function(sMod, tSpec)
 	end
 	local target = tMod.tTargets[tSpec.func]
 	if target == nil then
-		target = { sFunc = tSpec.func, sName = tSpec.module .. "." .. tSpec.func, tList = {}, nBefore = 0, nAfter = 0, nInstalls = 0,
-			tOriginals = {}, fnWrapOnly = tSpec.wrapOnly, sWrapOnly = tostring(tSpec.wrapOnlyWhy or "its wrapOnly test said no") }
+		target = { sFunc = tSpec.func, sName = tSpec.module .. "." .. tSpec.func, tList = {}, nBefore = 0, nAfter = 0, nAround = 0,
+			nInstalls = 0, tOriginals = {}, fnWrapOnly = tSpec.wrapOnly, sWrapOnly = tostring(tSpec.wrapOnlyWhy or "its wrapOnly test said no") }
 		tMod.tTargets[tSpec.func] = target
 	end
 	D.nSeq = D.nSeq + 1
 	target.tList[#target.tList + 1] = {
 		sMod = sMod, nOrder = tonumber(tSpec.order) or 0, nSeq = D.nSeq,
-		before = tSpec.before, after = tSpec.after, nCalls = 0, nErrors = 0, bOff = false,
+		before = tSpec.before, after = tSpec.after, around = tSpec.around, nCalls = 0, nErrors = 0, bOff = false,
 	}
 	if tSpec.before ~= nil then
 		target.nBefore = target.nBefore + 1
@@ -284,9 +408,67 @@ Dispatcher.Hook = function(sMod, tSpec)
 	if tSpec.after ~= nil then
 		target.nAfter = target.nAfter + 1
 	end
+	if tSpec.around ~= nil then
+		target.nAround = target.nAround + 1
+	end
 	sortHooks(target.tList)
-	ensure(tMod, loadedModule(tMod), "already loaded")
+	local tLoaded = loadedModule(tMod)
+	if sMod ~= "BEAST" and tLoaded ~= nil then
+		-- 2.40: an environment that already ran may hold the function from before
+		log("warn", sMod .. "'s hook on " .. target.sName .. ": the module was already loaded, so callers that cached the function"
+			.. " before now may never reach it (2.40); its call count in BEAST Debug shows whether it runs")
+	end
+	ensure(tMod, tLoaded, "already loaded")
 	return true
+end
+
+-- switches a mod's hooks off for the run (the mod was skipped, or the
+-- fail-safe switched the mods off). Returns how many
+local function switchOff(fnWhich, sWhy)
+	local n = 0
+	for _, tMod in pairs(D.tModules) do
+		for _, target in pairs(tMod.tTargets) do
+			for _, h in ipairs(target.tList) do
+				if fnWhich(h.sMod) and not h.bOff then
+					h.bOff, h.sLastError = true, tostring(sWhy)
+					n = n + 1
+				end
+			end
+		end
+	end
+	return n
+end
+
+Dispatcher.SwitchOffMod = function(sMod, sWhy)
+	local n = switchOff(function(s) return s == sMod end, sWhy)
+	if n > 0 then
+		log("warn", sMod .. "'s hooks switched off (" .. n .. "): " .. tostring(sWhy))
+	end
+	return n
+end
+
+-- every mod's hooks, never BEAST's own
+Dispatcher.SwitchOffMods = function(sWhy)
+	local n = switchOff(function(s) return s ~= "BEAST" end, sWhy)
+	if n > 0 then
+		log("warn", "every mod's hooks switched off (" .. n .. "): " .. tostring(sWhy))
+	end
+	return n
+end
+
+-- 4.10: re-check every hooked module after each environment manager load
+-- and around ModeHelper.SetModes (the lab's routes, lab 0.3.x), through
+-- BEAST's own hooks, which the same rules keep in place
+Dispatcher.InstallRoutes = function()
+	if D.bRoutes then
+		return
+	end
+	D.bRoutes = true
+	Dispatcher.Hook("BEAST", { module = "Environment.Environment", func = "_LoadManagerModule", order = -1000,
+		after = function() ensureAll("manager load") end })
+	Dispatcher.Hook("BEAST", { module = "GameHelpers.ModeHelper", func = "SetModes", order = -1000,
+		before = function() ensureAll("before SetModes") end,
+		after = function() ensureAll("after SetModes") end })
 end
 
 -- BEAST's wrappers on require and tryrequire, once per run of the game
@@ -343,14 +525,21 @@ Dispatcher.EnsureAll = function(sRoute)
 	pcall(ensureAll, sRoute or "asked")
 end
 
--- what BEAST hooked: { sName, nInstalls, tHooks = { { sMod, nCalls, nErrors, bOff, sLastError } } }
+-- what BEAST hooked: { sName, nInstalls, tHooks = { { sMod, sForms, nCalls, nErrors, bOff, sLastError } } }
 Dispatcher.Status = function()
 	local t = {}
 	for _, tMod in pairs(D.tModules) do
 		for _, target in pairs(tMod.tTargets) do
 			local tHooks = {}
 			for _, h in ipairs(target.tList) do
-				tHooks[#tHooks + 1] = { sMod = h.sMod, nCalls = h.nCalls, nErrors = h.nErrors, bOff = h.bOff, sLastError = h.sLastError }
+				local tForms = {}
+				for _, s in ipairs({ "before", "around", "after" }) do
+					if h[s] ~= nil then
+						tForms[#tForms + 1] = s
+					end
+				end
+				tHooks[#tHooks + 1] = { sMod = h.sMod, sForms = table.concat(tForms, "+"), nCalls = h.nCalls, nErrors = h.nErrors,
+					bOff = h.bOff, sLastError = h.sLastError }
 			end
 			t[#t + 1] = { sName = target.sName, nInstalls = target.nInstalls, tHooks = tHooks }
 		end

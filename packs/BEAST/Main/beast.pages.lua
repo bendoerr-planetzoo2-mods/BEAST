@@ -29,6 +29,8 @@ Pages.tHooks = {
 	{ sModule = "UI.Controllers.HUDUI", sFunc = "Load" },
 	{ sModule = "Game.GameScript", sFunc = "OnPrepareToShutdown" },
 	{ sModule = "Game.GameScript", sFunc = "OnAdvance" },
+	{ sModule = "Environment.Environment", sFunc = "_LoadManagerModule" },
+	{ sModule = "GameHelpers.ModeHelper", sFunc = "SetModes" },
 }
 
 -- game modules BEAST relies on without hooking them

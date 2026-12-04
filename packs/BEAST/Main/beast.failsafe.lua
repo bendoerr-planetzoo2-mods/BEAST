@@ -121,6 +121,11 @@ FailSafe.Stage = function(sStage, sWhy)
 	F.tOrder[#F.tOrder + 1] = sStage
 	F.bModsOff = true
 	log("error", "stage (" .. sStage .. "): " .. tostring(sWhy) .. ". BEAST's mods are off for this run; the game's pages stay")
+	-- mods off means their hooks on game code too (4.18); BEAST's own stay
+	local Dispatcher = need("BEAST.Dispatcher")
+	if Dispatcher ~= nil and Dispatcher.SwitchOffMods ~= nil then
+		pcall(Dispatcher.SwitchOffMods, "fail-safe stage (" .. sStage .. ")")
+	end
 	addNotice("(" .. sStage .. ") " .. tostring(sWhy))
 end
 

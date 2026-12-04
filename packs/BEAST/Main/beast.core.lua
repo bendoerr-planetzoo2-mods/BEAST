@@ -44,6 +44,7 @@ S.sVersion = VERSION
 S.tMods = S.tMods or {}          -- registered mods, in content-list order
 S.tModsByName = S.tModsByName or {}
 S.tSkipped = S.tSkipped or {}    -- { sName, sWhy }
+S.tEntryMods = S.tEntryMods or {} -- content entry -> names of the mods its AddBEASTMod registered (hook owners)
 
 local Log = nil
 local function log(sLevel, sSource, sText)
@@ -224,6 +225,9 @@ local function checkMod(tMod)
 	if type(sName) ~= "string" or #sName > NAME_MAX or not string.find(sName, "^%a[%w_]*$") then
 		return nil, "name must be a string of letters, digits and _, starting with a letter, at most " .. NAME_MAX .. " long"
 	end
+	if string.upper(sName) == "BEAST" then
+		return nil, "BEAST is BEAST's own name (its own hooks and log lines use it)"
+	end
 	if S.tModsByName[sName] ~= nil then
 		return nil, "a mod named " .. sName .. " is already registered"
 	end
@@ -311,7 +315,14 @@ local function register()
 			nEntries = nEntries + 1
 			local nBefore = #S.tMods
 			local bCalled, sErr = pcall(fnAddMod, addMod)
-			if not bCalled then
+			if bCalled then
+				-- this entry's mods own the hooks its AddBEASTHooks adds
+				local tNames = {}
+				for i = nBefore + 1, #S.tMods do
+					tNames[#tNames + 1] = S.tMods[i].sName
+				end
+				S.tEntryMods[entry] = tNames
+			else
 				-- a pack that threw halfway is in an unknown state: the mods it
 				-- registered before the error are dropped too
 				local tDropped = {}
@@ -335,6 +346,128 @@ local function register()
 	log("info", "BEAST", #S.tMods .. " mods registered from " .. nEntries .. " AddBEASTMod entries"
 		.. (#tNames > 0 and (": " .. table.concat(tNames, ", ")) or "")
 		.. (#S.tSkipped > 0 and ("; " .. #S.tSkipped .. " skipped") or ""))
+end
+
+-----------------------------------------------------------------------
+-- Hooks for mods (4.10; phase 2 plan step 1, 3.11)
+-----------------------------------------------------------------------
+local HOOK_FIELDS = { mod = true, module = true, func = true, before = true, after = true, around = true, order = true }
+
+-- a hook AddBEASTHooks adds: its owner and a clean spec, or nil and why.
+-- tOwn: the mods the same content entry registered; a hook names one with
+-- mod = "<name>" when the entry registered more than one
+local function checkHook(tOwn, tSpec)
+	if type(tSpec) ~= "table" then
+		return nil, "a hook is a table, not a " .. type(tSpec)
+	end
+	for k in pairs(tSpec) do
+		if not HOOK_FIELDS[k] then
+			return nil, "unknown hook field " .. tostring(k)
+		end
+	end
+	if type(tSpec.module) ~= "string" or type(tSpec.func) ~= "string" then
+		return nil, "a hook needs module and func, as strings"
+	end
+	if string.find(string.lower(tSpec.module), "^beast%.") then
+		return nil, "BEAST's own modules can't be hooked"
+	end
+	local bFns = true
+	for _, s in ipairs({ "before", "after", "around" }) do
+		bFns = bFns and (tSpec[s] == nil or type(tSpec[s]) == "function")
+	end
+	if not bFns or (tSpec.before == nil and tSpec.after == nil and tSpec.around == nil) then
+		return nil, "a hook needs a before, after or around function"
+	end
+	if tSpec.order ~= nil and type(tSpec.order) ~= "number" then
+		return nil, "order is a " .. type(tSpec.order) .. ", not a number"
+	end
+	local sOwner = tSpec.mod
+	if #tOwn == 0 then
+		return nil, "this pack has no mod BEAST kept (its AddBEASTMod registered none, or they were skipped)"
+	end
+	if sOwner == nil then
+		if #tOwn ~= 1 then
+			return nil, "this pack registered " .. #tOwn .. " mods; name the hook's owner with mod = \"<name>\""
+		end
+		sOwner = tOwn[1]
+	else
+		local bMine = false
+		for _, s in ipairs(tOwn) do
+			bMine = bMine or s == sOwner
+		end
+		if not bMine then
+			return nil, "mod " .. tostring(sOwner) .. " isn't one this pack registered"
+		end
+	end
+	local tRec = S.tModsByName[sOwner]
+	if tRec == nil or tRec.sStatus == "skipped" then
+		return nil, "mod " .. tostring(sOwner) .. " was skipped" .. (tRec and tRec.sWhy and (": " .. tRec.sWhy) or "")
+	end
+	return sOwner, { module = tSpec.module, func = tSpec.func, before = tSpec.before, after = tSpec.after, around = tSpec.around,
+		order = tSpec.order }
+end
+
+local function forms(t)
+	local tForms = {}
+	for _, s in ipairs({ "before", "around", "after" }) do
+		if t[s] ~= nil then
+			tForms[#tForms + 1] = s
+		end
+	end
+	return table.concat(tForms, "+")
+end
+
+-- after every pack's AddBEASTMod and the mods' overlays, so a hook belongs
+-- to a mod BEAST kept. A pack's hooks go in only if its AddBEASTHooks
+-- returns: one that throws halfway adds none
+local function registerHooks()
+	local tContent = S.tContent
+	if type(tContent) ~= "table" then
+		return
+	end
+	local Dispatcher = need("BEAST.Dispatcher")
+	local nEntries, nHooks = 0, 0
+	for _, entry in ipairs(tContent) do
+		local bOk, fnAddHooks = pcall(function() return entry.AddBEASTHooks end)
+		if bOk and type(fnAddHooks) == "function" then
+			nEntries = nEntries + 1
+			local tOwn = S.tEntryMods[entry] or {}
+			local tPending = {}
+			local fnAdd = function(tSpec)
+				local bChecked, sOwner, tHook = pcall(checkHook, tOwn, tSpec)
+				if bChecked and sOwner ~= nil then
+					tPending[#tPending + 1] = { sOwner = sOwner, tHook = tHook }
+				else
+					local sWhy = bChecked and tHook or sOwner
+					log("warn", "BEAST", "hook refused (" .. table.concat(tOwn, ", ") .. "): " .. tostring(sWhy))
+				end
+			end
+			local bCalled, sErr = pcall(fnAddHooks, fnAdd)
+			if not bCalled then
+				log("error", "BEAST", "an AddBEASTHooks threw (" .. table.concat(tOwn, ", ") .. "); none of its "
+					.. #tPending .. " hooks were added: " .. tostring(sErr))
+			elseif Dispatcher == nil then
+				log("error", "BEAST", "the dispatcher isn't loaded; " .. #tPending .. " hooks not added")
+			else
+				for _, p in ipairs(tPending) do
+					local bHooked, sWhy = Dispatcher.Hook(p.sOwner, p.tHook)
+					local sTarget = p.tHook.module .. "." .. p.tHook.func
+					if bHooked then
+						nHooks = nHooks + 1
+						local tRec = S.tModsByName[p.sOwner]
+						tRec.tHooks = tRec.tHooks or {}
+						tRec.tHooks[#tRec.tHooks + 1] = sTarget
+						log("info", p.sOwner, "hooks " .. sTarget .. " (" .. forms(p.tHook) .. ", order " .. tostring(p.tHook.order or 0) .. ")")
+					else
+						log("warn", p.sOwner, "hook on " .. sTarget .. " refused: " .. tostring(sWhy))
+					end
+				end
+			end
+		end
+	end
+	if nEntries > 0 then
+		log("info", "BEAST", nHooks .. " mod hooks added from " .. nEntries .. " AddBEASTHooks entries")
+	end
 end
 
 -- BEAST's entry in the game's content list: only BEAST's names (4.1).
@@ -379,6 +512,8 @@ Core.Boot = function()
 	local Dispatcher = need("BEAST.Dispatcher")
 	if Dispatcher ~= nil then
 		pcall(Dispatcher.InstallRequireHook)
+		-- re-checks after environment manager loads and around SetModes (4.10)
+		pcall(Dispatcher.InstallRoutes)
 	end
 	-- BEAST's overlay is asked for now and mapped in AddContentToCall;
 	-- every overlay is unmapped before shutdown (2.6)
@@ -460,6 +595,7 @@ Core.Setup = function()
 	if Overlays ~= nil then
 		Overlays.LoadMods(S.tMods)
 	end
+	registerHooks()
 end
 
 -- registered mods, in content-list order (the engine lists packs alphabetically, 2.44)
