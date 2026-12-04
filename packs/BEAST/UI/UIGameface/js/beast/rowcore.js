@@ -79,7 +79,7 @@ export function createRows(env) {
     let lastScan = -Infinity;
     let lastRework = 0;
     let dirty = new Set();                 // rows whose components updated since the last pass
-    const stats = { since: 0, passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, calls: 0, callMs: 0, reattach: 0, reattachMs: 0 };
+    const stats = { since: 0, passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, calls: 0, callMs: 0, reattach: 0, reattachMs: 0 };
 
     function key(b) {
         return `${b.mod}/${b.id}`;
@@ -223,24 +223,26 @@ export function createRows(env) {
     function report() {
         const window = env.now() - stats.since;
         env.report('BEAST', 'timing', `window=${window.toFixed(0)} passes=${stats.passes} passMs=${stats.passMs.toFixed(3)}`
-            + ` passMax=${stats.passMax.toFixed(3)} scans=${stats.scans} scanMs=${stats.scanMs.toFixed(3)}`
+            + ` passMax=${stats.passMax.toFixed(3)} scans=${stats.scans} scanMs=${stats.scanMs.toFixed(3)} scanMax=${stats.scanMax.toFixed(3)}`
             + ` calls=${stats.calls} callMs=${stats.callMs.toFixed(3)}`
             + ` reattach=${stats.reattach} reattachMs=${env.timeReattach ? stats.reattachMs.toFixed(3) : '-1'}`);
-        Object.assign(stats, { since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, calls: 0, callMs: 0,
+        Object.assign(stats, { since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, calls: 0, callMs: 0,
             reattach: 0, reattachMs: 0 });
     }
 
     function timed(t, isScan) {
         // the work's own time; the mods' calls inside it are also counted apart (calls, callMs)
         const ms = env.now() - t;
+        // passes and scans apart: a full-page scan is the expected worst case (review B)
         if (isScan) {
             stats.scans += 1;
             stats.scanMs += ms;
+            if (ms > stats.scanMax) stats.scanMax = ms;
         } else {
             stats.passes += 1;
             stats.passMs += ms;
+            if (ms > stats.passMax) stats.passMax = ms;
         }
-        if (ms > stats.passMax) stats.passMax = ms;
         if (t - stats.since >= STATS_MS) report();
     }
 
@@ -250,12 +252,15 @@ export function createRows(env) {
         lastPass = t;
         const list = dirty;
         dirty = new Set();
-        try {
-            for (const rowEl of list) {
+        let failed = false;
+        for (const rowEl of list) {
+            // one row that throws doesn't drop the rest of the pass (review B)
+            try {
                 if (rowEl.parentNode) lookRow(rowEl);
+            } catch (err) {
+                if (!failed) env.report('BEAST', 'fail', `row badges: ${String((err && err.message) || err)}`);
+                failed = true;
             }
-        } catch (err) {
-            env.report('BEAST', 'fail', `row badges: ${String((err && err.message) || err)}`);
         }
         timed(t, false);
     }
@@ -270,11 +275,23 @@ export function createRows(env) {
         lastScan = t;
         lastPass = t;
         dirty = new Set();
+        let failed = false;
+        const fail = err => {
+            if (!failed) env.report('BEAST', 'fail', `row badges: ${String((err && err.message) || err)}`);
+            failed = true;
+        };
+        let list = [];
         try {
-            const list = env.document.querySelectorAll(ROW_SELECTOR);
-            for (let i = 0; i < list.length; i++) lookRow(list[i]);
+            list = env.document.querySelectorAll(ROW_SELECTOR);
         } catch (err) {
-            env.report('BEAST', 'fail', `row badges: ${String((err && err.message) || err)}`);
+            fail(err);
+        }
+        for (let i = 0; i < list.length; i++) {
+            try {
+                lookRow(list[i]);
+            } catch (err) {
+                fail(err);
+            }
         }
         timed(t, true);
     }

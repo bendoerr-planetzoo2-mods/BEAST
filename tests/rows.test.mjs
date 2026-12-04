@@ -285,7 +285,7 @@ test('timing is reported every STATS_MS through BEAST_Report (C14)', () => {
     const t = p.reports.find(r => r[1] === 'timing');
     assert.ok(t, 'a timing report');
     assert.equal(t[0], 'BEAST');
-    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1$/);
+    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ scanMax=[\d.]+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1$/);
 });
 
 test('the source is replaceable (plan 3.6)', () => {
@@ -324,4 +324,20 @@ test('the error banner keeps the last MAX_LINES messages; a click closes it', ()
     b.show('GeneLens', 'again');
     fn();
     assert.equal(body.childNodes.length, 0, 'closes itself after BANNER_MS');
+});
+
+test('a row that throws in a pass is reported once and the pass goes on to the other rows (review B)', () => {
+    const p = fakePage(3);
+    const a = { n: 0 };
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
+    p.frame();
+    const before = a.n;
+    Object.defineProperty(p.rowEls[0], '_component', { get() { throw new Error('row 0 is broken'); } });
+    p.setAnimal(0, 'New0');
+    p.setAnimal(2, 'New2');
+    p.update(0);
+    p.update(2);
+    p.frame();
+    assert.equal(p.reports.filter(r => r[1] === 'fail' && r[2].includes('row 0 is broken')).length, 1, 'reported once');
+    assert.ok(p.box(2).childNodes[0].textContent === 'AlphaMod:New2' && a.n > before, 'row 2 still worked out in the same pass');
 });

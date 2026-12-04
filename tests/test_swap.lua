@@ -301,8 +301,8 @@ oHub:_Ready()
 fnReport = oHub.tListeners.BEAST_Report[1]
 fnReport("BEAST\tstarted\tbeast.js 0.1.0")
 G.advance(600)
-fnReport("BEAST\ttiming\twindow=10000 passes=600 passMs=2.400 passMax=0.200 scans=20 scanMs=0.600 calls=10 callMs=0.600 reattach=5000 reattachMs=-1")
-check(G.logHas("page work on the hub page: 0.005 ms a game frame over 600 game frames (passes 2.4 ms, scans 0.6 ms, of which mod calls 0.6 ms; re-attaches not timed); worst pass 0.2 ms; 5000 re-attaches; 600 passes and 20 scans"),
+fnReport("BEAST\ttiming\twindow=10000 passes=600 passMs=2.400 passMax=0.200 scans=20 scanMs=0.600 scanMax=0.300 calls=10 callMs=0.600 reattach=5000 reattachMs=-1")
+check(G.logHas("page work on the hub page: 0.005 ms a game frame over 600 game frames (passes 2.4 ms, scans 0.6 ms, of which mod calls 0.6 ms; re-attaches not timed); worst pass 0.2 ms, worst scan 0.3 ms; 5000 re-attaches; 600 passes and 20 scans"),
 	"timing logged per game frame: " .. (G.logText():match("page work[^\n]*") or "none"))
 G.advance(300)
 fnReport("BEAST\ttiming\twindow=5000 passes=300 passMs=1.500 passMax=0.100 calls=0 callMs=0.000 reattach=2500 reattachMs=3.000")

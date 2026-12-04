@@ -41,11 +41,13 @@ local table        = global.table
 local FailSafe = module(...)
 
 local E_ADVANCES        = 600   -- frames from the list push to "BEAST started" (10 s at 60 fps)
+local E_SECONDS         = 20    -- and seconds: (e) needs both, frames against a stalled clock, seconds against a fast machine (review B)
 local FALLBACK_ADVANCES = 1800  -- frames after boot to try the notice without a hub page
 local SHOW_TRIES        = 300   -- frames to keep trying the dialog before logging that it failed
 local NOTICE_HEADER     = "BEAST: mods are off"
 
 FailSafe.E_ADVANCES = E_ADVANCES
+FailSafe.E_SECONDS = E_SECONDS
 FailSafe.FALLBACK_ADVANCES = FALLBACK_ADVANCES
 FailSafe.SHOW_TRIES = SHOW_TRIES
 FailSafe.NOTICE_HEADER = NOTICE_HEADER
@@ -122,8 +124,24 @@ FailSafe.OnHubReady = function()
 end
 
 -- after the list push: expect "BEAST started" from that view's beast.js (stage e)
+local function now()
+	local bOk, n = pcall(function() return api.time.GetTotalTimeUnscaled() end)
+	return (bOk and type(n) == "number") and n or nil
+end
+
 FailSafe.Watch = function(oView, sWhere)
-	F.tWatch[oView] = { sWhere = sWhere, nAdvances = 0 }
+	F.tWatch[oView] = { sWhere = sWhere, nAdvances = 0, nStart = now() }
+end
+
+-- frames and seconds since the view's list push, while it is watched (logged
+-- when "started" arrives, so sessions measure stage (e)'s margin)
+FailSafe.SinceWatch = function(oView)
+	local t = F.tWatch[oView]
+	if t == nil then
+		return nil, nil
+	end
+	local nNow = now()
+	return t.nAdvances, (nNow and t.nStart) and (nNow - t.nStart) or nil
 end
 
 -- the game reads UI strings as text keys ("[Key]"). Plain text goes in its
@@ -171,9 +189,12 @@ local function tick()
 				F.tWatch[oView] = nil
 			else
 				t.nAdvances = t.nAdvances + 1
-				if t.nAdvances > E_ADVANCES then
+				local nNow = now()
+				local nSeconds = (nNow and t.nStart) and (nNow - t.nStart) or 0
+				if t.nAdvances > E_ADVANCES and nSeconds > E_SECONDS then
 					F.tWatch[oView] = nil
-					FailSafe.Stage("e", "beast.js on the " .. t.sWhere .. " page didn't start within " .. E_ADVANCES .. " frames of its list")
+					FailSafe.Stage("e", "beast.js on the " .. t.sWhere .. " page didn't start within " .. E_ADVANCES .. " frames and "
+						.. E_SECONDS .. " s of its list")
 				end
 			end
 		end

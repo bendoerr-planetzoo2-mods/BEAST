@@ -120,6 +120,16 @@ Swap.OnReport = function(oView, sWhere, vLine)
 	end
 	if sMod == "BEAST" and sStatus == "started" then
 		W.tStarted[oView] = true
+		-- stage (e)'s margin, measured (review B): frames and seconds since the push
+		local FailSafe = need("BEAST.FailSafe")
+		if FailSafe ~= nil and FailSafe.SinceWatch ~= nil then
+			local nFrames, nSeconds = FailSafe.SinceWatch(oView)
+			if nFrames ~= nil then
+				log("info", "BEAST", "beast.js started on the " .. sWhere .. " page " .. nFrames .. " frames and "
+					.. (nSeconds and string.format("%.2f", nSeconds) or "?") .. " s after its list (stage e needs "
+					.. FailSafe.E_ADVANCES .. " frames and " .. FailSafe.E_SECONDS .. " s)")
+			end
+		end
 	end
 	if sMod == "BEAST" and sStatus == "timing" then
 		Swap.OnTiming(oView, sWhere, sText)
@@ -149,11 +159,12 @@ Swap.OnTiming = function(oView, sWhere, sText)
 	local nWork = (t.passMs or 0) + (t.scanMs or 0) + math.max(t.reattachMs or -1, 0)
 	local sPer = nFrames > 0 and string.format("%.3f ms a game frame over %d game frames", nWork / nFrames, nFrames)
 		or "game frames unknown"
-	W.tTiming[sWhere] = { nPerFrame = nFrames > 0 and nWork / nFrames or nil, nWorst = t.passMax, nFrames = nFrames, sText = sText }
+	W.tTiming[sWhere] = { nPerFrame = nFrames > 0 and nWork / nFrames or nil, nWorst = t.passMax, nWorstScan = t.scanMax, nFrames = nFrames, sText = sText }
 	log("info", "BEAST", "page work on the " .. sWhere .. " page: " .. sPer .. " (passes " .. tostring(t.passMs) .. " ms, scans "
 		.. tostring(t.scanMs or 0) .. " ms, of which mod calls " .. tostring(t.callMs) .. " ms"
 		.. ((t.reattachMs or -1) >= 0 and ("; re-attaches " .. tostring(t.reattachMs) .. " ms") or "; re-attaches not timed")
-		.. "); worst pass " .. tostring(t.passMax) .. " ms; " .. tostring(t.reattach) .. " re-attaches; " .. tostring(t.passes) .. " passes and "
+		.. "); worst pass " .. tostring(t.passMax) .. " ms" .. (t.scanMax and (", worst scan " .. tostring(t.scanMax) .. " ms") or "")
+		.. "; " .. tostring(t.reattach) .. " re-attaches; " .. tostring(t.passes) .. " passes and "
 		.. tostring(t.scans or 0) .. " scans in " .. tostring(t.window) .. " ms")
 end
 
