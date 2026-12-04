@@ -13,11 +13,13 @@ local global = _G
 
 local Pages = module(...)
 
--- game launcher -> BEAST launcher (4.3). sController: the page's
--- controller class, which copies ViewWrapper.Load when created (2.52)
+-- game launcher -> BEAST launcher (4.3). sViewName: the view's identity
+-- (its tInitSettings.sViewName), which another page-swapping mod doesn't
+-- change (4.5, step 6). sController: the page's controller class, which
+-- copies ViewWrapper.Load when created (2.52)
 Pages.tPages = {
-	{ sWhere = "hub", sAddress = "coui://UIGameface/Frontend.html", sLauncher = "coui://UIGameface/BEASTFrontend.html", sController = "UI.Controllers.FrontEndUI", sGameFile = "ui/Frontend.html", sEntryScript = "ui/js/project/apps/Frontend.js" },
-	{ sWhere = "park", sAddress = "coui://UIGameface/HUD.html", sLauncher = "coui://UIGameface/BEASTHUD.html", sController = "UI.Controllers.HUDUI", sGameFile = "ui/HUD.html", sEntryScript = "ui/js/project/apps/HUDApp.js" },
+	{ sWhere = "hub", sViewName = "FrontEnd", sAddress = "coui://UIGameface/Frontend.html", sLauncher = "coui://UIGameface/BEASTFrontend.html", sController = "UI.Controllers.FrontEndUI", sGameFile = "ui/Frontend.html", sEntryScript = "ui/js/project/apps/Frontend.js" },
+	{ sWhere = "park", sViewName = "HUD", sAddress = "coui://UIGameface/HUD.html", sLauncher = "coui://UIGameface/BEASTHUD.html", sController = "UI.Controllers.HUDUI", sGameFile = "ui/HUD.html", sEntryScript = "ui/js/project/apps/HUDApp.js" },
 }
 
 -- every game function BEAST hooks through its dispatcher
@@ -26,10 +28,21 @@ Pages.tHooks = {
 	{ sModule = "UI.Controllers.FrontEndUI", sFunc = "Load" },
 	{ sModule = "UI.Controllers.HUDUI", sFunc = "Load" },
 	{ sModule = "Game.GameScript", sFunc = "OnPrepareToShutdown" },
+	{ sModule = "Game.GameScript", sFunc = "OnAdvance" },
 }
 
 -- game modules BEAST relies on without hooking them
 Pages.tDepends = {
 	{ sModule = "Database.Main", sWhy = "InitContentToCall passes every pack the same list; CallOnContent (4.1)" },
 	{ sModule = "Common.Object", sWhy = "subclasses copy their parent's functions when created (2.52)" },
+	{ sModule = "Interfaces.IDialogStack", sWhy = "the fail-safe notice's priorities (3.13)" },
+	{ sModule = "Managers.DialogStackManager", sWhy = "the fail-safe notice: ShowDialog's data (3.13)" },
+}
+
+-- game page files BEAST's page code relies on (paths in a game source pack)
+Pages.tPageFiles = {
+	{ sFile = "ui/js/common/lib/preact.js", sWhy = "options.afterUpdate: the row helper's re-attach (4.7)" },
+	{ sFile = "ui/js/common/core/DataStore.js", sWhy = "getValue: the row helper's reads (4.7)" },
+	{ sFile = "ui/js/project/modules/AnimalMarket/Components/MarketAnimalListItem.js", sWhy = "the row and host classes the row helper finds (4.7)" },
+	{ sFile = "ui/js/project/modules/Frontend/FrontendModule.js", sWhy = "the Build label the loaded-mods line sits above (4.6)" },
 }

@@ -120,6 +120,18 @@ api = {
 	time = { GetTotalTimeUnscaled = function() return G.nTime end },
 	content = { GetLoadedContentPackDebugNames = function() return G.tPacks end },
 	debug = { IsDebugAllowed = function() return false end, Trace = function() end, Warning = function() end },
+	-- the world and its dialog stack (the fail-safe notice, 3.13)
+	world = {
+		GetActive = function() return "startscreenglobe" end,
+		GetScript = function()
+			if G.bNoDialogStack then
+				error("no world script yet")
+			end
+			return { tEnvironment = { RequireInterface = function(_, sName)
+				return sName == "Interfaces.IDialogStack" and G.DialogStack or nil
+			end } }
+		end,
+	},
 	ui2 = {
 		LoadOverlay = function(sName, sPath)
 			uiCall("load " .. sName)
@@ -207,6 +219,23 @@ local function makeViewWrapper()
 		end
 	end
 	return ViewWrapper
+end
+
+G.tDialogs = {}
+G.DialogStack = {
+	ShowDialog = function(self, nPriority, tData, tSelf, fnCallback)
+		assert(type(nPriority) == "number" and type(tData.header) == "string", "ShowDialog's asserts (dialogstackmanager.lua)")
+		G.tDialogs[#G.tDialogs + 1] = { nPriority = nPriority, tData = tData }
+		return #G.tDialogs
+	end,
+}
+
+-- n game frames: G.frame() and the game's call to GameScript.OnAdvance (2.37)
+function G.advance(n)
+	for _ = 1, n do
+		G.frame()
+		G.GameScript.OnAdvance(G.GameScript, 1 / 60)
+	end
 end
 
 -- one frame: time moves, overlays load, check pages answer when their overlay is mapped
@@ -303,6 +332,9 @@ function G.reset()
 	G.nExpensive = 0
 	G.tOverlays, G.tOverlayRules, G.tUiCalls, G.tViews = {}, {}, {}, {}
 	G.bCheckSilent = false
+	G.bNoDialogStack = false
+	G.tDialogs = {}
+	package.preload["Interfaces.IDialogStack"] = function() return { Priority_Gameplay = 4 } end
 	tContentToCall = {}
 	-- game modules: loaded before mods (2.45) or later, through require
 	G.ViewWrapper = makeViewWrapper()

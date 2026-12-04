@@ -1,0 +1,343 @@
+// Node test of BEAST's row-badge helper (js/beast/rowcore.js; phase 1 plan step 8; spec 4.7), on a small
+// fake DOM with recycled rows: a row re-rendered with its children dropped gets its badges back in the same
+// update, without the mods' code or a data read; one identity read per row per pass; two mods on one row.
+// Run from the repo root:  node --test tests/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRows, screenSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PASS_MS, SCAN_MS, REWORK_MS, STATS_MS, MAX_ERRORS }
+    from '../packs/BEAST/UI/UIGameface/js/beast/rowcore.js';
+import { createBanner, MAX_LINES } from '../packs/BEAST/UI/UIGameface/js/beast/banner.js';
+
+class El {
+    constructor(className = '') {
+        this.className = className;
+        this.childNodes = [];
+        this.parentNode = null;
+        this.textContent = '';
+        this.listeners = {};
+        this.classList = { contains: c => this.className.split(' ').includes(c) };
+    }
+    appendChild(c) {
+        if (c.parentNode) c.parentNode.removeChild(c);
+        c.parentNode = this;
+        this.childNodes.push(c);
+        return c;
+    }
+    removeChild(c) {
+        const i = this.childNodes.indexOf(c);
+        if (i < 0) throw new Error('not a child');
+        this.childNodes.splice(i, 1);
+        c.parentNode = null;
+        return c;
+    }
+    get firstChild() { return this.childNodes[0] || null; }
+    get childElementCount() { return this.childNodes.length; }
+    addEventListener(name, fn) { this.listeners[name] = fn; }
+    querySelectorAll(sel) {
+        const cls = sel.slice(1);
+        const out = [];
+        const walk = n => {
+            for (const c of n.childNodes) {
+                if (c.classList.contains(cls)) out.push(c);
+                walk(c);
+            }
+        };
+        walk(this);
+        return out;
+    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+}
+
+const MARKET = ['hubAnimalsData', 'animalMarketData', 'list'];
+const STORAGE = ['hubAnimalsData', 'animalStorageData', 'list'];
+
+// a page with n rows on one list; data: key "ctx/joined|prop" -> value
+function fakePage(n = 3, list = MARKET) {
+    let now = 1000;
+    const frames = [];
+    const data = new Map();
+    let reads = 0;
+    const reports = [];
+    const root = new El('Page');
+    const rowEls = [];
+    for (let i = 0; i < n; i++) {
+        const row = new El(ROW_SELECTOR.slice(1));
+        row._component = { props: { context: [...list, i] } };
+        const host = new El(HOST_SELECTOR.slice(1));
+        host.appendChild(new El('Game_text'));
+        row.appendChild(host);
+        root.appendChild(row);
+        rowEls.push(row);
+        setAnimal(i, `Animal${i}`, list);
+    }
+    function setAnimal(i, name, l = list) {
+        const k = [...l, i].join('/');
+        data.set(`${k}|id`, `${name}#${i}`);
+        data.set(`${k}|name`, name);
+        data.set(`${k}|species`, 'Warthog');
+        data.set(`${k}|auctionPrice`, 1000 + i);
+        data.set(`${k}|auctionIsConservationCredits`, false);
+        data.set(`${k}/genetics/longevity|value`, 50);
+        data.set(`${k}|age`, 3);
+    }
+    const getValue = (ctx, prop) => {
+        reads += 1;
+        return data.get(`${ctx.join('/')}|${prop}`);
+    };
+    const options = {};
+    const env = {
+        options,
+        source: screenSource(getValue),
+        now: () => now,
+        requestFrame: fn => frames.push(fn),
+        setInterval: () => 0,
+        document: { createElement: () => new El(), querySelectorAll: sel => root.querySelectorAll(sel) },
+        report: (mod, status, text) => reports.push([mod, status, text]),
+        timeReattach: false,
+    };
+    const helper = createRows(env);
+    // one animation frame, ms after the last
+    function frame(ms = PASS_MS) {
+        now += ms;
+        const run = frames.splice(0);
+        for (const fn of run) fn();
+    }
+    // the game re-renders a row (its data changed): afterUpdate for a component inside it
+    const update = i => options.afterUpdate({ base: rowEls[i].querySelector(HOST_SELECTOR) });
+    return {
+        helper, env, options, data, rowEls, reports, frame, setAnimal, update,
+        reads: () => reads,
+        resetReads: () => { reads = 0; },
+        box: i => rowEls[i].querySelector(HOST_SELECTOR).childNodes.find(c => c.className === BOX_CLASS) || null,
+        host: i => rowEls[i].querySelector(HOST_SELECTOR),
+        advance: ms => { now += ms; },
+    };
+}
+
+function badge(mod, id, order, counter, screens = ['market', 'storage'], extra = {}) {
+    return {
+        mod, id, order, screens, ...extra,
+        render(row) {
+            counter.n += 1;
+            const el = new El(`${mod}_badge`);
+            el.textContent = `${mod}:${row.get('name')}`;
+            return el;
+        },
+    };
+}
+
+test('two mods on one row: one box, both badges in order, each mod called once per row', () => {
+    const p = fakePage();
+    const a = { n: 0 };
+    const z = { n: 0 };
+    assert.equal(p.helper.addRowBadge(badge('ZuluMod', 'z', 5, z)), true);
+    assert.equal(p.helper.addRowBadge(badge('AlphaMod', 'a', 5, a)), true);
+    p.frame();
+    for (let i = 0; i < 3; i++) {
+        const box = p.box(i);
+        assert.ok(box, `row ${i} has BEAST's box`);
+        assert.deepEqual(box.childNodes.map(c => c.textContent), [`AlphaMod:Animal${i}`, `ZuluMod:Animal${i}`], 'same order: order, then name');
+    }
+    assert.equal(a.n, 3);
+    assert.equal(z.n, 3);
+    assert.equal(p.host(0).childNodes[0].className, 'Game_text', "the game's own children untouched");
+});
+
+test('a re-render that drops the box gets it back in the same update, with no data read and no mod code', () => {
+    const p = fakePage();
+    const a = { n: 0 };
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
+    p.frame();
+    const box = p.box(1);
+    p.host(1).removeChild(box);                    // preact re-renders the row and drops foreign children
+    assert.equal(p.box(1), null);
+    p.resetReads();
+    p.options.afterUpdate({ base: p.host(1) });    // the same update's afterUpdate
+    assert.equal(p.box(1), box, 'the cached box is back');
+    assert.equal(p.reads(), 0, 'no DataStore read');
+    assert.equal(a.n, 3, 'no mod code');
+    // the game updates rows about 250 times a game frame (2.75): still nothing
+    for (let k = 0; k < 250; k++) p.options.afterUpdate({ base: p.host(k % 3) });
+    p.options.afterUpdate({ base: p.rowEls[0].parentNode });   // an update of the whole list
+    assert.equal(p.reads(), 0);
+    assert.equal(a.n, 3);
+    assert.equal(p.helper.stats().reattach, 1);
+});
+
+test('a pass reads only the rows that updated, one id each; mod code only when the animal changes', () => {
+    const p = fakePage();
+    const a = { n: 0 };
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
+    p.frame();                                     // the first scan: every row
+    assert.equal(a.n, 3);
+    p.resetReads();
+    p.frame();
+    p.frame();
+    assert.equal(p.reads(), 0, 'no updates, no scan due: nothing read');
+    p.update(0);
+    p.update(2);
+    p.frame();
+    assert.equal(p.reads(), 2, 'two rows updated: one id read each');
+    assert.equal(a.n, 3, 'same animals: no mod code');
+    p.setAnimal(1, 'Recycled');                    // the Repeater puts another animal in row 1, and re-renders it
+    p.update(1);
+    p.resetReads();
+    p.frame();
+    assert.equal(p.reads(), 2, "its id, and the mod's own read of the name");
+    assert.equal(a.n, 4, 'only the changed row is worked out');
+    assert.equal(p.box(1).childNodes[0].textContent, 'AlphaMod:Recycled');
+});
+
+test('a scan every SCAN_MS finds rows that never updated; an empty page costs two scans a second', () => {
+    const p = fakePage(2);
+    const a = { n: 0 };
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
+    p.frame();
+    p.setAnimal(1, 'Quiet');                       // changed with no update (as a row mounted without one)
+    p.frame();
+    assert.equal(a.n, 2, 'not seen before the scan');
+    p.advance(SCAN_MS);
+    p.frame();
+    assert.equal(a.n, 3, 'the scan sees it');
+    const q = fakePage(0);
+    q.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
+    for (let k = 0; k < 125; k++) q.frame(8);      // one second of page frames at 125 fps
+    const st = q.helper.stats();
+    assert.equal(st.passes, 0, 'no updated rows: no passes');
+    assert.ok(st.scans >= 2 && st.scans <= 3, `scans in a second: ${st.scans}`);
+});
+
+test('passes are capped at one every PASS_MS, however fast the page draws (2.76)', () => {
+    const p = fakePage();
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
+    p.frame();
+    const n0 = p.helper.stats().passes;
+    for (let k = 0; k < 10; k++) {                 // a page at 250 fps whose rows update every frame (the Market, 2.75)
+        p.update(k % 3);
+        p.frame(4);
+    }
+    assert.equal(p.helper.stats().passes - n0, 2, '40 ms of page frames: 2 passes');
+});
+
+test('screens: a storage-only badge stays off market rows; rows on other lists get nothing', () => {
+    const p = fakePage(2, MARKET);
+    const s = { n: 0 };
+    p.helper.addRowBadge(badge('StoreMod', 's', 0, s, ['storage']));
+    p.frame();
+    assert.equal(s.n, 0);
+    assert.equal(p.box(0), null, 'no empty box on the row');
+    const q = fakePage(2, ['hubAnimalsData', 'animalHistoryData', 'list']);
+    q.helper.addRowBadge(badge('AlphaMod', 'a', 0, s));
+    q.frame();
+    assert.equal(q.box(0), null, 'a list that is neither Trading nor Storage');
+    const r = fakePage(2, STORAGE);
+    r.helper.addRowBadge(badge('StoreMod', 's', 0, s, ['storage']));
+    r.frame();
+    assert.ok(r.box(0), 'storage rows get it');
+    r.rowEls[0]._component.props.context = ['hubAnimalsData', 'animalHistoryData', 'list', 0];
+    r.update(0);
+    r.frame();
+    assert.equal(r.box(0), null, 'a row moved to another list loses the box');
+});
+
+test("a mod's badge that throws: reported, off after MAX_ERRORS; the other mod's badge stays", () => {
+    const p = fakePage(1);
+    const a = { n: 0 };
+    p.helper.addRowBadge({ mod: 'BadMod', id: 'b', screens: ['market'], render() { throw new Error('bad render'); } });
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
+    for (let k = 0; k < MAX_ERRORS + 2; k++) {
+        p.setAnimal(0, `Animal${k}x`);
+        p.update(0);
+        p.frame();
+    }
+    const bad = p.reports.filter(r => r[0] === 'BadMod');
+    assert.equal(bad.length, 2, 'the first error and the switch-off');
+    assert.match(bad[0][2], /badge b: bad render/);
+    assert.match(bad[1][2], /switched off after 3 errors/);
+    assert.equal(p.box(0).childNodes.length, 1);
+    assert.match(p.box(0).childNodes[0].textContent, /^AlphaMod:/);
+});
+
+test('every REWORK_MS every row is worked out again; a mod can add identity values', () => {
+    const p = fakePage(2);
+    const a = { n: 0 };
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a, ['market'], { identity: ['age'] }));
+    assert.ok(p.helper.identityFields().includes('age'));
+    p.frame();
+    assert.equal(a.n, 2);
+    p.data.set(`${[...MARKET, 0].join('/')}|age`, 4);
+    p.update(0);
+    p.frame();
+    assert.equal(a.n, 3, "a change in a mod's identity value redoes the row");
+    p.advance(REWORK_MS);
+    p.frame();
+    assert.equal(a.n, 5, 'all rows after REWORK_MS');
+});
+
+test('timing is reported every STATS_MS through BEAST_Report (C14)', () => {
+    const p = fakePage(2);
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
+    p.frame();
+    p.host(0).removeChild(p.box(0));
+    p.options.afterUpdate({ base: p.host(0) });
+    p.advance(STATS_MS);
+    p.frame();
+    const t = p.reports.find(r => r[1] === 'timing');
+    assert.ok(t, 'a timing report');
+    assert.equal(t[0], 'BEAST');
+    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ scanMax=[\d.]+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1$/);
+});
+
+test('the source is replaceable (plan 3.6)', () => {
+    const p = fakePage(1);
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
+    const base = p.helper.rowSource();
+    p.helper.setRowSource({ ...base, name: 'layer', get: (ctx, prop) => (prop === 'name' ? 'FromLayer' : base.get(ctx, prop)) });
+    p.frame();
+    assert.equal(p.box(0).childNodes[0].textContent, 'AlphaMod:FromLayer');
+});
+
+test('bad registrations are refused and reported', () => {
+    const p = fakePage(1);
+    assert.equal(p.helper.addRowBadge({ mod: 'X', id: 'x', screens: ['zoo'], render() {} }), false);
+    assert.equal(p.helper.addRowBadge({ mod: 'X', id: 'x', screens: ['market'] }), false);
+    assert.equal(p.helper.addRowBadge(badge('X', 'x', 0, { n: 0 })), true);
+    assert.equal(p.helper.addRowBadge(badge('X', 'x', 0, { n: 0 })), false);
+    assert.equal(p.reports.filter(r => r[1] === 'fail').length, 3);
+});
+
+test('the error banner keeps the last MAX_LINES messages; a click closes it', () => {
+    const body = new El('body');
+    let fn = null;
+    const b = createBanner({
+        document: { createElement: () => new El(), body },
+        setTimeout: f => { fn = f; return 1; },
+        clearTimeout: () => {},
+    });
+    for (let k = 0; k < MAX_LINES + 2; k++) b.show('GeneLens', `problem ${k}`);
+    const el = body.childNodes[0];
+    assert.equal(el.className, 'BEAST_banner');
+    assert.equal(el.childNodes.length, MAX_LINES);
+    assert.equal(el.childNodes[MAX_LINES - 1].textContent, `GeneLens: problem ${MAX_LINES + 1}`);
+    el.listeners.click();
+    assert.equal(body.childNodes.length, 0);
+    b.show('GeneLens', 'again');
+    fn();
+    assert.equal(body.childNodes.length, 0, 'closes itself after BANNER_MS');
+});
+
+test('a row that throws in a pass is reported once and the pass goes on to the other rows (review B)', () => {
+    const p = fakePage(3);
+    const a = { n: 0 };
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
+    p.frame();
+    const before = a.n;
+    Object.defineProperty(p.rowEls[0], '_component', { get() { throw new Error('row 0 is broken'); } });
+    p.setAnimal(0, 'New0');
+    p.setAnimal(2, 'New2');
+    p.update(0);
+    p.update(2);
+    p.frame();
+    assert.equal(p.reports.filter(r => r[1] === 'fail' && r[2].includes('row 0 is broken')).length, 1, 'reported once');
+    assert.ok(p.box(2).childNodes[0].textContent === 'AlphaMod:New2' && a.n > before, 'row 2 still worked out in the same pass');
+});

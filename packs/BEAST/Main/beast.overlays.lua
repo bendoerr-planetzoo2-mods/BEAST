@@ -62,6 +62,13 @@ local function log(sLevel, sText)
 	end
 end
 
+local function stage(sStage, sWhy)
+	local bOk, FailSafe = pcall(global.require, "BEAST.FailSafe")
+	if bOk and type(FailSafe) == "table" then
+		pcall(FailSafe.Stage, sStage, sWhy)
+	end
+end
+
 local function canYield()
 	local co, bMain = coroutine.running()
 	return co ~= nil and not bMain
@@ -152,6 +159,7 @@ Overlays.WaitOwn = function()
 	if not canYield() then
 		O.sOwnResult = "nowait"
 		log("error", "BEAST's overlay: AddContentToCall isn't on a coroutine, so BEAST can't wait for its overlay; pages stay the game's")
+		stage("b", "BEAST couldn't wait for its overlay (not on the start-up coroutine)")
 		return
 	end
 	O.bWaited = true
@@ -169,6 +177,7 @@ Overlays.WaitOwn = function()
 		O.sOwnResult = "unmapped"
 		log("error", "BEAST's overlay not mapped after " .. nFrames .. " frames (" .. O.sOwn
 			.. (OWN.sWhy and ("; " .. OWN.sWhy) or "") .. "); pages stay the game's")
+		stage("b", "BEAST's overlay didn't map (" .. O.sOwn .. ")")
 		return
 	end
 	startCheck()
@@ -186,6 +195,7 @@ Overlays.WaitOwn = function()
 	else
 		O.sOwnResult = "nocheck"
 		log("error", "BEAST's overlay mapped, but the check page sent no OnReady in " .. nCheck .. " frames; pages stay the game's")
+		stage("c", "BEAST's check page didn't answer in " .. nCheck .. " frames")
 	end
 end
 
