@@ -171,6 +171,23 @@ local function dialogStackNow()
 	return tEnv:RequireInterface("Interfaces.IDialogStack")
 end
 
+-- BEAST's log to the clipboard (the notice's Copy button): BEAST Debug's panel
+-- is on BEAST's hub page, which a stage or another mod's page replaced
+local function copyLog()
+	local bOk, Log = pcall(global.require, "BEAST.Log")
+	if not bOk or type(Log) ~= "table" then
+		return
+	end
+	local tAll, nDropped = Log.ReadAll()
+	local tLines = { "BEAST log, copied from BEAST's notice at " .. string.format("%.1f", api.time.GetTotalTimeUnscaled()) .. " s: "
+		.. #tAll .. " entries" .. ((nDropped or 0) > 0 and (", " .. nDropped .. " older ones dropped") or "") }
+	for _, e in ipairs(tAll) do
+		tLines[#tLines + 1] = e.nSeq .. "\t" .. (e.nTime and string.format("%.2f", e.nTime) or "?") .. "\t" .. e.sLevel .. "\t" .. e.sSource .. "\t" .. e.sText
+	end
+	api.input.CopyToClipboard(table.concat(tLines, "\n"))
+	log("info", "the log was copied from the notice (" .. #tAll .. " entries)")
+end
+
 local function showNotice(dialogStack)
 	local IDialogStack = global.require("Interfaces.IDialogStack")
 	-- a stage switches every mod off; a conflict alone only the page another mod swaps (4.5)
@@ -178,11 +195,17 @@ local function showNotice(dialogStack)
 	if not F.bModsOff then
 		sHeader, sText = CONFLICT_HEADER, "Another mod swaps a page BEAST serves, so BEAST's mods are off on that page: "
 	end
-	sText = sText .. table.concat(F.tNotice, "; ") .. ". BEAST Debug's log has the details."
+	sText = sText .. table.concat(F.tNotice, "; ") .. ". Copy BEAST's log for the details."
 	local tData = { header = plain(sHeader), secondaryLabel = plain(sText),
-		items = { { id = "ok", label = plain("OK"), inputName = "UI_Select" } } }
+		items = { { id = "ok", label = plain("OK"), inputName = "UI_Select" },
+			{ id = "copy", label = plain("Copy BEAST's log"), inputName = "UIGamepad_FaceButton_Left" } } }
 	local tListener = {}
-	dialogStack:ShowDialog(IDialogStack.Priority_Gameplay, tData, tListener, function() end)
+	-- the game calls back with the chosen item's id (helpers.servererrorhelper)
+	dialogStack:ShowDialog(IDialogStack.Priority_Gameplay, tData, tListener, function(_, sID)
+		if sID == "copy" then
+			pcall(copyLog)
+		end
+	end)
 	return sText
 end
 

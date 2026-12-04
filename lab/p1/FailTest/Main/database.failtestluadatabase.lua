@@ -2,9 +2,11 @@
 --  Database.FailTestLuaDatabase: FailTest 0.1.0, test equipment for S19
 --  (phase 1 plan step 13, 9.21). Not a mod for players.
 --
---  One pack registers six mods with BEAST, each failing one way, so one
+--  One pack registers eight mods with BEAST, each failing one way, so one
 --  start shows every mod-level failure path (spec 4.1, 4.2, 4.4, 4.7):
 --   FailNeeds   needs BEAST 0.2: skipped, with the reason
+--   FailOddUI   overlay not named <Pack>UI: skipped, never asked for
+--   FailGonePack overlay of a pack that isn't loaded: skipped, never asked for
 --   FailOnPage  its onPage throws: logged; the other mods' onPage still run
 --   FailHang    its script's import never settles: reported after 10 s
 --   FailThrow   its script throws as it loads: reported failed
@@ -35,6 +37,9 @@ local BEASTEntry = {
 		-- one overlay per mod (BEAST's rule): FailHang maps the pack's overlay, and the
 		-- page then reaches all its scripts; the other mods declare none
 		fnAdd({ name = "FailNeeds", version = VERSION, needsBEAST = "0.2", hub = hub("after.js") })
+		-- overlays BEAST must never ask the game for (a missing file stops it, spec 2.79)
+		fnAdd({ name = "FailOddUI", version = VERSION, needsBEAST = "0.1", overlay = "FailTest/UI/FailOtherUI", hub = hub("after.js") })
+		fnAdd({ name = "FailGonePack", version = VERSION, needsBEAST = "0.1", overlay = "FailGone/UI/FailGoneUI", hub = hub("after.js") })
 		fnAdd({ name = "FailOnPage", version = VERSION, needsBEAST = "0.1",
 			onPage = function() error("FailOnPage: a deliberate error in onPage") end })
 		fnAdd({ name = "FailHang", version = VERSION, needsBEAST = "0.1", overlay = OVERLAY, hub = hub("hang.js") })

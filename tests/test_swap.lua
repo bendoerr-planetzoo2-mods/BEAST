@@ -22,9 +22,9 @@ local function packs()
 	G.addPack("ZuluMod", G.modPack(function(fnAdd)
 		fnAdd({ name = "ZuluMod", version = "0.2", needsBEAST = "0.1", park = { scripts = { "js/mods/zulu/park.js" } },
 			onPage = function() error("zulu onPage broken") end })
-		fnAdd({ name = "GoneMod", version = "0.1", needsBEAST = "0.1", overlay = "Gone/UI/GoneUI", hub = { scripts = { "js/mods/gone/a.js" } } })
+		fnAdd({ name = "GoneMod", version = "0.1", needsBEAST = "0.1", overlay = "ZuluMod/UI/ZuluModUI", hub = { scripts = { "js/mods/gone/a.js" } } })
 	end))
-	G.tOverlayRules.GoneUI = { bLoadThrows = true }
+	G.tOverlayRules.ZuluModUI = { bLoadThrows = true }
 end
 
 -- a page controller module, as the game's: a subclass of ViewWrapper (2.52)

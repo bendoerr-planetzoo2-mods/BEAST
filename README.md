@@ -37,6 +37,8 @@ BEAST doesn't support mods that swap the same pages themselves, such as PZ2QoL a
 
 BEAST Debug (`packs/BEASTDebug`) is for mod makers: BEAST's log, the loaded packs and each mod's status, with Copy.
 
+For mod makers: a mod's `overlay` must be `<Pack>/UI/<Pack>UI`, the one overlay BEAST's build tool makes, from a loaded pack. BEAST skips any other name, because asking the game for an overlay file that doesn't exist stops it at start-up. A pack registered with an overlay but built without UI files still does: build it with its UI files.
+
 BEAST Console (`packs/BEASTConsole`) is for mod makers too: a JS console on the main menu and hub page, with helpers for the Trading and Storage rows.
 
 ## Licence

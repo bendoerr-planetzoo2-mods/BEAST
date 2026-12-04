@@ -239,6 +239,27 @@ local nBefore = F.nAdvances
 G.advance(100)
 check(F.nAdvances == nBefore, "idle frames do no fail-safe work")
 
+-- the notice's Copy button: BEAST's log to the clipboard (BEAST Debug's panel is off in every case the notice covers)
+G.reset()
+packs()
+G.tOverlayRules.BEASTUI = { bNeverLoads = true }
+G.start({ "AlphaMod", "BEAST" })
+FailSafe = require("BEAST.FailSafe")
+oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
+oHub:_Ready()
+G.advance(2)
+local tDlg = G.tDialogs[1]
+check(tDlg ~= nil and #tDlg.tData.items == 2 and tDlg.tData.items[2].id == "copy"
+	and tDlg.tData.items[2].label == FailSafe.Plain("Copy BEAST's log") and string.find(notice(), "Copy BEAST's log for the details.", 1, true) ~= nil,
+	"the notice offers Copy BEAST's log and says so: " .. notice())
+local sCopied = nil
+api.input = { CopyToClipboard = function(s) sCopied = s end }
+tDlg.fnCallback(tDlg.tSelf, "ok")
+check(sCopied == nil, "OK copies nothing")
+tDlg.fnCallback(tDlg.tSelf, "copy")
+check(type(sCopied) == "string" and string.find(sCopied, "^BEAST log, copied from BEAST's notice at ") ~= nil
+	and string.find(sCopied, "stage (b)", 1, true) ~= nil, "Copy puts BEAST's log on the clipboard: " .. tostring(sCopied and string.sub(sCopied, 1, 80)))
+
 -- Plain: the key's marks and the game's format braces never reach the text (S19)
 check(FailSafe.Plain("a {b} [c] |d|") == "[STRING_LITERAL:Value=|a /b/ /c/ /d/|]", "Plain replaces | [ ] { } with /: " .. FailSafe.Plain("a {b} [c] |d|"))
 check(FailSafe.Plain(12) == "[STRING_LITERAL:Value=|12|]", "Plain takes any value as text")

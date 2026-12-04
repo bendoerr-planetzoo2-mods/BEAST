@@ -25,6 +25,8 @@ end
 local tNeeds = tSkipped.FailNeeds or tStatus.FailNeeds
 check(tNeeds ~= nil and (tNeeds.sStatus == nil or tNeeds.sStatus == "skipped") and string.find(tNeeds.sWhy or "", "needs BEAST 0.2.0", 1, true) ~= nil,
 	"FailNeeds skipped: needs BEAST 0.2.0 (" .. tostring(tNeeds and tNeeds.sWhy) .. ")")
+check(tStatus.FailOddUI ~= nil and tStatus.FailOddUI.sStatus == "skipped" and G.tOverlays.FailOtherUI == nil, "FailOddUI skipped, its overlay never asked for")
+check(tStatus.FailGonePack ~= nil and tStatus.FailGonePack.sStatus == "skipped" and G.tOverlays.FailGoneUI == nil, "FailGonePack skipped, its overlay never asked for")
 for _, s in ipairs({ "FailOnPage", "FailHang", "FailThrow", "FailRender", "FailAfter", "BEASTDebug" }) do
 	check(tStatus[s] ~= nil and tStatus[s].sStatus == "ready", s .. " ready")
 end
