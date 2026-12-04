@@ -277,3 +277,18 @@ Read off screenshots, so a digit may be misread. A row that differs is checked a
 9.8 d. **Reading.** The text is in the page and laid out; Gameface doesn't draw it in that row until the region is repainted at least about 2 s after the badges are built, and nothing repaints it by itself. Why (fonts, images or the list loading) isn't known. The shadow is ruled out: with no shadow the text was still missing, and removing the shadow only helped because it repainted.
 
 9.8 e. **Fix proposed (plan 9.18), not built:** BEAST's row helper lays one near-transparent element over the boxes it changed, for 100 ms, about 2.5 s after the change. That is a repaint, no change to any mod, a few DOM writes per list change. Test in the next session over 10 or more changes, with the mouse off the list.
+
+9.9. **Late repaint, in game** (2026-12-04, agent with computer use; Gene Lens `e9db14d`, BEAST Console 0.1.0; Kalahari Cradle #2; the mouse kept off the list). Both quits clean (12:22:31, 12:28:55; no dump).
+
+| Run | BEAST | First row |
+|---|---|---|
+| R1 | `ef5c202`: changed boxes repainted 2.5 s and 5 s later | Drawn by about 4.5 s after all 10 changes: opening Trading, pages 2–7, opening Storage, the Species and Maturity sorts. Blank at about 1.5 s on 7 of them, so the repaint drew them. **But the first row blinked:** blank for about 2 s every 10 s, while the rework rebuilt every badge |
+| R2 | `9572a4b`: as R1, and a rebuilt badge equal to the one on the row is kept | Drawn by about 4.5 s after all 10 changes: opening Trading, pages 2–4, opening Storage, the Species, Maturity and Species sorts, a scroll, then two more sorts. No blink in a 13 s watch, or 11.5 s and 14.5 s after a change |
+
+9.9 a. **Cost** (R2, `rowStats()` through the console, sampled every second over two sorts):
+- 0.2–0.4 ms per repaint, counted in `passMs`;
+- 2–4 repaints per list change (one per batch of changed rows, at 2.5 s and 5 s);
+- none while nothing changes;
+- the worst single piece of work stayed 1.8–3.6 ms (passes).
+
+9.9 b. **Left:** the first row's text appears up to about 2.5 s after its badge, once the page has loaded. Closed for phase 1; why Gameface needs the repaint stays unknown (spec 2.78).
