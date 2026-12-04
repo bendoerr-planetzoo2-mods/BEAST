@@ -1,0 +1,35 @@
+-----------------------------------------------------------------------
+--  BEAST.Pages: the pages BEAST serves and every game module it hooks or
+--  depends on (spec 4.3, 4.19; phase 1 plan 5a). Data only.
+--
+--  BEAST's Lua swaps and hooks from these lists, and the game-update
+--  check (tools/check_game_update.py, plan step 10) reads this file to
+--  know which game files to compare, so the two can't drift. Keep the
+--  format: one entry per line, string values only.
+--  A page's files are paths in a game source pack; a module's file is
+--  found there as lua/*/<module in lower case>.lua.
+-----------------------------------------------------------------------
+local global = _G
+
+local Pages = module(...)
+
+-- game launcher -> BEAST launcher (4.3). sController: the page's
+-- controller class, which copies ViewWrapper.Load when created (2.52)
+Pages.tPages = {
+	{ sWhere = "hub", sAddress = "coui://UIGameface/Frontend.html", sLauncher = "coui://UIGameface/BEASTFrontend.html", sController = "UI.Controllers.FrontEndUI", sGameFile = "ui/Frontend.html", sEntryScript = "ui/js/project/apps/Frontend.js" },
+	{ sWhere = "park", sAddress = "coui://UIGameface/HUD.html", sLauncher = "coui://UIGameface/BEASTHUD.html", sController = "UI.Controllers.HUDUI", sGameFile = "ui/HUD.html", sEntryScript = "ui/js/project/apps/HUDApp.js" },
+}
+
+-- every game function BEAST hooks through its dispatcher
+Pages.tHooks = {
+	{ sModule = "UI2.ViewWrapper", sFunc = "Load" },
+	{ sModule = "UI.Controllers.FrontEndUI", sFunc = "Load" },
+	{ sModule = "UI.Controllers.HUDUI", sFunc = "Load" },
+	{ sModule = "Game.GameScript", sFunc = "OnPrepareToShutdown" },
+}
+
+-- game modules BEAST relies on without hooking them
+Pages.tDepends = {
+	{ sModule = "Database.Main", sWhy = "InitContentToCall passes every pack the same list; CallOnContent (4.1)" },
+	{ sModule = "Common.Object", sWhy = "subclasses copy their parent's functions when created (2.52)" },
+}
