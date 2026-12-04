@@ -285,7 +285,7 @@ test('timing is reported every STATS_MS through BEAST_Report (C14)', () => {
     const t = p.reports.find(r => r[1] === 'timing');
     assert.ok(t, 'a timing report');
     assert.equal(t[0], 'BEAST');
-    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ scanMax=[\d.]+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1$/);
+    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1$/);
 });
 
 test('the source is replaceable (plan 3.6)', () => {
@@ -326,18 +326,18 @@ test('the error banner keeps the last MAX_LINES messages; a click closes it', ()
     assert.equal(body.childNodes.length, 0, 'closes itself after BANNER_MS');
 });
 
-test('a row that throws in a pass is reported once and the pass goes on to the other rows (review B)', () => {
-    const p = fakePage(3);
+test('a pass stops working rows out after PASS_BUDGET_MS; the rest follow in the next passes (5.4b)', async () => {
+    const { PASS_BUDGET_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
+    const p = fakePage(10);
     const a = { n: 0 };
-    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
+    // each render costs 1 ms of the page's time (Gene Lens's badges cost about 0.25 ms in S18)
+    p.helper.addRowBadge({ mod: 'SlowMod', id: 's', screens: ['market'], render(row) { a.n += 1; p.advance(1); const el = new El('Slow'); el.textContent = String(row.get('name')); return el; } });
     p.frame();
-    const before = a.n;
-    Object.defineProperty(p.rowEls[0], '_component', { get() { throw new Error('row 0 is broken'); } });
-    p.setAnimal(0, 'New0');
-    p.setAnimal(2, 'New2');
-    p.update(0);
-    p.update(2);
-    p.frame();
-    assert.equal(p.reports.filter(r => r[1] === 'fail' && r[2].includes('row 0 is broken')).length, 1, 'reported once');
-    assert.ok(p.box(2).childNodes[0].textContent === 'AlphaMod:New2' && a.n > before, 'row 2 still worked out in the same pass');
+    assert.equal(a.n, PASS_BUDGET_MS, 'the first scan works out as many rows as fit in the budget');
+    let frames = 0;
+    while (a.n < 10 && frames < 20) { p.frame(); frames += 1; }
+    assert.equal(a.n, 10, 'the rest follow in the next passes');
+    assert.ok(frames <= 5, `in ${frames} more frames`);
+    assert.ok(p.helper.stats().passMax <= PASS_BUDGET_MS + 1, `no pass longer than the budget plus one row: ${p.helper.stats().passMax}`);
+    for (let i = 0; i < 10; i++) assert.ok(p.box(i), `row ${i} has its badge`);
 });

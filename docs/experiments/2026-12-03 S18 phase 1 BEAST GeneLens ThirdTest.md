@@ -1,6 +1,6 @@
 # Session S18: BEAST, Gene Lens and ThirdTest together (phase 1 C1, C13–C15)
 
-Status: ready, not run. Phase 1 plan step 13.
+Status: running (start 1 done, 9.1). Phase 1 plan step 13.
 
 ## 1. Bottom line
 
@@ -60,7 +60,7 @@ BEAST Debug is in start 1 only (plan 3.15). About 10 minutes for part 1 and 6 fo
 | Step | Do | Wait for |
 |---|---|---|
 | 4.1 | Launch. Stay on the main menu | Above the **Build** label: **`BEAST 0.1: BEASTDebug 0.1, GeneLens 0.1, ThirdTest 0.2`**, now in the Build label's font and fainter than it. A **BEAST** chip top right; ThirdTest's **Copy BEAST log** bottom right |
-| 4.2 | Click the **BEAST** chip | A dark panel: `BEAST 0.1.0 · BEAST Debug 0.1.0 · N log lines`, buttons **Log**, **Packs (N)**, **Mods (4)**, **Older**, **Newer**, **Copy**, **Close**, and 12 log lines |
+| 4.2 | Click the **BEAST** chip | A dark panel: `BEAST 0.1.0 · BEAST Debug 0.1.0 · N log lines`, buttons **Log**, **Packs (N)**, **Mods (3)**, **Older**, **Newer**, **Copy**, **Close**, and 12 log lines |
 | 4.3 | Click **Packs**, then **Mods** | Packs: every loaded pack, Content0 to ThirdTest. Mods: four, each `ready`, with `pages: hub loaded` (ThirdTest also `park` later) |
 | 4.4 | Click **Close**. Open a park (Kalahari Cradle #3), wait for its HUD, then open **Animal Trading & Storage**, **Storage** tab, sorted by **Species** (as the screenshots) | Each row: Gene Lens's badge (score pill, four bars, `B nn`), then ThirdTest's `T3 …` chip after it |
 | 4.5 | Find the screenshot rows (African Leopard, African Savannah Elephant, African Wild Dog, Black Wildebeest, Cape Buffalo, Cheetah). Screenshot the same pages | Each animal's score and B as in section 7 |
@@ -145,4 +145,19 @@ Read off screenshots, so a digit may be misread. A row that differs is checked a
 
 ## 9. Results
 
-Not run yet.
+9.1. **Start 1** (2026-12-03; BEAST `97ded16`, BEAST Debug 0.1.0, Gene Lens `e9db14d`, ThirdTest 0.2.0). **Passes, except one pass over 5 ms (9.1 d).**
+
+| Check | Seen |
+|---|---|
+| Mods line | `BEAST 0.1: BEASTDebug 0.1, GeneLens 0.1, ThirdTest 0.2` above the Build label, in its font and fainter (owner: "The versions are perfect!") |
+| BEAST Debug | The chip top right; the panel with Log (12 lines a page, Older/Newer), Packs (24, every one loaded), Mods (3: BEAST itself isn't one of its mods; the runbook's "4" was wrong), Copy: `copied` the versions, the packs, the mods and 66 log lines. It shows over the park too |
+| Registration | `3 mods registered from 3 AddBEASTMod entries` at 1.75 s; `3 of 3 mod overlays mapped after 1 frames`; all three `hub loaded`, ThirdTest also `park loaded` |
+| Gene Lens (C13) | Every row of section 7 on the owner's new screenshots matches on score and B, 21 of them, including Gamba 96/95, Nyasha 92/90, Folami 88/86, Ntando 85/90, Lodewikus 85/83 and Almira 60/63. The other 11 weren't on those pages (Storage went from 147 to 138 animals). Trading: V shows; a shoal shows "–" as in PZ2QoL; search ("Cheeta") keeps the badges right |
+| Badges | Gene Lens's badge, then ThirdTest's chip, on every row; through sorting, scrolling and search, no flicker or missing badge seen |
+| C14 (information; decided in B) | Trading and Storage open: **0.032–0.102 ms a game frame**, with BEAST Debug installed (its panel closed). Main menu: 0.005–0.006 ms |
+| 5.4b | The worst pass was **5.66 ms** (the first Trading & Storage open: 91 passes, 4.9 ms of the mods' calls in that window) and **5.11 ms** once more; the rest were at most 3.7 ms |
+| Quit | From the park: clean (21:20:09; no dump) |
+
+9.1 d. **Fixed before start B:** a pass or scan now stops working rows out after 2 ms (`PASS_BUDGET_MS`), and the rest follow in the next passes, 16 ms later (`rows.test.mjs`). Gene Lens builds about 15–20 badges at once when a list opens or re-sorts, at about 0.25 ms each.
+
+9.1 e. ThirdTest's chip reads `T3 [AnimalLis…`: the game's `appeal` value is a text key with the number inside, not display text. That's test equipment, and harmless.
