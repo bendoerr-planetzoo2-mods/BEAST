@@ -1,6 +1,6 @@
 # Session S19: BEAST's failure paths (phase 1 C1, C3, C5–C7, C11)
 
-Status: written 2026-12-04; run by the agent with computer use (owner: "Start S19"). Results in section 7.
+Status: run 2026-12-04 by the agent with computer use (owner: "Start S19"). Results in section 7: every failure path passes after two fixes; a missing overlay file is fatal (7.2).
 
 ## 1. Bottom line
 
@@ -83,4 +83,54 @@ All eight starts pass 1.1, every quit is clean, and the dialog's text reads as p
 
 ## 7. Results
 
-(filled in after the run)
+7.1. **Bottom line** (2026-12-04 12:44–13:14, agent with computer use; base BEAST `2cdafb0`, stage builds from `3c6e1b7`; Gene Lens `e9db14d`, BEAST Debug, BEAST Console). **Every failure path S19 could force works in game, after two fixes.**
+- **One crash, from test equipment:** a mod whose overlay file doesn't exist (7.2).
+- **One BEAST bug:** the notice was never shown when the stage came early (7.4).
+- **Quits:** clean on every start except that crash: 1 from a park, 9 from the main menu (C1's third path).
+
+7.2. **Start F, first launch: crash at start-up** (12:44:49, 10 s in).
+- **Dump:** Frontier's deliberate fatal (`0xFDEAD`), with `fResReader_last_create_error: FileDoesNotExist` for `ovldata/failtest/ui/failmissingui.ovl`, FailOverlay's missing overlay. BEAST was waiting in `Overlays.LoadMods`. Copy in `PZ2CrashDumps\2026-12-04_124449_7d342b9d_S19F.dmp`; not submitted.
+- **Meaning:** the game stops when asked for an overlay file that doesn't exist, before BEAST can skip the mod (spec 2.79). So BEAST's "a failed overlay is skipped" (4.2, C3) covers overlays that exist but fail; a mistyped overlay path is fatal.
+- **Changes:** FailOverlay is dropped (`7854d19`). Stage (b) as built (BEAST's own overlay renamed away) would crash the same way, so it wasn't run.
+- **Second "crash":** the owner saw the game fail again, but it never launched: the crash reporter from the first crash was still open, and Steam counted it as the game running.
+
+7.3. **Start F** (FailTest's six mods; quit from a park). **Passes.**
+
+| Mod | Seen |
+|---|---|
+| FailNeeds | `skipped mod FailNeeds: needs BEAST 0.2.0 or a newer 0.x; this is BEAST 0.1.0`; on the loaded-mods line as `FailNeeds (skipped: …)` |
+| FailOnPage | `onPage (hub) failed: …FailOnPage: a deliberate error in onPage`, and on the park page too; BEAST Console's and BEAST Debug's `onPage` still ran |
+| FailHang | `js/mods/failtest/hang.js timed out after 10000 ms`: Gameface parses top-level `await`, and the race works |
+| FailThrow | `fail: …FailThrow: a deliberate error as the script loads` |
+| FailRender | `fail: badge boom: …(call 1)`, then `badge boom switched off after 3 errors`; Gene Lens's badges on every Trading row |
+| FailAfter | `loaded after FailHang's import was given up on`; `5 of 7 mods loaded on the hub page` |
+
+The loaded-mods line read: `BEAST 0.1: BEASTConsole 0.1, BEASTDebug 0.1, FailHang 0.1 (failed), FailThrow 0.1 (failed), FailRender 0.1, FailAfter 0.1, GeneLens 0.1, FailNeeds (skipped: needs BEAST 0.2.0 or a newer 0.x; this is BEAST 0.1.0)`.
+
+7.4. **Stage (a), first two launches: no notice. Fixed in `3c6e1b7`.**
+- **What the log showed:** the stage fired and the game's hub page was kept. The log (copied to the clipboard by a diagnostic in the build copy) then showed `notice=pending hubReady=true tries=234` at frame 300, with `world=introsequence` and `attempt to index a nil value (local 'worldScript')`.
+- **Cause:** the hub page is ready during the intro, whose world has no script, so all 300 tries failed before the main menu existed. The game's "Modifications Found" notice is still the intro's: the main menu's world starts only after Continue. S17's stage (c) worked only because its 180-frame wait came after the intro.
+- **Fix:** with no world that can show a dialog, the notice waits instead of counting a try (up to about 10 min). A dialog that throws still counts.
+
+7.5. **Stage starts** (`3c6e1b7` with one change each; quit from the main menu). **All pass.**
+
+| Start | Notice text after `BEAST switched its mods off for this run; the game works as without them.` | The game |
+|---|---|---|
+| a | `(a) registration threw: .\BEAST\Core.lua:437: S19: forced stage a.` | Game pages, Franchise opens, no chips |
+| c | `(c) BEAST's check page didn't answer in 180 frames.` | Game pages |
+| d | `(d) BEAST's hook on UI2.ViewWrapper.Load isn't in place (the module is missing its Load, or changed).` | Game pages, no chips |
+| e1 | `(e) beast.js on the hub page didn't start within 600 frames of its list.` | BEAST's launcher with the game's scripts; Franchise opens |
+| e2 | The same as e1 | The same |
+
+Every notice came once, right after Continue on the game's own notice, headed `BEAST: mods are off`, with plain text: the literal key works in game (first seen here). Each text ends `BEAST Debug's log has the details.`, but in a fail-safe run BEAST Debug is off too (7.7).
+
+7.6. **Start P** (BEAST with PZ2QoL and PZ2Guardian). **Passes.**
+- **Notice:** one dialog headed `BEAST: another mod swaps a page`, text `Another mod swaps a page BEAST serves, so BEAST's mods are off on that page: the hub page: view FrontEnd opened coui://UIGameface/PZ2QoLFrontend.html instead of coui://UIGameface/Frontend.html. BEAST Debug's log has the details.`
+- **The game:** the hub page was PZ2QoL's, with no BEAST chips. Quit clean.
+- **Not covered:** the park page and PZ2Guardian's wrapper weren't visited.
+
+7.7. **Left over:**
+- **Mistyped overlay paths are fatal.** BEAST can't check whether an overlay file exists (Lua can't read files, 2.21). It can check the pack part of the path against the loaded packs (2.13), which catches a misnamed pack but not a missing UI file. Recommendation: add that check and say so in the readme for mod makers.
+- **The notice's last sentence** points at BEAST Debug, which is off in a fail-safe run. Recommendation: say "BEAST's log" only when BEAST Debug can show it, or drop the sentence.
+- **Stage (b)** can't be forced safely in game (7.2); its offline tests stand.
+- **The loaded-mods line** is dark on the main menu's green globe; readable in a zoom only.
