@@ -317,6 +317,9 @@ Dispatcher.InstallRequireHook = function()
 end
 
 -- true when fn is a game function BEAST wrapped at sModule.sFunc (on any of its tables)
+-- fn is a function this target held when BEAST first wrapped it: the game's,
+-- unless another mod wrapped the module's function before BEAST booted (then
+-- that mod's wrapper; BEAST can't tell them apart)
 Dispatcher.IsOriginal = function(sModule, sFunc, fn)
 	local tMod = D.tModules[string.lower(tostring(sModule))]
 	local target = tMod and tMod.tTargets[sFunc]

@@ -87,7 +87,10 @@ Swap.ListFor = function(sWhere, sVia)
 	return { where = sWhere, via = sVia, beast = Core and Core.VERSION or "?", mods = tMods }
 end
 
--- the view's ready callback: once per view
+-- the view's ready callback: once per view. The hub and park views load once,
+-- from ViewWrapper.Init; FrontEndUI and HUDUI never call Load or Unload again
+-- (build 27037565). A second onPage on the same view would register the mods'
+-- Lua listeners twice
 Swap.OnReady = function(oView, sWhere)
 	if W.tDone[oView] then
 		return

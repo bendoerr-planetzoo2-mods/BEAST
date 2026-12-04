@@ -192,9 +192,17 @@ end))
 G.addPack("ZuluMod", G.modPack(function(fnAdd) fnAdd(mod("ZuluMod")) end))
 bOk, sErr = pcall(G.start, { "AlphaMod", "BEAST", "BrokenMod", "ZuluMod" })
 check(bOk, "a throwing AddBEASTMod doesn't reach the game: " .. tostring(sErr))
-check(names(require("BEAST.Core").Mods()) == "AlphaMod,BrokenFirst,ZuluMod", "the packs after it still register: "
+check(names(require("BEAST.Core").Mods()) == "AlphaMod,ZuluMod", "the packs after it still register, and what the broken pack added before it threw is dropped: "
 	.. names(require("BEAST.Core").Mods()))
-check(G.logHas("an AddBEASTMod threw") and G.logHas("broken on purpose"), "the throw is logged")
+check(BEASTState.tModsByName.BrokenFirst == nil, "the dropped mod isn't found by name")
+local bSkippedFirst = false
+for _, t in ipairs(require("BEAST.Core").Skipped()) do
+	if t.sName == "BrokenFirst" and string.find(t.sWhy, "threw after registering it", 1, true) then
+		bSkippedFirst = true
+	end
+end
+check(bSkippedFirst, "and listed as skipped, with why")
+check(G.logHas("an AddBEASTMod threw") and G.logHas("BrokenFirst registered before the error included") and G.logHas("broken on purpose"), "the throw is logged, naming the dropped mod")
 
 -----------------------------------------------------------------------
 -- 6. BEAST.Core fails to load: the game runs as without BEAST

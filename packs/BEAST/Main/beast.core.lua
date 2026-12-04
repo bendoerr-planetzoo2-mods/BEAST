@@ -303,14 +303,28 @@ local function register()
 		return
 	end
 	local nEntries = 0
-	for _, entry in pairs(tContent) do
+	-- ipairs: the list is an array (the game and BEAST table.insert into it),
+	-- and its order is the mods' order on the page and for onPage
+	for _, entry in ipairs(tContent) do
 		local bOk, fnAddMod = pcall(function() return entry.AddBEASTMod end)
 		if bOk and type(fnAddMod) == "function" then
 			nEntries = nEntries + 1
+			local nBefore = #S.tMods
 			local bCalled, sErr = pcall(fnAddMod, addMod)
 			if not bCalled then
+				-- a pack that threw halfway is in an unknown state: the mods it
+				-- registered before the error are dropped too
+				local tDropped = {}
+				for i = #S.tMods, nBefore + 1, -1 do
+					local tRec = table.remove(S.tMods, i)
+					S.tModsByName[tRec.sName] = nil
+					S.tSkipped[#S.tSkipped + 1] = { sName = tRec.sName, sWhy = "its pack's AddBEASTMod threw after registering it: " .. tostring(sErr) }
+					table.insert(tDropped, 1, tRec.sName)
+				end
 				S.tSkipped[#S.tSkipped + 1] = { sName = "?", sWhy = "AddBEASTMod threw: " .. tostring(sErr) }
-				log("error", "BEAST", "an AddBEASTMod threw; that pack's mods are skipped: " .. tostring(sErr))
+				log("error", "BEAST", "an AddBEASTMod threw; that pack's mods are skipped"
+					.. (#tDropped > 0 and (", " .. table.concat(tDropped, ", ") .. " registered before the error included") or "")
+					.. ": " .. tostring(sErr))
 			end
 		end
 	end
@@ -375,8 +389,10 @@ Core.Boot = function()
 	-- the launcher swap (4.3) on the base page loader. A page controller
 	-- created before this hook copied the game's Load (2.52), so each
 	-- controller's own Load is hooked too, but only while it is still the
-	-- game's original: never over BEAST's dispatcher (a controller created
-	-- later copies that) or another mod's wrapper (phase 1 plan 9.2)
+	-- original BEAST found on ViewWrapper: never over BEAST's dispatcher (a
+	-- controller created later copies that) or a wrapper another mod put on a
+	-- controller. If another mod wrapped ViewWrapper.Load itself before BEAST
+	-- booted, its wrapper is the original BEAST found (phase 1 plan 9.2)
 	local Swap, Pages = need("BEAST.Swap"), need("BEAST.Pages")
 	if Dispatcher ~= nil and Swap ~= nil and Pages ~= nil then
 		local fnBefore = function(oView) Swap.OnLoad(oView) end
@@ -384,7 +400,7 @@ Core.Boot = function()
 		for _, tPage in ipairs(Pages.tPages) do
 			Dispatcher.Hook("BEAST", { module = tPage.sController, func = "Load", before = fnBefore,
 				wrapOnly = function(fn) return Dispatcher.IsOriginal("UI2.ViewWrapper", "Load", fn) end,
-				wrapOnlyWhy = "its Load isn't the game's original ViewWrapper.Load (it was created after BEAST's hook, or another mod wrapped it)" })
+				wrapOnlyWhy = "its Load isn't the ViewWrapper.Load BEAST first found (it was created after BEAST's hook, or another mod wrapped it)" })
 			local bLoaded, tLoaded = pcall(function() return global.package.loaded[string.lower(tPage.sController)] end)
 			if bLoaded and tLoaded ~= nil then
 				log("info", "BEAST", tPage.sController .. " was loaded before BEAST booted")
