@@ -4,7 +4,8 @@
 // Run from the repo root:  node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRows, screenSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PASS_MS, SCAN_MS, REWORK_MS, STATS_MS, MAX_ERRORS }
+import { createRows, screenSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PASS_MS, SCAN_MS, REWORK_MS, STATS_MS, MAX_ERRORS,
+    REPAINT_MS, REPAINT_HOLD_MS, REPAINT_CLASS }
     from '../packs/BEAST/UI/UIGameface/js/beast/rowcore.js';
 import { createBanner, MAX_LINES } from '../packs/BEAST/UI/UIGameface/js/beast/banner.js';
 
@@ -15,7 +16,13 @@ class El {
         this.parentNode = null;
         this.textContent = '';
         this.listeners = {};
+        this.style = {};
+        this._rect = null;
         this.classList = { contains: c => this.className.split(' ').includes(c) };
+    }
+    getBoundingClientRect() {
+        const r = this._rect || { x: 0, y: 0, w: 0, h: 0 };
+        return { left: r.x, top: r.y, width: r.w, height: r.h };
     }
     appendChild(c) {
         if (c.parentNode) c.parentNode.removeChild(c);
@@ -91,7 +98,7 @@ function fakePage(n = 3, list = MARKET) {
         now: () => now,
         requestFrame: fn => frames.push(fn),
         setInterval: () => 0,
-        document: { createElement: () => new El(), querySelectorAll: sel => root.querySelectorAll(sel) },
+        document: { createElement: () => new El(), querySelectorAll: sel => root.querySelectorAll(sel), body: root },
         report: (mod, status, text) => reports.push([mod, status, text]),
         timeReattach: false,
     };
@@ -111,6 +118,24 @@ function fakePage(n = 3, list = MARKET) {
         box: i => rowEls[i].querySelector(HOST_SELECTOR).childNodes.find(c => c.className === BOX_CLASS) || null,
         host: i => rowEls[i].querySelector(HOST_SELECTOR),
         advance: ms => { now += ms; },
+        root,
+    };
+}
+
+// timers for the late repaint: run every one due by now
+function timers(p) {
+    const list = [];
+    p.env.setTimeout = (fn, ms) => { list.push({ at: p.env.now() + ms, fn }); return list.length; };
+    return {
+        list,
+        run() {
+            let ran = 0;
+            for (;;) {
+                const due = list.filter(t => !t.done && t.at <= p.env.now());
+                if (!due.length) return ran;
+                for (const t of due) { t.done = true; t.fn(); ran += 1; }
+            }
+        },
     };
 }
 
@@ -285,7 +310,7 @@ test('timing is reported every STATS_MS through BEAST_Report (C14)', () => {
     const t = p.reports.find(r => r[1] === 'timing');
     assert.ok(t, 'a timing report');
     assert.equal(t[0], 'BEAST');
-    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1$/);
+    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1 repaints=\d+$/);
 });
 
 test('the source is replaceable (plan 3.6)', () => {
@@ -420,4 +445,57 @@ test('a host the game replaced (left in a detached part that still has a parent)
     p.frame();
     assert.equal(box.parentNode, newHost, 'the box moved to the host now in the row');
     assert.equal(a.n, 2, 'same animal: no mod code');
+});
+
+test('a box whose badges changed is repainted REPAINT_MS later: one overlay over the changed boxes, gone after REPAINT_HOLD_MS (spec 2.78)', () => {
+    const p = fakePage();
+    const t = timers(p);
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
+    p.frame();
+    [[300, 327, 157, 84], [300, 420, 165, 84], [300, 513, 160, 84]].forEach(([x, y, w, h], i) => { p.box(i)._rect = { x, y, w, h }; });
+    const overlays = () => p.root.childNodes.filter(c => c.className === REPAINT_CLASS);
+    p.advance(REPAINT_MS[0] - 1);
+    t.run();
+    assert.equal(overlays().length, 0, 'nothing before REPAINT_MS');
+    p.advance(1);
+    t.run();
+    assert.equal(overlays().length, 1, 'one overlay for all three boxes');
+    const o = overlays()[0];
+    assert.ok(o.style.cssText.includes('left:300px;top:327px;width:165px;height:270px;'), o.style.cssText);
+    assert.ok(o.style.cssText.includes('pointer-events:none') && o.style.cssText.includes('rgba(0,0,0,0.02)'));
+    p.advance(REPAINT_HOLD_MS);
+    t.run();
+    assert.equal(overlays().length, 0, 'removed after REPAINT_HOLD_MS');
+    p.advance(REPAINT_MS[1] - REPAINT_MS[0] - REPAINT_HOLD_MS);
+    t.run();
+    assert.equal(overlays().length, 1, 'and again at the second REPAINT_MS');
+    assert.equal(p.helper.stats().repaints, 2);
+});
+
+test('no change, no repaint; a box gone from the page or without a size is skipped', () => {
+    const p = fakePage();
+    const t = timers(p);
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
+    p.frame();
+    p.box(0)._rect = { x: 10, y: 20, w: 100, h: 50 };
+    p.rowEls[1].querySelector(HOST_SELECTOR).removeChild(p.box(1));    // gone before the repaint
+    p.advance(REPAINT_MS[0]);
+    t.run();
+    p.advance(REPAINT_MS[1] - REPAINT_MS[0] + REPAINT_HOLD_MS);
+    t.run();
+    assert.equal(p.helper.stats().repaints, 2, 'row 0 only (row 2 has no size), at both times');
+    p.advance(REPAINT_HOLD_MS);
+    t.run();
+    assert.ok(p.root.childNodes.every(c => c.className !== REPAINT_CLASS), 'no overlay left');
+    let queued = p.helper._repaintsQueued();
+    p.frame(SCAN_MS);
+    assert.ok(p.box(1) && p.helper._repaintsQueued() > queued, "the scan puts row 1's box back, and that move queues a repaint");
+    queued = p.helper._repaintsQueued();
+    p.update(0);
+    p.frame();
+    assert.equal(p.helper._repaintsQueued(), queued, 'a re-render with the same animal queues nothing');
+    p.setAnimal(0, 'Other');
+    p.update(0);
+    p.frame();
+    assert.ok(p.helper._repaintsQueued() > queued, 'a new animal on the row queues a repaint');
 });

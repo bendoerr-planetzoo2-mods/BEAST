@@ -23,6 +23,10 @@
 // it in a stated order (order, then mod name), so several mods badge the same row without overlap.
 // Where the row's data comes from is the source, replaceable (plan 3.6): phase 2's data layer plugs in
 // with setRowSource().
+// After a box's badges change, or the box moves to a new host, the helper repaints its place on screen
+// REPAINT_MS later: a near-transparent element over the changed boxes for REPAINT_HOLD_MS. Gameface lays
+// the new text out but sometimes doesn't draw it (the first Market row, most list changes) until that
+// region is repainted at least about 2 s later; nothing repaints it by itself (spec 2.78, S18 runbook 9.8).
 
 export const ROW_SELECTOR = '.MarketAnimalListItem_root';
 // the box goes in the row's name column (the game's ListItem label container, position: relative), at its
@@ -41,6 +45,14 @@ export const STATS_MS = 10000;      // timing reported this often (C14)
 // S18: Gene Lens building 15-20 badges at once took one pass to 5.7 ms, over spec 5.4b's 5 ms.
 export const PASS_BUDGET_MS = 2;
 export const MAX_ERRORS = 3;        // a mod's badge is switched off after this many errors
+// the late repaint (spec 2.78): at 2 s and 5 s it drew the text in game, at 0.3 s and 1 s it didn't
+export const REPAINT_MS = [2500, 5000];
+export const REPAINT_HOLD_MS = 100;
+export const REPAINT_SLACK_MS = 50;   // repaints due this close together go in one overlay
+export const REPAINT_MAX = 400;       // queued repaints kept at most (the newest)
+export const REPAINT_CLASS = 'BEAST_repaint';
+export const REPAINT_STYLE = 'display:flex;position:absolute;z-index:9000;pointer-events:none;'
+    + 'background-color:rgba(0,0,0,0.02);';
 // a row's identity: its animal's id (the game's selection events use it), else these values
 export const ID_FIELD = 'id';
 export const DEFAULT_IDENTITY = ['name', 'species', 'auctionPrice', 'auctionIsConservationCredits'];
@@ -76,7 +88,7 @@ export function screenSource(getValue) {
     };
 }
 
-// env: { options (preact's), source, now, requestFrame, setInterval, document, report(mod, status, text), timeReattach }
+// env: { options (preact's), source, now, requestFrame, setInterval, setTimeout (the late repaint; optional), document, report(mod, status, text), timeReattach }
 export function createRows(env) {
     let source = env.source;
     const badges = [];
@@ -94,7 +106,10 @@ export function createRows(env) {
     let dirty = new Set();                 // rows whose components updated since the last pass
     let rowsSeen = 0;                      // rows the last scan found
     let scanSoon = false;                  // a component outside any row updated since the last scan
-    const stats = { since: 0, passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, calls: 0, callMs: 0, reattach: 0, reattachMs: 0 };
+    let repaintQueue = [];                 // { due, box }: boxes to repaint (spec 2.78)
+    let repaintTimer = null;
+    const stats = { since: 0, passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, calls: 0, callMs: 0, reattach: 0, reattachMs: 0,
+        repaints: 0 };
 
     function key(b) {
         return `${b.mod}/${b.id}`;
@@ -119,6 +134,75 @@ export function createRows(env) {
         return null;
     }
 
+    // ----- the late repaint (spec 2.78) -----
+    function queueRepaint(box) {
+        if (typeof env.setTimeout !== 'function' || !env.document.body) return;
+        const t = env.now();
+        for (const d of REPAINT_MS) repaintQueue.push({ due: t + d, box });
+        if (repaintQueue.length > REPAINT_MAX) repaintQueue.splice(0, repaintQueue.length - REPAINT_MAX);
+        armRepaint();
+    }
+
+    function armRepaint() {
+        if (repaintTimer !== null || repaintQueue.length === 0) return;
+        let due = Infinity;
+        for (const q of repaintQueue) if (q.due < due) due = q.due;
+        repaintTimer = env.setTimeout(repaint, Math.max(0, due - env.now()));
+    }
+
+    // still in the page: its parents reach the body
+    function inPage(n) {
+        const body = env.document.body;
+        for (let i = 0; n && i < 40; n = n.parentNode, i++) {
+            if (n === body) return true;
+        }
+        return false;
+    }
+
+    function repaint() {
+        repaintTimer = null;
+        const t = env.now();
+        const boxes = new Set();
+        const keep = [];
+        for (const q of repaintQueue) {
+            if (q.due <= t + REPAINT_SLACK_MS) boxes.add(q.box);
+            else keep.push(q);
+        }
+        repaintQueue = keep;
+        try {
+            let x0 = Infinity;
+            let y0 = Infinity;
+            let x1 = -Infinity;
+            let y1 = -Infinity;
+            for (const box of boxes) {
+                if (!box.childNodes.length || !inPage(box) || typeof box.getBoundingClientRect !== 'function') continue;
+                const r = box.getBoundingClientRect();
+                if (!(r.width > 0 && r.height > 0)) continue;
+                x0 = Math.min(x0, r.left);
+                y0 = Math.min(y0, r.top);
+                x1 = Math.max(x1, r.left + r.width);
+                y1 = Math.max(y1, r.top + r.height);
+            }
+            if (x1 > x0 && y1 > y0) {
+                const o = env.document.createElement('div');
+                o.className = REPAINT_CLASS;
+                o.style.cssText = `${REPAINT_STYLE}left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px;`;
+                env.document.body.appendChild(o);
+                env.setTimeout(() => {
+                    if (o.parentNode) o.parentNode.removeChild(o);
+                }, REPAINT_HOLD_MS);
+                stats.repaints += 1;
+            }
+        } catch (err) {
+            env.report('BEAST', 'fail', `row badges repaint: ${String((err && err.message) || err)}`);
+        }
+        // counted with the passes, so the timing Lua logs (C14) includes it
+        const ms = env.now() - t;
+        stats.passMs += ms;
+        if (ms > stats.passMax) stats.passMax = ms;
+        armRepaint();
+    }
+
     function reattach(component) {
         if (!component) return;
         const rowEl = rowOf(component);
@@ -132,6 +216,7 @@ export function createRows(env) {
         if (e !== undefined && e.box.parentNode !== e.host && e.box.childNodes.length) {
             e.host.appendChild(e.box);
             stats.reattach += 1;
+            queueRepaint(e.box);
         }
     }
 
@@ -232,6 +317,7 @@ export function createRows(env) {
             e.host = host;
         }
         const ident = identityOf(ctx);
+        let changed = false;
         if (e.ctxKey !== ctxKey || e.ident !== ident || e.gen !== generation) {
             e.ctx = ctx;
             e.ctxKey = ctxKey;
@@ -239,10 +325,15 @@ export function createRows(env) {
             e.ident = ident;
             e.gen = generation;
             work(e);
+            changed = true;
         }
         e.ctx = ctx;
         if (e.box.childNodes.length) {
-            if (e.box.parentNode !== e.host) e.host.appendChild(e.box);
+            if (e.box.parentNode !== e.host) {
+                e.host.appendChild(e.box);
+                changed = true;
+            }
+            if (changed) queueRepaint(e.box);
         } else if (e.box.parentNode) {
             e.box.parentNode.removeChild(e.box);
         }
@@ -253,9 +344,10 @@ export function createRows(env) {
         env.report('BEAST', 'timing', `window=${window.toFixed(0)} passes=${stats.passes} passMs=${stats.passMs.toFixed(3)}`
             + ` passMax=${stats.passMax.toFixed(3)} scans=${stats.scans} scanMs=${stats.scanMs.toFixed(3)}`
             + ` calls=${stats.calls} callMs=${stats.callMs.toFixed(3)}`
-            + ` reattach=${stats.reattach} reattachMs=${env.timeReattach ? stats.reattachMs.toFixed(3) : '-1'}`);
+            + ` reattach=${stats.reattach} reattachMs=${env.timeReattach ? stats.reattachMs.toFixed(3) : '-1'}`
+            + ` repaints=${stats.repaints}`);
         Object.assign(stats, { since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, calls: 0, callMs: 0,
-            reattach: 0, reattachMs: 0 });
+            reattach: 0, reattachMs: 0, repaints: 0 });
     }
 
     function timed(t, isScan) {
@@ -388,5 +480,6 @@ export function createRows(env) {
         _scan: scan,
         _maybePass: maybePass,
         _afterUpdate: c => env.options.afterUpdate(c),
+        _repaintsQueued: () => repaintQueue.length,
     };
 }
