@@ -74,7 +74,9 @@ BEAST Debug is in start 1 only (plan 3.15). About 10 minutes for part 1 and 6 fo
 5.1. Between starts the agent swaps the packs (table 1.2) and checks the quit. In every part 2 start:
 - nothing new shows except, in B, the mods line and the badges;
 - don't copy anything until the quit, because FrameWatch puts its results on the clipboard;
-- after each step, keep your hands off for **5 s**, so FrameWatch's slow-frame list can tell the steps apart.
+- after each step, keep your hands off for **5 s**, so FrameWatch's slow-frame list can tell the steps apart;
+- from A2 on: wait **15 s** between the action groups (sorts, scrolls, Trading tab, next pages). FrameWatch doesn't log clicks, and in A1 the groups couldn't be told apart for certain;
+- after closing Trading & Storage, quit without delay. FrameWatch keeps only the newest 400 slow frames, and the park adds about 9 a second.
 
 | Step | Do |
 |---|---|
