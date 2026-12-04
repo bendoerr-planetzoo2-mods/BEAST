@@ -30,12 +30,11 @@ export const ROW_SELECTOR = '.MarketAnimalListItem_root';
 // first row's badge through its text.
 export const HOST_SELECTOR = '.ListItem_labelContainer';
 export const BOX_CLASS = 'BEAST_rowBadges';
-// S18 B3: the game's UI sometimes doesn't draw new text in a row's badges (the first visible row's last
-// element) until something in that row changes; moving the mouse over the row drew it. So after a box's badges
-// change, the box carries REDRAW_CLASS (opacity 0.99, fieldkit.css) for REDRAW_HOLD_MS, REDRAW_MS after the change.
-export const REDRAW_CLASS = 'BEAST_redraw';
-export const REDRAW_MS = [0, 300];
-export const REDRAW_HOLD_MS = 50;
+// S18 B3, B4: right after a list changes (a tab, a page, a sort, a scroll) the game's UI keeps the first rows'
+// old layout for BEAST's box: its text isn't drawn, and on opening Storage the first row showed the second
+// row's badge. Moving the mouse over the row fixed both; a style change on the box (opacity) didn't. So
+// REDRAW_MS after a box's badges change, the box is taken out of its row and put back, which lays it out anew.
+export const REDRAW_MS = [100, 500];
 export const PASS_MS = 16;          // at most one pass over the updated rows this often
 export const SCAN_MS = 500;         // a scan of the whole page for rows this often (rows mounted without an update)
 export const SCAN_SOON_MS = 100;    // after an update outside a row, a scan no sooner than this after the last one
@@ -100,7 +99,6 @@ export function createRows(env) {
     let rowsSeen = 0;                      // rows the last scan found
     let scanSoon = false;                  // a component outside any row updated since the last scan
     const redraws = new Map();             // box -> { at, step }: redraws still to come (REDRAW_MS)
-    let redrawn = [];                      // [box, until]: boxes carrying REDRAW_CLASS now
     const stats = { since: 0, passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, calls: 0, callMs: 0, reattach: 0, reattachMs: 0 };
 
     function key(b) {
@@ -211,22 +209,17 @@ export function createRows(env) {
         redraws.set(e.box, { at: env.now(), step: 0 });
     }
 
-    // a style change on each box whose badges changed, so the game's UI draws their text (REDRAW_MS)
+    // each box whose badges changed is taken out of its row and put back, REDRAW_MS later, so the game's UI
+    // lays it out anew (S18 B4)
     function redrawFrame() {
-        const t = env.now();
-        if (redrawn.length) {
-            redrawn = redrawn.filter(([box, until]) => {
-                if (t < until) return true;
-                box.className = BOX_CLASS;
-                return false;
-            });
-        }
         if (redraws.size === 0) return;
+        const t = env.now();
         for (const [box, r] of redraws) {
             if (t - r.at < REDRAW_MS[r.step]) continue;
-            if (box.parentNode) {
-                box.className = `${BOX_CLASS} ${REDRAW_CLASS}`;
-                redrawn.push([box, t + REDRAW_HOLD_MS]);
+            const host = box.parentNode;
+            if (host) {
+                host.removeChild(box);
+                host.appendChild(box);
             }
             r.step += 1;
             if (r.step >= REDRAW_MS.length) redraws.delete(box);

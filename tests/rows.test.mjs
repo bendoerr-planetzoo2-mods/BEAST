@@ -402,25 +402,25 @@ test('a component inside a row is looked up once; an element not yet in the page
     assert.equal(p.reads(), 1, "row 1 marked for the next pass: one id read");
 });
 
-test('after a box\'s badges change it carries REDRAW_CLASS for REDRAW_HOLD_MS, at each REDRAW_MS (S18 B3)', async () => {
-    const { REDRAW_CLASS, REDRAW_MS, REDRAW_HOLD_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
+test("REDRAW_MS after a box's badges change, the box is taken out of its row and put back (S18 B4)", async () => {
+    const { REDRAW_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
     const p = fakePage(1);
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
     p.frame();                                     // the first scan builds the badge
+    const host = p.host(0);
     const box = p.box(0);
-    const on = () => box.className.split(' ').includes(REDRAW_CLASS);
-    assert.equal(box.className, BOX_CLASS, 'not in the frame it was built');
+    let puts = 0;
+    const append = host.appendChild.bind(host);
+    host.appendChild = c => { if (c === box) puts += 1; return append(c); };
     p.frame();
-    assert.ok(on(), 'the next frame');
-    p.frame(REDRAW_HOLD_MS - 1);
-    assert.ok(on(), `held for ${REDRAW_HOLD_MS} ms`);
-    p.frame(1);
-    assert.equal(box.className, BOX_CLASS, 'then off');
-    p.advance(REDRAW_MS[1]);
+    assert.equal(puts, 0, `not before ${REDRAW_MS[0]} ms`);
+    p.advance(REDRAW_MS[0]);
     p.frame();
-    assert.ok(on(), `again ${REDRAW_MS[1]} ms after the change`);
-    p.frame(REDRAW_HOLD_MS);
-    assert.equal(box.className, BOX_CLASS);
+    assert.equal(puts, 1, `put back ${REDRAW_MS[0]} ms after the change`);
+    assert.equal(p.box(0), box, 'still in its row');
+    p.advance(REDRAW_MS[1] - REDRAW_MS[0]);
+    p.frame();
+    assert.equal(puts, 2, `and again ${REDRAW_MS[1]} ms after`);
     for (let k = 0; k < 20; k++) p.frame(100);
-    assert.equal(box.className, BOX_CLASS, 'no more until the badges change again');
+    assert.equal(puts, 2, 'no more until the badges change again');
 });

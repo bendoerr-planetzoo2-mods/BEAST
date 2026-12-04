@@ -35,12 +35,6 @@
   margin-top: 0.08rem;
   margin-bottom: 0.08rem;
 }
-/* for a moment after a box's badges change (rowcore.js REDRAW_MS): a style change, so the game's UI draws
-   their text. S18 B3: the first visible row's text otherwise stayed undrawn until the row changed */
-.BEAST_rowBadges.BEAST_redraw {
-  opacity: 0.99;
-}
-
 /* a small rounded label, the shape of PZ2QoL's score badge */
 .BEAST_chip, .BEAST_chip * {
   display: flex;
