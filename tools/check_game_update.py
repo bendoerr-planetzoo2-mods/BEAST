@@ -4,7 +4,10 @@ After a game update, make a new game source pack (tools/export_game_source.py) a
 last one over the files BEAST depends on. A changed file means re-testing BEAST before players update.
 
 usage:
-  python check_game_update.py --old <game source pack> --new <game source pack> [--pages <beast.pages.lua>]
+  python check_game_update.py --old <game source pack> --new <game source pack> [--pages <beast.pages.lua>] [--module <Module> ...]
+
+A mod's maintainer adds the game modules their mod hooks with --module (phase 2 plan G11): BEAST.Pages lists
+only what BEAST itself depends on, and BEAST Debug lists every mod's hooks.
 
 The list of files comes from BEAST's own data module, packs/BEAST/Main/beast.pages.lua (BEAST.Pages), so
 it can't drift from what BEAST's code hooks:
@@ -69,9 +72,11 @@ def build_of(pack):
         return "?"
 
 
-def compare(old, new, pages_path):
-    """[(name, path, result)], result: 'same' | 'changed' | 'missing in old' | 'missing in new' | 'missing in both'."""
+def compare(old, new, pages_path, extra_modules=()):
+    """[(name, path, result)], result: 'same' | 'changed' | 'missing in old' | 'missing in new' | 'missing in both'.
+    extra_modules: more game modules to compare (--module): the ones a mod hooks, which BEAST.Pages can't list."""
     modules, files = dependencies(pages_path)
+    modules = modules + [m for m in extra_modules if m not in modules]
     rows = []
     items = [(m, module_file(old, m), module_file(new, m)) for m in modules]
     items += [(f, f if os.path.isfile(os.path.join(old, f)) else None, f if os.path.isfile(os.path.join(new, f)) else None) for f in files]
@@ -94,12 +99,14 @@ def main(argv=None):
     p.add_argument("--old", required=True, help="the last game source pack (folder)")
     p.add_argument("--new", required=True, help="the new game source pack (folder)")
     p.add_argument("--pages", default=DEFAULT_PAGES, help="BEAST's beast.pages.lua")
+    p.add_argument("--module", action="append", default=[], metavar="MODULE",
+                   help="also compare this game module, e.g. one your mod hooks (repeatable; BEAST Debug lists every mod's hooks)")
     args = p.parse_args(argv)
     for d in (args.old, args.new):
         if not os.path.isdir(d):
             print(f"not a folder: {d}", file=sys.stderr)
             return 2
-    rows = compare(args.old, args.new, args.pages)
+    rows = compare(args.old, args.new, args.pages, args.module)
     print(f"BEAST's dependencies: build {build_of(args.old)} -> build {build_of(args.new)}")
     width = max(len(r[0]) for r in rows) if rows else 0
     for name, path, result in rows:
