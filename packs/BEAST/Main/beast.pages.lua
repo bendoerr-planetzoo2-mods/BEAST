@@ -29,6 +29,7 @@ Pages.tHooks = {
 	{ sModule = "UI.Controllers.HUDUI", sFunc = "Load" },
 	{ sModule = "Game.GameScript", sFunc = "OnPrepareToShutdown" },
 	{ sModule = "Game.GameScript", sFunc = "OnAdvance" },
+	{ sModule = "Game.GameScript", sFunc = "TransitionToNewWorld" },
 	{ sModule = "Environment.Environment", sFunc = "_LoadManagerModule" },
 	{ sModule = "GameHelpers.ModeHelper", sFunc = "SetModes" },
 }
@@ -37,6 +38,8 @@ Pages.tHooks = {
 Pages.tDepends = {
 	{ sModule = "Database.Main", sWhy = "InitContentToCall passes every pack the same list; CallOnContent (4.1)" },
 	{ sModule = "Common.Object", sWhy = "subclasses copy their parent's functions when created (2.52)" },
+	{ sModule = "Game.BaseGame", sWhy = "TransitionToNewWorld, which GameScript copies (2.52): world events' closes (phase 2 step 3)" },
+	{ sModule = "Windows.MainHUD", sWhy = "Trading & Storage from a park activates StartScreenGlobe without a world change (phase 2 step 3)" },
 	{ sModule = "Interfaces.IDialogStack", sWhy = "the fail-safe notice's priorities (3.13)" },
 	{ sModule = "Managers.DialogStackManager", sWhy = "the fail-safe notice: ShowDialog's data (3.13)" },
 }

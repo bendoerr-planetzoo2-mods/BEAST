@@ -10,9 +10,9 @@
 --  - sWhere: "intro" (world introsequence), "hub" (startscreenglobe: the
 --    main menu, franchise screens, and Trading & Storage from a park,
 --    2.50), "loading" (another world with no script), else "park". In the
---    intro and on a loading screen only where = "any" ticks run. The name
---    and the script check use one world handle a frame (GetActive). BEAST
---    logs each world change with its name (S20 checks the names).
+--    intro and on a loading screen only where = "any" ticks run. BEAST.World
+--    works the place out once a frame from one world handle (GetActive)
+--    and logs each change with its name (S20 checks the names).
 --  - nDelta: OnAdvance's argument, summed over any frames the budget
 --    deferred the tick, so a mod adding it up loses no time.
 --  - Budget (3.3): every mod's ticks share TICK_FRAME_MS a game frame.
@@ -122,41 +122,11 @@ end
 -----------------------------------------------------------------------
 -- Where the player is
 -----------------------------------------------------------------------
--- one world a frame, asked once: its name and its script come from the same
--- handle, so a frame mid-change never mixes two worlds (Kitten on #22).
--- GetActive gives the name (2.80: introsequence); GetCurrent if it gives nothing
-local function activeWorld()
-	local bOk, w = pcall(function() return api.world.GetActive() end)
-	if bOk and w ~= nil then
-		return w
-	end
-	bOk, w = pcall(function() return api.world.GetCurrent() end)
-	return (bOk and w ~= nil) and w or nil
-end
-
-local function hasScript(w)
-	local bOk, script = pcall(function() return api.world.GetScript(w) end)
-	return bOk and script ~= nil
-end
-
+-- BEAST.World works it out once a frame, from one world handle (Kitten on
+-- #22), and logs each change by name (phase 2 step 3)
 local function whereNow()
-	local w = activeWorld()
-	local sWorld = w ~= nil and tostring(w) or "?"
-	local sWhere
-	if sWorld == "introsequence" then
-		sWhere = "intro"
-	elseif sWorld == "startscreenglobe" then
-		sWhere = "hub"
-	elseif w == nil or not hasScript(w) then
-		sWhere = "loading"
-	else
-		sWhere = "park"
-	end
-	if sWorld ~= T.sWorld or sWhere ~= T.sWhere then
-		log("info", "BEAST", "world " .. sWorld .. " (ticks see \"" .. sWhere .. "\")")
-		T.sWorld, T.sWhere = sWorld, sWhere
-	end
-	return sWhere
+	local World = need("BEAST.World")
+	return World ~= nil and World.Where() or "loading"
 end
 
 -----------------------------------------------------------------------

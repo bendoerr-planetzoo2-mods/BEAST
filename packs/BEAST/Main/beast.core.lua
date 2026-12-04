@@ -30,7 +30,7 @@ local Core = module(...)
 local VERSION  = "0.1.0"
 local NAME_MAX = 40
 -- the AddBEASTMod fields BEAST knows (5a); others are logged and ignored
-local FIELDS   = { name = true, version = true, needsBEAST = true, overlay = true, hub = true, park = true, onPage = true, tick = true }
+local FIELDS   = { name = true, version = true, needsBEAST = true, overlay = true, hub = true, park = true, onPage = true, tick = true, onWorld = true }
 local PAGE_FIELDS = { css = true, scripts = true }
 
 Core.VERSION = VERSION
@@ -266,6 +266,19 @@ local function checkMod(tMod)
 			return nil, sWhyTick
 		end
 	end
+	-- world events (4.13; phase 2 plan step 3): checked by BEAST.World
+	local tOnWorld = nil
+	if tMod.onWorld ~= nil then
+		local World = need("BEAST.World")
+		if World == nil then
+			return nil, "it has onWorld, and BEAST's world module didn't load"
+		end
+		local sWhyWorld
+		tOnWorld, sWhyWorld = World.Check(tMod.onWorld)
+		if tOnWorld == nil then
+			return nil, sWhyWorld
+		end
+	end
 	local tUnknown = {}
 	for k in pairs(tMod) do
 		if not FIELDS[k] then
@@ -282,6 +295,7 @@ local function checkMod(tMod)
 		tPark = tPark,
 		fnOnPage = tMod.onPage,
 		tTick = tTick,
+		tOnWorld = tOnWorld,
 		sStatus = "registered",
 	}, nil, tUnknown
 end
@@ -544,11 +558,23 @@ Core.Boot = function()
 	if Dispatcher ~= nil and FailSafe ~= nil then
 		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", before = function() FailSafe.Tick() end })
 	end
-	-- the mods' ticks (4.11; phase 2 plan step 2), after the frame watch: their
-	-- own hook, so neither can switch the other off
+	-- world events (4.13; phase 2 plan step 3): the world check every frame,
+	-- after the frame watch; closes before a full world change and before
+	-- the quit (BEAST.World says why there)
+	local World = need("BEAST.World")
+	if Dispatcher ~= nil and World ~= nil then
+		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", order = 1,
+			before = function() World.Frame() end })
+		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "TransitionToNewWorld",
+			before = function(oGame, sOld, sNew) World.BeforeTransition(oGame, sOld, sNew) end })
+		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnPrepareToShutdown", order = -1,
+			before = function() World.BeforeShutdown() end })
+	end
+	-- the mods' ticks (4.11; phase 2 plan step 2), after the world check:
+	-- their own hook, so none of them can switch another off
 	local Tick = need("BEAST.Tick")
 	if Dispatcher ~= nil and Tick ~= nil then
-		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", order = 1,
+		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", order = 2,
 			before = function(_, nDelta) Tick.Run(nDelta) end })
 	end
 	-- the launcher swap (4.3) on the base page loader. A page controller

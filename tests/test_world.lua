@@ -1,0 +1,162 @@
+-----------------------------------------------------------------------
+--  Offline test of world events (phase 2 plan step 3, deviation 9.3;
+--  spec 4.13): the sequence intro -> menu -> park -> Trading & Storage
+--  over the kept park -> back -> menu -> quit, each event once and in
+--  order; none in the intro or on loading screens; close handlers run
+--  while the closing world is still active; leaving for the menu straight
+--  from Trading & Storage; errors, mods off and bad handlers.
+--  A full world change goes through GameScript.TransitionToNewWorld (the
+--  stand-in makes the new world active); Trading & Storage from a park
+--  only changes the active world (2.50).
+--  Run from the repo root:  lua.exe tests\test_world.lua
+-----------------------------------------------------------------------
+local G = dofile("tests/standins.lua")
+local check = G.check
+
+local tGot = {}
+local tSeenAt = {}
+local function events()
+	local s = table.concat(tGot, ",")
+	tGot = {}
+	return s
+end
+
+local function watcher(sName)
+	return function(sEvent, tInfo)
+		tGot[#tGot + 1] = sEvent .. (tInfo.parkKept and "(kept)" or "")
+		-- the world active while the handler runs
+		tSeenAt[#tSeenAt + 1] = sEvent .. "@" .. tostring(api.world.GetActive())
+	end
+end
+
+local function game(tMods)
+	G.reset()
+	tGot, tSeenAt = {}, {}
+	G.addPack("WorldMods", G.modPack(function(fnAdd)
+		for _, m in ipairs(tMods) do
+			fnAdd(m)
+		end
+	end))
+	G.sWorld, G.bNoWorldScript = "introsequence", true
+	G.start({ "BEAST", "WorldMods" })
+	return require("BEAST.World")
+end
+
+local function mod(sName, fnOnWorld, sNeeds)
+	return { name = sName, version = "0.1.0", needsBEAST = sNeeds or "0.1", onWorld = fnOnWorld }
+end
+
+-- a full change: the game's TransitionToNewWorld (hooked), a loading screen, then the new world
+local function transition(sOld, sNew, nLoading)
+	G.GameScript:TransitionToNewWorld(sOld, sNew)
+	if (nLoading or 0) > 0 then
+		G.sWorld, G.bNoWorldScript = "loadingscreen", true
+		G.advance(nLoading)
+	end
+	G.sWorld, G.bNoWorldScript = sNew, false
+	G.advance(1)
+end
+
+-----------------------------------------------------------------------
+-- 1. The whole sequence
+-----------------------------------------------------------------------
+local World = game({ mod("Watcher", watcher("Watcher")) })
+G.advance(5)
+check(events() == "", "the intro sends nothing (the hub page is ready there, 2.80)")
+transition("introsequence", "startscreenglobe")
+check(events() == "hub-open", "the main menu: hub-open once the hub world is active")
+G.advance(10)
+check(events() == "", "each event once: no repeats while the world stays")
+transition("startscreenglobe", "franchise", 3)
+check(events() == "hub-close,park-open", "to a park: hub-close before the change, park-open once the park is active")
+G.sWorld = "startscreenglobe"
+G.advance(2)
+check(events() == "hub-open(kept)", "Trading & Storage from the park: hub-open with parkKept, no park-close (2.50)")
+G.sWorld = "franchise"
+G.advance(2)
+check(events() == "hub-close", "back to the park: hub-close, no new park-open")
+transition("franchise", "startscreenglobe", 2)
+check(events() == "park-close,hub-open", "to the menu: park-close before the change, then hub-open")
+G.quit()
+check(events() == "hub-close,shutdown", "the quit: the open world's close, then shutdown")
+G.advance(2)
+check(events() == "", "nothing after shutdown")
+
+check(table.concat(tSeenAt, ",") == "hub-open@startscreenglobe,hub-close@startscreenglobe,park-open@franchise,"
+	.. "hub-open@startscreenglobe,hub-close@franchise,park-close@franchise,hub-open@startscreenglobe,hub-close@startscreenglobe,shutdown@startscreenglobe",
+	"close handlers run while the closing world is still active: " .. table.concat(tSeenAt, ","))
+check(G.logHas("world event park-open (franchise)") and G.logHas("world change startscreenglobe -> franchise"),
+	"events and changes are logged by name")
+check(G.logHas("world loadingscreen (ticks see \"loading\")"), "the loading screen is named (GameScript's resident worlds)")
+
+-----------------------------------------------------------------------
+-- 2. Leaving for the menu straight from Trading & Storage; a park quit
+-----------------------------------------------------------------------
+game({ mod("Watcher", watcher("Watcher")) })
+transition("introsequence", "startscreenglobe")
+transition("startscreenglobe", "franchise", 1)
+G.sWorld = "startscreenglobe"
+G.advance(1)
+events()
+transition("startscreenglobe", "startscreenglobe", 1)
+check(events() == "park-close", "the menu straight from Trading & Storage: park-close for the kept park; the hub stays open")
+
+game({ mod("Watcher", watcher("Watcher")) })
+transition("introsequence", "startscreenglobe")
+transition("startscreenglobe", "franchise", 1)
+events()
+G.quit()
+check(events() == "park-close,shutdown", "a quit from a park: park-close, then shutdown")
+
+-- a quit from Trading & Storage over a kept park: the hub, then the park
+game({ mod("Watcher", watcher("Watcher")) })
+transition("introsequence", "startscreenglobe")
+transition("startscreenglobe", "franchise", 1)
+G.sWorld = "startscreenglobe"
+G.advance(1)
+events()
+G.quit()
+check(events() == "hub-close,park-close,shutdown", "a quit over a kept park: hub-close, park-close, then shutdown")
+
+-----------------------------------------------------------------------
+-- 3. Errors, mods off, bad handlers, ticks still told where
+-----------------------------------------------------------------------
+local nThrows = 0
+game({
+	mod("Thrower", function() nThrows = nThrows + 1; error("world boom") end),
+	mod("Watcher", watcher("Watcher")),
+})
+transition("introsequence", "startscreenglobe")
+transition("startscreenglobe", "franchise", 1)
+transition("franchise", "startscreenglobe", 1)
+check(nThrows == 3 and G.logHas("onWorld switched off for this run after 3 errors"), "a throwing onWorld is off after 3 errors: " .. nThrows)
+check(events() == "hub-open,hub-close,park-open,park-close,hub-open", "the other mod gets every event")
+
+game({ mod("Watcher", watcher("Watcher")) })
+transition("introsequence", "startscreenglobe")
+events()
+require("BEAST.FailSafe").Stage("e", "test")
+transition("startscreenglobe", "franchise", 1)
+check(events() == "", "a fail-safe stage (mods off, 4.18): no mod gets events")
+check(G.logHas("world event park-open (franchise)"), "BEAST still follows the worlds")
+
+game({ mod("Bad", "not a function"), mod("Watcher", watcher("Watcher")) })
+check(G.logHas("skipped mod Bad: onWorld is a string, not a function"), "a bad onWorld skips the mod")
+
+local tWhere = {}
+game({ { name = "Ticker", version = "0.1.0", needsBEAST = "0.1", tick = { fn = function(_, s) tWhere[#tWhere + 1] = s end } } })
+G.advance(1)
+transition("introsequence", "startscreenglobe")
+transition("startscreenglobe", "franchise", 1)
+check(table.concat(tWhere, ",") == "intro,hub,loading,park", "ticks are told the place the world check found: " .. table.concat(tWhere, ","))
+local nRequires = 0
+local fnRequire = require
+require = function(...)
+	nRequires = nRequires + 1
+	return fnRequire(...)
+end
+G.advance(10)
+require = fnRequire
+check(nRequires == 0, "the world check and the ticks call require " .. nRequires .. " times in ten frames")
+
+G.done("test_world")

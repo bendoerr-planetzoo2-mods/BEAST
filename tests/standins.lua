@@ -362,7 +362,13 @@ function G.reset()
 	-- game modules: loaded before mods (2.45) or later, through require
 	G.ViewWrapper = makeViewWrapper()
 	package.preload["UI2.ViewWrapper"] = function() return G.ViewWrapper end
-	G.GameScript = { OnAdvance = function() end, OnPrepareToShutdown = function() G.tUiCalls[#G.tUiCalls + 1] = "game prepares to shut down" end }
+	G.GameScript = { OnAdvance = function() end, OnPrepareToShutdown = function() G.tUiCalls[#G.tUiCalls + 1] = "game prepares to shut down" end,
+		-- a full world change (BaseGame.TransitionToNewWorld): the old world runs to its end, then the new one is active
+		TransitionToNewWorld = function(self, sOld, sNew)
+			G.tUiCalls[#G.tUiCalls + 1] = "transition " .. tostring(sOld) .. " -> " .. tostring(sNew)
+			G.sWorld = sNew
+			return sNew
+		end }
 	package.loaded["game.gamescript"] = G.GameScript
 end
 
