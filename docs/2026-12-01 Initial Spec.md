@@ -218,7 +218,7 @@ BEAST adds its own module to the list the same way, keeps the list (the game pas
 
 **The profiler** (phase 2 step 8, BEAST Debug 0.2.0; plan 9.10). `BEAST.Profile` times each mod's hook code (`before`, `after`, and an `around`'s own code) in the dispatcher, and each tick in the tick runner.
 - **Self time.** Each region's time is less what ran inside it: an `around` without what `fnNext` ran (the game's original is no mod's), a hook without a hook it called into, and BEAST's tick runner without the ticks.
-- **Per game frame.** Totals are over the window since Start or Reset, divided by the game frames in it. Page work per game frame comes from the pages' own timing reports (C14, 2.76).
+- **Per game frame.** Totals are over the window since Start or Reset, divided by the game frames in it. Page work per game frame comes from the pages' own timing reports (C14, 2.76): the row helper's (`timing`) plus the data layer's (`datatiming`, its reads run in their own frame callback). Each has its own game-frame counter per page. The data layer reports every 10 s while it has work; a quiet window stays open, so its next report covers the game frames since the last one.
 - **Off by default.** Off, a hook or tick costs one flag check and no timer read (3.8).
 - **In BEAST Debug.** A **Profile** view shows the slowest 16 rows and the totals (mods, BEAST, each page), with Start, Stop and Reset. Copy carries the whole report.
 

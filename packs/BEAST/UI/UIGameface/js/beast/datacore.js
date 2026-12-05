@@ -48,6 +48,7 @@ export const EMPTY_MS = 3000;         // an empty list counts as closed after th
 export const REREAD_MS = 10000;       // a list with rows is read again this often (values that change in place)
 export const CHECK_MS = 1000;         // how often a re-read is looked for
 export const MAX_ERRORS = 3;          // a subscriber is dropped after this many errors
+export const STATS_MS = 10000;        // its timing reported this often (C14; S21 runbook 2.3)
 const GENE_FIELDS = ['genetics/size/value', 'genetics/longevity/value', 'genetics/fertility/value', 'genetics/immunity/value'];
 // the values a row's key is made of, per list (plan 9.8 a): the source has a different name on each
 export const KEY_FIELDS = {
@@ -81,10 +82,17 @@ function same(a, b) {
 export function createData(env) {
     const lists = new Map();          // screen -> its state, from the first time it is asked for
     const stats = { epochs: 0, reads: 0, rereads: 0, rows: 0, slices: 0, sliceMs: 0, sliceMax: 0, readMs: 0, errors: 0,
-        unreadable: 0, unkeyed: 0 };
+        unreadable: 0, unkeyed: 0, subMs: 0 };
     let frameAsked = false;
     let checkTimer = null;
     let stopped = false;
+    // the 10 s timing window, reported to Lua under its own status (BEAST datatiming), so its frame count stays
+    // apart from the row helper's (Lilith on #37)
+    // Subscribers (mods' code) are timed apart from the slices: a slice is the data layer's own work and its 3 ms
+    // budget (Kitten on #39)
+    const fresh = () => ({ since: env.now(), reads: 0, rereads: 0, rows: 0, sliceMs: 0, sliceMax: 0, subMs: 0, subMax: 0, subMod: '' });
+    let win = fresh();
+    let subInFrame = 0;                // subscriber time inside this frame's slices, taken out of the slice
 
     function list(screen) {
         if (stopped) return null;
@@ -116,7 +124,10 @@ export function createData(env) {
         for (const f of st.keyFields) st.fields.set(f, parseField(f));
         lists.set(screen, st);
         attach(st);
-        if (checkTimer === null) checkTimer = env.setInterval(checkRereads, CHECK_MS);
+        if (checkTimer === null) {
+            win = fresh();                 // the first window starts with the first list, not at import (Kitten on #39)
+            checkTimer = env.setInterval(checkRereads, CHECK_MS);
+        }
         return st;
     }
 
@@ -187,6 +198,7 @@ export function createData(env) {
         frameAsked = false;
         if (stopped) return;
         let more = false;
+        subInFrame = 0;
         const t0 = env.now();
         for (const st of lists.values()) {
             if (st.pending) {
@@ -208,11 +220,14 @@ export function createData(env) {
                 if (readSlice(st, t0)) more = true;
             }
         }
-        const ms = env.now() - t0;
+        const ms = env.now() - t0 - subInFrame;
+        subInFrame = 0;
         if (ms > 0) {
             stats.slices += 1;
             stats.sliceMs += ms;
             if (ms > stats.sliceMax) stats.sliceMax = ms;
+            win.sliceMs += ms;
+            if (ms > win.sliceMax) win.sliceMax = ms;
         }
         if (more) askFrame();
     }
@@ -220,8 +235,13 @@ export function createData(env) {
     function startRead(st, reread) {
         st.reading = { epoch: st.epoch, reread, i: 0, rows: [], seen: new Map(), changed: [], t0: env.now(), ms: 0,
             failed: 0, failNote: '', missing: new Map(), keyless: 0, nRead: 0 };
-        if (reread) stats.rereads += 1;
-        else stats.reads += 1;
+        if (reread) {
+            stats.rereads += 1;
+            win.rereads += 1;
+        } else {
+            stats.reads += 1;
+            win.reads += 1;
+        }
     }
 
     // reads rows until the slice is spent; true while rows are left
@@ -277,6 +297,7 @@ export function createData(env) {
             }
         }
         stats.rows += 1;
+        win.rows += 1;
         let missing = 0;
         for (const f of st.keyFields) {
             if (values[f] !== undefined && values[f] !== null) continue;
@@ -354,6 +375,13 @@ export function createData(env) {
     function checkRereads() {
         if (stopped) return;
         const t = env.now();
+        // a quiet window isn't reported: it stays open, so the next report covers the game frames since the last one
+        if (t - win.since >= STATS_MS && (win.reads || win.rereads || win.sliceMs > 0 || win.subMs > 0)) {
+            env.report('BEAST', 'datatiming', `window=${(t - win.since).toFixed(0)} reads=${win.reads} rereads=${win.rereads}`
+                + ` rows=${win.rows} sliceMs=${win.sliceMs.toFixed(3)} sliceMax=${win.sliceMax.toFixed(3)}`
+                + ` subMs=${win.subMs.toFixed(3)} subMax=${win.subMax.toFixed(3)} subMod=${win.subMod || '-'}`);
+            win = fresh();
+        }
         for (const st of lists.values()) {
             if (st.pending || st.reading || !st.children.length || !(st.complete || st.retry)) continue;
             if (t - st.readAt < REREAD_MS) continue;
@@ -366,6 +394,7 @@ export function createData(env) {
     function notify(st, info) {
         for (const s of [...st.subs]) {
             if (!st.subs.has(s)) continue;
+            const ts = env.now();
             try {
                 s.fn({ epoch: info.epoch, complete: info.complete, changed: info.changed.slice() });
             } catch (e) {
@@ -375,6 +404,17 @@ export function createData(env) {
                 if (s.errors >= MAX_ERRORS) {
                     st.subs.delete(s);
                     env.report(s.mod, 'fail', `data layer (${st.screen}) subscriber dropped after ${MAX_ERRORS} errors`);
+                }
+            }
+            // the subscriber's time, the mod's own, apart from the slice it ran in
+            const d = env.now() - ts;
+            if (d > 0) {
+                subInFrame += d;
+                stats.subMs += d;
+                win.subMs += d;
+                if (d > win.subMax) {
+                    win.subMax = d;
+                    win.subMod = s.mod.replace(/\s/g, '_');
                 }
             }
         }
