@@ -1,0 +1,376 @@
+// BEAST's data layer for the hub lists, the logic (spec 4.17; phase 2 plan step 5, deviation 9.8). data.js wires it
+// to the game's DataStore and the page's frames; this file takes everything it uses from `env`, so Node can test it.
+//
+// One read of each hub list (Trading's Market list, Storage), shared by every mod, so the game is asked once, not
+// once per mod (4.17):
+//  - BEAST listens to each list's children (one DataStore listener a list) from the first time a mod asks for it.
+//    Step 6's survey (2026-12-05) found how the lists change. No single change event comes after the first: every
+//    sort, filter, page and refresh removes every row, then adds every row, the Market's adds 0.5-1.3 s after its
+//    removes. Values that change in place (an age, a countdown) fire nothing. Only the shown tab's list has rows.
+//  - So any burst of events is one list change. A new epoch starts at the burst's first event. A list with rows is
+//    read once a page frame has passed with no event. An empty list counts as closed (read as no rows) only after
+//    EMPTY_MS with no event: the Market's list is empty for up to 1.27 s in every redraw (5 samples), and until
+//    then nothing read before is dropped (Kitten on #32). A change during a read starts a new epoch and a new
+//    read: a list's rows are never a mix of two orders.
+//  - The read goes in slices of at most SLICE_MS a page frame (plan 3.7), one getValues a row (lab x14, 2.66),
+//    plus one getValue per path field (a gene's value is in a child context).
+//  - A row is keyed by its values, not its `id`. The survey found `id` is the row's slot ("0", "1", ...: it stays
+//    with the position after a sort), and the row has no animal id. The key is species, name, gender, the four
+//    gene values, the colour morph and the source (KEY_FIELDS); a repeat within one read gets "#2", "#3", ... in
+//    read order. So a row keeps its key when a sort moves it. Known limits (plan 9.8 a): true twins can swap
+//    ordinals when a sort swaps them, and a rename reads as one animal gone and one new.
+//  - Every list with rows is read again every REREAD_MS (values that change in place; phase 1's REWORK_MS), the
+//    whole list, in slices. That costs about 11 ms every 10 s for 250 rows (2.66), spread over frames.
+//  - The page gets no event when it ends, and the hub page outlives a trip to the park (survey A5). So the
+//    listeners live as long as the page; stop() releases each once, guarded (the game's releaseListener throws
+//    on an unknown id).
+//
+//   import { subscribe, rows } from '/js/beast/data.js';
+//   const off = subscribe('storage', ['maturity', 'genetics/longevity/value'], ({ epoch, complete, changed }) => {
+//       if (!complete) return;                 // a new epoch has begun: the rows so far are this epoch's, not all
+//       const { rows: list } = rows('storage'); // every row, in list order: { key, slot, context, values }
+//       ...                                     // changed: the keys whose values are new since their last read
+//   }, 'GeneLens');
+//
+// A field is a property of the row (`maturity`), or a path to a child context's property (`genetics/longevity/
+// value`). Values are as the game gives them: names and species are the game's text tokens
+// ("[STRING_LITERAL:Value=|Mablevi|]", "[Animal_Cheetah]"), genes are fractions.
+
+export const SCREENS = {
+    market: ['hubAnimalsData', 'animalMarketData', 'list'],
+    storage: ['hubAnimalsData', 'animalStorageData', 'list'],
+};
+export const SLICE_MS = 3;            // plan 3.7: the data layer's slice of a page frame
+export const EMPTY_MS = 3000;         // an empty list counts as closed after this long with no event (plan 9.8 b)
+export const REREAD_MS = 10000;       // a list with rows is read again this often (values that change in place)
+export const CHECK_MS = 1000;         // how often a re-read is looked for
+export const MAX_ERRORS = 3;          // a subscriber is dropped after this many errors
+const GENE_FIELDS = ['genetics/size/value', 'genetics/longevity/value', 'genetics/fertility/value', 'genetics/immunity/value'];
+// the values a row's key is made of, per list (plan 9.8 a): the source has a different name on each
+export const KEY_FIELDS = {
+    market: ['species', 'name', 'gender', ...GENE_FIELDS, 'colormorphLabel', 'auctionSource'],
+    storage: ['species', 'name', 'gender', ...GENE_FIELDS, 'colormorphLabel', 'source'],
+};
+
+function message(e) {
+    return String((e && e.message) || e);
+}
+
+function contextKey(ctx) {
+    return Array.isArray(ctx) ? ctx.join('/') : String(ctx);
+}
+
+// a field as read: a property of the row, or a path to a child context's property
+function parseField(f) {
+    const parts = String(f).split('/');
+    if (parts.length === 1) return { name: f, plain: true };
+    return { name: f, plain: false, path: parts.slice(0, -1), prop: parts[parts.length - 1] };
+}
+
+function same(a, b) {
+    if (a === b) return true;
+    if (typeof a === 'number' && typeof b === 'number' && Number.isNaN(a) && Number.isNaN(b)) return true;
+    return false;
+}
+
+// env: { ds: { getValues(ctx, names), getValue(ctx, prop), listen(ctx, fn(kind, childOrChildren, index)) -> id,
+//        release(id) }, now, requestFrame, setInterval, clearInterval, report(mod, status, text) }
+export function createData(env) {
+    const lists = new Map();          // screen -> its state, from the first time it is asked for
+    const stats = { epochs: 0, reads: 0, rereads: 0, rows: 0, slices: 0, sliceMs: 0, sliceMax: 0, readMs: 0, errors: 0 };
+    let frameAsked = false;
+    let checkTimer = null;
+    let stopped = false;
+
+    function list(screen) {
+        if (stopped) return null;
+        let st = lists.get(screen);
+        if (st) return st;
+        const ctx = SCREENS[screen];
+        if (!ctx) return null;
+        st = {
+            screen,
+            context: ctx,
+            listener: null,
+            children: [],             // the list's child contexts, kept from its events (as DataStoreCollection does)
+            epoch: 0,
+            pending: false,           // a change came; the read waits for a frame with no event
+            eventSeen: false,         // an event came since the last frame
+            eventAt: -Infinity,       // when the last event came
+            keyFields: KEY_FIELDS[screen],
+            reading: null,            // { epoch, reread, i, rows, seen, changed, t0 }
+            rows: [],                 // this epoch's rows, in list order (complete or not)
+            complete: false,
+            byKey: new Map(),         // key -> the row as last read (rows in the list now)
+            readAt: -Infinity,        // when the last read of this list ended
+            fields: new Map(),        // field name -> parsed; the key's fields always
+            subs: new Set(),
+        };
+        for (const f of st.keyFields) st.fields.set(f, parseField(f));
+        lists.set(screen, st);
+        attach(st);
+        if (checkTimer === null) checkTimer = env.setInterval(checkRereads, CHECK_MS);
+        return st;
+    }
+
+    function attach(st) {
+        try {
+            st.listener = env.ds.listen(st.context, (kind, children, index) => onChildren(st, kind, children, index));
+        } catch (e) {
+            st.listener = null;
+            env.report('BEAST', 'fail', `data layer: can't listen to the ${st.screen} list: ${message(e)}`);
+        }
+    }
+
+    // ----- the list's events -----
+    function onChildren(st, kind, children, index) {
+        if (stopped) return;
+        try {
+            if (kind === 'Complete') {
+                st.children = Array.isArray(children) ? children.slice() : [];
+            } else if (kind === 'Added') {
+                if (typeof index === 'number' && index >= 0 && index <= st.children.length) st.children.splice(index, 0, children);
+                else st.children.push(children);
+            } else if (kind === 'Removed') {
+                let at = typeof index === 'number' ? index : -1;
+                if (at < 0 || at >= st.children.length || contextKey(st.children[at]) !== contextKey(children)) {
+                    const k = contextKey(children);
+                    at = st.children.findIndex(c => contextKey(c) === k);
+                }
+                if (at >= 0) st.children.splice(at, 1);
+            } else {
+                return;
+            }
+        } catch (e) {
+            env.report('BEAST', 'fail', `data layer: a ${st.screen} list event (${kind}): ${message(e)}`);
+        }
+        st.eventSeen = true;
+        st.eventAt = env.now();
+        if (!st.pending) {
+            // the burst's first event: a new epoch, and this epoch's rows start empty (byKey stays: a row read
+            // before and read again in this epoch counts as changed only if its values did)
+            st.pending = true;
+            st.epoch += 1;
+            stats.epochs += 1;
+            st.reading = null;
+            st.rows = [];
+            st.complete = false;
+            notify(st, { epoch: st.epoch, complete: false, changed: [] });
+        }
+        askFrame();
+    }
+
+    // ----- reading, in slices -----
+    function askFrame() {
+        if (frameAsked || stopped) return;
+        frameAsked = true;
+        env.requestFrame(frame);
+    }
+
+    function frame() {
+        frameAsked = false;
+        if (stopped) return;
+        let more = false;
+        const t0 = env.now();
+        for (const st of lists.values()) {
+            if (st.pending) {
+                if (st.eventSeen) {
+                    st.eventSeen = false;          // still changing: wait for a frame with no event
+                    more = true;
+                    continue;
+                }
+                // empty: maybe mid-redraw (the Market's adds come up to 1.27 s after its removes), so it counts
+                // as closed only after EMPTY_MS with no event
+                if (!st.children.length && t0 - st.eventAt < EMPTY_MS) {
+                    more = true;
+                    continue;
+                }
+                st.pending = false;
+                startRead(st, false);
+            }
+            if (st.reading) {
+                if (readSlice(st, t0)) more = true;
+            }
+        }
+        const ms = env.now() - t0;
+        if (ms > 0) {
+            stats.slices += 1;
+            stats.sliceMs += ms;
+            if (ms > stats.sliceMax) stats.sliceMax = ms;
+        }
+        if (more) askFrame();
+    }
+
+    function startRead(st, reread) {
+        st.reading = { epoch: st.epoch, reread, i: 0, rows: [], seen: new Map(), changed: [], t0: env.now(), ms: 0 };
+        if (reread) stats.rereads += 1;
+        else stats.reads += 1;
+    }
+
+    // reads rows until the slice is spent; true while rows are left
+    function readSlice(st, frameStart) {
+        const r = st.reading;
+        const plain = [];
+        const paths = [];
+        for (const f of st.fields.values()) (f.plain ? plain : paths).push(f);
+        const sliceStart = env.now();
+        while (r.i < st.children.length) {
+            if (env.now() - frameStart >= SLICE_MS) break;
+            const ctx = st.children[r.i];
+            const row = readRow(st, ctx, r.i, plain, paths, r.seen);
+            r.rows.push(row);
+            const old = st.byKey.get(row.key);
+            if (!old || !sameValues(old.values, row.values)) r.changed.push(row.key);
+            if (!r.reread) st.rows = r.rows;        // the epoch's rows grow as they are read
+            r.i += 1;
+        }
+        r.ms += env.now() - sliceStart;
+        if (r.i < st.children.length) return true;
+        finishRead(st);
+        return false;
+    }
+
+    function readRow(st, ctx, slot, plain, paths, seen) {
+        const values = {};
+        let got;
+        try {
+            got = env.ds.getValues(ctx, plain.map(f => f.name));
+        } catch (e) {
+            got = undefined;
+        }
+        for (let i = 0; i < plain.length; i++) {
+            const name = plain[i].name;
+            values[name] = Array.isArray(got) ? got[i] : (got ? got[name] : undefined);
+        }
+        for (const f of paths) {
+            try {
+                values[f.name] = env.ds.getValue(ctx.concat(f.path), f.prop);
+            } catch (e) {
+                values[f.name] = undefined;
+            }
+        }
+        stats.rows += 1;
+        const base = st.keyFields.map(f => String(values[f])).join('|');
+        const n = (seen.get(base) || 0) + 1;
+        seen.set(base, n);
+        return { key: n === 1 ? base : `${base}#${n}`, slot, context: ctx, values };
+    }
+
+    function sameValues(a, b) {
+        for (const k of Object.keys(b)) if (!same(a[k], b[k])) return false;
+        for (const k of Object.keys(a)) if (!(k in b)) return false;
+        return true;
+    }
+
+    function finishRead(st) {
+        const r = st.reading;
+        st.reading = null;
+        st.rows = r.rows;
+        st.complete = true;
+        st.readAt = env.now();
+        stats.readMs += r.ms;
+        const byKey = new Map();
+        for (const row of r.rows) byKey.set(row.key, row);
+        st.byKey = byKey;
+        // a re-read tells only when something changed; a new epoch's read always ends with a notice
+        if (!r.reread || r.changed.length) notify(st, { epoch: st.epoch, complete: true, changed: r.changed });
+    }
+
+    // every CHECK_MS: a list with rows, read REREAD_MS ago and quiet since, is read again
+    function checkRereads() {
+        if (stopped) return;
+        const t = env.now();
+        for (const st of lists.values()) {
+            if (st.pending || st.reading || !st.complete || !st.children.length) continue;
+            if (t - st.readAt < REREAD_MS) continue;
+            startRead(st, true);
+            askFrame();
+        }
+    }
+
+    // ----- subscribers -----
+    function notify(st, info) {
+        for (const s of [...st.subs]) {
+            if (!st.subs.has(s)) continue;
+            try {
+                s.fn({ epoch: info.epoch, complete: info.complete, changed: info.changed.slice() });
+            } catch (e) {
+                s.errors += 1;
+                stats.errors += 1;
+                if (s.errors === 1) env.report(s.mod, 'fail', `data layer (${st.screen}) subscriber: ${message(e)}`);
+                if (s.errors >= MAX_ERRORS) {
+                    st.subs.delete(s);
+                    env.report(s.mod, 'fail', `data layer (${st.screen}) subscriber dropped after ${MAX_ERRORS} errors`);
+                }
+            }
+        }
+    }
+
+    function addFields(st, fields) {
+        let added = false;
+        for (const f of Array.isArray(fields) ? fields : []) {
+            if (typeof f !== 'string' || f === '' || st.fields.has(f)) continue;
+            st.fields.set(f, parseField(f));
+            added = true;
+        }
+        // rows already read lack the new field: read the list again (same epoch; every row then counts as changed)
+        if (added && (st.complete || st.reading) && !st.pending) {
+            startRead(st, st.complete);
+            askFrame();
+        }
+    }
+
+    function subscribe(screen, fields, fn, mod) {
+        const st = list(screen);
+        if (!st || typeof fn !== 'function') {
+            if (!stopped) env.report(String(mod || '?'), 'fail', `data layer: subscribe to ${String(screen)}: ${st ? 'no function' : 'no such list'}`);
+            return () => {};
+        }
+        const s = { fn, mod: String(mod || '?'), errors: 0 };
+        st.subs.add(s);
+        addFields(st, fields);
+        return () => { st.subs.delete(s); };
+    }
+
+    function rows(screen) {
+        const st = list(screen);
+        if (!st) return { rows: [], complete: false, epoch: 0 };
+        return { rows: st.rows, complete: st.complete, epoch: st.epoch };
+    }
+
+    // the page's end, or BEAST switching the layer off: every listener released once, guarded
+    function stop() {
+        if (stopped) return 0;
+        stopped = true;
+        let n = 0;
+        for (const st of lists.values()) {
+            if (st.listener === null) continue;
+            const id = st.listener;
+            st.listener = null;
+            try {
+                env.ds.release(id);
+                n += 1;
+            } catch (e) {
+                env.report('BEAST', 'warn', `data layer: releasing the ${st.screen} list's listener: ${message(e)}`);
+            }
+            st.subs.clear();
+            st.reading = null;
+        }
+        if (checkTimer !== null) {
+            try {
+                env.clearInterval(checkTimer);
+            } catch (e) { /* gone with the page */ }
+            checkTimer = null;
+        }
+        return n;
+    }
+
+    function state(screen) {
+        const st = lists.get(screen);
+        if (!st) return null;
+        return { epoch: st.epoch, pending: st.pending, reading: !!st.reading, complete: st.complete, children: st.children.length,
+            rows: st.rows.length, fields: [...st.fields.keys()], subs: st.subs.size, listening: st.listener !== null };
+    }
+
+    return { subscribe, rows, stop, stats: () => ({ ...stats }), state };
+}

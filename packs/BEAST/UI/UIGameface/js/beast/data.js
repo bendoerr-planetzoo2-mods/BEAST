@@ -1,0 +1,32 @@
+// BEAST's data layer for the hub lists (spec 4.17; phase 2 plan step 5). The logic and the API's details are in
+// datacore.js; this file wires it to the game's DataStore and the page's frames. Nothing listens until a mod asks
+// for a list.
+//
+//   import { subscribe, rows } from '/js/beast/data.js';
+//   subscribe('market', ['auctionPrice', 'genetics/longevity/value'], ({ epoch, complete, changed }) => { ... }, 'MyMod');
+//   const { rows: list, complete, epoch } = rows('market');   // list: [{ key, slot, context, values }]
+import * as DS from '/js/common/core/DataStore.js';
+import { report } from '/js/beast/beast.js';
+import { createData } from '/js/beast/datacore.js';
+
+const perf = globalThis.performance;
+const data = createData({
+    ds: {
+        getValues: (ctx, names) => DS.getValues(ctx, names),
+        getValue: (ctx, prop) => DS.getValue(ctx, prop),
+        listen: (ctx, fn) => DS.getContextChildrenListener(ctx, fn),
+        release: id => DS.releaseListener(id),
+    },
+    now: perf && typeof perf.now === 'function' ? () => perf.now() : () => Date.now(),
+    requestFrame: fn => globalThis.requestAnimationFrame(fn),
+    setInterval: (fn, n) => globalThis.setInterval(fn, n),
+    clearInterval: id => globalThis.clearInterval(id),
+    report,
+});
+
+export const subscribe = (screen, fields, fn, mod) => data.subscribe(screen, fields, fn, mod);
+export const rows = screen => data.rows(screen);
+// BEAST's own: release every listener (a page end, when one is found; plan 9.8 c), the counters, a list's state
+export const stop = () => data.stop();
+export const dataStats = () => data.stats();
+export const dataState = screen => data.state(screen);
