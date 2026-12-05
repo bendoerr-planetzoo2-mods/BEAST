@@ -10,7 +10,8 @@
 //  - So any burst of events is one list change. A new epoch starts at the burst's first event. A list with rows is
 //    read once a page frame has passed with no event. An empty list counts as closed (read as no rows) only after
 //    EMPTY_MS with no event: the Market's list is empty for up to 1.27 s in every redraw (5 samples), and until
-//    then nothing read before is dropped (Kitten on #32). A change during a read starts a new epoch and a new
+//    then nothing read before is dropped (Kitten on #32). Each burst of adds came within 1 ms on the Market and
+//    4 ms on Storage, so one frame (Kitten on #33). A change during a read starts a new epoch and a new
 //    read: a list's rows are never a mix of two orders.
 //  - The read goes in slices of at most SLICE_MS a page frame (plan 3.7), one getValues a row (lab x14, 2.66),
 //    plus one getValue per path field (a gene's value is in a child context).
@@ -18,7 +19,9 @@
 //    with the position after a sort), and the row has no animal id. The key is species, name, gender, the four
 //    gene values, the colour morph and the source (KEY_FIELDS); a repeat within one read gets "#2", "#3", ... in
 //    read order. So a row keeps its key when a sort moves it. Known limits (plan 9.8 a): true twins can swap
-//    ordinals when a sort swaps them, and a rename reads as one animal gone and one new.
+//    ordinals when a sort swaps them, and a rename reads as one animal gone and one new. Unreadable rows and key
+//    fields the game doesn't give are reported once; a list none of whose rows can be keyed is not used (no
+//    `complete`; tried again REREAD_MS later), since keys made of nothing would follow the slot again.
 //  - Every list with rows is read again every REREAD_MS (values that change in place; phase 1's REWORK_MS), the
 //    whole list, in slices. That costs about 11 ms every 10 s for 250 rows (2.66), spread over frames.
 //  - The page gets no event when it ends, and the hub page outlives a trip to the park (survey A5). So the
@@ -77,7 +80,8 @@ function same(a, b) {
 //        release(id) }, now, requestFrame, setInterval, clearInterval, report(mod, status, text) }
 export function createData(env) {
     const lists = new Map();          // screen -> its state, from the first time it is asked for
-    const stats = { epochs: 0, reads: 0, rereads: 0, rows: 0, slices: 0, sliceMs: 0, sliceMax: 0, readMs: 0, errors: 0 };
+    const stats = { epochs: 0, reads: 0, rereads: 0, rows: 0, slices: 0, sliceMs: 0, sliceMax: 0, readMs: 0, errors: 0,
+        unreadable: 0, unkeyed: 0 };
     let frameAsked = false;
     let checkTimer = null;
     let stopped = false;
@@ -103,6 +107,8 @@ export function createData(env) {
             complete: false,
             byKey: new Map(),         // key -> the row as last read (rows in the list now)
             readAt: -Infinity,        // when the last read of this list ended
+            retry: false,             // the last read couldn't be keyed: read again REREAD_MS later
+            problem: null,            // the last problem told (tellProblems)
             fields: new Map(),        // field name -> parsed; the key's fields always
             subs: new Set(),
         };
@@ -134,8 +140,16 @@ export function createData(env) {
             } else if (kind === 'Removed') {
                 let at = typeof index === 'number' ? index : -1;
                 if (at < 0 || at >= st.children.length || contextKey(st.children[at]) !== contextKey(children)) {
+                    // the survey's removes come highest slot first with index -1, so look from the end: one
+                    // compare each, not a walk of the list (Kitten on #33)
                     const k = contextKey(children);
-                    at = st.children.findIndex(c => contextKey(c) === k);
+                    at = -1;
+                    for (let i = st.children.length - 1; i >= 0; i--) {
+                        if (contextKey(st.children[i]) === k) {
+                            at = i;
+                            break;
+                        }
+                    }
                 }
                 if (at >= 0) st.children.splice(at, 1);
             } else {
@@ -202,7 +216,8 @@ export function createData(env) {
     }
 
     function startRead(st, reread) {
-        st.reading = { epoch: st.epoch, reread, i: 0, rows: [], seen: new Map(), changed: [], t0: env.now(), ms: 0 };
+        st.reading = { epoch: st.epoch, reread, i: 0, rows: [], seen: new Map(), changed: [], t0: env.now(), ms: 0,
+            failed: 0, failNote: '', missing: new Map(), keyless: 0 };
         if (reread) stats.rereads += 1;
         else stats.reads += 1;
     }
@@ -217,7 +232,7 @@ export function createData(env) {
         while (r.i < st.children.length) {
             if (env.now() - frameStart >= SLICE_MS) break;
             const ctx = st.children[r.i];
-            const row = readRow(st, ctx, r.i, plain, paths, r.seen);
+            const row = readRow(st, r, ctx, r.i, plain, paths);
             r.rows.push(row);
             const old = st.byKey.get(row.key);
             if (!old || !sameValues(old.values, row.values)) r.changed.push(row.key);
@@ -230,13 +245,17 @@ export function createData(env) {
         return false;
     }
 
-    function readRow(st, ctx, slot, plain, paths, seen) {
+    // a failed read, or a key field the game didn't give, is counted on the read (finishRead tells it): a row
+    // with no key field would otherwise be keyed by its slot through the "#n" ordinal (Kitten on #33)
+    function readRow(st, r, ctx, slot, plain, paths) {
         const values = {};
         let got;
         try {
             got = env.ds.getValues(ctx, plain.map(f => f.name));
         } catch (e) {
             got = undefined;
+            r.failed += 1;
+            if (!r.failNote) r.failNote = message(e);
         }
         for (let i = 0; i < plain.length; i++) {
             const name = plain[i].name;
@@ -250,10 +269,34 @@ export function createData(env) {
             }
         }
         stats.rows += 1;
+        let missing = 0;
+        for (const f of st.keyFields) {
+            if (values[f] !== undefined && values[f] !== null) continue;
+            missing += 1;
+            r.missing.set(f, (r.missing.get(f) || 0) + 1);
+        }
+        if (missing === st.keyFields.length) r.keyless += 1;
         const base = st.keyFields.map(f => String(values[f])).join('|');
-        const n = (seen.get(base) || 0) + 1;
-        seen.set(base, n);
+        const n = (r.seen.get(base) || 0) + 1;
+        r.seen.set(base, n);
         return { key: n === 1 ? base : `${base}#${n}`, slot, context: ctx, values };
+    }
+
+    // a read's problems, told once until they change (a re-read every 10 s would repeat them)
+    function tellProblems(st, r) {
+        const names = [...r.missing.keys()].sort();
+        const sig = `${r.failed ? 'unreadable' : ''}|${names.join(',')}`;
+        if (!r.failed && !names.length) {
+            st.problem = null;
+            return;
+        }
+        if (sig === st.problem) return;
+        st.problem = sig;
+        const parts = [];
+        if (r.failed) parts.push(`${r.failed} of ${r.rows.length} rows unreadable (${r.failNote})`);
+        if (names.length) parts.push(`key field(s) missing: ${names.map(f => `${f} in ${r.missing.get(f)} rows`).join(', ')}`);
+        const unkeyed = r.rows.length && r.keyless === r.rows.length ? '; no row could be keyed, so the read is not used' : '';
+        env.report('BEAST', 'warn', `data layer, ${st.screen} list: ${parts.join('; ')}${unkeyed}`);
     }
 
     function sameValues(a, b) {
@@ -265,10 +308,24 @@ export function createData(env) {
     function finishRead(st) {
         const r = st.reading;
         st.reading = null;
-        st.rows = r.rows;
-        st.complete = true;
         st.readAt = env.now();
         stats.readMs += r.ms;
+        if (r.failed) stats.unreadable += r.failed;
+        tellProblems(st, r);
+        if (r.rows.length && r.keyless === r.rows.length) {
+            // a list BEAST can't key is not a list it has read (Kitten on #33): no notice, and the keyed state
+            // stays. A new epoch's read is tried again REREAD_MS later, or at the list's next change
+            stats.unkeyed += 1;
+            if (!r.reread) {
+                st.rows = [];
+                st.complete = false;
+                st.retry = true;
+            }
+            return;
+        }
+        st.retry = false;
+        st.rows = r.rows;
+        st.complete = true;
         const byKey = new Map();
         for (const row of r.rows) byKey.set(row.key, row);
         st.byKey = byKey;
@@ -276,14 +333,15 @@ export function createData(env) {
         if (!r.reread || r.changed.length) notify(st, { epoch: st.epoch, complete: true, changed: r.changed });
     }
 
-    // every CHECK_MS: a list with rows, read REREAD_MS ago and quiet since, is read again
+    // every CHECK_MS: a list with rows, read REREAD_MS ago and quiet since, is read again; so is one whose last
+    // read couldn't be keyed (then as a new epoch's read)
     function checkRereads() {
         if (stopped) return;
         const t = env.now();
         for (const st of lists.values()) {
-            if (st.pending || st.reading || !st.complete || !st.children.length) continue;
+            if (st.pending || st.reading || !st.children.length || !(st.complete || st.retry)) continue;
             if (t - st.readAt < REREAD_MS) continue;
-            startRead(st, true);
+            startRead(st, st.complete);
             askFrame();
         }
     }
@@ -369,7 +427,8 @@ export function createData(env) {
         const st = lists.get(screen);
         if (!st) return null;
         return { epoch: st.epoch, pending: st.pending, reading: !!st.reading, complete: st.complete, children: st.children.length,
-            rows: st.rows.length, fields: [...st.fields.keys()], subs: st.subs.size, listening: st.listener !== null };
+            rows: st.rows.length, fields: [...st.fields.keys()], subs: st.subs.size, listening: st.listener !== null, retry: st.retry,
+            problem: st.problem };
     }
 
     return { subscribe, rows, stop, stats: () => ({ ...stats }), state };

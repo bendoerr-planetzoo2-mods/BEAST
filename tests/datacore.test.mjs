@@ -316,3 +316,49 @@ test('an unknown list is reported, not thrown', () => {
     assert.ok(g.reports.some(r => r.includes('no such list')));
     assert.deepEqual(d.rows('zoo'), { rows: [], complete: false, epoch: 0 });
 });
+
+test('a list whose rows can\'t be read is reported once and never sent as complete; its keyed state stays (Kitten on #33)', () => {
+    const { g, d, notices, on } = setup();
+    on('market');
+    const list = animals(3);
+    g.fill('market', list);
+    g.advance(200);
+    const keys = d.rows('market').rows.map(r => r.key);
+    notices.length = 0;
+    const real = g.env.ds.getValues;
+    g.env.ds.getValues = () => { throw new Error('no data store'); };
+    const realValue = g.env.ds.getValue;
+    g.env.ds.getValue = () => { throw new Error('no data store'); };
+    g.redraw('market', list);
+    g.advance(200);
+    assert.equal(notices.filter(n => n.complete).length, 0, 'no complete notice for a list that can\'t be keyed');
+    assert.equal(d.rows('market').complete, false);
+    assert.equal(d.rows('market').rows.length, 0, 'no slot-keyed rows are handed out');
+    const warn = g.reports.filter(r => r.includes('rows unreadable'));
+    assert.equal(warn.length, 1);
+    assert.match(warn[0], /3 of 3 rows unreadable \(no data store\).*no row could be keyed/);
+    g.advance(REREAD_MS + 1500);
+    assert.equal(g.reports.filter(r => r.includes('rows unreadable')).length, 1, 'tried again, told once');
+    assert.equal(d.state('market').retry, true);
+    g.env.ds.getValues = real;
+    g.env.ds.getValue = realValue;
+    g.advance(REREAD_MS + 1500);
+    const done = notices.filter(n => n.complete);
+    assert.equal(done.length, 1, 'readable again: the retry completes');
+    assert.deepEqual(d.rows('market').rows.map(r => r.key), keys, 'with the animals\' own keys');
+    assert.deepEqual(done[0].changed, [], 'the keyed state was kept: nothing counts as changed');
+});
+
+test('a key field the game doesn\'t give is named in one report; the list still reads (a renamed field after an update)', () => {
+    const { g, d, notices, on } = setup();
+    on('market');
+    g.fill('market', animals(4).map(a => ({ ...a, auctionSource: undefined })));
+    g.advance(200);
+    assert.equal(notices.filter(n => n.complete).length, 1);
+    assert.equal(new Set(d.rows('market').rows.map(r => r.key)).size, 4, 'still told apart by the other fields');
+    const warn = g.reports.filter(r => r.includes('key field(s) missing'));
+    assert.equal(warn.length, 1);
+    assert.match(warn[0], /market list: key field\(s\) missing: auctionSource in 4 rows/);
+    g.advance(REREAD_MS + 1500);
+    assert.equal(g.reports.filter(r => r.includes('key field(s) missing')).length, 1, 'the re-read doesn\'t repeat it');
+});
