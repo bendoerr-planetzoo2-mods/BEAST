@@ -24,10 +24,42 @@ test('the page reads the text Lua writes: arrays for keys 1..n, objects otherwis
     assert.equal(serialise({ s: 'é' }), '{"s"="\\195\\169"}', 'UTF-8 bytes, three digits each, as Lua writes them');
 });
 
-test('numbers: integers as digits; past 2^63 as a float Lua reads exactly as JS wrote it', () => {
-    assert.equal(serialise({ i: 2 ** 53 }), '{"i"=9007199254740992}');
+test('numbers: safe integers as digits; past 2^63 as a float Lua reads exactly as JS wrote it', () => {
+    assert.equal(serialise({ i: 2 ** 53 - 1 }), '{"i"=9007199254740991}');
     assert.equal(serialise({ b: 2 ** 64 }), '{"b"=1.8446744073709552e+19}');
     assert.equal(serialise({ f: 0.07 }), '{"f"=0.07}');
+    assert.equal(serialise({ w: 3.0 }), '{"w"=3}', 'the page is type-blind: a whole number goes to Lua as an integer');
+});
+
+test('Lua\'s 64-bit ids survive a page round trip: BigInt where the page has it, else a refusal (Kitten on #25)', () => {
+    const lua = '{"f"=3.0,"id"=9007199254740993,"name"="x","neg"=-9223372036854775808}';
+    const v = parse(lua);
+    assert.equal(typeof v.id, 'bigint');
+    assert.equal(v.id, BigInt('9007199254740993'));
+    assert.equal(v.neg, BigInt('-9223372036854775808'));
+    assert.equal(typeof parse('{"small"=9007199254740991}').small, 'number', 'a safe integer stays a number');
+    v.name = 'y';
+    assert.equal(serialise(v), '{"f"=3,"id"=9007199254740993,"name"="y","neg"=-9223372036854775808}', 'the id goes back to Lua unchanged');
+    assert.throws(() => serialise({ id: BigInt('9223372036854775808') }), /a BigInt past Lua's 64-bit integers can't be stored \(at id\)/);
+    // a page without BigInt: the id reads rounded, and writing it is refused rather than corrupting Lua's copy
+    const rounded = parse(lua, { bigint: false });
+    assert.equal(rounded.id, 9007199254740992);
+    rounded.name = 'y';
+    assert.throws(() => serialise(rounded), /an integer past 2\^53 can't be written exactly from the page \(at id\); keep it as a string/);
+    assert.throws(() => serialise({ n: 2 ** 53 }), /past 2\^53/, '2^53 itself isn\'t safe');
+});
+
+test('a page write of a slot holding a big id keeps it exact, through the handle', async () => {
+    const sent = [];
+    const timers = [];
+    const stores = createStores({ trigger: l => sent.push(l), setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout: () => {}, report: () => {} });
+    const h = stores.handle('Ids');
+    stores.onPush({ mod: 'Ids', ready: true, text: '{"id"=9007199254740993,"n"=1}' });
+    timers.splice(0).forEach(fn => fn());
+    const v = h.get();
+    v.n = 2;
+    h.set(v);
+    assert.equal(sent.at(-1), 'Ids\t1\t{"id"=9007199254740993,"n"=2}');
 });
 
 test('what the page refuses, with why', () => {

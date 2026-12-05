@@ -801,10 +801,23 @@ local function pageSet(oView, v)
 	local nId = tonumber(sId)
 	local Core = need("BEAST.Core")
 	local tRec = Core and Core.Mod(sName) or nil
+	local sWhyNot = nil
 	if tRec == nil or tRec.tStore == nil then
-		-- answered anyway, so the page's promise settles
+		sWhyNot = "no store slot for " .. sName
+	else
+		-- a mod's slot is written only from a page its scripts are on: not a
+		-- guard (one page, one engine), one less way for one mod's bug to land
+		-- in another's slot (Kitten on #25)
+		local sWhere = St.tViews[oView]
+		if not onPage(tRec, sWhere) then
+			sWhyNot = sName .. " has no scripts on the " .. tostring(sWhere) .. " page"
+			log("warn", "BEAST", "store: a write for " .. sName .. " from the " .. tostring(sWhere) .. " page, where it has no scripts: refused")
+		end
+	end
+	if sWhyNot ~= nil then
+		-- answered anyway, so the page's promise settles; the slot's value isn't sent
 		pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_Store",
-			{ mod = sName, id = nId, ok = false, why = "no store slot for " .. sName, ready = false, text = "{}" })
+			{ mod = sName, id = nId, ok = false, why = sWhyNot, ready = false, text = "{}" })
 		return
 	end
 	local Text = need("BEAST.StoreText")

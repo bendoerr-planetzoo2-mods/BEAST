@@ -18,7 +18,13 @@
 // Refused: null, undefined in an array, functions, other objects (a Map, a Date), NaN, infinities, a
 // value inside itself, nesting deeper than MAX_DEPTH. A key left undefined in an object is left out.
 // Read back: a table whose keys are exactly 1..n is an array, any other an object (number keys as
-// strings), {} an empty object. Lua's 64-bit integers past 2^53 lose precision in JS.
+// strings), {} an empty object.
+// Numbers (Kitten on #25): Lua's 64-bit integers past 2^53 read as BigInt where the page has it, and a
+// BigInt is written back as its digits, so an id stays exact both ways. A JS number that is a whole
+// number past 2^53 (and below 2^63) is refused, never written rounded: without BigInt, a slot holding
+// such an id can be read on the page but not written whole; keep big ids as strings. The page is
+// type-blind otherwise: a whole number written from the page is an integer, so a Lua float like 3.0
+// comes back to Lua as 3 after a page write.
 // Lua's answers are applied from a timer, not inside the engine's handler (triggers started inside a
 // handler were lost in the browser harness, beast.js).
 
@@ -96,7 +102,25 @@ function numberText(n, where) {
     if (!Number.isFinite(n)) throw new Error(`${Number.isNaN(n) ? 'NaN' : 'an infinite number'} can't be stored${where}`);
     // past Lua's 64-bit integers, a float (Lua reads %d text as an integer)
     if (Number.isInteger(n) && Math.abs(n) >= TOO_BIG) return n.toExponential();
+    // a whole number JS can't hold exactly: written, it would be a different, valid Lua integer (Kitten on #25)
+    if (Number.isInteger(n) && !Number.isSafeInteger(n)) {
+        throw new Error(`an integer past 2^53 can't be written exactly from the page${where}; keep it as a string, or as the BigInt get() gives`);
+    }
     return String(n);
+}
+
+// a BigInt as Lua's integer digits; only reached where the page has BigInt (no BigInt literals in this
+// file: a page without BigInt must still load it)
+function bigText(b, where) {
+    if (b > BigInt('9223372036854775807') || b < BigInt('-9223372036854775808')) {
+        throw new Error(`a BigInt past Lua's 64-bit integers can't be stored${where}`);
+    }
+    return b.toString();
+}
+
+// Lua's integer text past 2^53 as a BigInt, where the page has it (Kitten on #25)
+function hasBigInt() {
+    return typeof BigInt === 'function';
 }
 
 function at(path) {
@@ -109,6 +133,8 @@ function write(v, out, onPath, path, depth) {
         out.push(quote(v));
     } else if (typeof v === 'number') {
         out.push(numberText(v, where));
+    } else if (typeof v === 'bigint') {
+        out.push(bigText(v, where));
     } else if (typeof v === 'boolean') {
         out.push(v ? 'true' : 'false');
     } else if (v === null) {
@@ -157,9 +183,11 @@ export function serialise(v) {
     return out.join('');
 }
 
-// BEAST's text as a value; throws on text that isn't BEAST's form
-export function parse(text) {
+// BEAST's text as a value; throws on text that isn't BEAST's form. opts.bigint: read integers past 2^53
+// as BigInt (default: when the page has BigInt)
+export function parse(text, opts = {}) {
     const s = String(text);
+    const big = 'bigint' in opts ? opts.bigint === true : hasBigInt();
     let i = 0;
     const fail = why => { throw new Error(`the store text doesn't read: ${why} at character ${i + 1}`); };
     function str() {
@@ -186,6 +214,8 @@ export function parse(text) {
         const m = /^-?[\d.]+[eE]?[+-]?\d*/.exec(s.slice(i));
         if (!m || Number.isNaN(Number(m[0]))) fail('a bad value');
         i += m[0].length;
+        // an integer JS can't hold exactly: a BigInt, so it goes back to Lua unchanged (Kitten on #25)
+        if (big && /^-?\d+$/.test(m[0]) && !Number.isSafeInteger(Number(m[0]))) return BigInt(m[0]);
         return Number(m[0]);
     }
     function value(depth) {

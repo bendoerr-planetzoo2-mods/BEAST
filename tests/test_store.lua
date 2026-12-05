@@ -685,11 +685,18 @@ check(#tMsgs == 1 and tMsgs[1].id == 8 and tMsgs[1].ok == false and string.find(
 oView.tListeners.BEAST_StoreSet[1]("Paged\t9\t{oops")
 tMsgs = storeMsgs()
 check(tMsgs[1].ok == false and string.find(tMsgs[1].why, "the page's text doesn't read", 1, true) ~= nil, "text that doesn't read is refused")
-oView.tListeners.BEAST_StoreSet[1]("Keeper\t10\t{}")
+tHandles.Keeper.store.Set({ lua = "kept" })
+oView.tListeners.BEAST_StoreSet[1]("Keeper\t10\t{\"from\"=\"the hub page\"}")
 oView.tListeners.BEAST_StoreSet[1]("Nobody\t11\t{}")
 tMsgs = storeMsgs()
-check(#tMsgs == 2 and tMsgs[1].ok == true and tMsgs[2].mod == "Nobody" and tMsgs[2].ok == false and tMsgs[2].why == "no store slot for Nobody",
+check(#tMsgs == 2 and tMsgs[1].mod == "Keeper" and tMsgs[1].ok == false and tMsgs[1].why == "Keeper has no scripts on the hub page"
+	and tMsgs[1].text == "{}" and tMsgs[1].ready == false, "a write for a mod with no scripts on this page is refused, its value not sent (Kitten on #25)")
+check(same(tHandles.Keeper.store.Get(), { lua = "kept" }) and G.logHas("store: a write for Keeper from the hub page, where it has no scripts: refused"),
+	"its slot is untouched, and the refusal is logged")
+check(tMsgs[2].mod == "Nobody" and tMsgs[2].ok == false and tMsgs[2].why == "no store slot for Nobody",
 	"a write for a mod without a slot is answered, refused")
+G.advance(1)
+storeMsgs()
 oView.tListeners.BEAST_StoreSet[1]("garbage")
 check(#storeMsgs() == 0 and G.logHas("store: a page write that isn't one: garbage"), "a write that isn't one is logged, unanswered")
 
