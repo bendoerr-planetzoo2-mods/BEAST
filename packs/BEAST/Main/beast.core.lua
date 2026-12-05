@@ -427,6 +427,11 @@ local function checkHook(tOwn, tSpec)
 	if string.find(string.lower(tSpec.module), "^beast%.") then
 		return nil, "BEAST's own modules can't be hooked"
 	end
+	-- the frame itself: a mod's code there would run outside the tick budget
+	-- and the 5 ms report, and could run ahead of the fail-safe (Old Man on #27)
+	if string.lower(tSpec.module) == "game.gamescript" and tSpec.func == "OnAdvance" then
+		return nil, "Game.GameScript.OnAdvance can't be hooked by a mod: use a tick (4.11), which runs within the frame budget"
+	end
 	local bFns = true
 	for _, s in ipairs({ "before", "after", "around" }) do
 		bFns = bFns and (tSpec[s] == nil or type(tSpec[s]) == "function")

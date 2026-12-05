@@ -105,6 +105,11 @@ check(table.concat(tForms, "; ") == "HookTestA before+after 10; HookTestB around
 -----------------------------------------------------------------------
 G.loadPlayer({})
 check(G.logHas("HookTestA: store: empty (the first run with this slot)") and G.logHas("HookTestB: store: empty"), "the first run: empty slots, logged")
+-- what B's hub page does (pagestore.js): the slot with pageWrites one higher
+local hB = require("BEAST.Core").Mod("HookTestB").tHandle
+local tPage = hB.store.Get()
+tPage.pageWrites = 1
+check(hB.store.Set(tPage) == true, "a page-style write to B's slot is taken")
 G.advance(5)
 transition("introsequence", "startscreenglobe")
 -- the world check runs before the ticks in a frame (orders 1 and 2), so hub-open sees no hub tick yet
@@ -134,6 +139,23 @@ check(A.tPlaces.park > 0 and B.tPlaces.hub > 0 and A.nTicks == B.nTicks, "both t
 local tDisk = G.savePlayer()
 check(type(tDisk.BEAST.HookTestA) == "table" and type(tDisk.BEAST.HookTestB) == "table", "the save carries both slots")
 
+-- the quit trace (Lilith on #27): B's Shutdown pack hook copies BEAST's log and the store's counters
+local sClipboard = nil
+api.input = { CopyToClipboard = function(s) sClipboard = s end }
+G.Main.CallOnContent("Shutdown")
+check(type(sClipboard) == "string" and string.find(sClipboard, "^HookTestB quit trace at %d+%.%d+ s\nstore: loaded true, loads 1, SavePlayer calls 1, save requests %d+, slots waiting 0\n") ~= nil,
+	"B's Shutdown hook copies the quit trace: the store's counters first: " .. tostring(sClipboard and string.sub(sClipboard, 1, 120)))
+check(string.find(sClipboard, "\nworld: last events ", 1, true) ~= nil
+	and string.find(sClipboard, ", hub-close, shutdown; frames after shutdown 0; last world startscreenglobe\n", 1, true) ~= nil,
+	"then the quit's world events and the frames since (Old Man on #27): " .. tostring(string.match(sClipboard, "\nworld: [^\n]*")))
+check(string.find(sClipboard, "\tinfo\tBEAST\tworld event shutdown (startscreenglobe)", 1, true) ~= nil
+	and string.find(sClipboard, "\tinfo\tHookTestB\tquit trace taken", 1, true) ~= nil, "then BEAST's whole log, the quit's events included")
+
+-- B's hub page script and its overlay: the page store in game (Lilith on #27); A has neither
+local tB = require("BEAST.Core").Mod("HookTestB")
+check(tB.sOverlay == "HookTestB/UI/HookTestBUI" and tB.tHub ~= nil and tB.tHub.tScripts[1] == "js/mods/hooktestb/hub.js"
+	and require("BEAST.Core").Mod("HookTestA").tHub == nil, "B has a hub page script and its overlay; A has neither")
+
 -----------------------------------------------------------------------
 -- 4. A restart: the slots read back exactly, with the quit's close
 -----------------------------------------------------------------------
@@ -141,7 +163,8 @@ game()
 G.loadPlayer(G.deepCopy(tDisk))
 check(G.logHas("HookTestA: store round trip ok: fraction 0.07 (float), id 9007199254740993 (integer); run 1; the last world close it stored: hub-close startscreenglobe (run 1) (close 4)"),
 	"after a restart: 0.07 a float, the 64-bit id exact, and the quit's close with its run")
-check(G.logHas("HookTestB: store round trip ok: fraction 0.07 (float), id 9007199254740993 (integer); run 1;"), "B's slot too")
+check(G.logHas("HookTestB: store round trip ok: fraction 0.07 (float), id 9007199254740993 (integer); run 1; the last world close it stored: hub-close startscreenglobe (run 1) (close 4); page writes 1"),
+	"B's slot too, with the hub page's write: Lua's later writes kept the page's field")
 -- a restart's BEAST is a fresh module with fresh state (G.reset)
 local tRun2 = require("BEAST.Core").Mod("HookTestA").tHandle.store.Get()
 check(tRun2.runs == 2 and tRun2.closes == 0, "the new run counts on from the stored one: run " .. tostring(tRun2.runs) .. ", closes " .. tostring(tRun2.closes))

@@ -208,4 +208,38 @@ G.advance(10)
 require = fnRequire
 check(nRequires == 0, "the world check and the ticks call require " .. nRequires .. " times in ten frames")
 
+-----------------------------------------------------------------------
+-- 4. Review point A (Old Man on #27): a place's ticks run only while it
+-- is open; nothing ticks after shutdown; switch frames are counted
+-----------------------------------------------------------------------
+local tOrder = {}
+game({
+	{ name = "ParkTicker", version = "0.1.0", needsBEAST = "0.1",
+		tick = { fn = function(_, s) tOrder[#tOrder + 1] = "tick:" .. s end, where = "park" },
+		onWorld = function(sEvent) tOrder[#tOrder + 1] = "ev:" .. sEvent end },
+	{ name = "AnyTicker", version = "0.1.0", needsBEAST = "0.1",
+		tick = { fn = function(_, s) tOrder[#tOrder + 1] = "any:" .. s end, where = "any" } },
+})
+transition("introsequence", "startscreenglobe")
+transition("startscreenglobe", "franchise", 1)
+tOrder = {}
+G.advance(1)
+table.sort(tOrder)
+check(table.concat(tOrder, ",") == "any:park,tick:park", "in an open park both ticks run (round robin picks who goes first): " .. table.concat(tOrder, ","))
+-- the switch back to the menu: frames run while the closing park is still the active world
+tOrder = {}
+G.GameScript:TransitionToNewWorld("franchise", "startscreenglobe")
+G.sWorld, G.bNoWorldScript, G.bInWorldSwitch = "franchise", false, true
+G.advance(3)
+check(table.concat(tOrder, ",") == "ev:park-close,any:park,any:park,any:park",
+	"after park-close, the park's tick doesn't run in the switch's frames; an any tick does: " .. table.concat(tOrder, ","))
+G.sWorld, G.bInWorldSwitch = "startscreenglobe", false
+G.advance(1)
+check(G.logHas("world switch over: 3 frames ran during it"), "the switch's frames are counted and logged")
+tOrder = {}
+G.quit()
+G.advance(3)
+check(table.concat(tOrder, ",") == "ev:hub-close,ev:shutdown", "the quit's events, then no tick runs, any or not: " .. table.concat(tOrder, ","))
+check(require("BEAST.World").State().nAfterShutdown == 3, "frames after shutdown are counted (S20 reads them in the quit trace)")
+
 G.done("test_world")

@@ -27,6 +27,10 @@
 --  - Each tick in its own pcall; BEAST's own code in one more (4.11): an
 --    error here never reaches the game's frame.
 --  - Mods off (a fail-safe stage, 4.18) or skipped: their ticks don't run.
+--  - A "hub" or "park" tick runs only while that place is open, between
+--    its open and close world events (BEAST.World), so never on a world
+--    its close has torn down, in the frames of the switch that follows.
+--    After shutdown no tick runs (Old Man on #27).
 --  State lives in BEASTState.tTick (2.46).
 -----------------------------------------------------------------------
 local global   = _G
@@ -228,8 +232,16 @@ local function run(nDelta)
 	if n == 0 then
 		return
 	end
+	-- a place's ticks run only while that place is open (between its open and
+	-- close events), so never on a world its close has torn down, during the
+	-- switch that follows; after shutdown no tick runs (Old Man on #27)
+	local World = need("BEAST.World")
+	if World ~= nil and World.ShutDown() then
+		return
+	end
 	nDelta = type(nDelta) == "number" and nDelta or 0
 	local sWhere = whereNow()
+	local bPlaceOpen = World == nil or World.Open(sWhere)
 	local nSpent = 0
 	local nFirstDeferred = nil
 	local nRan = 0
@@ -238,7 +250,7 @@ local function run(nDelta)
 		local tRec = tList[i]
 		local t = tRec.tTick
 		local bRuns = not t.bOff and tRec.sStatus ~= "skipped"
-			and (t.sWhere == "any" or t.sWhere == sWhere)
+			and (t.sWhere == "any" or (t.sWhere == sWhere and bPlaceOpen))
 		if bRuns then
 			if nRan > 0 and nSpent >= TICK_FRAME_MS then
 				-- the frame's budget is spent: wait, and go first next frame
