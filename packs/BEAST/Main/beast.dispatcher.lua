@@ -82,7 +82,10 @@ local function prof()
 end
 local function profBegin()
 	local Pr = prof()
-	return Pr and Pr.Begin() or nil
+	if Pr then
+		return Pr.Begin()
+	end
+	return nil
 end
 
 Dispatcher.MAX_ERRORS = MAX_ERRORS
@@ -129,10 +132,13 @@ local function runHooks(target, sWhen, ...)
 		local fn = h[sWhen]
 		if fn ~= nil and not h.bOff then
 			h.nCalls = h.nCalls + 1
-			local tToken = P.bOn and profBegin() or nil
+			local tStart, nAt = nil, nil
+			if P.bOn then
+				tStart, nAt = profBegin()
+			end
 			local bOk, sErr = pcall(fn, ...)
-			if tToken ~= nil then
-				prof().End(tToken, h.sMod, target.sName .. " " .. sWhen)
+			if tStart ~= nil then
+				prof().End(tStart, nAt, h.sMod, target.sName .. " " .. sWhen)
 			end
 			if not bOk then
 				fault(target, h, sWhen, sErr)
@@ -211,12 +217,15 @@ local function runAround(target, fnOriginal, tArounds, ...)
 			bNext = true
 			-- profiling: what fnNext runs (the next arounds, the game's
 			-- original) is taken off this around's time (BEAST.Profile.Skip)
-			local tInner = P.bOn and profBegin() or nil
-			if tInner == nil then
+			local tIn, nIn = nil, nil
+			if P.bOn then
+				tIn, nIn = profBegin()
+			end
+			if tIn == nil then
 				tNext = table.pack(step(i + 1, ...))
 			else
 				local tS = table.pack(pcall(step, i + 1, ...))
-				prof().Skip(tInner)
+				prof().Skip(tIn, nIn)
 				if not tS[1] then
 					error(tS[2], 0)
 				end
@@ -225,10 +234,13 @@ local function runAround(target, fnOriginal, tArounds, ...)
 			return table.unpack(tNext, 1, tNext.n)
 		end
 		h.nCalls = h.nCalls + 1
-		local tToken = P.bOn and profBegin() or nil
+		local tStart, nAt = nil, nil
+		if P.bOn then
+			tStart, nAt = profBegin()
+		end
 		local tR = table.pack(pcall(h.around, fnNext, ...))
-		if tToken ~= nil then
-			prof().End(tToken, h.sMod, target.sName .. " around")
+		if tStart ~= nil then
+			prof().End(tStart, nAt, h.sMod, target.sName .. " around")
 		end
 		if tR[1] then
 			return table.unpack(tR, 2, tR.n)

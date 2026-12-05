@@ -7,7 +7,9 @@
 --
 --  - Who times what: the dispatcher each before and after hook, and each
 --    around's own code; the tick runner each tick (BEAST.Tick). Each is a
---    region: Begin() before the mod's code, End() after.
+--    region: Begin() before the mod's code, End() after. Begin gives two
+--    values, not a table, so the profiler makes no garbage of its own
+--    for the collector to drop into some mod's time (Kitten on #36).
 --  - Self time, not total: a region's time less every region that ran
 --    inside it. A running count (P.nInner) does it: each region adds its
 --    total when it ends, and an enclosing region takes off what was added
@@ -15,7 +17,9 @@
 --    BEAST's work, not the ticks'; a mod's hook that calls a function
 --    another mod hooked shows its own code; and an around's time leaves
 --    out what fnNext ran (the next arounds and the game's original, which
---    is no mod's: Skip()).
+--    is no mod's: Skip()). The count is only ever read as a difference,
+--    so it is never reset: On and Reset leave it, and a region open at
+--    that moment stays right (Kitten on #36).
 --  - Per game frame: totals over the window (since On or Reset) divided by
 --    the game frames in it (BEAST.FailSafe.Frames). Page work per game
 --    frame comes from the pages' own timing reports (BEAST.Swap, C14).
@@ -95,7 +99,8 @@ end
 -- Regions (the dispatcher and the tick runner)
 -----------------------------------------------------------------------
 
--- before a mod's code: a token, or nil when the profiler is off
+-- before a mod's code: the start time and the running count, or nil when
+-- the profiler is off (or has no timer)
 Profile.Begin = function()
 	if not P.bOn then
 		return nil
@@ -104,20 +109,20 @@ Profile.Begin = function()
 	if t == nil then
 		return nil
 	end
-	return { t, P.nInner }
+	return t, P.nInner
 end
 
--- after it: its self time goes to (sMod, sWhat)
-Profile.End = function(tToken, sMod, sWhat)
-	if tToken == nil then
+-- after it: its self time goes to (sMod, sWhat). tStart, nAt: Begin's two values
+Profile.End = function(tStart, nAt, sMod, sWhat)
+	if tStart == nil then
 		return
 	end
-	local nTotal = ms(tToken[1])
-	local nSelf = nTotal - (P.nInner - tToken[2])
+	local nTotal = ms(tStart)
+	local nSelf = nTotal - (P.nInner - nAt)
 	if nSelf < 0 then
 		nSelf = 0
 	end
-	P.nInner = tToken[2] + nTotal
+	P.nInner = nAt + nTotal
 	if not P.bOn then
 		return
 	end
@@ -136,11 +141,11 @@ end
 
 -- after code that is no mod's (the game's original inside an around): its
 -- time is taken off the region around it, and counted for no one
-Profile.Skip = function(tToken)
-	if tToken == nil then
+Profile.Skip = function(tStart, nAt)
+	if tStart == nil then
 		return
 	end
-	P.nInner = tToken[2] + ms(tToken[1])
+	P.nInner = nAt + ms(tStart)
 end
 
 -----------------------------------------------------------------------
@@ -152,7 +157,6 @@ Profile.On = function()
 	end
 	P.bOn = true
 	P.tRows = {}
-	P.nInner = 0
 	P.nStartFrame = frames()
 	log("info", "profiler on")
 end
@@ -168,7 +172,6 @@ end
 
 Profile.Reset = function()
 	P.tRows = {}
-	P.nInner = 0
 	P.nStartFrame = frames()
 	P.nStopFrame = nil
 end

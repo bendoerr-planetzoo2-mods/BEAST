@@ -266,12 +266,17 @@ local function run(nDelta)
 				local nGive = t.nPending + nDelta
 				t.nPending = 0
 				local tStart = perfNow()
-				local Profile = P.bOn and need("BEAST.Profile") or nil
-				local tToken = Profile and Profile.Begin() or nil
+				local Profile, tPStart, nPAt = nil, nil, nil
+				if P.bOn then
+					Profile = need("BEAST.Profile")
+					if Profile ~= nil then
+						tPStart, nPAt = Profile.Begin()
+					end
+				end
 				local bOk, sErr = pcall(t.fn, nGive, sWhere)
 				local nMs = perfMs(tStart)
-				if tToken ~= nil then
-					Profile.End(tToken, tRec.sName, "tick")
+				if tPStart ~= nil then
+					Profile.End(tPStart, nPAt, tRec.sName, "tick")
 				end
 				nSpent = nSpent + nMs
 				nRan = nRan + 1

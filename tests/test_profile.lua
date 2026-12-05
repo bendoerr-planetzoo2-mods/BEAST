@@ -150,4 +150,35 @@ local nPerf = G.nPerf
 Thing:Advance(1)
 check(tTarget.tActive == false and near(G.nPerf - nPerf, 1.0), "built again: no around left; only the game's 1 ms ran")
 
+-----------------------------------------------------------------------
+-- 5. Reset (or On) inside an open region leaves it right: the running count is never reset (Kitten on #36)
+-----------------------------------------------------------------------
+Profile.On()
+for _ = 1, 100 do
+	local tS, nA = Profile.Begin()
+	G.nPerf = G.nPerf + 1
+	Profile.End(tS, nA, "Early", "x")
+end
+local tO, nO = Profile.Begin()
+G.nPerf = G.nPerf + 1.5
+local tI, nI = Profile.Begin()
+G.nPerf = G.nPerf + 1
+Profile.Reset()
+Profile.End(tI, nI, "Inner", "y")
+G.nPerf = G.nPerf + 1.5
+Profile.End(tO, nO, "Outer", "z")
+local tR = Profile.Report()
+local rOuter = row(tR, "Outer", "z")
+check(rOuter and near(rOuter.nMs, 3.0) and near(rOuter.nMaxMs, 3.0),
+	"Reset inside an open region: its own 3 ms, not 3 plus the earlier 100: " .. tostring(rOuter and rOuter.nMs))
+check(row(tR, "Early", "x") == nil and near(row(tR, "Inner", "y").nMs, 1.0), "the rows before the Reset are gone; the inner region 1 ms")
+local tO2, nO2 = Profile.Begin()
+G.nPerf = G.nPerf + 2
+Profile.Off()
+Profile.On()
+Profile.End(tO2, nO2, "Across", "on")
+check(near(row(Profile.Report(), "Across", "on").nMs, 2.0), "Off and On inside an open region: its own 2 ms")
+check(select("#", Profile.Begin()) == 2, "Begin gives two values, no table (Kitten on #36)")
+Profile.Off()
+
 G.done("test_profile")
