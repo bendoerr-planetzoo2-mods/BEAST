@@ -27,11 +27,12 @@ function list(v) {
 
 // env: { engine, document, setInterval, clearInterval, setTimeout, clearTimeout }
 export function createDebugPanel(env) {
-    const state = { open: false, view: 'log', page: 0, entries: [], seq: 0, dropped: 0, packs: [], mods: [], beast: '?', copy: '' };
+    const state = { open: false, view: 'log', page: 0, entries: [], seq: 0, dropped: 0, packs: [], mods: [], beast: '?', copy: '', copyData: '' };
     let chip = null;
     let root = null;
     let timer = null;
     let copyTimer = null;
+    let copyDataTimer = null;
 
     function el(tag, style, text) {
         const e = env.document.createElement(tag);
@@ -80,6 +81,7 @@ export function createDebugPanel(env) {
             buttons.appendChild(el('div', 'display:flex;margin-right:0.4rem;', `page ${state.page + 1} of ${pages()}`));
         }
         buttons.appendChild(button(state.copy || 'Copy', copy));
+        buttons.appendChild(button(state.copyData || 'Copy BEAST data', copyData));
         buttons.appendChild(button('Close', close));
         root.appendChild(buttons);
         const body = el('div', 'display:flex;flex-direction:column;margin-top:0.4rem;');
@@ -94,7 +96,7 @@ export function createDebugPanel(env) {
         } else {
             for (const m of state.mods) {
                 body.appendChild(el('div', LINE + `color:${m.status === 'skipped' ? COLORS.warn : COLORS.info};`,
-                    `${m.name} ${m.version}: ${m.status}${m.why ? ` (${m.why})` : ''}${m.pages ? `; pages: ${m.pages}` : ''}${m.hooks ? `; hooks: ${m.hooks}` : ''}${m.tick ? `; tick: ${m.tick}` : ''}`));
+                    `${m.name} ${m.version}: ${m.status}${m.why ? ` (${m.why})` : ''}${m.pages ? `; pages: ${m.pages}` : ''}${m.hooks ? `; hooks: ${m.hooks}` : ''}${m.tick ? `; tick: ${m.tick}` : ''}${m.store ? `; store: ${m.store}` : ''}`));
             }
             if (!state.mods.length) body.appendChild(el('div', LINE, 'no mods'));
         }
@@ -134,6 +136,24 @@ export function createDebugPanel(env) {
         copyTimer = env.setTimeout(() => { state.copy = ''; render(); }, COPY_SHOW_MS);
     }
 
+    // Copy BEAST data: everything under tData.BEAST, through Lua (phase 2 plan 3.5)
+    function copyData() {
+        try {
+            env.engine.trigger('BEASTDebug_CopyData', 'data');
+            state.copyData = 'Copying...';
+        } catch (e) {
+            state.copyData = 'copy failed';
+        }
+        render();
+    }
+
+    function onCopyDataResult(text) {
+        state.copyData = String(text);
+        render();
+        env.clearTimeout(copyDataTimer);
+        copyDataTimer = env.setTimeout(() => { state.copyData = ''; render(); }, COPY_SHOW_MS);
+    }
+
     function open() {
         state.open = true;
         chip.style.display = 'none';
@@ -161,7 +181,8 @@ export function createDebugPanel(env) {
         host.appendChild(root);
         env.engine.on('BEAST_Log', onLog);
         env.engine.on('BEASTDebug_CopyResult', onCopyResult);
+        env.engine.on('BEASTDebug_CopyDataResult', onCopyDataResult);
     }
 
-    return { start, open, close, state, chip: () => chip, root: () => root, _onLog: onLog, _onCopyResult: onCopyResult };
+    return { start, open, close, state, chip: () => chip, root: () => root, _onLog: onLog, _onCopyResult: onCopyResult, _onCopyDataResult: onCopyDataResult };
 }

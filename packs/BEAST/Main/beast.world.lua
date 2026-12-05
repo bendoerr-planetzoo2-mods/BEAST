@@ -33,7 +33,9 @@
 --  script), else "park". One world handle a frame (GetActive), so a frame
 --  mid-change never mixes two worlds. Each change is logged by name.
 --  Each mod's handler in its own pcall, off after MAX_ERRORS; mods off
---  (a fail-safe stage) or skipped get nothing. State: BEASTState.tWorld.
+--  (a fail-safe stage) or skipped get nothing. BEAST's own listeners
+--  (World.Listen: the store's save at a world close, step 4) run after the
+--  mods' handlers, also when mods are off. State: BEASTState.tWorld.
 -----------------------------------------------------------------------
 local global   = _G
 local api      = global.api
@@ -60,6 +62,10 @@ if type(S.tWorld) ~= "table" then
 		bShutdown = false, tSent = {}, bFailedLogged = false, bCloseFailedLogged = false }
 end
 local W = S.tWorld
+-- BEAST's own listeners ({ sName, fn }, World.Listen): the store's save at a world close
+if type(W.tListeners) ~= "table" then
+	W.tListeners = {}
+end
 
 local Log = nil
 local function log(sLevel, sSource, sText)
@@ -133,6 +139,8 @@ end
 -----------------------------------------------------------------------
 -- Sending events
 -----------------------------------------------------------------------
+local sendToMods
+
 local function send(sEvent, tInfo)
 	W.tSent[#W.tSent + 1] = sEvent
 	if #W.tSent > 50 then
@@ -140,9 +148,21 @@ local function send(sEvent, tInfo)
 	end
 	log("info", "BEAST", "world event " .. sEvent .. " (" .. tostring(tInfo.world) .. (tInfo.parkKept and ", park kept" or "") .. ")")
 	local FailSafe = need("BEAST.FailSafe")
-	if FailSafe ~= nil and FailSafe.ModsOff() then
-		return
+	if FailSafe == nil or not FailSafe.ModsOff() then
+		sendToMods(sEvent, tInfo)
 	end
+	-- BEAST's own listeners, after the mods' handlers (so a change a mod makes
+	-- in its close handler is in the store's save), and also when mods are off
+	for _, tListener in ipairs(W.tListeners) do
+		local bOk, sErr = pcall(tListener.fn, sEvent, tInfo)
+		if not bOk then
+			log("error", "BEAST", "BEAST's " .. tListener.sName .. " world listener failed (" .. sEvent .. "): " .. tostring(sErr))
+		end
+	end
+end
+
+-- each mod's handler, in its own pcall
+sendToMods = function(sEvent, tInfo)
 	local Core = need("BEAST.Core")
 	for _, tRec in ipairs(Core and Core.Mods() or {}) do
 		local h = tRec.tOnWorld
@@ -298,6 +318,19 @@ World.Check = function(v)
 		return nil, "onWorld is a " .. type(v) .. ", not a function"
 	end
 	return { fn = v, nCalls = 0, nErrors = 0, bOff = false }
+end
+
+-- BEAST's own listener for every event, after the mods' handlers; one per
+-- name, so a re-run file (2.46) doesn't add it twice. Not for mods: they
+-- register onWorld
+World.Listen = function(sName, fn)
+	for _, tListener in ipairs(W.tListeners) do
+		if tListener.sName == sName then
+			tListener.fn = fn
+			return
+		end
+	end
+	W.tListeners[#W.tListeners + 1] = { sName = sName, fn = fn }
 end
 
 World.State = function()

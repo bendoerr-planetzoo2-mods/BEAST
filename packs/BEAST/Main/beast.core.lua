@@ -30,7 +30,7 @@ local Core = module(...)
 local VERSION  = "0.1.0"
 local NAME_MAX = 40
 -- the AddBEASTMod fields BEAST knows (5a); others are logged and ignored
-local FIELDS   = { name = true, version = true, needsBEAST = true, overlay = true, hub = true, park = true, onPage = true, tick = true, onWorld = true }
+local FIELDS   = { name = true, version = true, needsBEAST = true, overlay = true, hub = true, park = true, onPage = true, tick = true, onWorld = true, store = true }
 local PAGE_FIELDS = { css = true, scripts = true }
 
 Core.VERSION = VERSION
@@ -279,6 +279,19 @@ local function checkMod(tMod)
 			return nil, sWhyWorld
 		end
 	end
+	-- a store slot (4.12; phase 2 plan step 4): checked by BEAST.Store
+	local tStore = nil
+	if tMod.store ~= nil then
+		local Store = need("BEAST.Store")
+		if Store == nil then
+			return nil, "it has a store, and BEAST's store module didn't load"
+		end
+		local sWhyStore
+		tStore, sWhyStore = Store.Check(tMod.store)
+		if tStore == nil then
+			return nil, sWhyStore
+		end
+	end
 	local tUnknown = {}
 	for k in pairs(tMod) do
 		if not FIELDS[k] then
@@ -296,6 +309,7 @@ local function checkMod(tMod)
 		fnOnPage = tMod.onPage,
 		tTick = tTick,
 		tOnWorld = tOnWorld,
+		tStore = tStore,
 		sStatus = "registered",
 	}, nil, tUnknown
 end
@@ -318,14 +332,26 @@ local function addModRaw(tMod)
 	if #tUnknown > 0 then
 		log("info", tRec.sName, "unknown AddBEASTMod fields ignored: " .. table.concat(tUnknown, ", "))
 	end
+	-- the mod's handle (3.13): what is per mod, reached only through it
+	local tHandle = {}
+	if tRec.tStore ~= nil then
+		local Store = need("BEAST.Store")
+		tHandle.store = Store.Handle(tRec)
+		Store.Added(tRec)
+	end
+	tRec.tHandle = tHandle
+	return tHandle
 end
 
--- the fnAdd a mod's AddBEASTMod gets: never raises into the mod's code
+-- the fnAdd a mod's AddBEASTMod gets: the mod's handle, or nil when the
+-- mod is skipped (3.13); never raises into the mod's code
 local function addMod(tMod)
-	local bOk, sErr = pcall(addModRaw, tMod)
+	local bOk, vHandle = pcall(addModRaw, tMod)
 	if not bOk then
-		log("error", "BEAST", "registering a mod failed: " .. tostring(sErr))
+		log("error", "BEAST", "registering a mod failed: " .. tostring(vHandle))
+		return nil
 	end
+	return vHandle
 end
 
 local function register()
@@ -357,6 +383,8 @@ local function register()
 				for i = #S.tMods, nBefore + 1, -1 do
 					local tRec = table.remove(S.tMods, i)
 					S.tModsByName[tRec.sName] = nil
+					-- the handle its pack already holds stops working (BEAST.Store)
+					tRec.bDropped = true
 					S.tSkipped[#S.tSkipped + 1] = { sName = tRec.sName, sWhy = "its pack's AddBEASTMod threw after registering it: " .. tostring(sErr) }
 					table.insert(tDropped, 1, tRec.sName)
 				end
@@ -498,8 +526,20 @@ local function registerHooks()
 	end
 end
 
--- BEAST's entry in the game's content list: only BEAST's names (4.1).
--- The game calls it without self; it returns nothing (2.41).
+-- a store pack hook (4.11a, 4.12): BEAST.Store's, guarded
+local function storeHook(sName, ...)
+	local Store = need("BEAST.Store")
+	if Store ~= nil then
+		local bOk, sErr = pcall(Store[sName], ...)
+		if not bOk then
+			log("error", "BEAST", "store " .. sName .. " failed: " .. tostring(sErr))
+		end
+	end
+end
+
+-- BEAST's entry in the game's content list: only BEAST's names (4.1): Setup,
+-- and the player profile's hooks for the store (2.28, 4.11a, 4.12). The game
+-- calls them without self; they return nothing (2.41).
 local function entry()
 	if type(S.tEntry) ~= "table" then
 		S.tEntry = {
@@ -512,6 +552,15 @@ local function entry()
 						pcall(FailSafe.Stage, "a", "registration threw: " .. tostring(sErr))
 					end
 				end
+			end,
+			LoadPlayer = function(tPlayer, loader)
+				storeHook("LoadPlayer", tPlayer, loader)
+			end,
+			SavePlayer = function(tPlayer, saver)
+				storeHook("SavePlayer", tPlayer, saver)
+			end,
+			RemovePlayer = function(tPlayer)
+				storeHook("RemovePlayer", tPlayer)
 			end,
 		}
 	end
@@ -576,6 +625,16 @@ Core.Boot = function()
 	if Dispatcher ~= nil and Tick ~= nil then
 		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", order = 2,
 			before = function(_, nDelta) Tick.Run(nDelta) end })
+	end
+	-- the store's paced saves (4.12d; phase 2 plan step 4): its check every
+	-- frame, after the ticks, and a save at every world close
+	local Store = need("BEAST.Store")
+	if Dispatcher ~= nil and Store ~= nil then
+		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", order = 3,
+			before = function() Store.Frame() end })
+	end
+	if World ~= nil and Store ~= nil then
+		World.Listen("store", function(sEvent) Store.OnWorld(sEvent) end)
 	end
 	-- the launcher swap (4.3) on the base page loader. A page controller
 	-- created before this hook copied the game's Load (2.52), so each
