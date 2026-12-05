@@ -12,7 +12,7 @@ Status: **runbook, not run.** For review point B (phase 2 plan 3.14, step 8). Ru
 | Q2 | In steady play BEAST and its mods add under 0.5 ms a game frame (5.4a), a list open and idle | G2, G7 | BEAST's timing lines (page work per game frame, the row helper's and the data layer's) and the profiler's Lua total, 60 s each on Trading, Storage and the park |
 | Q3 | No frame gets more than 5 ms of mod work (5.4b); no scan over 5 ms | G8 | The timing lines' `passMax`, `scanMax`, `queryMax`, `rowMax` and `rowMod`, and the data layer's slowest slice |
 | Q4 | Badges follow the animal after a sort and after a scroll, the rows on screen match the data layer, and every key field is there | 9.8, 9.9 a | Gene Lens's scores on the same animal before and after a sort (names compared), and after each Storage scroll (recycled row elements, no list event: Kitten on #37); no `matched the data layer` line, and no `key field(s) missing` or `rows unreadable` line (the data layer's report, #33) in the log |
-| Q5 | A mod's own anchor with `before` leaves the game's row intact on a sorted Market list | 9.9 b (Kitten on #34) | ThirdTest's own-anchor badge (2.2) on Trading through three sorts and three pages: the row's columns stay in their places, the price button stays whole and clickable-looking, no text lands in another column |
+| Q5 | A mod's own anchor with `before` leaves the game's row intact on a sorted Market list, and what it costs | 9.9 b (Kitten on #34, #37) | ThirdTest's own-anchor badge (2.2) on Trading through three sorts and three pages: the row's columns stay in their places, the price button stays whole and clickable-looking, no text lands in another column. And its cost: B's `reattach` and `repaints` against P's on the same Trading minute (P has `end` badges only, 3). Kitten read the game's preact (`innerDiffNode`): it never patches BEAST's box as a game element, but a box placed before a managed sibling is removed on every re-diff of its parent and put back by the re-attach |
 | Q6 | Gene Lens 0.2: the best-value star and the dim come only on a complete list, the dim through `rowClass` | G2, D3, step 10 | Gene Lens's lines; a dimmed row stays dimmed through a sort and a redraw |
 | Q7 | The profiler, on, gives the per-mod split through nested hooks, an around and the tick runner; off, it costs nothing visible | G9, 3.8 | P start (1.3), with HookTest A and B added (a `before`, an `around` on the same function, ticks): BEAST Debug's Profile view and its Copy. Gene Lens and ThirdTest have no Lua hooks or ticks, so their cost is the page timing lines' (Q2, Q3), not the profiler's (Kitten on #37). B ran with it off (no BEAST Debug) |
 | Q8 | Clean quits, no crash, the profile intact; listeners held into a quit are safe (2.69) | 9.8 c | The quit trace, the Steam log and the crash folders after every quit; the Franchise lists the owner's zoos every start |
@@ -25,7 +25,7 @@ Status: **runbook, not run.** For review point B (phase 2 plan 3.14, step 8). Ru
 - **No comparison with S18's numbers.** Starts drift (2.71), so only this session's A starts count.
 - **Phase 1's open timings:** the third Storage sort with mods (147–159 ms against 127, plan 9.16) and the 17.6 ms scan (9.25) are read in B: the sort's frames and the timing line's `scanMax`/`queryMax`/`rowMax`.
 
-1.3. **P start, after A3.** B's packs plus BEAST Debug 0.2.0, BEAST Console and HookTest A and B, profiler on. HookTest is the only Lua that hooks and ticks, so P is where the profiler's self time is checked in game. P does Q2's idle minute again for the Lua split, then Q5's checks once more, slowly, with screenshots. It runs after the timing starts, so the profiler's and HookTest's cost never enters Q1.
+1.3. **P start, after A3.** B's packs, with ThirdTest 0.2 (no own anchor) in place of 0.3, plus BEAST Debug 0.2.0, BEAST Console and HookTest A and B, profiler on. HookTest is the only Lua that hooks and ticks, so P is where the profiler's self time is checked in game. P does Q2's idle minutes again for the Lua split, and its Trading minute gives the `end`-only `reattach` and `repaints` counts Q5 compares B's with. It runs after the timing starts, so the profiler's and HookTest's cost never enters Q1.
 
 1.4. **If a check fails,** record it in section 9 and finish the session; nothing in S21 is worth a broken quit. A Q5 failure (the row misdrawn, or the price button hidden) means `before`/`after`/`start` stay undocumented for mods, and spec 4.7 says only `end` is safe. That is a finding, not a stop.
 
@@ -44,7 +44,8 @@ Status: **runbook, not run.** For review point B (phase 2 plan 3.14, step 8). Ru
 | FrameWatch 0.1.0 | `lab/x16/FrameWatch` | yes | yes | no |
 | BEAST | `main` after 2.3 | no | yes | yes |
 | Gene Lens 0.2 | `bendoerr/GeneLens` `main` after 2.1 | no | yes | yes |
-| ThirdTest 0.3 | `lab/p1/ThirdTest` after 2.2 | no | yes | yes |
+| ThirdTest 0.3 | `lab/p1/ThirdTest` after 2.2 | no | yes | no |
+| ThirdTest 0.2 | `lab/p1/ThirdTest` before 2.2 (`end` badges only) | no | no | yes (Q5's comparison) |
 | BEAST Debug 0.2.0 | `packs/BEASTDebug` | no | no | yes |
 | BEAST Console | `packs/BEASTConsole` | no | no | yes (Q4's names, Q5's dumps) |
 | HookTest A and B | `lab/p2/HookTest` | no | no | yes (Q7: a `before`, an `around`, ticks) |
@@ -102,7 +103,7 @@ SearchFix stays out, and HookTest outside P; the owner's PZ2QoL and PZ2Guardian 
 | Q2 | Every 60 s idle minute under 0.5 ms a game frame on average: page work (row helper + data layer) plus Lua; 5.4a is a steady-play average. Also reported: the worst 10 s timing window inside each minute, where the 10 s re-read and rework land (Kitten on #37) |
 | Q3 | No `passMax`, `scanMax` or data layer `sliceMax` over 5 ms; `queryMax` and `rowMax` named if a scan comes near it |
 | Q4 | Every noted animal shows its own score after the sort and after each scroll; no `matched the data layer`, `key field(s) missing` or `rows unreadable` line. A key-field line is a finding for 9.8 (a), not a failed badge check |
-| Q5 | No misdrawn row on any of the six Trading views; the price button whole; or a finding (1.4) |
+| Q5 | No misdrawn row on any of the six Trading views; the price button whole; or a finding (1.4). B's and P's `reattach` and `repaints` per game frame on the Trading minute recorded; a large jump with the `before` badge means own anchors at `start`, `before` and `after` cost a re-attach on every redraw of their parent even when they look right, and spec 4.7 says so |
 | Q6 | Star and dim present only after a complete list; the dim kept through a sort |
 | Q7 | The Profile view lists HookTestA's and HookTestB's hooks and ticks with plausible self times; BEAST's tick runner shows its own work, not the ticks'; the around's row leaves out the hooked function; Copy carries it |
 | Q8 | Five clean quits, no dump, the profile loads every start |
@@ -110,6 +111,8 @@ SearchFix stays out, and HookTest outside P; the owner's PZ2QoL and PZ2Guardian 
 ## 8. Open before the run
 
 8.1. The gene columns' order on Trading (`geneticStat` ×4, survey 3.6) isn't known, so they aren't named places yet (9.9 b). P's `dump(first().el)` may settle it from the header icons; if it does, step 7's places get four more names after S21.
+
+8.2. **Unverified: whether the game's performance timer is a 32-bit float** (Old Man on #37). If it is, tick budgets and the profiler's times lose precision as the game's Lua numbers do (2.73). P's Copy shows it if self times come out in steps of about 15 µs.
 
 ## 9. Results
 

@@ -542,7 +542,13 @@ export function createRows(env) {
             rows.set(rowEl, e);
         }
         const ident = typeof source.identity === 'function' ? source.identity(ctx, ctxKey, screen, extraIdentity) : identityOf(ctx);
+        // the element's slot is stored before the unread-slot return below: an element moved to another slot
+        // while that slot is unread would otherwise keep the old slot's key, and show that slot's animal once
+        // it is read (Old Man on #37)
+        const moved = e.ctxKey !== ctxKey;
         e.ctx = ctx;
+        e.ctxKey = ctxKey;
+        e.screen = screen;
         seen.hit = ident !== null;
         if (ident === null) {
             // the data layer hasn't read this slot (a new epoch): show nothing rather than the last animal's badges
@@ -557,9 +563,7 @@ export function createRows(env) {
             }
             return;
         }
-        if (e.ctxKey !== ctxKey || e.ident !== ident || e.gen !== generation) {
-            e.ctxKey = ctxKey;
-            e.screen = screen;
+        if (moved || e.ident !== ident || e.gen !== generation) {
             e.ident = ident;
             e.gen = generation;
             work(rowEl, e, slow);

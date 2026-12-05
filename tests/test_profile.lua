@@ -178,7 +178,32 @@ Profile.Off()
 Profile.On()
 Profile.End(tO2, nO2, "Across", "on")
 check(near(row(Profile.Report(), "Across", "on").nMs, 2.0), "Off and On inside an open region: its own 2 ms")
-check(select("#", Profile.Begin()) == 2, "Begin gives two values, no table (Kitten on #36)")
+local tB2, nB2 = Profile.Begin()
+check(tB2 ~= nil and nB2 ~= nil, "Begin gives two values, no table (Kitten on #36)")
+Profile.End(tB2, nB2, "Two", "values")
+
+-----------------------------------------------------------------------
+-- 6. Game code under an around stays with the region that called it; the count goes back to 0 (Old Man on #37)
+-----------------------------------------------------------------------
+Profile.Reset()
+local P = Profile.State()
+check(P.nOpen == 0 and P.nInner == 0, "no region open: the count is 0")
+local tA, nA = Profile.Begin()            -- ModA's before hook calls a function ModB wraps
+G.nPerf = G.nPerf + 0.04                  -- ModA's own code
+local tW, nW = Profile.Begin()            -- ModB's around
+G.nPerf = G.nPerf + 0.02                  -- ModB's own code
+local tN, nN = Profile.Begin()            -- its fnNext
+G.nPerf = G.nPerf + 1.0                   -- the game's function
+local nGame = Profile.Skip(tN, nN)
+Profile.End(tW, nW, "ModB", "around", nGame)
+check(P.nOpen == 1, "the outer region still open")
+Profile.End(tA, nA, "ModA", "before")
+local t6 = Profile.Report()
+check(near(nGame, 1.0), "Skip measures the game code fnNext ran: " .. tostring(nGame))
+check(near(row(t6, "ModB", "around").nMs, 0.02), "the around: its own 0.02 ms")
+check(near(row(t6, "ModA", "before").nMs, 1.04), "the caller pays for the game code it caused, as without the around: "
+	.. tostring(row(t6, "ModA", "before").nMs))
+check(P.nOpen == 0 and P.nInner == 0, "the outermost region closed: the count back to 0, so it never grows large (32-bit floats, 2.73)")
 Profile.Off()
 
 G.done("test_profile")

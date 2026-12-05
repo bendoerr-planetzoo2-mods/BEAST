@@ -16,10 +16,15 @@
 --    while it ran. So BEAST's own OnAdvance hook that runs the ticks shows
 --    BEAST's work, not the ticks'; a mod's hook that calls a function
 --    another mod hooked shows its own code; and an around's time leaves
---    out what fnNext ran (the next arounds and the game's original, which
---    is no mod's: Skip()). The count is only ever read as a difference,
---    so it is never reset: On and Reset leave it, and a region open at
---    that moment stays right (Kitten on #36).
+--    out what fnNext ran: the next arounds (their own mods' time) and the
+--    game's original (Skip() measures that game time). The game time stays
+--    with the regions around the around: a mod's hook that calls a
+--    function another mod wraps still pays for the game code it caused
+--    (Old Man on #37). On and Reset leave the count alone, so a region open
+--    at that moment stays right (Kitten on #36); it goes back to 0 only
+--    when no region is open, so it stays small: the game's Lua numbers are
+--    32-bit floats (2.73), and a large count would round short regions
+--    away (Old Man on #37).
 --  - Per game frame: totals over the window (since On or Reset) divided by
 --    the game frames in it (BEAST.FailSafe.Frames). Page work per game
 --    frame comes from the pages' own timing reports (BEAST.Swap, C14).
@@ -52,6 +57,7 @@ end
 local P = S.tProfile
 P.tRows = P.tRows or {}
 P.nInner = P.nInner or 0
+P.nOpen = P.nOpen or 0   -- regions open now
 
 local Log = nil
 local function log(sLevel, sText)
@@ -85,14 +91,26 @@ local function now()
 	return (bOk and t ~= nil) and t or nil
 end
 
+-- a top-level function, so a timed call builds no closure (Old Man on #37)
+local function diffMs(tStart)
+	return api.time.PerformanceTimeToMilliseconds(api.time.DiffPerformanceTimers(api.time.GetPerformanceTimer(), tStart))
+end
+
 local function ms(tStart)
 	if tStart == nil then
 		return 0
 	end
-	local bOk, n = pcall(function()
-		return api.time.PerformanceTimeToMilliseconds(api.time.DiffPerformanceTimers(api.time.GetPerformanceTimer(), tStart))
-	end)
+	local bOk, n = pcall(diffMs, tStart)
 	return (bOk and type(n) == "number" and n > 0) and n or 0
+end
+
+-- a region closes; with none open, the count goes back to 0
+local function close()
+	P.nOpen = P.nOpen - 1
+	if P.nOpen <= 0 then
+		P.nOpen = 0
+		P.nInner = 0
+	end
 end
 
 -----------------------------------------------------------------------
@@ -109,20 +127,25 @@ Profile.Begin = function()
 	if t == nil then
 		return nil
 	end
+	P.nOpen = P.nOpen + 1
 	return t, P.nInner
 end
 
--- after it: its self time goes to (sMod, sWhat). tStart, nAt: Begin's two values
-Profile.End = function(tStart, nAt, sMod, sWhat)
+-- after it: its self time goes to (sMod, sWhat). tStart, nAt: Begin's two values;
+-- nGame (an around's): the game code its fnNext ran (Skip), left out of its self
+-- time and left for the regions around it
+Profile.End = function(tStart, nAt, sMod, sWhat, nGame)
 	if tStart == nil then
 		return
 	end
+	nGame = nGame or 0
 	local nTotal = ms(tStart)
-	local nSelf = nTotal - (P.nInner - nAt)
+	local nSelf = nTotal - (P.nInner - nAt) - nGame
 	if nSelf < 0 then
 		nSelf = 0
 	end
-	P.nInner = nAt + nTotal
+	P.nInner = nAt + nTotal - nGame
+	close()
 	if not P.bOn then
 		return
 	end
@@ -139,13 +162,20 @@ Profile.End = function(tStart, nAt, sMod, sWhat)
 	end
 end
 
--- after code that is no mod's (the game's original inside an around): its
--- time is taken off the region around it, and counted for no one
+-- after fnNext inside an around: the game code it ran, its time less the
+-- mods' regions inside it (the next arounds), for the around's End. The count
+-- isn't changed here: the regions around the around still pay for that game
+-- code, as they would without the around (Old Man on #37)
 Profile.Skip = function(tStart, nAt)
 	if tStart == nil then
-		return
+		return 0
 	end
-	P.nInner = nAt + ms(tStart)
+	local nGame = ms(tStart) - (P.nInner - nAt)
+	close()
+	if nGame < 0 then
+		nGame = 0
+	end
+	return nGame
 end
 
 -----------------------------------------------------------------------
