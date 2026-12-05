@@ -29,7 +29,8 @@
 // number past 2^53 (and below 2^63) is refused, never written rounded: without BigInt, a slot holding
 // such an id can be read on the page but not written whole; keep big ids as strings. The page is
 // type-blind otherwise: a whole number written from the page is an integer, so a Lua float like 3.0
-// comes back to Lua as 3 after a page write.
+// comes back to Lua as 3 after a page write. A Lua float of 2^53 or more (1e16, say) reads on the page as
+// a whole JS number past 2^53, so writing the unchanged object back is refused too (Old Man on #27).
 // Lua's answers are applied from a timer, not inside the engine's handler (triggers started inside a
 // handler were lost in the browser harness, beast.js).
 

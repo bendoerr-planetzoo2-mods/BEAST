@@ -23,6 +23,11 @@
 --    and has a script, and never while the game is between worlds
 --    (api.game.IsInWorldSwitch), so the world being closed can't reopen.
 --    The intro and the loading screen send none.
+--  On a main-menu quit the hub world can be gone about 1.1 s before
+--  OnPrepareToShutdown (2.63), so the quit's hub-close then reaches mods
+--  after the world it closes; S20 records the order (Old Man on #27).
+--  Frames that run during a switch, and after shutdown, are counted
+--  (W.nSwitchFrames, logged when the switch is over; W.nAfterShutdown).
 --  Sequence: hub-open (main menu) -> to a park: hub-close (before), then
 --  park-open -> Trading & Storage: hub-open { parkKept } -> back:
 --  hub-close, no new park-open -> to the menu: park-close (before), then
@@ -219,8 +224,20 @@ local function frame()
 		log("info", "BEAST", "world " .. sRaw .. " (ticks see \"" .. sWhere .. "\")")
 		W.sWorld, W.sWhere = sWorld, sWhere
 	end
-	if W.bShutdown or inWorldSwitch() then
+	if W.bShutdown then
+		-- frames after the quit's events: S20 measures them (Old Man on #27)
+		W.nAfterShutdown = (W.nAfterShutdown or 0) + 1
 		return
+	end
+	if inWorldSwitch() then
+		W.bInSwitch = true
+		W.nSwitchFrames = (W.nSwitchFrames or 0) + 1
+		return
+	end
+	if W.bInSwitch then
+		-- how many frames ran between a close and the next open (Old Man on #27)
+		log("info", "BEAST", "world switch over: " .. tostring(W.nSwitchFrames) .. " frames ran during it")
+		W.bInSwitch, W.nSwitchFrames = false, 0
 	end
 	if sWhere == "hub" then
 		if not W.bHubOpen then
@@ -308,6 +325,23 @@ end
 
 World.FrameCount = function()
 	return W.nFrame
+end
+
+-- the place is open: between its open and close events (BEAST.Tick runs a
+-- place's ticks only then; Old Man on #27). "intro" and "loading" have no
+-- events and count as open
+World.Open = function(sWhere)
+	if sWhere == "hub" then
+		return W.bHubOpen == true
+	elseif sWhere == "park" then
+		return W.sPark ~= nil
+	end
+	return true
+end
+
+-- the quit's events have been sent
+World.ShutDown = function()
+	return W.bShutdown == true
 end
 
 -----------------------------------------------------------------------
