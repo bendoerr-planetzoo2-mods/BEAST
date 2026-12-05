@@ -34,7 +34,7 @@ end })
 G.start({ "AlphaMod", "BEAST", "BEASTDebug", "Content0" })
 local Core = require("BEAST.Core")
 local tRec = Core.Mod("BEASTDebug")
-check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.1.0", "BEAST Debug registered through BEAST")
+check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.2.0", "BEAST Debug registered through BEAST")
 check(tRec.tHub ~= nil and tRec.tHub.tScripts[1] == "js/mods/beastdebug/panel.js" and tRec.tPark == nil, "its panel on the hub page only (2.74)")
 
 package.preload["UI.Controllers.FrontEndUI"] = function() return G.subclass(require("UI2.ViewWrapper")) end
@@ -56,7 +56,7 @@ end
 local Log = require("BEAST.Log")
 oHub.tListeners.BEASTDebug_Get[1]("0")
 local t = lastLog()
-check(t ~= nil and t.beast == "0.1.0" and t.debug == "0.1.0", "an answer with both versions")
+check(t ~= nil and t.beast == "0.1.0" and t.debug == "0.2.0", "an answer with both versions")
 check(t.seq == Log.Count() and #t.entries == Log.Count() and t.entries[1].n == 1, "every log line since 0: " .. tostring(t and #t.entries))
 check(type(t.entries[1].text) == "string" and t.entries[1].level ~= nil and t.entries[1].t ~= nil, "entries carry number, time, level, source, text")
 check(#t.packs == 4 and t.packs[1] == "AlphaMod" and t.packs[4] == "Content0", "the full pack list (2.13), the game's own included")
@@ -92,7 +92,7 @@ for _, e in ipairs(oHub.tSent) do
 		sResult = e[2]
 	end
 end
-check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 0.1.0, BEAST Debug 0.1.0: copied at ") ~= nil, "the copy's first line")
+check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 0.1.0, BEAST Debug 0.2.0: copied at ") ~= nil, "the copy's first line")
 check(string.find(sClipboard, "\nPacks (4): AlphaMod, BEAST, BEASTDebug, Content0\n", 1, true) ~= nil, "the pack list copied")
 check(string.find(sClipboard, "\nMod FutureMod : skipped (needs BEAST 0.9.0", 1, true) ~= nil, "mods and why copied")
 check(string.find(sClipboard, "\nMod AlphaMod 0.2.0: ready; hooks: Game.Thing.Advance before: 2 calls; tick: any, budget 0.25 ms: ", 1, true) ~= nil,
@@ -107,7 +107,7 @@ check(sResult ~= nil and string.find(sResult, "^copied %d+ lines") ~= nil, "the 
 G.bNoClock = true
 sClipboard = nil
 oHub.tListeners.BEASTDebug_Copy[1]("copy")
-check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 0.1.0, BEAST Debug 0.1.0: copied at %? s") ~= nil,
+check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 0.1.0, BEAST Debug 0.2.0: copied at %? s") ~= nil,
 	"the copy works without a clock: " .. tostring(sClipboard and string.sub(sClipboard, 1, 60)))
 G.bNoClock = false
 
@@ -140,5 +140,38 @@ check(sDataResult == "copied BEAST data (" .. #sClipboard .. " characters)", "th
 G.savePlayer()
 oHub.tListeners.BEASTDebug_CopyData[1]("data")
 check(string.find(sClipboard, "\nSlot Keeper: v1, 13 characters, checksum ok\n{\"kept\"=true}", 1, true) ~= nil, "after the save, the stored record, checked")
+
+-- the profiler (phase 2 step 8): on, the report, off, reset; Copy carries it
+local function lastProfile()
+	local t = nil
+	for _, e in ipairs(oHub.tSent) do
+		if e[1] == "BEAST_Profile" then
+			t = e[2]
+		end
+	end
+	return t
+end
+check(oHub.tListeners.BEASTDebug_Profile ~= nil, "the profiler's page event registered")
+oHub.tListeners.BEASTDebug_Profile[1]("get")
+check(lastProfile() ~= nil and lastProfile().on == false and #lastProfile().rows == 0, "off by default: an empty report")
+oHub.tListeners.BEASTDebug_Profile[1]("on")
+G.advance(2)
+require("Game.Thing").Advance()
+oHub.tListeners.BEASTDebug_Profile[1]("get")
+local tP = lastProfile()
+local bHook = false
+for _, r in ipairs(tP.rows) do
+	if r.mod == "AlphaMod" and r.what == "Game.Thing.Advance before" and r.calls == 1 then
+		bHook = true
+	end
+end
+check(tP.on == true and tP.frames == 2 and bHook, "on: the report has the mod's hook, per game frame over 2 frames")
+oHub.tListeners.BEASTDebug_Copy[1]("copy")
+check(string.find(sClipboard, "\nProfile: profiler on: 2 game frames; mods ", 1, true) ~= nil
+	and string.find(sClipboard, "\nProfile: AlphaMod Game.Thing.Advance before: ", 1, true) ~= nil, "Copy carries the profiler's report")
+oHub.tListeners.BEASTDebug_Profile[1]("off")
+check(lastProfile().on == false and #lastProfile().rows > 0, "off: the report stays")
+oHub.tListeners.BEASTDebug_Profile[1]("reset")
+check(#lastProfile().rows == 0, "reset: empty")
 
 G.done("test_debug")
