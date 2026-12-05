@@ -27,14 +27,12 @@
 --  - "Exit to Main Menu" from a park is the same: the park stays loaded
 --    under the menu (2.82), so the hub opens with parkKept.
 --  - The quit: the world goes to none, outside a switch, 0.9-2.8 s before
---    OnPrepareToShutdown, and never anywhere else (2.83). A save asked for
---    inside OnPrepareToShutdown is lost (S20 Q5); the game's own quit save,
---    where there is one, runs earlier (from a park, S8; from the main menu
---    with no park there was none, 2.83). So the frame check closes the open
---    worlds when the world goes to none (tInfo.quitting), and the store
---    asks for its save then and drives it; the close before
---    OnPrepareToShutdown is the fallback (plan deviation 9.7). A close
---    handler at the quit runs after the world it closes is gone.
+--    OnPrepareToShutdown, and never anywhere else (2.83). The frame check
+--    closes the open worlds then (tInfo.quitting), the first sign of the
+--    quit; the close before OnPrepareToShutdown is the fallback (plan
+--    deviation 9.7). A close handler at the quit runs after the world it
+--    closes is gone, and no save starts after none (2.83): what it writes
+--    to the store is lost (4.12d; runbook 8.11).
 --  Frames that run during a switch, and after shutdown, are counted
 --  (W.nSwitchFrames, logged when the switch is over; W.nAfterShutdown).
 --  Sequence: hub-open (main menu) -> to a park: hub-close (before), then
@@ -338,9 +336,6 @@ end
 -- fallback: normally the frame check closed them when the world went to
 -- none), then shutdown
 World.BeforeShutdown = function()
-	-- first, before anything that can throw: the store's drive stops on it
-	-- (no save started in the exit window; Kitten on #29)
-	W.bShutdownStarted = true
 	local bOk, sErr = pcall(function()
 		if W.bShutdown then
 			return
@@ -383,11 +378,6 @@ end
 -- the quit's events have been sent
 World.ShutDown = function()
 	return W.bShutdown == true
-end
-
--- OnPrepareToShutdown has begun (set before anything there can throw)
-World.ShutdownStarted = function()
-	return W.bShutdownStarted == true
 end
 
 -----------------------------------------------------------------------

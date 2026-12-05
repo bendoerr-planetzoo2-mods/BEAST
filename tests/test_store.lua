@@ -546,13 +546,14 @@ G.loadPlayer({})
 G.advance(1)
 tHandles.Keeper.store.Set({ quitting = true })
 G.quit()
-check(G.nSaveRequests == 1 and G.logHas("(world close: hub-close, quitting, at shutdown)"), "the quit's world close asks for a save (the fallback at OnPrepareToShutdown)")
+check(G.nSaveRequests == 1 and G.logHas("warn BEAST: store: changes waiting at the quit are lost (world close: hub-close, quitting, at shutdown; mods: Keeper)"),
+	"the quit's world close asks for a save and warns that the change is lost, naming the mod (the fallback at OnPrepareToShutdown; Kitten on #31)")
 G.advance(5)
-check(G.nDriven == 0 and not G.logHas("store: the save driven at once"),
-	"the fallback inside OnPrepareToShutdown only asks: no save is started in the exit window (Kitten on #29)")
+check(G.nDriven == 0, "the fallback inside OnPrepareToShutdown only asks: BEAST never calls the game's scheduler step (runbook 8.11)")
 
 -- the quit's first sign (2.83; plan deviation 9.7): the world goes to none, outside a switch.
--- The closes come then, with the save asked for, while the game still saves; every page view goes
+-- The closes come then and ask like any close; no save starts after none, so in game it is lost
+-- (4.12d; runbook 8.11). Every page view goes
 game({ keeper() })
 G.loadPlayer({})
 G.advance(1)
@@ -562,52 +563,19 @@ require("BEAST.Store").AttachView(oQuitView, "hub")
 tHandles.Keeper.store.Set({ beforeQuit = true })
 G.sWorld, G.bNoWorldScript = "", true
 G.advance(1)
-check(G.nSaveRequests == 1 and G.logHas("store: a profile save asked for (world close: hub-close, quitting)"),
-	"the world goes to none: the hub closes and the save is asked for at once (S20 Q5's fix)")
-check(G.nDriven >= 1 and G.logHas("store: the save driven at once (world close: hub-close, quitting): no save started yet"),
-	"and driven: the game's scheduler step is called at once; here no save started (logged)")
-local nDrivenThen = G.nDriven
+check(G.nSaveRequests == 1 and G.logHas("warn BEAST: store: changes waiting at the quit are lost (world close: hub-close, quitting; mods: Keeper)")
+	and not G.logHas("store: a profile save asked for (world close: hub-close, quitting"),
+	"the world goes to none: the hub closes, asks for its save, and warns that the change is lost, naming the mod (Kitten on #31)")
 G.advance(3)
-check(G.nDriven == nDrivenThen + 3, "while the change waits, the scheduler step is called every frame")
+check(G.nDriven == 0 and not G.logHas("driven"), "BEAST doesn't drive the game's scheduler in the none window (runbook 8.11)")
 check(next(require("BEAST.Store").State().tViews) == nil, "every page view is dropped then")
 G.savePlayer()
 check(G.tDisk.BEAST._last.after == "hub-close" and same(Text.Parse(G.tDisk.BEAST.Keeper.P1), { beforeQuit = true }),
-	"a save then carries the change, after the quit's close")
-nDrivenThen = G.nDriven
-G.advance(30)
-check(G.nDriven == nDrivenThen, "once nothing waits, the step isn't called any more")
+	"a save after the close would carry the change (SavePlayer copies it in)")
 G.quit()
 check(G.nSaveRequests == 1 and G.logHas("world event shutdown (none, quitting)"), "OnPrepareToShutdown then sends only shutdown; nothing more to save")
 
--- a none-close whose save never starts, then the quit: the drive stops at OnPrepareToShutdown (Kitten on #29)
-game({ keeper() })
-G.loadPlayer({})
-G.advance(1)
-tHandles.Keeper.store.Set({ neverSaved = true })
-G.sWorld, G.bNoWorldScript = "", true
-G.advance(3)
-check(G.nDriven >= 3, "the save never starts: the step is called every frame in the none window")
-G.quit()
-local nDrivenAtQuit = G.nDriven
-G.advance(12)
-check(G.nDriven == nDrivenAtQuit, "after OnPrepareToShutdown it isn't called again, though the change still waits: "
-	.. nDrivenAtQuit .. " then " .. G.nDriven)
--- and if BeforeShutdown fails before it sends shutdown, the drive stops all the same
-game({ keeper() })
-G.loadPlayer({})
-G.advance(1)
-tHandles.Keeper.store.Set({ neverSaved = true })
-G.sWorld, G.bNoWorldScript = "", true
-G.advance(2)
-require("BEAST.World").State().tSent = nil
-G.quit()
-local nDrivenAtBrokenQuit = G.nDriven
-G.advance(12)
-check(G.logHas("world closes failed before the quit") and G.nDriven == nDrivenAtBrokenQuit,
-	"a BeforeShutdown that throws before shutdown: the drive stops anyway (World marks the start first)")
-
--- a scheduler that starts the save at once (api.gamesave.lua _TryFulfilSaveRequests): the quit's
--- change is in a save before the world-none frame ends, after the close; a park quit's close too
+-- a park quit: the park closes when the world goes to none and asks like any close
 game({ keeper() })
 G.loadPlayer({})
 G.advance(1)
@@ -615,14 +583,14 @@ G.GameScript:TransitionToNewWorld("startscreenglobe", "franchise")
 G.sWorld, G.bNoWorldScript = "franchise", false
 G.advance(1)
 tHandles.Keeper.store.Set({ inPark = true })
-G.bDriveSaves = true
-local nSavesBefore = G.nSaves
+local nRequestsBefore = G.nSaveRequests
 G.sWorld, G.bNoWorldScript = "", true
-G.advance(1)
-check(G.nSaves == nSavesBefore + 1 and G.logHas("store: the save driven at once (world close: park-close, quitting): a save started (SavePlayer ran)"),
-	"a park quit: the park closes and its save runs in the same frame")
-check(G.tDisk.BEAST._last.after == "park-close" and same(Text.Parse(G.tDisk.BEAST.Keeper.P1), { inPark = true }),
-	"the save holds the change, after the quit's park-close (what the next start would read)")
+G.advance(3)
+check(G.nSaveRequests == nRequestsBefore + 1 and G.logHas("warn BEAST: store: changes waiting at the quit are lost (world close: park-close, quitting; mods: Keeper)"),
+	"a park quit: the park closes, asks for its save, and warns that the change is lost")
+G.quit()
+G.advance(12)
+check(G.nDriven == 0, "nor in a park quit, before or after OnPrepareToShutdown")
 
 -----------------------------------------------------------------------
 -- 9. RemovePlayer, and loading again (Old Man)
