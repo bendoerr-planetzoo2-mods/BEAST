@@ -388,7 +388,7 @@ Session runbooks and results: `docs/experiments/`.
 | 1 | BEAST v0: pages (4A, less 4.9a), versions, BEAST Debug v0 (the log, the pack list), the fail-safe (4.18) and the update check (4.19); GeneLens step 1 (score badges on Trading and Storage rows; HistoryColorsFix dropped, 2.9). Plan: `docs/2026-12-03 Phase 1 plan.md` | Both load beside a dummy third mod, within 5.4a–c (X16's run with GeneLens badges included) |
 | 2 | BEAST game layer (4B): patch hook, ticks, save storage, world events; the shared data layer (4.17); BEAST Debug's script profiler; the search fix (second mod) if it needs 4B. Plan: `docs/2026-12-04 Phase 2 plan.md` | Two dummy mods share a patched function and a tick; GeneLens's badges read through the data layer, within 5.4's targets |
 | 3 | **Skipped** (owner, 2026-12-05; 6.1). Was: the zoo helpers mod (Autosave, stuck aquarium animals, crash guard; section 8) | — |
-| 4 | Phase 2's carried-over follow-ups (6.1); mod-owned pages (4.9a); the Market mod, then the breeding mod (Kin, Species board, Auto mode); PZ2QoL and PZ2Guardian retired when the breeding mod works | Owner's daily play runs without PZ2QoL and without PZ2Guardian |
+| 4 | Phase 2's carried-over follow-ups (6.1); mod-owned pages (4.9a); the Market mod, then the breeding mod (Kin, Species board, Auto mode); PZ2QoL and PZ2Guardian retired when the breeding mod works. Plan: `docs/2026-12-05 Phase 4 plan.md` | Owner's daily play runs without PZ2QoL and without PZ2Guardian |
 | 5 | Share | Owner's call (Nexus; tell Mike) |
 
 6.1. **Phase 3 is skipped** (owner, 2026-12-05). The game now does what the helpers mod was for, so the mod is dropped (section 8, 7r):
