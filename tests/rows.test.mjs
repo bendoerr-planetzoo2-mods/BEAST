@@ -365,7 +365,7 @@ test('a pass stops working rows out after PASS_BUDGET_MS; the rest follow in the
     while (a.n < 10 && frames < 20) { p.frame(); frames += 1; }
     assert.equal(a.n, 10, 'the rest follow in the next passes');
     assert.ok(frames <= 5, `in ${frames} more frames`);
-    assert.ok(p.helper.stats().passMax <= PASS_BUDGET_MS + 1, `no pass longer than the budget plus one row: ${p.helper.stats().passMax}`);
+    assert.ok(p.helper.stats().passMax <= PASS_BUDGET_MS, `no pass longer than the budget (plan 12.3 a): ${p.helper.stats().passMax}`);
     for (let i = 0; i < 10; i++) assert.ok(p.box(i), `row ${i} has its badge`);
 });
 
@@ -572,4 +572,18 @@ test('a rebuilt badge that differs only in an attribute replaces the old one; eq
     p.frame(REWORK_MS);
     assert.notEqual(p.box(0).childNodes[0], first, 'data-tier changed: a new element, though class and text are the same');
     assert.equal(p.box(0).childNodes[0].getAttribute('data-tier'), '4');
+});
+
+test('passes and scans stop before a row that would pass PASS_BUDGET_MS, judged by the last row (plan 12.3 a; Old Man on #46)', async () => {
+    const { PASS_BUDGET_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
+    const p = fakePage(10);
+    const a = { n: 0 };
+    // 0.8 ms a row: the old check (before each row, on the time spent) looked at 3 rows, 2.4 ms
+    p.helper.addRowBadge({ mod: 'SlowMod', id: 's', screens: ['market'], render(row) { a.n += 1; p.advance(0.8); const el = new El('Slow'); el.textContent = String(row.get('name')); return el; } });
+    let frames = 0;
+    while (a.n < 10 && frames < 30) { p.frame(); frames += 1; }
+    assert.equal(a.n, 10, 'every row worked out');
+    const st = p.helper.stats();
+    assert.ok(st.passMax <= PASS_BUDGET_MS, `no pass over the budget: ${st.passMax}`);
+    assert.ok(st.scanMax <= PASS_BUDGET_MS, `no scan over the budget: ${st.scanMax}`);
 });

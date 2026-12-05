@@ -276,7 +276,7 @@ export function createData(env) {
         const sliceStart = env.now();
         let sliceRows = 0;
         while (r.i < st.children.length) {
-            if (sliceRows > 0 && env.now() - frameStart + lastRowMs >= SLICE_MS) break;
+            if (sliceRows > 0 && env.now() - frameStart + lastRowMs > SLICE_MS) break;
             const ctx = st.children[r.i];
             const tRow = env.now();
             const row = readRow(st, r, ctx, r.i, plain, paths);

@@ -187,6 +187,8 @@ export function createRows(env) {
     const repaintPending = new Map();      // box -> its entries in the queue: one set of repaints a box at a time
     let repaintTimer = null;
     let seen = null;                       // what the last lookRow saw of its row (lookTimed)
+    let lastLookMs = 0;                    // the last row's time: a pass or scan stops before a row that would pass
+                                           // PASS_BUDGET_MS, but looks at one row at least (plan 12.3 a; Old Man on #46)
     const fresh = () => ({ since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, queryMs: 0,
         queryMax: 0, rowMax: 0, rowMod: '-', calls: 0, callMs: 0, reattach: 0, reattachMs: 0, repaints: 0, repaintMs: 0,
         refreshes: 0, refreshMod: '-', putBackMs: 0, putBackMax: 0 });
@@ -628,6 +630,7 @@ export function createRows(env) {
         seen = null;
         lookRow(rowEl, slow);
         const ms = env.now() - t;
+        lastLookMs = ms;
         if (ms > stats.rowMax) {
             stats.rowMax = ms;
             // the slowest badge's name when its time is at least half the row's; otherwise BEAST, whose own row work
@@ -696,14 +699,16 @@ export function createRows(env) {
         const list = dirty;
         dirty = new Set();
         let failed = false;
+        let looked = 0;
         for (const rowEl of list) {
-            // over the budget, the rest wait for the next pass (5.4b)
-            if (env.now() - t >= PASS_BUDGET_MS) {
+            // over the budget, the rest wait for the next pass (5.4b): judged before the row, by the last row's time
+            if (looked > 0 && env.now() - t + lastLookMs > PASS_BUDGET_MS) {
                 dirty.add(rowEl);
                 continue;
             }
             // one row that throws doesn't drop the rest of the pass (review B)
             try {
+                looked += 1;
                 if (rowEl.parentNode) lookTimed(rowEl);
             } catch (err) {
                 if (!failed) env.report('BEAST', 'fail', `row badges: ${String((err && err.message) || err)}`);
@@ -745,7 +750,7 @@ export function createRows(env) {
             // over the budget, the rest wait for the next pass (5.4b). The budget is the rows', counted after the
             // page query: a slow query would otherwise leave every row to the passes, and the miss guard blind
             // on the big lists it is for (Lilith on #37)
-            if (env.now() - tRows >= PASS_BUDGET_MS) {
+            if (i > 0 && env.now() - tRows + lastLookMs > PASS_BUDGET_MS) {
                 dirty.add(list[i]);
                 continue;
             }
