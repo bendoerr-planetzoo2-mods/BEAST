@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
+# PRs share one group per ref and cancel superseded runs. Every other run (push to main,
+# manual dispatch) gets a group of its own sha: a shared group holds at most one PENDING
+# run, and a third arrival would cancel the second, leaving that commit untested.
 concurrency:
-  group: ci-${{ github.ref }}
-  # Cancel superseded PR runs only; every commit on main gets its own verdict.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
