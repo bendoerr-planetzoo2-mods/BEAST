@@ -148,7 +148,7 @@ check(type(sClipboard) == "string" and string.find(sClipboard, "^HookTestB quit 
 check(string.find(sClipboard, "\nworld: last events ", 1, true) ~= nil
 	and string.find(sClipboard, ", hub-close, shutdown; frames after shutdown 0; last world startscreenglobe\n", 1, true) ~= nil,
 	"then the quit's world events and the frames since (Old Man on #27): " .. tostring(string.match(sClipboard, "\nworld: [^\n]*")))
-check(string.find(sClipboard, "\tinfo\tBEAST\tworld event shutdown (startscreenglobe)", 1, true) ~= nil
+check(string.find(sClipboard, "\tinfo\tBEAST\tworld event shutdown (startscreenglobe, quitting)", 1, true) ~= nil
 	and string.find(sClipboard, "\tinfo\tHookTestB\tquit trace taken", 1, true) ~= nil, "then BEAST's whole log, the quit's events included")
 
 -- B's hub page script and its overlay: the page store in game (Lilith on #27); A has neither
