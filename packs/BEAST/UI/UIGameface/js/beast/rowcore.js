@@ -184,7 +184,6 @@ export function createRows(env) {
     let rowsSeen = 0;                      // rows the last scan found
     let scanSoon = false;                  // a component outside any row updated, or the data changed, since the last scan
     let repaintQueue = [];                 // { due, box }: boxes to repaint (spec 2.78)
-    const repaintPending = new Map();      // box -> its entries in the queue: one set of repaints a box at a time
     let repaintTimer = null;
     let seen = null;                       // what the last lookRow saw of its row (lookTimed)
     let lastLookMs = 0;                    // the last row's time: a pass or scan stops before a row that would pass
@@ -224,27 +223,16 @@ export function createRows(env) {
     }
 
     // ----- the late repaint (spec 2.78) -----
-    // A put-back (moveOnly) of a box already waiting for its repaints isn't queued again: a box preact drops on
-    // every redraw (`start`, `before`, `after` a managed child) is put back about 11 times a game frame, and two
-    // entries each overflowed REPAINT_MAX in 0.3 s, so every mod's repaint was evicted before it fell due (S21 9.3;
-    // Kitten on #43). A content change always queues its own set: its new text needs a repaint about 2 s or more
-    // after the change, not the tail of an older set (Kitten on #47)
-    function queueRepaint(box, moveOnly) {
+    // Queued when a box's badges change or it moves to a new host, never for a put-back, which only moves a box
+    // back where it was drawn. S21: a `before` badge's put-backs (about 11 a game frame) flooded REPAINT_MAX and
+    // evicted every mod's repaint (Kitten on #43); S23: deduped, they repainted every 2.5 s, and each overlay cost
+    // the game a 50-60 ms frame. A put-back box draws right without one (S21 B, S23 B)
+    function queueRepaint(box) {
         if (typeof env.setTimeout !== 'function' || !env.document.body) return;
-        if (moveOnly && repaintPending.has(box)) return;
         const t = env.now();
         for (const d of REPAINT_MS) repaintQueue.push({ due: t + d, box });
-        repaintPending.set(box, (repaintPending.get(box) || 0) + REPAINT_MS.length);
-        if (repaintQueue.length > REPAINT_MAX) {
-            for (const q of repaintQueue.splice(0, repaintQueue.length - REPAINT_MAX)) unpend(q.box);
-        }
+        if (repaintQueue.length > REPAINT_MAX) repaintQueue.splice(0, repaintQueue.length - REPAINT_MAX);
         armRepaint();
-    }
-
-    function unpend(box) {
-        const n = (repaintPending.get(box) || 0) - 1;
-        if (n > 0) repaintPending.set(box, n);
-        else repaintPending.delete(box);
     }
 
     function armRepaint() {
@@ -269,10 +257,8 @@ export function createRows(env) {
         const boxes = new Set();
         const keep = [];
         for (const q of repaintQueue) {
-            if (q.due <= t + REPAINT_SLACK_MS) {
-                boxes.add(q.box);
-                unpend(q.box);
-            } else keep.push(q);
+            if (q.due <= t + REPAINT_SLACK_MS) boxes.add(q.box);
+            else keep.push(q);
         }
         repaintQueue = keep;
         try {
@@ -365,7 +351,6 @@ export function createRows(env) {
             stats.putBackMs += msPut;
             if (msPut > stats.putBackMax) stats.putBackMax = msPut;
             stats.reattach += 1;
-            queueRepaint(b.box, true);
         }
         if (e.classes.size) keepClasses(rowEl, e);
     }
