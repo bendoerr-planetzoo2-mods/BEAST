@@ -32,7 +32,7 @@ function fakeGame() {
         ds: {
             getValues(ctx, names) {
                 g.calls.getValues += 1;
-                t += ROW_MS;
+                t += ROW_MS + (g.rowCost ? g.rowCost(ctx[ctx.length - 1]) : 0);   // a slow row, when a test asks
                 const a = g.data.get(ctx.join('/'));
                 const out = {};
                 for (const n of names) out[n] = a ? (n === 'id' ? String(a.slot) : a[n]) : null;
@@ -400,7 +400,7 @@ test('its timing goes to Lua every STATS_MS under its own status; a quiet window
     g.advance(STATS_MS + 1000);
     const lines = () => g.reports.filter(r => r.startsWith('BEAST datatiming '));
     assert.equal(lines().length, 1, lines().join(' | '));
-    const m = lines()[0].match(/^BEAST datatiming window=(\d+) reads=(\d+) rereads=(\d+) rows=(\d+) sliceMs=([\d.]+) sliceMax=([\d.]+) subMs=([\d.]+) subMax=([\d.]+) subMod=(\S+)$/);
+    const m = lines()[0].match(/^BEAST datatiming window=(\d+) reads=(\d+) rereads=(\d+) rows=(\d+) sliceMs=([\d.]+) sliceMax=([\d.]+) subMs=([\d.]+) subMax=([\d.]+) subMod=(\S+) rowReadMax=([\d.]+)$/);
     assert.ok(m, lines()[0]);
     assert.ok(Number(m[1]) >= STATS_MS);
     assert.equal(Number(m[2]), 1, 'one read');
@@ -435,7 +435,7 @@ test('a subscriber\'s time is the mod\'s, not the slice\'s: subMs, subMax and th
     const num = k => Number(line.match(new RegExp(` ${k}=([0-9.]+)`))[1]);
     assert.ok(num('sliceMax') < 3, `the 3 ms subscriber isn't in the slice: ${line}`);
     assert.ok(num('subMs') >= 3 && num('subMax') >= 3, line);
-    assert.match(line, / subMod=Slow_Mod$/);
+    assert.match(line, / subMod=Slow_Mod rowReadMax=[\d.]+$/);
     assert.ok(tBurn > 0);
 });
 
@@ -448,4 +448,52 @@ test('the first window starts with the first list, not at import (Kitten on #39)
     g.advance(STATS_MS + 1000);
     const line = g.reports.find(r => r.startsWith('BEAST datatiming '));
     assert.ok(line && Number(line.match(/window=(\d+)/)[1]) < STATS_MS + 1100, line);
+});
+
+test('a slice stops before a row that would pass SLICE_MS, judged by the last row (plan 12.3 a; Kitten on #43)', () => {
+    const { g, notices, on } = setup();
+    on('market');
+    g.rowCost = () => 1.2;                       // every row about 1.2 ms: the old check read 3 a slice, 3.6 ms
+    g.fill('market', animals(30));
+    g.advance(2000);
+    assert.ok(notices.some(n => n.complete), 'the read finished');
+    const worst = Math.max(...g.frameMs);
+    assert.ok(worst < SLICE_MS, `every frame within SLICE_MS: worst ${worst.toFixed(3)} ms`);
+});
+
+test('one slow row doesn\'t stall the read: each slice reads at least one row; rowReadMax names it (Kitten on #46)', () => {
+    const { g, notices, on } = setup();
+    on('market');
+    g.rowCost = slot => (slot === 'animal_3' ? 20 : 0);
+    g.fill('market', animals(40));
+    g.advance(2000);
+    assert.ok(notices.some(n => n.complete), 'the read finished past the 20 ms row');
+    const over = g.frameMs.filter(ms => ms >= SLICE_MS);
+    assert.equal(over.length, 1, `one frame over SLICE_MS (the slow row\'s): ${over.map(x => x.toFixed(1)).join(', ')}`);
+    g.advance(STATS_MS);
+    const line = g.reports.find(r => r.startsWith('BEAST datatiming '));
+    assert.ok(Number(line.match(/rowReadMax=([0-9.]+)/)[1]) >= 20, line);
+});
+
+test('a list not shown is not re-read; shown again, it reads afresh and is incomplete until then (plan 12.3 d; Kitten on #46)', () => {
+    const { g, d, notices, on } = setup();
+    on('market');
+    g.fill('market', animals(5));
+    g.advance(1000);
+    assert.equal(d.rows('market').complete, true);
+    const reads = d.stats().reads;
+    d.shown('market', false);
+    g.advance(3 * REREAD_MS);
+    assert.equal(d.stats().rereads, 0, 'no 10 s re-reads while not shown');
+    g.setValue('market', 0, 'name', '[STRING_LITERAL:Value=|Changed|]');   // changed in place while away: no event
+    notices.length = 0;
+    d.shown('market', true);
+    assert.equal(d.rows('market').complete, false, 'shown again: incomplete until the fresh read');
+    assert.deepEqual(notices.map(n => n.complete), [false], 'subscribers told it is incomplete');
+    g.advance(500);
+    assert.equal(d.rows('market').complete, true);
+    assert.equal(d.stats().reads, reads + 1, 'a fresh read');
+    assert.equal(d.rows('market').rows[0].values.name, '[STRING_LITERAL:Value=|Changed|]', 'the value changed while away is read');
+    d.shown('market', true);
+    assert.equal(d.rows('market').complete, true, 'shown while shown: nothing');
 });

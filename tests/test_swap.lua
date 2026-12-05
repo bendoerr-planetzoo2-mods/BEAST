@@ -357,4 +357,18 @@ fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=
 check(G.logHas("10 passes and 4 scans and 0 repaints (0.0 ms); 3 refreshes (last GeneLens) in 2000 ms"),
 	"refreshes logged with the last mod: " .. (G.logText():match("page work[^\n]*refreshes[^\n]*") or "none"))
 
+-----------------------------------------------------------------------
+-- 11. Put-backs timed in every build (plan 12.3 c): logged, and page work;
+--     a TIME_REATTACH build's reattachMs already holds them
+-----------------------------------------------------------------------
+G.advance(100)
+fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=1100 reattachMs=-1 repaints=0 repaintMs=0.000 refreshes=0 refreshMod=- putBackMs=0.200 putBackMax=0.010")
+T = require("BEAST.Swap").State().tTiming.hub
+check(G.logHas("; put-backs 0.2 ms, slowest 0.01 ms") and math.abs(T.nPerFrame - 0.010) < 1e-6,
+	"put-backs logged and counted as page work: " .. tostring(T.nPerFrame))
+G.advance(100)
+fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=1100 reattachMs=0.400 repaints=0 repaintMs=0.000 refreshes=0 refreshMod=- putBackMs=0.200 putBackMax=0.010")
+T = require("BEAST.Swap").State().tTiming.hub
+check(math.abs(T.nPerFrame - 0.012) < 1e-6, "with reattachMs timed, put-backs aren't counted twice: " .. tostring(T.nPerFrame))
+
 G.done("test_swap")
