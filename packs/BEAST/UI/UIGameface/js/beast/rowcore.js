@@ -1,28 +1,39 @@
-// BEAST's row-badge helper, the logic (spec 4.7; phase 1 plan step 8). rows.js wires it to the game's
-// preact and DataStore; this file takes everything it uses from `env`, so Node can test it.
+// BEAST's row-badge helper, the logic (spec 4.7; phase 1 plan step 8; phase 2 plan step 7). rows.js wires it to
+// the game's preact and to BEAST's data layer; this file takes everything it uses from `env`, so Node can test it.
 // Ported from PZ2QoL badges.js at 4b1a3b4 (Mike's Studios and contributors; credited in ACKNOWLEDGMENTS.md, spec decision 7d).
 //
 // The game's Repeater recycles its rows, and preact drops foreign children whenever it re-renders one.
 // The Market updates its rows' components about 250 times a game frame (spec 2.75), and preact calls
 // options.afterUpdate after every update. So the helper keeps two paths apart:
-//  - afterUpdate, attach only: for an updated component inside a row, put BEAST's badge box back if
-//    preact dropped it. No DataStore reads, no mod code: one DOM property read. An update outside any row
-//    (a list re-sorted or paged, a menu) searches nothing: it asks for a scan within SCAN_SOON_MS. While
-//    the last scan found no rows, the hook returns at once. S18 D1: searching each updated component's
-//    subtree for rows cost 7-11 ms per Storage sort, inside the game's re-render, and 0.25-1.65 ms a game
-//    frame on the franchise screens, where there are no rows;
+//  - afterUpdate, attach only: for an updated component inside a row, put BEAST's boxes back if preact
+//    dropped them, and the row's classes. No data reads, no mod code: a few DOM property reads. An update
+//    outside any row (a list re-sorted or paged, a menu) searches nothing: it asks for a scan within
+//    SCAN_SOON_MS. While the last scan found no rows, the hook returns at once. S18 D1: searching each updated
+//    component's subtree for rows cost 7-11 ms per Storage sort, inside the game's re-render, and 0.25-1.65 ms
+//    a game frame on the franchise screens, where there are no rows;
 //  - a pass, at most once every PASS_MS (the page draws at its own rate, often faster than the game,
-//    spec 2.76), over the rows that updated since the last one: each row's identity read once for all
-//    mods (its animal's id), and a mod's render() called only when the row's animal changed;
+//    spec 2.76), over the rows that updated since the last one: each row's identity worked out once for all
+//    mods, and a mod's render() and rowClass() called only when the row's animal changed;
 //  - a scan of the whole page every SCAN_MS, for rows mounted without an update, and to work every row
 //    out again every REWORK_MS (ages and other values outside the identity).
 // S17 (runbook 8.4): a page-wide row search and five identity reads on every pass cost 0.35-0.83 ms a
-// game frame on Trading and Storage; hence passes over updated rows only, one id read, and the scan
-// twice a second.
-// Each row gets one box (.BEAST_rowBadges, placed by fieldkit.css), and every mod's element goes inside
-// it in a stated order (order, then mod name), so several mods badge the same row without overlap.
-// Where the row's data comes from is the source, replaceable (plan 3.6): phase 2's data layer plugs in
-// with setRowSource().
+// game frame on Trading and Storage; hence passes over updated rows only, and the scan twice a second.
+//
+// Where the row's data comes from is the source (plan 3.6). Phase 2 (step 7): the data layer's (dataSource;
+// data.js, step 5). A row element knows only its slot (its context, `…/list/animal_<slot>`), and step 6's
+// survey found the row's `id` is that slot too, so after a sort a recycled row would keep the last animal's
+// badges. The data layer keys each slot's row by the animal's values; that key is the row's identity, so a
+// row whose slot now holds another animal is worked out again, and a row the data layer hasn't read yet shows
+// nothing. screenSource (phase 1: values read on screen, the `id` taken as the animal's) stays for tests.
+//
+// Places (plan 10.1, D1: A and B as one mechanism). A badge goes in a place: an anchor in the row and a
+// position there (`start`, `end`, `before`, `after`). BEAST names places from step 6's survey (PLACES); a mod
+// may give its own anchor instead, `{ anchor: '<selector in the row>', at }`. Each row has one box per place,
+// and every mod's element for that place goes inside it in a stated order (order, then mod name), so several
+// mods share a place without overlap. A place missing in a row is skipped, and reported once.
+// Row classes (D1 C): a badge's rowClass(row) returns classes BEAST keeps on the row element through the
+// game's redraws (a dimmed or highlighted row); each must start with the mod's name and "_".
+//
 // After a box's badges change, or the box moves to a new host, the helper repaints its place on screen
 // REPAINT_MS later: a near-transparent element over the changed boxes for REPAINT_HOLD_MS. Gameface lays
 // the new text out but sometimes doesn't draw it (the first Market row, most list changes) until that
@@ -59,9 +70,29 @@ export const ID_FIELD = 'id';
 export const DEFAULT_IDENTITY = ['name', 'species', 'auctionPrice', 'auctionIsConservationCredits'];
 export const DEFAULT_IDENTITY_AT = [[['genetics', 'longevity'], 'value']];
 
+// The named places (step 6 survey 3.6). Both screens draw rows with one component; each column is a
+// `.MarketAnimalListItem_container` (position: relative) with its column's class. The price column is the
+// buy button: no place covers it. The genes' four columns wait until it's known which gene each one is.
+export const DEFAULT_PLACE = 'name-end';
+export const PLACES = {
+    'name-end': { anchor: HOST_SELECTOR, at: 'end' },                       // the name column's right end (phase 1)
+    portrait: { anchor: '.MarketAnimalListItem_portrait', at: 'end' },     // over the animal's picture
+    gender: { anchor: '.MarketAnimalListItem_container.gender', at: 'end' },
+    maturity: { anchor: '.MarketAnimalListItem_container.maturity', at: 'end' },
+    ratings: { anchor: '.MarketAnimalListItem_container.ratings', at: 'end' },
+    appeal: { anchor: '.MarketAnimalListItem_container.appeal', at: 'end' },
+    time: { anchor: '.MarketAnimalListItem_container.time', at: 'end' },    // Trading only
+    location: { anchor: '.MarketAnimalListItem_container.location', at: 'end' },        // Storage only
+    'storage-tag': { anchor: '.MarketAnimalListItem_container.storageTag', at: 'end' }, // Storage only
+};
+export const AT = ['start', 'end', 'before', 'after'];
+export const PLACE_CLASS = 'BEAST_at_';     // a named place's box: BOX_CLASS and PLACE_CLASS + its name; a mod's
+export const OWN_PLACE = 'own';             // own anchor's: PLACE_CLASS + OWN_PLACE
+
 const MARKET_KEY = 'hubAnimalsData/animalMarketData/list/';
 const STORAGE_KEY = 'hubAnimalsData/animalStorageData/list/';
 
+// the row on screen: its context from preact's component, its values from the DataStore
 // the row on screen: its context from preact's component, its values from the DataStore
 export function screenSource(getValue) {
     return {
@@ -89,6 +120,33 @@ export function screenSource(getValue) {
     };
 }
 
+// the row as BEAST's data layer read it (step 5): the element's slot, looked up in the data layer's rows. The
+// identity is the data layer's key (the animal's values) and the mods' identity fields; null while the slot
+// hasn't been read (then the row shows nothing). get() and getAt() take the data layer's value when it read the
+// field, else read the DataStore directly. data: { subscribe(screen, fields, fn, mod), rowAt(screen, ctxKey) }
+export function dataSource(data, getValue) {
+    const screen = screenSource(getValue);
+    return {
+        name: 'data',
+        contextOf: screen.contextOf,
+        keyOf: screen.keyOf,
+        screenOf: screen.screenOf,
+        get: screen.get,
+        record: (screenName, ctxKey) => data.rowAt(screenName, ctxKey),
+        identity(ctx, ctxKey, screenName, extra) {
+            const r = data.rowAt(screenName, ctxKey);
+            if (!r) return null;
+            let s = `${r.key}|`;
+            for (const f of extra) s += `${String(f in r.values ? r.values[f] : screen.get(ctx, f))}|`;
+            return s;
+        },
+        // the helper's fields for a screen, and a call when the data layer's rows change
+        watch(screenName, fields, onChange) {
+            return data.subscribe(screenName, fields, onChange, 'BEAST');
+        },
+    };
+}
+
 // env: { options (preact's), source, now, requestFrame, setInterval, setTimeout (the late repaint; optional), document, report(mod, status, text), timeReattach }
 export function createRows(env) {
     let source = env.source;
@@ -99,6 +157,8 @@ export function createRows(env) {
     const identity = [...DEFAULT_IDENTITY];
     const identityAt = [...DEFAULT_IDENTITY_AT];
     const extraIdentity = [];              // fields mods asked for, read beside the id
+    const told = new Set();                // problems reported once (a missing place, a class without the mod's name)
+    const watched = new Map();             // screen -> the fields the data source was given
     let generation = 0;
     let installed = false;
     let lastPass = -Infinity;
@@ -106,14 +166,21 @@ export function createRows(env) {
     let lastRework = 0;
     let dirty = new Set();                 // rows whose components updated since the last pass
     let rowsSeen = 0;                      // rows the last scan found
-    let scanSoon = false;                  // a component outside any row updated since the last scan
+    let scanSoon = false;                  // a component outside any row updated, or the data changed, since the last scan
     let repaintQueue = [];                 // { due, box }: boxes to repaint (spec 2.78)
     let repaintTimer = null;
-    const stats = { since: 0, passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, calls: 0, callMs: 0, reattach: 0,
-        reattachMs: 0, repaints: 0, repaintMs: 0 };
+    const fresh = () => ({ since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, queryMs: 0,
+        queryMax: 0, rowMax: 0, rowMod: '-', calls: 0, callMs: 0, reattach: 0, reattachMs: 0, repaints: 0, repaintMs: 0 });
+    const stats = fresh();
 
     function key(b) {
         return `${b.mod}/${b.id}`;
+    }
+
+    function tellOnce(id, mod, text) {
+        if (told.has(id)) return;
+        told.add(id);
+        env.report(mod, 'fail', text);
     }
 
     // ----- attach only (afterUpdate) -----
@@ -202,6 +269,38 @@ export function createRows(env) {
         armRepaint();
     }
 
+    // ----- places -----
+    // a place's key: a named place's name, or an own anchor's selector and position
+    function placeKey(place) {
+        return typeof place === 'string' ? place : `${place.anchor}|${place.at}`;
+    }
+
+    function placeOf(place) {
+        return typeof place === 'string' ? PLACES[place] : place;
+    }
+
+    // the box sits where its place says: in the anchor (start, end), or beside it (before, after)
+    function inPlace(b) {
+        const parent = b.at === 'before' || b.at === 'after' ? b.anchor.parentNode : b.anchor;
+        return !!parent && b.box.parentNode === parent;
+    }
+
+    function putBox(b) {
+        const a = b.anchor;
+        if (b.at === 'end') a.appendChild(b.box);
+        else if (b.at === 'start') a.insertBefore(b.box, a.firstChild || null);
+        else if (a.parentNode && b.at === 'before') a.parentNode.insertBefore(b.box, a);
+        else if (a.parentNode) a.parentNode.insertBefore(b.box, a.nextSibling || null);
+    }
+
+    function dropBox(b) {
+        if (b.box.parentNode) b.box.parentNode.removeChild(b.box);
+    }
+
+    function keepClasses(rowEl, e) {
+        for (const c of e.classes) if (!rowEl.classList.contains(c)) rowEl.classList.add(c);
+    }
+
     function reattach(component) {
         if (!component) return;
         const rowEl = rowOf(component);
@@ -212,11 +311,14 @@ export function createRows(env) {
         }
         dirty.add(rowEl);
         const e = rows.get(rowEl);
-        if (e !== undefined && e.box.parentNode !== e.host && e.box.childNodes.length) {
-            e.host.appendChild(e.box);
+        if (e === undefined) return;
+        for (const b of e.boxes.values()) {
+            if (!b.anchor || !b.box.childNodes.length || inPlace(b)) continue;
+            putBox(b);
             stats.reattach += 1;
-            queueRepaint(e.box);
+            queueRepaint(b.box);
         }
+        if (e.classes.size) keepClasses(rowEl, e);
     }
 
     function afterUpdate(component) {
@@ -234,7 +336,8 @@ export function createRows(env) {
     // ----- the pass -----
     function clearRow(rowEl, e) {
         if (e !== undefined) {
-            if (e.box.parentNode) e.box.parentNode.removeChild(e.box);
+            for (const b of e.boxes.values()) dropBox(b);
+            for (const c of e.classes) rowEl.classList.remove(c);
             rows.delete(rowEl);
         }
     }
@@ -253,12 +356,19 @@ export function createRows(env) {
     }
 
     function rowView(ctx, ctxKey, screen) {
+        const r = typeof source.record === 'function' ? source.record(screen, ctxKey) : null;
+        const values = r ? r.values : {};
         return {
             screen,
-            key: ctxKey,
+            key: r ? r.key : ctxKey,
+            slot: ctxKey,
             context: ctx,
-            get: prop => source.get(ctx, prop),
-            getAt: (path, prop) => source.get(ctx.concat(path), prop),
+            values,
+            get: prop => (prop in values ? values[prop] : source.get(ctx, prop)),
+            getAt: (path, prop) => {
+                const f = `${path.join('/')}/${prop}`;
+                return f in values ? values[f] : source.get(ctx.concat(path), prop);
+            },
         };
     }
 
@@ -297,34 +407,92 @@ export function createRows(env) {
         return true;
     }
 
-    function work(e) {
+    function call(b, fn, row, what) {
+        try {
+            return fn(row);
+        } catch (err) {
+            b.errors += 1;
+            if (b.errors === 1) env.report(b.mod, 'fail', `badge ${b.id}${what === 'render' ? '' : ` ${what}`}: ${String((err && err.message) || err)}`);
+            if (b.errors >= MAX_ERRORS) {
+                b.off = true;
+                env.report(b.mod, 'fail', `badge ${b.id} switched off after ${MAX_ERRORS} errors`);
+            }
+            return null;
+        }
+    }
+
+    // a mod's classes for the row: its own only (MOD_), told once otherwise
+    function classesOf(b, v) {
+        const list = v == null || v === false ? [] : Array.isArray(v) ? v : String(v).split(/\s+/);
+        const out = [];
+        for (const c of list) {
+            if (typeof c !== 'string' || c === '') continue;
+            if (!c.startsWith(`${b.mod}_`)) {
+                tellOnce(`class:${b.mod}/${b.id}`, b.mod, `badge ${b.id}: row class "${c}" ignored: a row class must start with "${b.mod}_"`);
+                continue;
+            }
+            out.push(c);
+        }
+        return out;
+    }
+
+    // every mod's badges and classes for the row; true when a box's content changed. slow: the row's slowest mod
+    function work(rowEl, e, slow) {
         const row = rowView(e.ctx, e.ctxKey, e.screen);
-        const els = [];
+        const byPlace = new Map();          // place key -> { place, els }
+        const classes = new Set();
         for (const b of badges) {
             if (b.off || !b.screens.has(e.screen)) continue;
             const t = env.now();
-            let el = null;
-            try {
-                el = b.render(row) || null;
-            } catch (err) {
-                b.errors += 1;
-                if (b.errors === 1) env.report(b.mod, 'fail', `badge ${b.id}: ${String((err && err.message) || err)}`);
-                if (b.errors >= MAX_ERRORS) {
-                    b.off = true;
-                    env.report(b.mod, 'fail', `badge ${b.id} switched off after ${MAX_ERRORS} errors`);
+            if (b.render) {
+                const el = call(b, b.render, row, 'render') || null;
+                if (el) {
+                    const k = b.placeKey;
+                    if (!byPlace.has(k)) byPlace.set(k, { place: b.place, els: [] });
+                    byPlace.get(k).els.push(el);
                 }
             }
+            if (b.rowClass && !b.off) for (const c of classesOf(b, call(b, b.rowClass, row, 'rowClass'))) classes.add(c);
+            const ms = env.now() - t;
             stats.calls += 1;
-            stats.callMs += env.now() - t;
-            if (el) els.push(el);
+            stats.callMs += ms;
+            if (ms > slow.ms) {
+                slow.ms = ms;
+                slow.mod = b.mod;
+            }
         }
-        // the same badges as on the row (the 10 s rework, mostly): keep the elements there, so nothing changes on
-        // screen and nothing needs repainting (a new first-row badge stays blank until its repaint, spec 2.78)
-        const kids = e.box.childNodes;
-        if (kids.length === els.length && els.every((el, i) => sameTree(el, kids[i], 0))) return false;
-        while (e.box.firstChild) e.box.removeChild(e.box.firstChild);
-        for (const el of els) e.box.appendChild(el);
-        return true;
+        // the row's classes: what the mods return now, nothing else of theirs
+        for (const c of e.classes) if (!classes.has(c)) rowEl.classList.remove(c);
+        e.classes = classes;
+        keepClasses(rowEl, e);
+        let changed = false;
+        for (const [k, b] of e.boxes) {
+            if (byPlace.has(k)) continue;
+            if (b.box.childNodes.length) {
+                while (b.box.firstChild) b.box.removeChild(b.box.firstChild);
+                dropBox(b);
+            }
+        }
+        for (const [k, p] of byPlace) {
+            let b = e.boxes.get(k);
+            if (b === undefined) {
+                const box = env.document.createElement('div');
+                box.className = k === DEFAULT_PLACE ? BOX_CLASS
+                    : `${BOX_CLASS} ${PLACE_CLASS}${typeof p.place === 'string' ? p.place : OWN_PLACE}`;
+                const where = placeOf(p.place);
+                b = { key: k, selector: where.anchor, at: where.at, anchor: null, box };
+                e.boxes.set(k, b);
+            }
+            // the same badges as on the row (the 10 s rework, mostly): keep the elements there, so nothing changes
+            // on screen and nothing needs repainting (a new first-row badge stays blank until its repaint, 2.78)
+            const kids = b.box.childNodes;
+            if (kids.length === p.els.length && p.els.every((el, i) => sameTree(el, kids[i], 0))) continue;
+            while (b.box.firstChild) b.box.removeChild(b.box.firstChild);
+            for (const el of p.els) b.box.appendChild(el);
+            b.dirty = true;
+            changed = true;
+        }
+        return changed;
     }
 
     // the host is still in this row. The game can replace the label container, or the list item around it;
@@ -337,43 +505,79 @@ export function createRows(env) {
         return false;
     }
 
-    function lookRow(rowEl) {
+    // the row's place anchors, found again when the game replaced them; a place missing in the row is skipped,
+    // told once for each place and screen
+    function findAnchors(rowEl, e) {
+        for (const b of e.boxes.values()) {
+            if (b.anchor && hostInRow(rowEl, b.anchor)) continue;
+            b.anchor = rowEl.querySelector(b.selector) || null;
+            if (!b.anchor && b.box.childNodes.length) {
+                const mods = badges.filter(x => x.placeKey === b.key && x.screens.has(e.screen)).map(x => x.mod);
+                tellOnce(`place:${b.key}:${e.screen}`, mods[0] || 'BEAST', `row badges: place "${b.key}" not found in a ${e.screen} row; `
+                    + `skipped there (${[...new Set(mods)].join(', ')})`);
+            }
+        }
+    }
+
+    function lookRow(rowEl, slow) {
         let e = rows.get(rowEl);
         const ctx = source.contextOf(rowEl);
         if (!ctx) return clearRow(rowEl, e);
         const ctxKey = e !== undefined && e.ctx === ctx ? e.ctxKey : source.keyOf(ctx);
         const screen = source.screenOf(ctxKey);
         if (!screen) return clearRow(rowEl, e);
-        if (e === undefined || !e.host || !hostInRow(rowEl, e.host)) {
-            const host = rowEl.querySelector(HOST_SELECTOR);
-            if (!host) return clearRow(rowEl, e);
-            if (e === undefined) {
-                const box = env.document.createElement('div');
-                box.className = BOX_CLASS;
-                e = { host, box, ctx: null, ctxKey: '', screen: null, ident: null, gen: -1 };
-                rows.set(rowEl, e);
-            }
-            e.host = host;
+        if (e === undefined) {
+            e = { boxes: new Map(), classes: new Set(), ctx: null, ctxKey: '', screen: null, ident: null, gen: -1 };
+            rows.set(rowEl, e);
         }
-        const ident = identityOf(ctx);
-        let changed = false;
+        const ident = typeof source.identity === 'function' ? source.identity(ctx, ctxKey, screen, extraIdentity) : identityOf(ctx);
+        e.ctx = ctx;
+        if (ident === null) {
+            // the data layer hasn't read this slot (a new epoch): show nothing rather than the last animal's badges
+            if (e.ident !== null) {
+                for (const b of e.boxes.values()) {
+                    while (b.box.firstChild) b.box.removeChild(b.box.firstChild);
+                    dropBox(b);
+                }
+                for (const c of e.classes) rowEl.classList.remove(c);
+                e.classes = new Set();
+                e.ident = null;
+            }
+            return;
+        }
         if (e.ctxKey !== ctxKey || e.ident !== ident || e.gen !== generation) {
-            e.ctx = ctx;
             e.ctxKey = ctxKey;
             e.screen = screen;
             e.ident = ident;
             e.gen = generation;
-            changed = work(e);
+            work(rowEl, e, slow);
         }
-        e.ctx = ctx;
-        if (e.box.childNodes.length) {
-            if (e.box.parentNode !== e.host) {
-                e.host.appendChild(e.box);
-                changed = true;
+        findAnchors(rowEl, e);
+        for (const b of e.boxes.values()) {
+            if (!b.box.childNodes.length) {
+                dropBox(b);
+                b.dirty = false;
+                continue;
             }
-            if (changed) queueRepaint(e.box);
-        } else if (e.box.parentNode) {
-            e.box.parentNode.removeChild(e.box);
+            if (!b.anchor) continue;
+            if (!inPlace(b)) {
+                putBox(b);
+                b.dirty = true;
+            }
+            if (b.dirty) queueRepaint(b.box);
+            b.dirty = false;
+        }
+    }
+
+    // one row, timed: the slowest row of the window and the mod slowest in it go into the timing line (S18 9.10 b)
+    function lookTimed(rowEl) {
+        const t = env.now();
+        const slow = { ms: 0, mod: '-' };
+        lookRow(rowEl, slow);
+        const ms = env.now() - t;
+        if (ms > stats.rowMax) {
+            stats.rowMax = ms;
+            stats.rowMod = slow.mod;
         }
     }
 
@@ -381,11 +585,11 @@ export function createRows(env) {
         const window = env.now() - stats.since;
         env.report('BEAST', 'timing', `window=${window.toFixed(0)} passes=${stats.passes} passMs=${stats.passMs.toFixed(3)}`
             + ` passMax=${stats.passMax.toFixed(3)} scans=${stats.scans} scanMs=${stats.scanMs.toFixed(3)} scanMax=${stats.scanMax.toFixed(3)}`
+            + ` queryMs=${stats.queryMs.toFixed(3)} queryMax=${stats.queryMax.toFixed(3)} rowMax=${stats.rowMax.toFixed(3)} rowMod=${stats.rowMod}`
             + ` calls=${stats.calls} callMs=${stats.callMs.toFixed(3)}`
             + ` reattach=${stats.reattach} reattachMs=${env.timeReattach ? stats.reattachMs.toFixed(3) : '-1'}`
             + ` repaints=${stats.repaints} repaintMs=${stats.repaintMs.toFixed(3)}`);
-        Object.assign(stats, { since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, calls: 0, callMs: 0,
-            reattach: 0, reattachMs: 0, repaints: 0, repaintMs: 0 });
+        Object.assign(stats, fresh());
     }
 
     function timed(t, isScan) {
@@ -419,7 +623,7 @@ export function createRows(env) {
             }
             // one row that throws doesn't drop the rest of the pass (review B)
             try {
-                if (rowEl.parentNode) lookRow(rowEl);
+                if (rowEl.parentNode) lookTimed(rowEl);
             } catch (err) {
                 if (!failed) env.report('BEAST', 'fail', `row badges: ${String((err && err.message) || err)}`);
                 failed = true;
@@ -428,7 +632,7 @@ export function createRows(env) {
         timed(t, false);
     }
 
-    // every row on the page
+    // every row on the page; the page query timed apart from the rows (S18 runbook 9.10 b: 17.6 ms once)
     function scan() {
         const t = env.now();
         if (t - lastRework >= REWORK_MS) {
@@ -450,6 +654,9 @@ export function createRows(env) {
         } catch (err) {
             fail(err);
         }
+        const q = env.now() - t;
+        stats.queryMs += q;
+        if (q > stats.queryMax) stats.queryMax = q;
         rowsSeen = list.length;
         for (let i = 0; i < list.length; i++) {
             // over the budget, the rest wait for the next pass (5.4b)
@@ -458,7 +665,7 @@ export function createRows(env) {
                 continue;
             }
             try {
-                lookRow(list[i]);
+                lookTimed(list[i]);
             } catch (err) {
                 fail(err);
             }
@@ -499,17 +706,50 @@ export function createRows(env) {
         }, SCAN_MS);
     }
 
-    // spec 4.7: { mod, id, screens: ['market', 'storage'], order, identity: [field], render(row) -> Element|null }
+    // the data source: the helper's fields for each screen its badges use; any change of the data layer's rows
+    // (a new epoch, a read complete, values changed) brings the next scan forward
+    function watch() {
+        if (typeof source.watch !== 'function') return;
+        const fields = [...extraIdentity, ...new Set(badges.flatMap(b => b.fields))];
+        for (const screen of ['market', 'storage']) {
+            if (!badges.some(b => b.screens.has(screen))) continue;
+            const want = fields.join('\n');
+            if (watched.get(screen) === want) continue;
+            watched.set(screen, want);
+            try {
+                source.watch(screen, fields, () => {
+                    scanSoon = true;
+                });
+            } catch (err) {
+                env.report('BEAST', 'fail', `row badges: the data layer: ${String((err && err.message) || err)}`);
+            }
+        }
+    }
+
+    // spec 4.7, v2 (plan 5a): { mod, id, screens: ['market', 'storage'], order, place, identity: [field],
+    // fields: [field], render(row) -> Element|null, rowClass(row) -> 'Mod_class' | [..] | null }. A v1 badge
+    // (no place) goes to 'name-end', as before
     function addRowBadge(spec) {
-        const ok = spec && typeof spec.mod === 'string' && typeof spec.id === 'string' && typeof spec.render === 'function'
+        const ok = spec && typeof spec.mod === 'string' && typeof spec.id === 'string'
+            && (typeof spec.render === 'function' || typeof spec.rowClass === 'function')
             && Array.isArray(spec.screens) && spec.screens.every(s => s === 'market' || s === 'storage');
         if (!ok) {
             env.report(spec && typeof spec.mod === 'string' ? spec.mod : '?', 'fail',
-                'addRowBadge needs { mod, id, screens: ["market"|"storage"], render(row) }');
+                'addRowBadge needs { mod, id, screens: ["market"|"storage"], render(row) or rowClass(row) }');
             return false;
         }
-        const b = { mod: spec.mod, id: spec.id, screens: new Set(spec.screens), order: Number(spec.order) || 0,
-            render: spec.render, errors: 0, off: false };
+        let place = spec.place === undefined ? DEFAULT_PLACE : spec.place;
+        if (typeof place === 'string' ? !PLACES[place]
+            : !(place && typeof place.anchor === 'string' && place.anchor !== '' && AT.includes(place.at))) {
+            env.report(spec.mod, 'fail', `badge ${spec.id}: place must be one of ${Object.keys(PLACES).join(', ')}, `
+                + `or { anchor: '<selector>', at: ${AT.map(a => `'${a}'`).join(' | ')} }`);
+            return false;
+        }
+        if (typeof place !== 'string') place = { anchor: place.anchor, at: place.at };
+        const b = { mod: spec.mod, id: spec.id, screens: new Set(spec.screens), order: Number(spec.order) || 0, place,
+            placeKey: placeKey(place), render: typeof spec.render === 'function' ? spec.render : null,
+            rowClass: typeof spec.rowClass === 'function' ? spec.rowClass : null,
+            fields: (Array.isArray(spec.fields) ? spec.fields : []).filter(f => typeof f === 'string' && f !== ''), errors: 0, off: false };
         if (badges.some(x => key(x) === key(b))) {
             env.report(b.mod, 'fail', `badge ${b.id} added twice; the second is ignored`);
             return false;
@@ -521,6 +761,7 @@ export function createRows(env) {
             if (typeof f === 'string' && !extraIdentity.includes(f)) extraIdentity.push(f);
         }
         generation += 1;
+        watch();
         install();
         return true;
     }
@@ -529,11 +770,14 @@ export function createRows(env) {
         addRowBadge,
         setRowSource(s) {
             source = s;
+            watched.clear();
+            watch();
             generation += 1;
         },
         rowSource: () => source,
         stats: () => ({ ...stats }),
         identityFields: () => [...identity],
+        places: () => Object.keys(PLACES),
         // for tests
         _pass: pass,
         _scan: scan,

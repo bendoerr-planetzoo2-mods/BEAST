@@ -308,6 +308,11 @@ G.advance(300)
 fnReport("BEAST\ttiming\twindow=5000 passes=300 passMs=1.500 passMax=0.100 calls=0 callMs=0.000 reattach=2500 reattachMs=3.000")
 local T = require("BEAST.Swap").State().tTiming.hub
 check(T.nFrames == 300 and math.abs(T.nPerFrame - 0.015) < 1e-6, "the next window counts from the last report; timed re-attaches included")
+-- phase 2 step 7: the scan's page query apart, and the slowest row with its slowest mod (S18 runbook 9.10 b)
+G.advance(100)
+fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 queryMs=0.120 queryMax=0.060 rowMax=0.090 rowMod=GeneLens calls=3 callMs=0.100 reattach=0 reattachMs=-1")
+check(G.logHas("worst scan 0.1 ms, worst page query 0.06 ms, slowest row 0.09 ms (GeneLens)"),
+	"the page query and the slowest row are logged: " .. (G.logText():match("page work[^\n]*query[^\n]*") or "none"))
 G.advance(100)
 fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=0 reattachMs=-1 repaints=2 repaintMs=0.200")
 T = require("BEAST.Swap").State().tTiming.hub

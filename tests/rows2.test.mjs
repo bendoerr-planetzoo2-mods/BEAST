@@ -1,0 +1,249 @@
+// Node test of the row helper's phase 2 parts (js/beast/rowcore.js; phase 2 plan step 7): rows from the data
+// layer (a row's identity is the data layer's key for its slot, so a recycled slot is worked out again), places
+// (named ones from the step 6 survey and a mod's own anchor), row classes kept through redraws, the scan's page
+// query timed apart, and a v1 badge still working unchanged (one move for mods).
+// Run from the repo root:  node --test "tests/**/*.test.mjs"
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRows, dataSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PLACE_CLASS, PASS_MS, SCAN_MS, STATS_MS }
+    from '../packs/BEAST/UI/UIGameface/js/beast/rowcore.js';
+
+class El {
+    constructor(className = '') {
+        this.nodeType = 1;
+        this.tagName = 'DIV';
+        this.className = className;
+        this.childNodes = [];
+        this.parentNode = null;
+        this.textContent = '';
+        this.style = {};
+        const self = this;
+        this.classList = {
+            contains: c => self.className.split(' ').includes(c),
+            add: c => { if (!self.classList.contains(c)) self.className = `${self.className} ${c}`.trim(); },
+            remove: c => { self.className = self.className.split(' ').filter(x => x && x !== c).join(' '); },
+        };
+    }
+    getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 }; }
+    appendChild(c) {
+        if (c.parentNode) c.parentNode.removeChild(c);
+        c.parentNode = this;
+        this.childNodes.push(c);
+        return c;
+    }
+    insertBefore(c, ref) {
+        if (ref === null || ref === undefined) return this.appendChild(c);
+        if (c.parentNode) c.parentNode.removeChild(c);
+        const i = this.childNodes.indexOf(ref);
+        if (i < 0) throw new Error('not a child');
+        c.parentNode = this;
+        this.childNodes.splice(i, 0, c);
+        return c;
+    }
+    removeChild(c) {
+        const i = this.childNodes.indexOf(c);
+        if (i < 0) throw new Error('not a child');
+        this.childNodes.splice(i, 1);
+        c.parentNode = null;
+        return c;
+    }
+    get firstChild() { return this.childNodes[0] || null; }
+    get nextSibling() {
+        if (!this.parentNode) return null;
+        const k = this.parentNode.childNodes;
+        return k[k.indexOf(this) + 1] || null;
+    }
+    // compound class selectors only (".A.B")
+    querySelectorAll(sel) {
+        const want = sel.split('.').filter(Boolean);
+        const out = [];
+        const walk = n => {
+            for (const c of n.childNodes) {
+                if (c.classList && want.every(w => c.classList.contains(w))) out.push(c);
+                if (c.childNodes) walk(c);
+            }
+        };
+        walk(this);
+        return out;
+    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+}
+
+const MARKET = ['hubAnimalsData', 'animalMarketData', 'list'];
+const STORAGE = ['hubAnimalsData', 'animalStorageData', 'list'];
+
+function fakeData() {
+    const rows = new Map();
+    const subs = [];
+    return {
+        subs,
+        subscribe(screen, fields, fn) { subs.push({ screen, fields, fn }); return () => {}; },
+        rowAt: (screen, ctxKey) => rows.get(ctxKey) || null,
+        set: (ctxKey, key, values) => rows.set(ctxKey, { key, values }),
+        drop: ctxKey => rows.delete(ctxKey),
+        notify: info => { for (const s of subs) s.fn(info); },
+    };
+}
+
+// a page of n rows, each with the name column, a portrait and the maturity column (the survey's anchors)
+function fakePage(n = 2, list = MARKET) {
+    let now = 1000;
+    const frames = [];
+    const reports = [];
+    const root = new El('Page');
+    const rowEls = [];
+    const data = fakeData();
+    let reads = 0;
+    for (let i = 0; i < n; i++) {
+        const row = new El(ROW_SELECTOR.slice(1));
+        row._component = { props: { context: [...list, `animal_${i}`] } };
+        const fill = new El('ListItem_fill');
+        const host = new El(HOST_SELECTOR.slice(1));
+        host.appendChild(new El('ListItem_label'));
+        host.appendChild(new El('ListItem_subLabel'));
+        fill.appendChild(host);
+        fill.appendChild(new El('MarketAnimalListItem_portrait'));
+        fill.appendChild(new El('MarketAnimalListItem_container maturity'));
+        row.appendChild(fill);
+        root.appendChild(row);
+        rowEls.push(row);
+        data.set([...list, `animal_${i}`].join('/'), `Warthog|A${i}`, { name: `A${i}`, age: 3 });
+    }
+    const options = {};
+    const env = {
+        options,
+        source: dataSource(data, (ctx, prop) => { reads += 1; return `read:${prop}`; }),
+        now: () => now,
+        requestFrame: fn => frames.push(fn),
+        setInterval: () => 0,
+        document: { createElement: () => new El(), querySelectorAll: sel => root.querySelectorAll(sel), body: root },
+        report: (mod, status, text) => reports.push(`${mod} ${status} ${text}`),
+        timeReattach: false,
+    };
+    const helper = createRows(env);
+    function frame(ms = PASS_MS) {
+        now += ms;
+        for (const fn of frames.splice(0)) fn();
+    }
+    const ctxKey = i => [...list, `animal_${i}`].join('/');
+    const q = (i, sel) => rowEls[i].querySelector(sel);
+    return { helper, env, options, data, rowEls, reports, frame, ctxKey, q, root, reads: () => reads, advance: ms => { now += ms; } };
+}
+
+function chip(text) {
+    const el = new El('BEAST_chip');
+    el.textContent = text;
+    return el;
+}
+
+const boxIn = (parent, place) => parent.childNodes.find(c => c.className === (place ? `${BOX_CLASS} ${PLACE_CLASS}${place}` : BOX_CLASS)) || null;
+
+test('one move for mods: a v1 badge (no place) works unchanged, in the name column, from the data layer\'s values', () => {
+    const p = fakePage(2);
+    const seen = [];
+    assert.equal(p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], identity: ['age'],
+        render: row => { seen.push([row.key, row.get('name'), row.get('auctionPrice')]); return chip(row.get('name')); } }), true);
+    p.frame(SCAN_MS);
+    const box = boxIn(p.q(0, HOST_SELECTOR));
+    assert.ok(box, 'the box sits in the name column, as in phase 1');
+    assert.equal(box.childNodes[0].textContent, 'A0');
+    assert.deepEqual(seen[0], ['Warthog|A0', 'A0', 'read:auctionPrice'], 'row.key is the animal\'s; a field the data layer didn\'t read is read directly');
+    assert.ok(p.data.subs.some(s => s.screen === 'market' && s.fields.includes('age')), 'identity fields go to the data layer');
+});
+
+test('a slot that now holds another animal is worked out again; a slot not yet read shows nothing', () => {
+    const p = fakePage(2);
+    p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], render: row => chip(row.get('name')) });
+    p.frame(SCAN_MS);
+    assert.equal(boxIn(p.q(0, HOST_SELECTOR)).childNodes[0].textContent, 'A0');
+    // a sort: a new epoch, the slot not read yet
+    p.data.drop(p.ctxKey(0));
+    p.data.notify({ epoch: 2, complete: false, changed: [] });
+    p.frame(SCAN_MS);
+    assert.equal(boxIn(p.q(0, HOST_SELECTOR)), null, 'unread: the last animal\'s badge is gone');
+    // read: another animal in slot 0 (its id would still be "0")
+    p.data.set(p.ctxKey(0), 'Warthog|A7', { name: 'A7' });
+    p.data.notify({ epoch: 2, complete: true, changed: ['Warthog|A7'] });
+    p.frame(SCAN_MS);
+    assert.equal(boxIn(p.q(0, HOST_SELECTOR)).childNodes[0].textContent, 'A7');
+});
+
+test('two mods in two places on one row; two mods in one place in order', () => {
+    const p = fakePage(1);
+    p.helper.addRowBadge({ mod: 'Zed', id: 'z', screens: ['market'], order: 5, render: () => chip('Z') });
+    p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], order: 5, render: () => chip('G') });
+    p.helper.addRowBadge({ mod: 'Age', id: 'a', screens: ['market'], place: 'maturity', render: () => chip('M') });
+    p.frame(SCAN_MS);
+    const name = boxIn(p.q(0, HOST_SELECTOR));
+    assert.deepEqual(name.childNodes.map(c => c.textContent), ['G', 'Z'], 'same order: by mod name');
+    const mat = p.q(0, '.MarketAnimalListItem_container.maturity');
+    const box = boxIn(mat, 'maturity');
+    assert.ok(box, 'the maturity column has its own box');
+    assert.equal(mat.childNodes[mat.childNodes.length - 1], box, 'at its end');
+    assert.deepEqual(box.childNodes.map(c => c.textContent), ['M']);
+});
+
+test('a place missing in a row is skipped there and reported once', () => {
+    const p = fakePage(3);
+    p.helper.addRowBadge({ mod: 'Loc', id: 'l', screens: ['market'], place: 'location', render: () => chip('L') });
+    p.frame(SCAN_MS);
+    p.frame(SCAN_MS);
+    p.frame(SCAN_MS * 30);
+    const told = p.reports.filter(r => r.includes('place "location" not found in a market row'));
+    assert.equal(told.length, 1, told.join('\n'));
+    assert.match(told[0], /^Loc fail/);
+    assert.equal(p.root.querySelectorAll(`.${PLACE_CLASS}location`).length, 0);
+});
+
+test('a mod\'s own anchor: placed as asked and kept there through the game\'s redraws', () => {
+    const p = fakePage(1);
+    assert.equal(p.helper.addRowBadge({ mod: 'Own', id: 'o', screens: ['market'], place: { anchor: '.ListItem_subLabel', at: 'after' },
+        render: () => chip('O') }), true);
+    p.frame(SCAN_MS);
+    const host = p.q(0, HOST_SELECTOR);
+    const sub = p.q(0, '.ListItem_subLabel');
+    const box = sub.nextSibling;
+    assert.equal(box && box.className, `${BOX_CLASS} ${PLACE_CLASS}own`, 'right after the anchor');
+    // preact re-renders the name column: its foreign children are dropped
+    host.removeChild(box);
+    p.options.afterUpdate({ base: sub });
+    assert.equal(sub.nextSibling, box, 'put back in the same update, without the mod\'s code');
+});
+
+test('a row class survives a re-render and goes when the mod returns none; only the mod\'s own classes', () => {
+    const p = fakePage(1);
+    let dim = true;
+    p.helper.addRowBadge({ mod: 'Gene', id: 'dim', screens: ['market'], identity: ['age'],
+        rowClass: () => (dim ? ['Gene_dim', 'selected'] : null) });
+    p.frame(SCAN_MS);
+    const row = p.rowEls[0];
+    assert.ok(row.classList.contains('Gene_dim'));
+    assert.ok(!row.classList.contains('selected'), 'a class without the mod\'s name is not added');
+    assert.equal(p.reports.filter(r => r.includes('row class "selected" ignored')).length, 1);
+    // preact writes the row's className again
+    row.className = ROW_SELECTOR.slice(1);
+    p.options.afterUpdate({ base: p.q(0, HOST_SELECTOR) });
+    assert.ok(row.classList.contains('Gene_dim'), 'put back on the next update');
+    dim = false;
+    p.data.set(p.ctxKey(0), 'Warthog|A0', { name: 'A0', age: 4 });
+    p.frame(SCAN_MS);
+    assert.ok(!row.classList.contains('Gene_dim'), 'gone when the mod returns none');
+    assert.equal(p.reports.filter(r => r.includes('row class "selected" ignored')).length, 1, 'told once');
+});
+
+test('a bad place is refused with the list of places', () => {
+    const p = fakePage(1);
+    assert.equal(p.helper.addRowBadge({ mod: 'X', id: 'x', screens: ['market'], place: 'price', render: () => chip('x') }), false);
+    assert.equal(p.helper.addRowBadge({ mod: 'X', id: 'y', screens: ['market'], place: { anchor: '.a', at: 'middle' }, render: () => chip('x') }), false);
+    assert.ok(p.reports.some(r => r.includes('place must be one of name-end, portrait')));
+});
+
+test('the timing line has the scan\'s page query apart and the slowest row with its mod', () => {
+    const p = fakePage(2);
+    p.helper.addRowBadge({ mod: 'Slow', id: 's', screens: ['market'], render: () => { p.advance(0.4); return chip('s'); } });
+    p.frame(SCAN_MS);
+    p.frame(STATS_MS);
+    const line = p.reports.find(r => r.startsWith('BEAST timing'));
+    assert.ok(line, p.reports.join('\n'));
+    assert.match(line, / queryMs=[\d.]+ queryMax=[\d.]+ rowMax=0\.4\d* rowMod=Slow /);
+});
