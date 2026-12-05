@@ -274,6 +274,8 @@ export function createData(env) {
         const paths = [];
         for (const f of st.fields.values()) (f.plain ? plain : paths).push(f);
         const sliceStart = env.now();
+        // the one-row guarantee is per list, while frameStart is the frame's: a second list reading in the same frame
+        // still gets its row past the budget. Accepted: only the shown tab's list has rows (2.36; Kitten on #47)
         let sliceRows = 0;
         while (r.i < st.children.length) {
             if (sliceRows > 0 && env.now() - frameStart + lastRowMs > SLICE_MS) break;

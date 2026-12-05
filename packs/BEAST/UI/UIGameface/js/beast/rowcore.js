@@ -224,15 +224,17 @@ export function createRows(env) {
     }
 
     // ----- the late repaint (spec 2.78) -----
-    // A box already waiting for its repaints isn't queued again: a box preact drops on every redraw (`start`,
-    // `before`, `after` a managed child) is put back about 11 times a game frame, and two entries each overflowed
-    // REPAINT_MAX in 0.3 s, so every mod's repaint was evicted before it fell due (S21 9.3; Kitten on #43)
-    function queueRepaint(box) {
+    // A put-back (moveOnly) of a box already waiting for its repaints isn't queued again: a box preact drops on
+    // every redraw (`start`, `before`, `after` a managed child) is put back about 11 times a game frame, and two
+    // entries each overflowed REPAINT_MAX in 0.3 s, so every mod's repaint was evicted before it fell due (S21 9.3;
+    // Kitten on #43). A content change always queues its own set: its new text needs a repaint about 2 s or more
+    // after the change, not the tail of an older set (Kitten on #47)
+    function queueRepaint(box, moveOnly) {
         if (typeof env.setTimeout !== 'function' || !env.document.body) return;
-        if (repaintPending.has(box)) return;
+        if (moveOnly && repaintPending.has(box)) return;
         const t = env.now();
         for (const d of REPAINT_MS) repaintQueue.push({ due: t + d, box });
-        repaintPending.set(box, REPAINT_MS.length);
+        repaintPending.set(box, (repaintPending.get(box) || 0) + REPAINT_MS.length);
         if (repaintQueue.length > REPAINT_MAX) {
             for (const q of repaintQueue.splice(0, repaintQueue.length - REPAINT_MAX)) unpend(q.box);
         }
@@ -363,7 +365,7 @@ export function createRows(env) {
             stats.putBackMs += msPut;
             if (msPut > stats.putBackMax) stats.putBackMax = msPut;
             stats.reattach += 1;
-            queueRepaint(b.box);
+            queueRepaint(b.box, true);
         }
         if (e.classes.size) keepClasses(rowEl, e);
     }

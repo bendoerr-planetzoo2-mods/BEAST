@@ -587,3 +587,27 @@ test('passes and scans stop before a row that would pass PASS_BUDGET_MS, judged 
     assert.ok(st.passMax <= PASS_BUDGET_MS, `no pass over the budget: ${st.passMax}`);
     assert.ok(st.scanMax <= PASS_BUDGET_MS, `no scan over the budget: ${st.scanMax}`);
 });
+
+test('a content change while the box waits for an older set still gets its own repaints about 2.5 s later (Kitten on #47)', () => {
+    const p = fakePage();
+    const t = timers(p);
+    const a = { n: 0 };
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
+    p.frame();
+    p.box(0)._rect = { x: 10, y: 20, w: 100, h: 50 };
+    const overlays = () => p.root.childNodes.filter(c => c.className === REPAINT_CLASS);
+    p.advance(REPAINT_MS[0]);
+    t.run();                                  // the first set's 2.5 s repaint; its 5 s entry still pending
+    const first = p.helper.stats().repaints;
+    p.advance(4000 - REPAINT_MS[0]);          // 4 s after the first queue: the row's animal changes
+    p.setAnimal(0, 'Other');
+    p.update(0);
+    p.frame();
+    p.box(0)._rect = { x: 10, y: 20, w: 100, h: 50 };
+    p.advance(REPAINT_MS[1] - 4000);          // the old set's 5 s entry: 1 s after the change
+    t.run();
+    p.advance(REPAINT_MS[0] - (REPAINT_MS[1] - 4000));   // 2.5 s after the change
+    t.run();
+    assert.ok(p.helper.stats().repaints >= first + 2, `a repaint about 2.5 s after the change too: ${p.helper.stats().repaints - first}`);
+    assert.ok(overlays().length >= 1, 'its overlay is up');
+});
