@@ -11,10 +11,10 @@ Status: **runbook, not run.** For review point B (phase 2 plan 3.14, step 8). Ru
 | Q1 | A page action with mods takes at most 10% longer than without (5.4c) | G2, 3.7 | FrameWatch, A-B-A (1.2): Storage sort, Storage scroll, Market next page |
 | Q2 | In steady play BEAST and its mods add under 0.5 ms a game frame (5.4a), a list open and idle | G2, G7 | BEAST's timing lines (page work per game frame, the row helper's and the data layer's) and the profiler's Lua total, 60 s each on Trading, Storage and the park |
 | Q3 | No frame gets more than 5 ms of mod work (5.4b); no scan over 5 ms | G8 | The timing lines' `passMax`, `scanMax`, `queryMax`, `rowMax` and `rowMod`, and the data layer's slowest slice |
-| Q4 | Badges follow the animal after a sort, and the rows on screen match the data layer | 9.8, 9.9 a | Gene Lens's scores on the same animal before and after a sort (names compared); no `matched the data layer` line in the log |
+| Q4 | Badges follow the animal after a sort and after a scroll, the rows on screen match the data layer, and every key field is there | 9.8, 9.9 a | Gene Lens's scores on the same animal before and after a sort (names compared), and after each Storage scroll (recycled row elements, no list event: Kitten on #37); no `matched the data layer` line, and no `key field(s) missing` or `rows unreadable` line (the data layer's report, #33) in the log |
 | Q5 | A mod's own anchor with `before` leaves the game's row intact on a sorted Market list | 9.9 b (Kitten on #34) | ThirdTest's own-anchor badge (2.2) on Trading through three sorts and three pages: the row's columns stay in their places, the price button stays whole and clickable-looking, no text lands in another column |
 | Q6 | Gene Lens 0.2: the best-value star and the dim come only on a complete list, the dim through `rowClass` | G2, D3, step 10 | Gene Lens's lines; a dimmed row stays dimmed through a sort and a redraw |
-| Q7 | The profiler, on, gives the per-mod split; off, it costs nothing visible | G9, 3.8 | P start (1.3): BEAST Debug's Profile view and its Copy; B ran with it off (no BEAST Debug) |
+| Q7 | The profiler, on, gives the per-mod split through nested hooks, an around and the tick runner; off, it costs nothing visible | G9, 3.8 | P start (1.3), with HookTest A and B added (a `before`, an `around` on the same function, ticks): BEAST Debug's Profile view and its Copy. Gene Lens and ThirdTest have no Lua hooks or ticks, so their cost is the page timing lines' (Q2, Q3), not the profiler's (Kitten on #37). B ran with it off (no BEAST Debug) |
 | Q8 | Clean quits, no crash, the profile intact; listeners held into a quit are safe (2.69) | 9.8 c | The quit trace, the Steam log and the crash folders after every quit; the Franchise lists the owner's zoos every start |
 
 1.2. **Method for Q1** (S18 runbook 1.4, phase 1's C15, unchanged). Frame times come from FrameWatch, in the order A1, A2, B, A3, all in one session.
@@ -25,7 +25,7 @@ Status: **runbook, not run.** For review point B (phase 2 plan 3.14, step 8). Ru
 - **No comparison with S18's numbers.** Starts drift (2.71), so only this session's A starts count.
 - **Phase 1's open timings:** the third Storage sort with mods (147–159 ms against 127, plan 9.16) and the 17.6 ms scan (9.25) are read in B: the sort's frames and the timing line's `scanMax`/`queryMax`/`rowMax`.
 
-1.3. **P start, after A3.** B's packs plus BEAST Debug 0.2.0, profiler on. It does Q2's idle minute again for the Lua split, then Q5's checks once more, slowly, with screenshots. It runs after the timing starts, so the profiler's own cost never enters Q1.
+1.3. **P start, after A3.** B's packs plus BEAST Debug 0.2.0, BEAST Console and HookTest A and B, profiler on. HookTest is the only Lua that hooks and ticks, so P is where the profiler's self time is checked in game. P does Q2's idle minute again for the Lua split, then Q5's checks once more, slowly, with screenshots. It runs after the timing starts, so the profiler's and HookTest's cost never enters Q1.
 
 1.4. **If a check fails,** record it in section 9 and finish the session; nothing in S21 is worth a broken quit. A Q5 failure (the row misdrawn, or the price button hidden) means `before`/`after`/`start` stay undocumented for mods, and spec 4.7 says only `end` is safe. That is a finding, not a stop.
 
@@ -47,8 +47,9 @@ Status: **runbook, not run.** For review point B (phase 2 plan 3.14, step 8). Ru
 | ThirdTest 0.3 | `lab/p1/ThirdTest` after 2.2 | no | yes | yes |
 | BEAST Debug 0.2.0 | `packs/BEASTDebug` | no | no | yes |
 | BEAST Console | `packs/BEASTConsole` | no | no | yes (Q4's names, Q5's dumps) |
+| HookTest A and B | `lab/p2/HookTest` | no | no | yes (Q7: a `before`, an `around`, ticks) |
 
-HookTest and SearchFix stay out; the owner's PZ2QoL and PZ2Guardian stay out. Every pack builds first (`tools/build_pack.py`), and BEAST's, Gene Lens's and the lab's tests pass.
+SearchFix stays out, and HookTest outside P; the owner's PZ2QoL and PZ2Guardian stay out. Every pack builds first (`tools/build_pack.py`), and BEAST's, Gene Lens's and the lab's tests pass.
 
 ## 4. Before the session (agent; game closed; owner's OK)
 
@@ -78,10 +79,10 @@ HookTest and SearchFix stay out; the owner's PZ2QoL and PZ2Guardian stay out. Ev
 | 5.7 | **B only:** Q2: 60 s idle on Trading, then the Storage tab and 60 s idle, then close Trading & Storage and 60 s in the park. Then ThirdTest's **Copy BEAST log**, read from the clipboard (the timing lines, Q2, Q3; the absent `matched the data layer` line, Q4) |
 | 5.8 | Close Trading & Storage, read the clipboard (FrameWatch), quit to the desktop from the park's menu |
 
-5.9. **B, during 5.4 and 5.6 (Q4, Q5, Q6):** before the first Storage sort, note the first three rows' names and Gene Lens scores from a zoom; after it, find the same names and check their scores. On Trading, after each next page, zoom one row: ThirdTest's "T3b" chip sits in the name column before the name line; the columns, the countdown and the price button are where A's starts showed them. Gene Lens's dimmed rows (if its setting dims any) stay dimmed through the sorts.
+5.9. **B, during 5.4–5.6 (Q4, Q5, Q6):** before the first Storage sort, note the first three rows' names and Gene Lens scores from a zoom; after it, find the same names and check their scores. After each Storage scroll (5.5), note the top three rows' names and scores, and check each badge's score is its own animal's (the Repeater moves row elements to other slots with no list event: Kitten on #37). On Trading, after each next page, zoom one row: ThirdTest's "T3b" chip sits in the name column before the name line; the columns, the countdown and the price button are where A's starts showed them. Gene Lens's dimmed rows (if its setting dims any) stay dimmed through the sorts.
 
 5.10. **P (after A3):** B's packs plus BEAST Debug and BEAST Console. Zoo and Trading & Storage as above, then:
-- BEAST Debug's **Profile** view, **Start**; 60 s idle on Trading, 60 s on Storage, 60 s in the park; **Stop**; **Copy**, read from the clipboard (Q7, Q2's Lua split);
+- BEAST Debug's **Profile** view, **Start**; 60 s idle on Trading, 60 s on Storage, 60 s in the park (HookTest's hooked function and ticks run in the park); **Stop**; **Copy**, read from the clipboard (Q7, Q2's Lua split);
 - BEAST Console: `rows()` before and after a Storage sort (Q4: each animal's badge follows it), and `dump(first().el)` on a Trading row with ThirdTest's chip (Q5);
 - quit from the park.
 
@@ -98,12 +99,12 @@ HookTest and SearchFix stay out; the owner's PZ2QoL and PZ2Guardian stay out. Ev
 | Q | Pass |
 |---|---|
 | Q1 | Per 1.2, each action; a too-noisy action is recorded, not passed |
-| Q2 | Every 60 s idle window under 0.5 ms a game frame: page work (row helper + data layer) plus Lua |
+| Q2 | Every 60 s idle minute under 0.5 ms a game frame on average: page work (row helper + data layer) plus Lua; 5.4a is a steady-play average. Also reported: the worst 10 s timing window inside each minute, where the 10 s re-read and rework land (Kitten on #37) |
 | Q3 | No `passMax`, `scanMax` or data layer `sliceMax` over 5 ms; `queryMax` and `rowMax` named if a scan comes near it |
-| Q4 | Every noted animal shows the same score after the sort; no `matched the data layer` line |
+| Q4 | Every noted animal shows its own score after the sort and after each scroll; no `matched the data layer`, `key field(s) missing` or `rows unreadable` line. A key-field line is a finding for 9.8 (a), not a failed badge check |
 | Q5 | No misdrawn row on any of the six Trading views; the price button whole; or a finding (1.4) |
 | Q6 | Star and dim present only after a complete list; the dim kept through a sort |
-| Q7 | The Profile view lists Gene Lens's, ThirdTest's and BEAST's work; its Copy carries it |
+| Q7 | The Profile view lists HookTestA's and HookTestB's hooks and ticks with plausible self times; BEAST's tick runner shows its own work, not the ticks'; the around's row leaves out the hooked function; Copy carries it |
 | Q8 | Five clean quits, no dump, the profile loads every start |
 
 ## 8. Open before the run
