@@ -639,7 +639,7 @@ Core.Boot = function()
 			before = function() Store.Frame() end })
 	end
 	if World ~= nil and Store ~= nil then
-		World.Listen("store", function(sEvent) Store.OnWorld(sEvent) end)
+		World.Listen("store", function(sEvent, tInfo) Store.OnWorld(sEvent, tInfo) end)
 	end
 	-- the launcher swap (4.3) on the base page loader. A page controller
 	-- created before this hook copied the game's Load (2.52), so each

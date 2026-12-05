@@ -5,7 +5,8 @@
 --  A mod registers  onWorld = function(sEvent, tInfo) end  in AddBEASTMod.
 --  Events: hub-open, hub-close, park-open, park-close, shutdown.
 --  tInfo: { world = <the world's name>, parkKept = true when the hub opened
---  over a park that stays loaded }.
+--  over a park that stays loaded, quitting = true on the closes of a quit
+--  and on shutdown }.
 --
 --  How the game changes worlds (game source, build 27037565):
 --  - A full change runs BaseGame.TransitionToNewWorld(old, new) on the
@@ -23,15 +24,24 @@
 --    and has a script, and never while the game is between worlds
 --    (api.game.IsInWorldSwitch), so the world being closed can't reopen.
 --    The intro and the loading screen send none.
---  On a main-menu quit the hub world can be gone about 1.1 s before
---  OnPrepareToShutdown (2.63), so the quit's hub-close then reaches mods
---  after the world it closes; S20 records the order (Old Man on #27).
+--  - "Exit to Main Menu" from a park is the same: the park stays loaded
+--    under the menu (2.82), so the hub opens with parkKept.
+--  - The quit: the world goes to none, outside a switch, 0.9-2.8 s before
+--    OnPrepareToShutdown, and never anywhere else (2.83). The game's own
+--    quit save has run by OnPrepareToShutdown, and a save asked for there
+--    is lost (S20 Q5). So the frame check closes the open worlds when the
+--    world goes to none (tInfo.quitting), and the store asks for its save
+--    then; the close before OnPrepareToShutdown is the fallback (plan
+--    deviation 9.7). A close handler at the quit runs after the world it
+--    closes is gone.
 --  Frames that run during a switch, and after shutdown, are counted
 --  (W.nSwitchFrames, logged when the switch is over; W.nAfterShutdown).
 --  Sequence: hub-open (main menu) -> to a park: hub-close (before), then
---  park-open -> Trading & Storage: hub-open { parkKept } -> back:
---  hub-close, no new park-open -> to the menu: park-close (before), then
---  hub-open -> quit: the open worlds' closes, then shutdown.
+--  park-open -> Trading & Storage, or Exit to Main Menu: hub-open
+--  { parkKept } -> back: hub-close, no new park-open -> a full change:
+--  the kept park's park-close (before) -> quit: the world goes to none,
+--  the open worlds' closes { quitting }, then at OnPrepareToShutdown
+--  shutdown.
 --
 --  Where (for ticks, 4.11): "intro" (introsequence), "hub"
 --  (startscreenglobe), "loading" (loadingscreen, or another world with no
@@ -151,7 +161,8 @@ local function send(sEvent, tInfo)
 	if #W.tSent > 50 then
 		table.remove(W.tSent, 1)
 	end
-	log("info", "BEAST", "world event " .. sEvent .. " (" .. tostring(tInfo.world) .. (tInfo.parkKept and ", park kept" or "") .. ")")
+	log("info", "BEAST", "world event " .. sEvent .. " (" .. tostring(tInfo.world) .. (tInfo.parkKept and ", park kept" or "")
+		.. (tInfo.quitting and ", quitting" or "") .. ")")
 	local FailSafe = need("BEAST.FailSafe")
 	if FailSafe == nil or not FailSafe.ModsOff() then
 		sendToMods(sEvent, tInfo)
@@ -172,7 +183,7 @@ sendToMods = function(sEvent, tInfo)
 	for _, tRec in ipairs(Core and Core.Mods() or {}) do
 		local h = tRec.tOnWorld
 		if h ~= nil and not h.bOff and tRec.sStatus ~= "skipped" then
-			local bOk, sErr = pcall(h.fn, sEvent, { world = tInfo.world, parkKept = tInfo.parkKept == true })
+			local bOk, sErr = pcall(h.fn, sEvent, { world = tInfo.world, parkKept = tInfo.parkKept == true, quitting = tInfo.quitting == true })
 			h.nCalls = h.nCalls + 1
 			if not bOk then
 				h.nErrors = h.nErrors + 1
@@ -188,15 +199,15 @@ end
 
 -- the closes before a full world change or the quit: the hub, then a park
 -- (kept or open), each only if open
-local function closeAll()
+local function closeAll(bQuitting)
 	if W.bHubOpen then
 		W.bHubOpen = false
-		send("hub-close", { world = HUB_WORLD })
+		send("hub-close", { world = HUB_WORLD, quitting = bQuitting })
 	end
 	if W.sPark ~= nil then
 		local sPark = W.sPark
 		W.sPark = nil
-		send("park-close", { world = sPark })
+		send("park-close", { world = sPark, quitting = bQuitting })
 	end
 end
 
@@ -238,6 +249,25 @@ local function frame()
 		-- how many frames ran between a close and the next open (Old Man on #27)
 		log("info", "BEAST", "world switch over: " .. tostring(W.nSwitchFrames) .. " frames ran during it")
 		W.bInSwitch, W.nSwitchFrames = false, 0
+	end
+	-- the quit's first sign (spec 2.83): the world goes to none, outside a
+	-- switch, 0.9-2.8 s before OnPrepareToShutdown, and never anywhere else
+	-- (S20). The game's own quit save has run by OnPrepareToShutdown, and a
+	-- save asked for there is lost (S20 Q5), so the open worlds close now, while
+	-- the game still saves; the close at OnPrepareToShutdown is the fallback
+	-- (plan deviation 9.7)
+	if w == nil or sRaw == "" then
+		if not W.bQuitClosed and (W.bHubOpen or W.sPark ~= nil) then
+			W.bQuitClosed = true
+			log("info", "BEAST", "the world went to none: the quit's first sign (2.83); the open worlds close now")
+			closeAll(true)
+		end
+		return
+	end
+	if W.bQuitClosed then
+		-- not seen (S20): a world after none, so not a quit after all
+		W.bQuitClosed = false
+		log("warn", "BEAST", "a world came back after the world went to none: not a quit after all; world events go on")
 	end
 	if sWhere == "hub" then
 		if not W.bHubOpen then
@@ -298,15 +328,17 @@ World.BeforeTransition = function(_, sOld, sNew)
 	end
 end
 
--- before GameScript.OnPrepareToShutdown: the open worlds close, then shutdown
+-- before GameScript.OnPrepareToShutdown: any world still open closes (the
+-- fallback: normally the frame check closed them when the world went to
+-- none), then shutdown
 World.BeforeShutdown = function()
 	local bOk, sErr = pcall(function()
 		if W.bShutdown then
 			return
 		end
-		closeAll()
+		closeAll(true)
 		W.bShutdown = true
-		send("shutdown", { world = W.sWorld })
+		send("shutdown", { world = (W.sWorld ~= nil and W.sWorld ~= "") and W.sWorld or "none", quitting = true })
 	end)
 	if not bOk then
 		closeFailed("before the quit", sErr)

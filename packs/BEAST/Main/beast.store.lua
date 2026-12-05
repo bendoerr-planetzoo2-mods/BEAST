@@ -59,13 +59,14 @@
 --  profile every frame. The SavePlayer pack hook copies the changed slots
 --  into tData.BEAST; the game's saver gets that same table
 --  (database.mainplayer.lua), so the order of the packs' hooks doesn't
---  matter. At the quit, the world closes come from BEAST.World's
---  before-hook on OnPrepareToShutdown, and so does their save request;
---  the game's own quit save runs before OnPrepareToShutdown (S8). Every
---  change made before the quit is in that save (SavePlayer copies it in);
---  whether a save asked for inside OnPrepareToShutdown still reaches the
---  disk is S20's Q5, not yet proven (Lilith on #27). Nothing more is asked
---  for at the shutdown event itself: it comes in the same call.
+--  matter. At the quit, the game's own quit save has run by
+--  OnPrepareToShutdown, and a save asked for there is lost (S20 Q5, 2.83).
+--  So BEAST.World closes the open worlds earlier, when the world goes to
+--  none (0.9-2.8 s before OnPrepareToShutdown), and the save is asked for
+--  at those closes (tInfo.quitting; plan deviation 9.7). Whether it lands
+--  before the exit is S20's rerun (runbook 8). Every change made before
+--  the game's own quit save is in that save (SavePlayer copies it in).
+--  Nothing more is asked for at the shutdown event itself.
 --
 --  RemovePlayer (the game loading the profile again, or the exit): changes
 --  still waiting are copied in and a save is asked for, logged; then the
@@ -952,16 +953,22 @@ local function dropViews(sWhere)
 	end
 end
 
--- BEAST.World, after the mods' handlers: a save at every world close (4.12d)
-Store.OnWorld = function(sEvent)
+-- BEAST.World, after the mods' handlers: a save at every world close (4.12d).
+-- A quit's closes (tInfo.quitting) come when the world goes to none, while
+-- the game still saves (plan deviation 9.7); every page view goes then too:
+-- the hub page has shut down before OnPrepareToShutdown (2.63; Lilith on #27)
+Store.OnWorld = function(sEvent, tInfo)
+	local bQuitting = type(tInfo) == "table" and tInfo.quitting == true
 	if (sEvent == "hub-close" or sEvent == "park-close") and St.bLoaded and (St.nFirstUnsaved ~= nil or waiting() > 0) then
-		requestSave("world close: " .. sEvent)
+		requestSave("world close: " .. sEvent .. (bQuitting and ", quitting" or ""))
 	end
-	if sEvent == "park-close" then
-		dropViews("park")
-	elseif sEvent == "shutdown" then
+	if sEvent == "shutdown" then
 		dropViews(nil)
 		St.bStopped = true
+	elseif bQuitting then
+		dropViews(nil)
+	elseif sEvent == "park-close" then
+		dropViews("park")
 	end
 end
 

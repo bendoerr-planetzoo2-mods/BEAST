@@ -546,7 +546,28 @@ G.loadPlayer({})
 G.advance(1)
 tHandles.Keeper.store.Set({ quitting = true })
 G.quit()
-check(G.nSaveRequests == 1 and G.logHas("(world close: hub-close)"), "the quit's world close asks for a save")
+check(G.nSaveRequests == 1 and G.logHas("(world close: hub-close, quitting)"), "the quit's world close asks for a save (the fallback at OnPrepareToShutdown)")
+
+-- the quit's first sign (2.83; plan deviation 9.7): the world goes to none, outside a switch.
+-- The closes come then, with the save asked for, while the game still saves; every page view goes
+game({ keeper() })
+G.loadPlayer({})
+G.advance(1)
+local oQuitView = { tSent = {} }
+oQuitView.TriggerEventAtNextAdvance = function(self, sName, v) self.tSent[#self.tSent + 1] = { sName, v } end
+require("BEAST.Store").AttachView(oQuitView, "hub")
+tHandles.Keeper.store.Set({ beforeQuit = true })
+G.sWorld, G.bNoWorldScript = "", true
+G.advance(1)
+check(G.nSaveRequests == 1 and G.logHas("store: a profile save asked for (world close: hub-close, quitting)"),
+	"the world goes to none: the hub closes and the save is asked for at once (S20 Q5's fix)")
+check(next(require("BEAST.Store").State().tViews) == nil, "every page view is dropped then")
+G.savePlayer()
+check(G.tDisk.BEAST._last.after == "hub-close" and same(Text.Parse(G.tDisk.BEAST.Keeper.P1), { beforeQuit = true }),
+	"a save then carries the change, after the quit's close")
+G.advance(30)
+G.quit()
+check(G.nSaveRequests == 1 and G.logHas("world event shutdown (none, quitting)"), "OnPrepareToShutdown then sends only shutdown; nothing more to save")
 
 -----------------------------------------------------------------------
 -- 9. RemovePlayer, and loading again (Old Man)

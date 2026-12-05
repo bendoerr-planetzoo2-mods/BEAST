@@ -242,4 +242,79 @@ G.advance(3)
 check(table.concat(tOrder, ",") == "ev:hub-close,ev:shutdown", "the quit's events, then no tick runs, any or not: " .. table.concat(tOrder, ","))
 check(require("BEAST.World").State().nAfterShutdown == 3, "frames after shutdown are counted (S20 reads them in the quit trace)")
 
+-----------------------------------------------------------------------
+-- 5. The quit's first sign (spec 2.83; plan deviation 9.7): the world
+-- goes to none outside a switch, and the open worlds close then
+-----------------------------------------------------------------------
+local tQuit = {}
+local function quitWatcher(sEvent, tInfo)
+	tQuit[#tQuit + 1] = sEvent .. (tInfo.parkKept and "(kept)" or "") .. (tInfo.quitting and "(quitting)" or "")
+end
+local function quitEvents()
+	local s = table.concat(tQuit, ",")
+	tQuit = {}
+	return s
+end
+
+-- a main-menu quit over a park kept by Exit to Main Menu (2.82)
+game({ mod("Quitter", quitWatcher) })
+transition("introsequence", "startscreenglobe")
+transition("startscreenglobe", "franchise", 1)
+G.sWorld = "startscreenglobe"
+G.advance(1)
+check(quitEvents() == "hub-open,hub-close,park-open,hub-open(kept)", "Exit to Main Menu over the park: hub-open, park kept (S20)")
+G.sWorld, G.bNoWorldScript = "", true
+G.advance(1)
+check(quitEvents() == "hub-close(quitting),park-close(quitting)", "the world goes to none: the hub closes, then the kept park, both quitting")
+check(G.logHas("the world went to none: the quit's first sign (2.83); the open worlds close now")
+	and G.logHas("world event park-close (franchise, quitting)"), "logged, with quitting")
+G.advance(5)
+check(quitEvents() == "", "the frames that follow send nothing more")
+G.quit()
+check(quitEvents() == "shutdown(quitting)" and G.logHas("world event shutdown (none, quitting)"), "OnPrepareToShutdown sends only shutdown (the fallback finds nothing open)")
+
+-- a park quit; a world of nil reads as none too
+game({ mod("Quitter", quitWatcher) })
+transition("introsequence", "startscreenglobe")
+transition("startscreenglobe", "franchise", 1)
+quitEvents()
+G.sWorld, G.bNoWorldScript = nil, true
+G.advance(1)
+check(quitEvents() == "park-close(quitting)", "a park quit: the park closes when the world goes to none (a nil world too)")
+
+-- during a switch, a world of none is not the quit
+game({ mod("Quitter", quitWatcher) })
+transition("introsequence", "startscreenglobe")
+quitEvents()
+G.sWorld, G.bNoWorldScript, G.bInWorldSwitch = "", true, true
+G.advance(3)
+check(quitEvents() == "", "a world of none inside a switch closes nothing")
+G.sWorld, G.bNoWorldScript, G.bInWorldSwitch = "startscreenglobe", false, false
+G.advance(1)
+quitEvents()
+
+-- none at the start (nothing open yet) closes nothing
+game({ mod("Quitter", quitWatcher) })
+G.sWorld, G.bNoWorldScript = "", true
+G.advance(3)
+check(quitEvents() == "" and not G.logHas("the world went to none"), "a world of none with nothing open sends nothing")
+
+-- not seen in game: a world after none. Events go on, and that's logged
+game({ mod("Quitter", quitWatcher) })
+transition("introsequence", "startscreenglobe")
+quitEvents()
+G.sWorld, G.bNoWorldScript = "", true
+G.advance(1)
+G.sWorld, G.bNoWorldScript = "startscreenglobe", false
+G.advance(1)
+check(quitEvents() == "hub-close(quitting),hub-open" and G.logHas("a world came back after the world went to none: not a quit after all"),
+	"a world back after none: the hub opens again, logged")
+
+-- the fallback alone: a quit with no none first (as S20's builds saw it) still closes at OnPrepareToShutdown
+game({ mod("Quitter", quitWatcher) })
+transition("introsequence", "startscreenglobe")
+quitEvents()
+G.quit()
+check(quitEvents() == "hub-close(quitting),shutdown(quitting)", "no none first: the closes come at OnPrepareToShutdown, quitting")
+
 G.done("test_world")
