@@ -207,6 +207,7 @@ local function runAround(target, fnOriginal, tArounds, ...)
 			return original(...)
 		end
 		local bNext, tNext = false, nil
+		local nGame = 0   -- profiling: the game code fnNext ran (BEAST.Profile.Skip)
 		local function fnNext(...)
 			if bNext then
 				if tNext == nil then
@@ -225,7 +226,7 @@ local function runAround(target, fnOriginal, tArounds, ...)
 				tNext = table.pack(step(i + 1, ...))
 			else
 				local tS = table.pack(pcall(step, i + 1, ...))
-				prof().Skip(tIn, nIn)
+				nGame = nGame + prof().Skip(tIn, nIn)
 				if not tS[1] then
 					error(tS[2], 0)
 				end
@@ -240,7 +241,7 @@ local function runAround(target, fnOriginal, tArounds, ...)
 		end
 		local tR = table.pack(pcall(h.around, fnNext, ...))
 		if tStart ~= nil then
-			prof().End(tStart, nAt, h.sMod, target.sName .. " around")
+			prof().End(tStart, nAt, h.sMod, target.sName .. " around", nGame)
 		end
 		if tR[1] then
 			return table.unpack(tR, 2, tR.n)

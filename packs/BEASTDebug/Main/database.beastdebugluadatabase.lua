@@ -196,7 +196,7 @@ local function profileAnswer()
 		tRows[i] = { mod = r.sMod, what = r.sWhat, calls = r.nCalls, perFrame = r.nPerFrame, ms = r.nMs, max = r.nMaxMs }
 	end
 	return { on = t.bOn, frames = t.nFrames, mods = t.nMods, beast = t.nBEAST, hub = t.tPages.hub, park = t.tPages.park,
-		rows = tRows, more = math.max(0, #t.tRows - MAX_ROWS) }
+		rows = tRows, more = math.max(0, #t.tRows - MAX_ROWS), open = t.nOpen or 0 }
 end
 
 -- Copy BEAST data: everything under tData.BEAST as text (BEAST.Store)

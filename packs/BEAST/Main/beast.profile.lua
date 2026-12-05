@@ -16,10 +16,15 @@
 --    while it ran. So BEAST's own OnAdvance hook that runs the ticks shows
 --    BEAST's work, not the ticks'; a mod's hook that calls a function
 --    another mod hooked shows its own code; and an around's time leaves
---    out what fnNext ran (the next arounds and the game's original, which
---    is no mod's: Skip()). The count is only ever read as a difference,
---    so it is never reset: On and Reset leave it, and a region open at
---    that moment stays right (Kitten on #36).
+--    out what fnNext ran: the next arounds (their own mods' time) and the
+--    game's original (Skip() measures that game time). The game time stays
+--    with the regions around the around: a mod's hook that calls a
+--    function another mod wraps still pays for the game code it caused
+--    (Old Man on #37). On and Reset leave the count alone, so a region open
+--    at that moment stays right (Kitten on #36); it goes back to 0 only
+--    when no region is open, so it stays small: the game's Lua numbers are
+--    32-bit floats (2.73), and a large count would round short regions
+--    away (Old Man on #37).
 --  - Per game frame: totals over the window (since On or Reset) divided by
 --    the game frames in it (BEAST.FailSafe.Frames). Page work per game
 --    frame comes from the pages' own timing reports (BEAST.Swap, C14).
@@ -52,6 +57,7 @@ end
 local P = S.tProfile
 P.tRows = P.tRows or {}
 P.nInner = P.nInner or 0
+P.nOpen = P.nOpen or 0   -- regions open now
 
 local Log = nil
 local function log(sLevel, sText)
@@ -85,14 +91,31 @@ local function now()
 	return (bOk and t ~= nil) and t or nil
 end
 
+-- a top-level function, so a timed call builds no closure (Old Man on #37)
+local function diffMs(tStart)
+	return api.time.PerformanceTimeToMilliseconds(api.time.DiffPerformanceTimers(api.time.GetPerformanceTimer(), tStart))
+end
+
+-- ms since tStart, or nil when the timer read fails (then a region leaves the
+-- count alone, so the regions inside it aren't counted twice: Lilith on #37)
 local function ms(tStart)
 	if tStart == nil then
 		return 0
 	end
-	local bOk, n = pcall(function()
-		return api.time.PerformanceTimeToMilliseconds(api.time.DiffPerformanceTimers(api.time.GetPerformanceTimer(), tStart))
-	end)
-	return (bOk and type(n) == "number" and n > 0) and n or 0
+	local bOk, n = pcall(diffMs, tStart)
+	if not bOk or type(n) ~= "number" then
+		return nil
+	end
+	return n > 0 and n or 0
+end
+
+-- a region closes; with none open, the count goes back to 0
+local function close()
+	P.nOpen = P.nOpen - 1
+	if P.nOpen <= 0 then
+		P.nOpen = 0
+		P.nInner = 0
+	end
 end
 
 -----------------------------------------------------------------------
@@ -109,43 +132,69 @@ Profile.Begin = function()
 	if t == nil then
 		return nil
 	end
+	P.nOpen = P.nOpen + 1
 	return t, P.nInner
 end
 
--- after it: its self time goes to (sMod, sWhat). tStart, nAt: Begin's two values
-Profile.End = function(tStart, nAt, sMod, sWhat)
+-- after it: its self time goes to (sMod, sWhat). tStart, nAt: Begin's two values;
+-- nGame (an around's): the game code its fnNext ran (Skip), left out of its self
+-- time and left for the regions around it
+Profile.End = function(tStart, nAt, sMod, sWhat, nGame)
 	if tStart == nil then
 		return
 	end
+	nGame = nGame or 0
 	local nTotal = ms(tStart)
-	local nSelf = nTotal - (P.nInner - nAt)
+	if nTotal == nil then
+		close()
+		return
+	end
+	local nSelf = nTotal - (P.nInner - nAt) - nGame
 	if nSelf < 0 then
 		nSelf = 0
 	end
-	P.nInner = nAt + nTotal
+	P.nInner = nAt + nTotal - nGame
+	close()
 	if not P.bOn then
 		return
 	end
 	local sKey = sMod .. "\t" .. sWhat
 	local r = P.tRows[sKey]
 	if r == nil then
-		r = { sMod = sMod, sWhat = sWhat, nCalls = 0, nMs = 0, nMaxMs = 0 }
+		r = { sMod = sMod, sWhat = sWhat, nCalls = 0, nMs = 0, nComp = 0, nMaxMs = 0 }
 		P.tRows[sKey] = r
 	end
 	r.nCalls = r.nCalls + 1
-	r.nMs = r.nMs + nSelf
+	-- a compensated sum: in the game's 32-bit floats (2.73) a plain total of
+	-- many tiny times stops growing once it is large (Lilith on #37)
+	local y = nSelf - r.nComp
+	local s = r.nMs + y
+	r.nComp = (s - r.nMs) - y
+	r.nMs = s
 	if nSelf > r.nMaxMs then
 		r.nMaxMs = nSelf
 	end
 end
 
--- after code that is no mod's (the game's original inside an around): its
--- time is taken off the region around it, and counted for no one
+-- after fnNext inside an around: the game code it ran, its time less the
+-- mods' regions inside it (the next arounds), for the around's End. The count
+-- isn't changed here: the regions around the around still pay for that game
+-- code, as they would without the around (Old Man on #37)
 Profile.Skip = function(tStart, nAt)
 	if tStart == nil then
-		return
+		return 0
 	end
-	P.nInner = nAt + ms(tStart)
+	local nTotal = ms(tStart)
+	if nTotal == nil then
+		close()
+		return 0
+	end
+	local nGame = nTotal - (P.nInner - nAt)
+	close()
+	if nGame < 0 then
+		nGame = 0
+	end
+	return nGame
 end
 
 -----------------------------------------------------------------------
@@ -181,7 +230,9 @@ Profile.IsOn = function()
 end
 
 -- { bOn, nFrames, tRows = { { sMod, sWhat, nCalls, nMs, nMaxMs, nPerFrame } }, slowest first,
---   nMods, nBEAST (ms a game frame, mods' code and BEAST's own), tPages = { hub = ms, park = ms } }
+--   nMods, nBEAST (ms a game frame on average over the window, mods' code and BEAST's own; nMaxMs is
+--   the slowest single call, not the worst frame), tPages = { hub = ms, park = ms },
+--   nOpen (regions open now: 0 between frames; more means a region that never closed, Kitten on #37) }
 Profile.Report = function()
 	local nEnd = P.bOn and frames() or (P.nStopFrame or frames())
 	local nFrames = math.max(0, nEnd - (P.nStartFrame or nEnd))
@@ -213,14 +264,14 @@ Profile.Report = function()
 			end
 		end
 	end
-	return { bOn = P.bOn == true, nFrames = nFrames, tRows = tRows, nMods = nMods, nBEAST = nBEAST, tPages = tPages }
+	return { bOn = P.bOn == true, nFrames = nFrames, tRows = tRows, nMods = nMods, nBEAST = nBEAST, tPages = tPages, nOpen = P.nOpen }
 end
 
 -- the report as lines (BEAST Debug's Copy, and its panel)
 Profile.Lines = function(nMax)
 	local t = Profile.Report()
-	local tLines = { string.format("profiler %s: %d game frames; mods %.3f ms a game frame, BEAST %.3f ms", t.bOn and "on" or "off",
-		t.nFrames, t.nMods, t.nBEAST) }
+	local tLines = { string.format("profiler %s: %d game frames; mods %.3f ms a game frame on average, BEAST %.3f ms; open regions %d",
+		t.bOn and "on" or "off", t.nFrames, t.nMods, t.nBEAST, t.nOpen or 0) }
 	for _, sWhere in ipairs({ "hub", "park" }) do
 		if t.tPages[sWhere] ~= nil then
 			tLines[#tLines + 1] = string.format("page work on the %s page: %.3f ms a game frame (its last timing report)", sWhere, t.tPages[sWhere])
@@ -231,7 +282,7 @@ Profile.Lines = function(nMax)
 			tLines[#tLines + 1] = (#t.tRows - nMax) .. " more"
 			break
 		end
-		tLines[#tLines + 1] = string.format("%s %s: %.4f ms a game frame, %d calls, %.3f ms in all, slowest %.3f ms",
+		tLines[#tLines + 1] = string.format("%s %s: %.4f ms a game frame on average, %d calls, %.3f ms in all, slowest call %.3f ms",
 			r.sMod, r.sWhat, r.nPerFrame, r.nCalls, r.nMs, r.nMaxMs)
 	end
 	return tLines
