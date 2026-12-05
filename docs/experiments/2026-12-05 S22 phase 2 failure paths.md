@@ -8,11 +8,13 @@ Status: **runbook, not run.** Phase 2 plan step 12 (G6, G10, G12). Run by the ag
 
 | Start | Path | Forced | Quit |
 |---|---|---|---|
-| 1 | Main menu, park, Trading & Storage | All 14 FailTest mods. FailCorrupt breaks its own record and FailMigrate plants a version 1 record, both after BEAST's first save | From the park's menu |
-| 2 | Main menu only | The next load sets both records aside, reports them, and starts both mods empty | From the main menu |
-| 3 | Main menu, park, Exit to Main Menu | FailCorrupt's record from start 2, broken again, set aside as the newest copy | From the main menu, with the park kept |
+| 1 | Main menu, park, Trading & Storage | All 14 FailTest mods. FailCorrupt breaks its own record and FailMigrate plants a version 1 record, both after BEAST's first save; the park quit's save writes both (2.83) | From the park's menu |
+| 2 | Main menu, park, Exit to Main Menu | The load sets both records aside (`first`), reports them, and starts both mods empty. FailCorrupt writes a new record and breaks it again, FailMigrate plants again; the pause menu's save on the exit writes both (2.82) | From the main menu, with the park kept |
+| 3 | Main menu only | The load sets both start-2 records aside as the `newest` copies; `first` stays start 1's | From the main menu |
 
-1.2. It answers:
+1.2. **Why this order** (Kitten on #44): FailCorrupt's break and FailMigrate's plant change the profile in memory only, and mark nothing unsaved, so BEAST's own world-close save doesn't write them (`beast.store.lua`: it saves only with unsaved changes). They reach disk only with the next save that writes the profile: the park quit (2.83) or the pause menu's save on Exit to Main Menu (2.82). A quit from the main menu saves nothing (2.83). So each start that breaks a record must end on a path that saves.
+
+1.3. It answers:
 
 | # | Question | Plan |
 |---|---|---|
@@ -44,10 +46,10 @@ Status: **runbook, not run.** Phase 2 plan step 12 (G6, G10, G12). Run by the ag
 | FailAround | an around on the same function that throws before `fnNext` | `FailAround: a deliberate error before fnNext`, then `FailAround's hook on GameHelpers.ModeHelper.Advance switched off after 3 errors` |
 | FailTick | a 0.45 ms tick on a 0.15 ms budget | `tick switched off for this run: over twice its budget of 0.15 ms` |
 | FailBudget | a 200-character `Set` on a 40-character slot | `FailBudget: store Set refused: over budget: …` |
-| FailCorrupt | breaks its record's checksum at a world event, after BEAST's first save | start 1: `FailCorrupt: broke my record's checksum on purpose …`; start 2: `store: slot set aside as the first copy, … checksum …. The mod starts empty` |
-| FailMigrate | plants a version 1 record; its `migrate` to 2 throws | start 1: `FailMigrate: planted a version 1 record …`; start 2: `FailMigrate: a deliberate error in migrate` and the slot set aside |
+| FailCorrupt | breaks its record's checksum at a world event, after BEAST's first save | start 1: `FailCorrupt: broke my record's checksum on purpose …`; start 2: `store: slot set aside as the first copy, … checksum …. The mod starts empty`, then the break again; start 3: set aside as the `newest` copy |
+| FailMigrate | plants a version 1 record; its `migrate` to 2 throws | start 1: `FailMigrate: planted a version 1 record …`; start 2: `FailMigrate: a deliberate error in migrate`, the slot set aside as the `first` copy, then planted again; start 3: set aside as the `newest` copy |
 
-2.3. `GameHelpers.ModeHelper.Advance` runs every frame in a park (S3, 2.51), so FailHook and FailAround fail only once a park is open. FailCorrupt's record exists only after BEAST's first paced save (4.12d, about 4 s after the load's `Set`), so its break comes at the first world event after that: the main menu's `hub-open` (about 30 s in, S21) or the park's open (Kitten on #38).
+2.3. `GameHelpers.ModeHelper.Advance` runs every frame in a park (S3, 2.51), so FailHook and FailAround fail only once a park is open. FailCorrupt's record exists only after BEAST's first paced save (4.12d, about 4 s after the load's `Set`), so its break comes at the first world event after that: the main menu's `hub-open` (about 30 s in, S21) or the park's open (Kitten on #38). The break is in memory only: it reaches disk with the next save that writes the profile, the park quit (2.83) or the pause menu's save on Exit to Main Menu (2.82); a quit from the main menu doesn't save (1.2).
 
 ## 3. Before the session (agent; game closed)
 
@@ -60,11 +62,11 @@ Status: **runbook, not run.** Phase 2 plan step 12 (G6, G10, G12). Run by the ag
 
 ## 4. The starts (agent, computer use)
 
-4.1. **Start 1.** Launch; Continue on the mods notice. On the main menu, 40 s (past BEAST's first save and the `hub-open`). Franchise, Halcyon Kalahari Cradle #2, Travel. In the park, 30 s (FailHook, FailAround and FailTick fail). Animal Trading & Storage, Trading tab: Gene Lens's badges on every row; no FailRender badge. Open BEAST Debug, **Copy** (the log) and **Copy BEAST data** (the slots); read and save each. Close Trading & Storage; quit from the park's menu.
+4.1. **Start 1.** Launch; Continue on the mods notice. On the main menu, 40 s (past BEAST's first save and the `hub-open`). **Clean slate:** BEAST Debug's log has no `set aside` line, and Copy BEAST data shows no `_aside` key and no FailCorrupt or FailMigrate record from before this start, so no leftover from an earlier run can pass as start 1's (Kitten on #44). Franchise, Halcyon Kalahari Cradle #2, Travel. In the park, 30 s (FailHook, FailAround and FailTick fail). Animal Trading & Storage, Trading tab: Gene Lens's badges on every row; no FailRender badge. Open BEAST Debug, **Copy** (the log) and **Copy BEAST data** (the slots); read and save each. Close Trading & Storage; quit from the park's menu.
 
-4.2. **Start 2.** Launch; Continue. On the main menu, 40 s. BEAST Debug: **Copy**, **Copy BEAST data**, read and save; the Mods view's store lines for FailCorrupt and FailMigrate. Quit from the main menu (no park).
+4.2. **Start 2.** Launch; Continue. On the main menu, 40 s: the load's `set aside` lines, then FailCorrupt's new record and its break, and FailMigrate's new plant. BEAST Debug: the Mods view's store lines for FailCorrupt and FailMigrate. Franchise, the zoo, Travel; in the park, 20 s; Esc, **Exit to Main Menu** (the park stays loaded, spec 2.82); its save writes the break and the plant. On the main menu, 10 s. BEAST Debug: **Copy**, **Copy BEAST data**, read and save; note whether the profile save count moved on the exit (as S20 did) and FailCorrupt's `sum` in Copy BEAST data. Quit from the main menu, with the park kept.
 
-4.3. **Start 3.** Launch; Continue. On the main menu, 40 s. Franchise, the zoo, Travel; in the park, 20 s; Esc, **Exit to Main Menu** (the park stays loaded, spec 2.82). On the main menu, 10 s. BEAST Debug: **Copy**, **Copy BEAST data**, read and save. Quit from the main menu.
+4.3. **Start 3.** Launch; Continue. On the main menu, 40 s. BEAST Debug: **Copy**, **Copy BEAST data**, read and save; the Mods view's store lines. Quit from the main menu (no park).
 
 4.4. After each quit (as S21 6.1): the Steam log's app stop, both crash folders (`%LOCALAPPDATA%\CrashDumps`, `%LOCALAPPDATA%\Temp\Frontier`), the profile's size. At each start, the Franchise lists the owner's zoos; if not, quit, restore `player` from `player-S22` (sha256), and end the session (4.5).
 
@@ -77,7 +79,7 @@ Status: **runbook, not run.** Phase 2 plan step 12 (G6, G10, G12). Run by the ag
 | F1 | Start 1 has both deliberate-error lines and both `switched off after 3 errors` lines; the park runs on (guests move, the clock runs) |
 | F2 | Start 1 has FailTick's `switched off for this run` line; the game runs on |
 | F3 | FailBudget's `Set refused: over budget` line every start; its slot stays empty |
-| F4 | Start 2 sets FailCorrupt's and FailMigrate's slots aside (`first copy`) with their reasons, and both mods start empty; Copy BEAST data shows `_aside.FailCorrupt.first` and `_aside.FailMigrate.first` unchanged. Start 3 sets FailCorrupt's start-2 record aside as the `newest` copy, and `first` is still start 1's |
+| F4 | Start 1 has a clean slate (4.1). Start 2 sets FailCorrupt's and FailMigrate's slots aside (`first copy`) with their reasons, and both mods start empty; Copy BEAST data shows `_aside.FailCorrupt.first` and `_aside.FailMigrate.first` unchanged. Start 3 sets both start-2 records aside as the `newest` copies (FailMigrate's re-plant is expected), and both `first` copies are still start 1's |
 | F5 | Every phase 1 line of 2.2, as in S19 |
 | F6 | Gene Lens's badges on every Trading row in start 1; BEAST Debug's Copy works in every start |
 | F7 | Three clean quits on the three paths; no new dump; after 4.5, `player` equals `player-S22` (sha256) |
@@ -86,7 +88,7 @@ Status: **runbook, not run.** Phase 2 plan step 12 (G6, G10, G12). Run by the ag
 
 6.1. Whether the main menu's `hub-open` comes after BEAST's first save in every start (S21: save at 7 s, `hub-open` at 30 s). If it comes first, FailCorrupt breaks its record at the park's open instead; start 1 visits a park for that reason.
 
-6.2. Start 3's "newest copy" needs FailCorrupt's record from start 2 broken in start 2. Start 2 has a `hub-open` after its first save, so it should be.
+6.2. Start 3's `newest` copies need start 2's break and plant on disk. Start 2 breaks the record at its `hub-open` (after its first save) and plants at the same world event; its Exit to Main Menu then saves the profile (2.82), so start 3 loads both. If the exit's save doesn't move the profile save count, start 3 finds valid records and F4's start-3 half is recorded as not shown, not as a BEAST failure.
 
 ## 7. Notes
 
