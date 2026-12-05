@@ -53,3 +53,5 @@ Read this first. Updated: 2026-12-01.
 | Test the lab pack's Lua offline | `C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools\modules\formats\utils\luadec\lua.exe lab\tests\test_lab.lua` |
 | Try the lab panel in a browser | Serve `lab\` over HTTP (`.js` as `text/javascript`) and open `/harness/index.html` |
 | Try SpeedTest's page script in a browser | `lab\harness\README.md` (path map, server, steps) |
+
+4.1. CI (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: every tracked Lua file compiled with `luac5.3 -p`, every `tests/test_*.lua` and `lab/tests/test_*.lua` with Lua 5.3, the page tests on Node 22 and 24, and `tests/test_check_game_update.py`. It needs no game files. Dependabot keeps the action pins current (`.github/dependabot.yml`, 14-day cooldown).
