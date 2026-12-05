@@ -182,7 +182,8 @@ export function createRows(env) {
     let repaintTimer = null;
     let seen = null;                       // what the last lookRow saw of its row (lookTimed)
     const fresh = () => ({ since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, queryMs: 0,
-        queryMax: 0, rowMax: 0, rowMod: '-', calls: 0, callMs: 0, reattach: 0, reattachMs: 0, repaints: 0, repaintMs: 0 });
+        queryMax: 0, rowMax: 0, rowMod: '-', calls: 0, callMs: 0, reattach: 0, reattachMs: 0, repaints: 0, repaintMs: 0,
+        refreshes: 0, refreshMod: '-' });
     const stats = fresh();
 
     function key(b) {
@@ -637,7 +638,8 @@ export function createRows(env) {
             + ` queryMs=${stats.queryMs.toFixed(3)} queryMax=${stats.queryMax.toFixed(3)} rowMax=${stats.rowMax.toFixed(3)} rowMod=${stats.rowMod}`
             + ` calls=${stats.calls} callMs=${stats.callMs.toFixed(3)}`
             + ` reattach=${stats.reattach} reattachMs=${env.timeReattach ? stats.reattachMs.toFixed(3) : '-1'}`
-            + ` repaints=${stats.repaints} repaintMs=${stats.repaintMs.toFixed(3)}`);
+            + ` repaints=${stats.repaints} repaintMs=${stats.repaintMs.toFixed(3)}`
+            + ` refreshes=${stats.refreshes} refreshMod=${stats.refreshMod}`);
         Object.assign(stats, fresh());
     }
 
@@ -838,7 +840,8 @@ export function createRows(env) {
 
     // a mod's render() and rowClass() called again on every row at the next scan, for a badge that depends on
     // more than its row: a page-wide best, a setting. Every mod's badges are worked out again (one generation);
-    // a rebuild equal to the badge on the row keeps that element, so nothing else changes on screen
+    // a rebuild equal to the badge on the row keeps that element, so nothing else changes on screen. Counted on
+    // the timing line with the last mod that asked, so refresh churn shows apart from a costly scan (Kitten on #42)
     function refresh(mod) {
         if (!badges.some(b => b.mod === mod)) {
             tellOnce(`refresh:${String(mod)}`, String(mod || '?'), 'refreshRowBadges: this mod has no row badge');
@@ -846,6 +849,8 @@ export function createRows(env) {
         }
         generation += 1;
         scanSoon = true;
+        stats.refreshes += 1;
+        stats.refreshMod = String(mod).replace(/\s/g, '_');
         return true;
     }
 

@@ -183,6 +183,8 @@ Swap.OnTiming = function(oView, sWhere, sText)
 		.. (t.rowMax and (", slowest row " .. tostring(t.rowMax) .. " ms (" .. (string.match(sText, "rowMod=(%S+)") or "?") .. ")") or "")
 		.. "; " .. tostring(t.reattach) .. " re-attaches; " .. tostring(t.passes) .. " passes and "
 		.. tostring(t.scans or 0) .. " scans" .. (t.repaintMs and (" and " .. tostring(t.repaints) .. " repaints (" .. tostring(t.repaintMs) .. " ms)") or "")
+		-- refreshes a mod asked for (refreshRowBadges): each reworks every row at the next scan (Kitten on #42)
+		.. ((t.refreshes or 0) > 0 and ("; " .. tostring(t.refreshes) .. " refreshes (last " .. (string.match(sText, "refreshMod=(%S+)") or "?") .. ")") or "")
 		.. " in " .. tostring(t.window) .. " ms")
 end
 

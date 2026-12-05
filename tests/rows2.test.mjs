@@ -257,6 +257,13 @@ test('the timing line has the scan\'s page query apart and the slowest row with 
     const line = p.reports.find(r => r.startsWith('BEAST timing'));
     assert.ok(line, p.reports.join('\n'));
     assert.match(line, / queryMs=[\d.]+ queryMax=[\d.]+ rowMax=0\.4\d* rowMod=Slow /);
+    assert.match(line, / refreshes=0 refreshMod=-$/);
+    // refreshes are counted with the last mod that asked (Kitten on #42)
+    p.helper.refresh('Slow');
+    p.helper.refresh('Slow');
+    p.frame(STATS_MS);
+    const next = p.reports.filter(r => r.startsWith('BEAST timing')).at(-1);
+    assert.match(next, / refreshes=2 refreshMod=Slow$/);
 });
 
 test('one data layer subscription a screen: the old one goes when the fields change or the source does (Kitten on #34)', () => {
