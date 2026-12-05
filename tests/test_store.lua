@@ -636,4 +636,94 @@ check(string.find(sData, "Slot Keeper: v1, 15 characters, checksum ok\n{\"shown\
 check(string.find(sData, "Set aside Small (first, BEAST 0.1.0): the slot is a string", 1, true) ~= nil, "set-aside copies, with why")
 check(string.find(sData, "Slot Other: bad record: the slot is a string", 1, true) ~= nil, "a key that isn't a record is shown as it is")
 
+-----------------------------------------------------------------------
+-- 12. The page store: a page gets its mods' slots, writes, and answers
+-----------------------------------------------------------------------
+local function pageMod(sName, tStore)
+	return storeMod(sName, tStore, { hub = { scripts = { "js/mods/" .. string.lower(sName) .. "/main.js" } } })
+end
+game({ pageMod("Paged", { budget = 50 }), keeper() })
+local Swap = require("BEAST.Swap")
+local tListed = {}
+for _, m in ipairs(Swap.ListFor("hub", "push").mods) do
+	tListed[m.name] = m
+end
+check(tListed.Paged ~= nil and tListed.Paged.store == true and tListed.Keeper == nil, "the page's list says which mods have a store")
+local oView = G.ViewWrapper:new()
+oView:Init({ sViewName = "FrontEnd", sViewAddress = "coui://UIGameface/Frontend.html" })
+Swap.OnReady(oView, "hub")
+local function storeMsgs()
+	local tOut = {}
+	for _, e in ipairs(oView.tSent) do
+		if e[1] == "BEAST_Store" then
+			tOut[#tOut + 1] = e[2]
+		end
+	end
+	oView.tSent = {}
+	return tOut
+end
+local tMsgs = storeMsgs()
+check(#tMsgs == 1 and tMsgs[1].mod == "Paged" and tMsgs[1].ready == false and tMsgs[1].text == "{}" and tMsgs[1].id == nil,
+	"after the list, the page gets its mods' slots (only mods with scripts there): not loaded yet")
+check(oView.tListeners.BEAST_StoreSet ~= nil, "the page's writes are listened for")
+G.loadPlayer(diskWith("Paged", { dim = true }, 1))
+G.advance(1)
+tMsgs = storeMsgs()
+check(#tMsgs == 1 and tMsgs[1].ready == true and tMsgs[1].text == "{\"dim\"=true}", "once the profile loads, the slot is pushed")
+
+oView.tListeners.BEAST_StoreSet[1]("Paged\t7\t{\"n\"=2.5,\"dim\"=false}")
+tMsgs = storeMsgs()
+check(#tMsgs == 1 and tMsgs[1].id == 7 and tMsgs[1].ok == true and tMsgs[1].why == "" and tMsgs[1].text == "{\"dim\"=false,\"n\"=2.5}",
+	"a page write is taken and answered at once with Lua's value, in BEAST's order")
+check(same(tHandles.Paged.store.Get(), { dim = false, n = 2.5 }), "Lua's Get sees the page's write")
+-- the page writes Lua's number keys back bare (storecore.js, Kitten on #25): Lua keeps them numbers
+oView.tListeners.BEAST_StoreSet[1]("Paged\t12\t{\"byId\"={12=\"Zed\",9007199254740993=\"Fola\"}}")
+storeMsgs()
+local tById = tHandles.Paged.store.Get().byId
+check(tById[12] == "Zed" and tById["12"] == nil and tById[9007199254740993] == "Fola" and math.type(next(tById)) == "integer",
+	"number keys from the page stay integer keys in Lua, a 64-bit id key exact")
+tHandles.Paged.store.Set({ dim = false, n = 2.5 })
+G.advance(1)
+storeMsgs()
+oView.tListeners.BEAST_StoreSet[1]("Paged\t8\t{\"long\"=\"" .. string.rep("x", 60) .. "\"}")
+tMsgs = storeMsgs()
+check(#tMsgs == 1 and tMsgs[1].id == 8 and tMsgs[1].ok == false and string.find(tMsgs[1].why, "over budget", 1, true) ~= nil
+	and tMsgs[1].text == "{\"dim\"=false,\"n\"=2.5}", "a refused write is answered with why and Lua's value, so the page can tell its mod (Old Man)")
+oView.tListeners.BEAST_StoreSet[1]("Paged\t9\t{oops")
+tMsgs = storeMsgs()
+check(tMsgs[1].ok == false and string.find(tMsgs[1].why, "the page's text doesn't read", 1, true) ~= nil, "text that doesn't read is refused")
+tHandles.Keeper.store.Set({ lua = "kept" })
+oView.tListeners.BEAST_StoreSet[1]("Keeper\t10\t{\"from\"=\"the hub page\"}")
+oView.tListeners.BEAST_StoreSet[1]("Nobody\t11\t{}")
+tMsgs = storeMsgs()
+check(#tMsgs == 2 and tMsgs[1].mod == "Keeper" and tMsgs[1].ok == false and tMsgs[1].why == "Keeper has no scripts on the hub page"
+	and tMsgs[1].text == "{}" and tMsgs[1].ready == false, "a write for a mod with no scripts on this page is refused, its value not sent (Kitten on #25)")
+check(same(tHandles.Keeper.store.Get(), { lua = "kept" }) and G.logHas("store: a write for Keeper from the hub page, where it has no scripts: refused"),
+	"its slot is untouched, and the refusal is logged")
+check(tMsgs[2].mod == "Nobody" and tMsgs[2].ok == false and tMsgs[2].why == "no store slot for Nobody",
+	"a write for a mod without a slot is answered, refused")
+G.advance(1)
+storeMsgs()
+oView.tListeners.BEAST_StoreSet[1]("garbage")
+check(#storeMsgs() == 0 and G.logHas("store: a page write that isn't one: garbage"), "a write that isn't one is logged, unanswered")
+
+for i = 1, 5 do
+	tHandles.Paged.store.Set({ n = i })
+end
+check(#storeMsgs() == 0, "Lua's Sets aren't pushed at once")
+G.advance(1)
+tMsgs = storeMsgs()
+check(#tMsgs == 1 and tMsgs[1].text == "{\"n\"=5}" and tMsgs[1].id == nil, "they are pushed once, the next frame, with the last value")
+tHandles.Keeper.store.Set({ lua = "only" })
+G.advance(1)
+check(#storeMsgs() == 0, "a mod with no script on the page pushes nothing there")
+oView.tListeners.BEAST_Hello[1]()
+tMsgs = storeMsgs()
+check(#tMsgs == 1 and tMsgs[1].mod == "Paged" and tMsgs[1].ready == true, "a page asking for the list again gets its slots again")
+G.removePlayer()
+G.advance(1)
+tMsgs = storeMsgs()
+check(#tMsgs == 1 and tMsgs[1].ready == false, "RemovePlayer: the page hears the slot isn't loaded")
+check(getmetatable(require("BEAST.Store").State().tViews).__mode == "k", "views are held weakly (4.18)")
+
 G.done("test_store")
