@@ -474,3 +474,26 @@ test('one slow row doesn\'t stall the read: each slice reads at least one row; r
     const line = g.reports.find(r => r.startsWith('BEAST datatiming '));
     assert.ok(Number(line.match(/rowReadMax=([0-9.]+)/)[1]) >= 20, line);
 });
+
+test('a list not shown is not re-read; shown again, it reads afresh and is incomplete until then (plan 12.3 d; Kitten on #46)', () => {
+    const { g, d, notices, on } = setup();
+    on('market');
+    g.fill('market', animals(5));
+    g.advance(1000);
+    assert.equal(d.rows('market').complete, true);
+    const reads = d.stats().reads;
+    d.shown('market', false);
+    g.advance(3 * REREAD_MS);
+    assert.equal(d.stats().rereads, 0, 'no 10 s re-reads while not shown');
+    g.setValue('market', 0, 'name', '[STRING_LITERAL:Value=|Changed|]');   // changed in place while away: no event
+    notices.length = 0;
+    d.shown('market', true);
+    assert.equal(d.rows('market').complete, false, 'shown again: incomplete until the fresh read');
+    assert.deepEqual(notices.map(n => n.complete), [false], 'subscribers told it is incomplete');
+    g.advance(500);
+    assert.equal(d.rows('market').complete, true);
+    assert.equal(d.stats().reads, reads + 1, 'a fresh read');
+    assert.equal(d.rows('market').rows[0].values.name, '[STRING_LITERAL:Value=|Changed|]', 'the value changed while away is read');
+    d.shown('market', true);
+    assert.equal(d.rows('market').complete, true, 'shown while shown: nothing');
+});

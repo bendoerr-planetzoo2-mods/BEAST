@@ -147,6 +147,10 @@ export function dataSource(data, getValue) {
         watch(screenName, fields, onChange) {
             return data.subscribe(screenName, fields, onChange, 'BEAST');
         },
+        // the scan's word on whether a screen has rows on screen: a list not shown isn't re-read (plan 12.3 d)
+        shown(screenName, isShown) {
+            if (typeof data.shown === 'function') data.shown(screenName, isShown);
+        },
         // the data layer's list: complete or not, its rows, and one row's slot (the miss guard, Kitten on #34)
         health(screenName) {
             if (typeof data.rows !== 'function') return null;
@@ -170,6 +174,7 @@ export function createRows(env) {
     const told = new Set();                // problems reported once (a missing place, a class without the mod's name)
     const watched = new Map();             // screen -> { want: the fields the data source was given, off: its unsubscribe }
     const missed = new Map();              // screen -> scans in a row where no row on screen matched the data layer
+    const shownLast = new Map();           // screen -> whether the last scan looked at rows of it (tellShown)
     let generation = 0;
     let installed = false;
     let lastPass = -Infinity;
@@ -756,7 +761,23 @@ export function createRows(env) {
             }
         }
         checkMisses(tally);
+        tellShown(tally);
         timed(t, true);
+    }
+
+    // after a scan: each watched screen shown or not (rows of it looked at), told to the source on a change only
+    function tellShown(tally) {
+        if (typeof source.shown !== 'function') return;
+        for (const screen of watched.keys()) {
+            const isShown = tally.has(screen);
+            if (shownLast.get(screen) === isShown) continue;
+            shownLast.set(screen, isShown);
+            try {
+                source.shown(screen, isShown);
+            } catch (err) {
+                env.report('BEAST', 'fail', `row badges: the data layer (shown): ${String((err && err.message) || err)}`);
+            }
+        }
     }
 
     function maybePass() {
@@ -887,6 +908,7 @@ export function createRows(env) {
             source = s;
             watched.clear();
             missed.clear();
+            shownLast.clear();
             watch();
             generation += 1;
         },

@@ -178,18 +178,35 @@ export function createData(env) {
         }
         st.eventSeen = true;
         st.eventAt = env.now();
-        if (!st.pending) {
-            // the burst's first event: a new epoch, and this epoch's rows start empty (byKey stays: a row read
-            // before and read again in this epoch counts as changed only if its values did)
-            st.pending = true;
-            st.epoch += 1;
-            stats.epochs += 1;
-            st.reading = null;
-            st.rows = [];
-            st.byContext = new Map();
-            st.complete = false;
-            notify(st, { epoch: st.epoch, complete: false, changed: [] });
-        }
+        newEpoch(st);
+        askFrame();
+    }
+
+    // a new epoch, and this epoch's rows start empty (byKey stays: a row read before and read again in this epoch
+    // counts as changed only if its values did); once per burst of list events
+    function newEpoch(st) {
+        if (st.pending) return;
+        st.pending = true;
+        st.epoch += 1;
+        stats.epochs += 1;
+        st.reading = null;
+        st.rows = [];
+        st.byContext = new Map();
+        st.complete = false;
+        notify(st, { epoch: st.epoch, complete: false, changed: [] });
+    }
+
+    // whether the list's screen has rows on screen (the row helper says, after its scans). A list not shown isn't
+    // re-read every REREAD_MS: in a park the hub page kept re-reading Storage's 104 rows (S21 9.3). Shown again, it
+    // starts a new epoch and reads afresh, so subscribers see it incomplete until rows read now land, and Gene Lens's
+    // star and dim never act on rows from before (plan 12.3 d; Kitten on #46)
+    function shown(screen, isShown) {
+        const st = lists.get(screen);
+        if (!st || stopped) return;
+        const was = st.shown !== false;
+        st.shown = isShown !== false;
+        if (was || !st.shown || !st.children.length) return;
+        newEpoch(st);
         askFrame();
     }
 
@@ -395,6 +412,7 @@ export function createData(env) {
             win = fresh();
         }
         for (const st of lists.values()) {
+            if (st.shown === false) continue;
             if (st.pending || st.reading || !st.children.length || !(st.complete || st.retry)) continue;
             if (t - st.readAt < REREAD_MS) continue;
             startRead(st, st.complete);
@@ -508,5 +526,5 @@ export function createData(env) {
             problem: st.problem };
     }
 
-    return { subscribe, rows, rowAt, stop, stats: () => ({ ...stats }), state };
+    return { subscribe, rows, rowAt, shown, stop, stats: () => ({ ...stats }), state };
 }

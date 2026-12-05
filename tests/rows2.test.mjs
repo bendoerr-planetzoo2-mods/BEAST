@@ -92,6 +92,8 @@ function fakeData() {
         set: (ctxKey, key, values) => rows.set(ctxKey, { key, values }),
         drop: ctxKey => rows.delete(ctxKey),
         notify: info => { for (const x of [...subs]) x.fn(info); },
+        shownCalls: [],
+        shown: (screen, isShown) => { d.shownCalls.push(`${screen} ${isShown}`); },
     };
     return d;
 }
@@ -380,4 +382,16 @@ test('a box preact drops on every redraw is queued for repaint once, so it no lo
     }
     assert.equal(p.helper.stats().reattach, REPAINT_MAX, 'put back every time');
     assert.equal(p.helper._repaintsQueued(), queuedAtRender, 'no new entries while its own are pending; the end box\'s entries stay');
+});
+
+test('the scan tells the data layer whether a screen has rows on screen, on a change only (plan 12.3 d)', () => {
+    const p = fakePage(2);
+    p.helper.addRowBadge({ mod: 'G', id: 'g', screens: ['market', 'storage'], render: () => chip('G') });
+    p.frame(SCAN_MS);
+    p.frame(SCAN_MS);
+    assert.deepEqual(p.data.shownCalls, ['market true', 'storage false'], 'told once each, after the first scan');
+    for (const el of p.rowEls) p.root.removeChild(el);
+    p.frame(SCAN_MS);
+    p.frame(SCAN_MS);
+    assert.deepEqual(p.data.shownCalls.slice(2), ['market false'], 'the list closed: told once');
 });
