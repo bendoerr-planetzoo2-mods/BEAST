@@ -47,7 +47,7 @@ Read this first. Updated: 2026-12-01.
 | Build a pack (Lua compile check, round-trip check; `--install "<game>"` only with the owner's OK, game closed) | `C:\Users\Rowl\Projects\Helix\cache\tools\venv\Scripts\python.exe tools\build_pack.py --cobra-tools C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools --python C:\Users\Rowl\Projects\Helix\cache\tools\venv\Scripts\python.exe --src lab\BEASTLab --out build` |
 | Build BEAST (product pack; also `packs\<Pack>`) | as above, with `--src packs\BEAST` |
 | Test BEAST's Lua offline (each `tests\test_*.lua`; shared stand-ins in `tests\standins.lua`) | `C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools\modules\formats\utils\luadec\lua.exe tests\test_core.lua` |
-| Test BEAST's page code (`tests\*.test.mjs`; Node 22+, installed by WinGet, maybe not on PATH) | `node --test tests/` |
+| Test BEAST's page code (`tests\*.test.mjs`; Node 22+, installed by WinGet, maybe not on PATH) | `node --test "tests/**/*.test.mjs"` (the quoted glob: `tests/` alone fails on Node 24) |
 | After a game update: compare BEAST's dependency files (spec 4.19) | `<venv python> tools\check_game_update.py --old <old game source pack> --new <new game source pack>`; exit 1 means re-test BEAST |
 | Test the update check | `<venv python> tests\test_check_game_update.py` |
 | Test the lab pack's Lua offline | `C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools\modules\formats\utils\luadec\lua.exe lab\tests\test_lab.lua` |

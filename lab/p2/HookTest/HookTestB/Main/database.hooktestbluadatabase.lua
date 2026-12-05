@@ -8,10 +8,18 @@
 --  - HookTestA: a before and an after hook on
 --    GameHelpers.ModeHelper.Advance, which the game calls every frame in
 --    the hub and in parks (S3, 2.51);
---  - HookTestB: an around hook on the same function, and at Setup the
---    yield check: does a yield cross pcall in the game's Lua? Step 1's
---    around runs the original inside a pcall, and game code can yield
---    (2.41); the offline Lua 5.3.6 says yes. It logs _VERSION too.
+--  - HookTestB: an around hook on the same function, and the probes
+--    (CONFIG.bProbes; review point A, Lilith on #27):
+--    - at Setup, the yield check: does a yield cross pcall in the game's
+--      Lua? Step 1's around runs the original inside a pcall, and game
+--      code can yield (2.41); the offline Lua 5.3.6 says yes. It logs
+--      _VERSION too;
+--    - at Shutdown (the game's pack hook, after OnPrepareToShutdown,
+--      2.63), the quit trace: BEAST's whole log and the store's counters
+--      to the clipboard, so a quit save that didn't reach the disk says
+--      why (S20 reads the clipboard right after each quit);
+--    - a hub page script (js/mods/hooktestb/hub.js) that reaches the same
+--      store slot through start(mod): the page store, in game.
 --  Each also has a tick (where "any"), onWorld, and a store slot holding a
 --  fractional value and a 64-bit integer:
 --  - at each load: whether the slot read back exactly (0.07 a float,
@@ -31,9 +39,11 @@
 --  closed; the slot stays in the profile, unread (4.12j).
 -----------------------------------------------------------------------
 local global    = _G
+local api       = global.api
 local pcall     = global.pcall
 local type      = global.type
 local tostring  = global.tostring
+local pairs     = global.pairs
 local ipairs    = global.ipairs
 local string    = global.string
 local table     = global.table
@@ -42,7 +52,7 @@ local coroutine = global.coroutine
 
 local Database = module(...)
 
-local CONFIG = { sName = "HookTestB", sForm = "around", bYieldCheck = true }
+local CONFIG = { sName = "HookTestB", sForm = "around", bProbes = true }
 
 local VERSION  = "0.1.0"
 local FRACTION = 0.07               -- 2.73's example: a 32-bit float needs %.9g
@@ -89,8 +99,15 @@ local function save(sWhy)
 	if tStore == nil or M.tSlot == nil then
 		return
 	end
-	M.tSlot.fraction, M.tSlot.id = FRACTION, ID
-	local bOk, sWhyNot = tStore.Set(M.tSlot)
+	-- the slot's current value with Lua's fields over it, so fields the hub
+	-- page wrote (pageWrites) survive Lua's next write
+	local tNow = tStore.Get()
+	local t = type(tNow) == "table" and tNow or {}
+	for k, v in pairs(M.tSlot) do
+		t[k] = v
+	end
+	t.fraction, t.id = FRACTION, ID
+	local bOk, sWhyNot = tStore.Set(t)
 	if not bOk then
 		log("error", "store Set refused (" .. sWhy .. "): " .. tostring(sWhyNot))
 	end
@@ -109,7 +126,8 @@ local function onReady(t)
 		local bOk = bFraction and bId
 		log(bOk and "info" or "error", "store round trip " .. (bOk and "ok" or "FAILED") .. ": fraction " .. tostring(t.fraction)
 			.. " (" .. tostring(math.type(t.fraction)) .. "), id " .. tostring(t.id) .. " (" .. tostring(math.type(t.id)) .. "); run "
-			.. tostring(t.runs) .. "; the last world close it stored: " .. tostring(t.last) .. " (close " .. tostring(t.closes) .. ")")
+			.. tostring(t.runs) .. "; the last world close it stored: " .. tostring(t.last) .. " (close " .. tostring(t.closes) .. ")"
+			.. (CONFIG.bProbes and ("; page writes " .. tostring(t.pageWrites or 0)) or ""))
 	end
 	M.tSlot = { runs = (math.type(t.runs) == "integer" and t.runs or 0) + 1, closes = 0, last = "none yet" }
 	save("load")
@@ -172,6 +190,48 @@ local function yieldCheck()
 		.. tostring(global._VERSION) .. ", math.type " .. (math.type ~= nil and "present" or "missing"))
 end
 
+-- the quit trace (Lilith on #27): at the game's Shutdown pack hook, after
+-- OnPrepareToShutdown (2.63), BEAST's whole log and the store's counters to
+-- the clipboard. Nothing can read the log once the game has quit, so this
+-- is how a quit save that didn't reach the disk says why: RemovePlayer
+-- first, a request never served, or a save that didn't finish
+local function quitTrace()
+	local bClock, nNow = pcall(function() return api.time.GetTotalTimeUnscaled() end)
+	local tLines = { CONFIG.sName .. " quit trace at " .. ((bClock and type(nNow) == "number") and string.format("%.2f", nNow) or "?") .. " s" }
+	local S0 = global.BEASTState
+	local St = type(S0) == "table" and S0.tStore or nil
+	if type(St) == "table" then
+		local nWaiting = 0
+		for _, tRec in ipairs(type(S0.tMods) == "table" and S0.tMods or {}) do
+			if type(tRec.tStore) == "table" and tRec.tStore.bDirty then
+				nWaiting = nWaiting + 1
+			end
+		end
+		tLines[#tLines + 1] = "store: loaded " .. tostring(St.bLoaded) .. ", loads " .. tostring(St.nLoads) .. ", SavePlayer calls "
+			.. tostring(St.nSaves) .. ", save requests " .. tostring(St.nRequests) .. ", slots waiting " .. nWaiting
+	end
+	-- the quit's world events, and the game frames since (Old Man on #27)
+	local W = type(S0) == "table" and S0.tWorld or nil
+	if type(W) == "table" then
+		local tSent = type(W.tSent) == "table" and W.tSent or {}
+		local tLast = {}
+		for i = math.max(1, #tSent - 5), #tSent do
+			tLast[#tLast + 1] = tostring(tSent[i])
+		end
+		tLines[#tLines + 1] = "world: last events " .. table.concat(tLast, ", ") .. "; frames after shutdown "
+			.. tostring(W.nAfterShutdown or 0) .. "; last world " .. tostring(W.sWorld)
+	end
+	log("info", "quit trace taken")
+	if Log then
+		local tAll = Log.ReadAll()
+		for _, e in ipairs(tAll) do
+			tLines[#tLines + 1] = e.nSeq .. "\t" .. (e.nTime and string.format("%.2f", e.nTime) or "?") .. "\t" .. e.sLevel
+				.. "\t" .. e.sSource .. "\t" .. e.sText
+		end
+	end
+	api.input.CopyToClipboard(table.concat(tLines, "\n"))
+end
+
 -----------------------------------------------------------------------
 -- Registration (spec 4.1; plan 5a)
 -----------------------------------------------------------------------
@@ -181,9 +241,14 @@ local Entry = {
 			name = CONFIG.sName,
 			version = VERSION,
 			needsBEAST = "0.1",
-			tick = { fn = tick, where = "any", budgetMs = 0.05 },
+			-- the default budget: at 0.05 ms, a GC step inside the tick's pcall
+			-- could switch it off mid-run and look like a world problem (Kitten on #27)
+			tick = { fn = tick, where = "any", budgetMs = 0.25 },
 			onWorld = onWorld,
 			store = { budget = 1000, version = 1, onReady = onReady },
+			-- the probes' hub page script: the page store in game (Lilith on #27)
+			overlay = CONFIG.bProbes and (CONFIG.sName .. "/UI/" .. CONFIG.sName .. "UI") or nil,
+			hub = CONFIG.bProbes and { scripts = { "js/mods/" .. string.lower(CONFIG.sName) .. "/hub.js" } } or nil,
 		})
 		log("info", "registered " .. VERSION .. ": handle " .. ((M.hHandle and M.hHandle.store) and "with a store" or "missing")
 			.. ", hook form " .. CONFIG.sForm)
@@ -192,13 +257,16 @@ local Entry = {
 		fnAdd(hookSpec())
 	end,
 }
--- a game hook name (2.28): the game calls it on every pack, without self (2.41)
-if CONFIG.bYieldCheck then
+-- game hook names (2.28): the game calls them on every pack, without self (2.41)
+if CONFIG.bProbes then
 	Entry.Setup = function()
 		local bOk, sErr = pcall(yieldCheck)
 		if not bOk then
 			log("error", "the yield check failed: " .. tostring(sErr))
 		end
+	end
+	Entry.Shutdown = function()
+		pcall(quitTrace)
 	end
 end
 

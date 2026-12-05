@@ -34,6 +34,11 @@
 --  is kept once as _aside.<mod>.premigrate { from, beast, record }, replaced
 --  by the next migration. Other keys under tData.BEAST are left alone.
 --  Past TOTAL_WARN characters under tData.BEAST in all, a warning (once).
+--  Each save also writes BEAST's own tData.BEAST._last { load, saves,
+--  after, beast }: whether a save ran after the quit's world events.
+--  Mods off (a fail-safe stage, 4.18): slots still load and are checked (a
+--  bad one is still set aside), but no migrate or onReady runs (an older
+--  slot stays in place, unread, never saved over) and Sets are refused.
 --
 --  Load: BEAST's LoadPlayer pack hook (2.28, 4.11a), after Setup (S2). The
 --  data comes from the loader, which the game's own LoadPlayer also puts
@@ -54,8 +59,13 @@
 --  profile every frame. The SavePlayer pack hook copies the changed slots
 --  into tData.BEAST; the game's saver gets that same table
 --  (database.mainplayer.lua), so the order of the packs' hooks doesn't
---  matter. Not at shutdown: the game's quit save has run by then (S8);
---  the quit's world closes come first.
+--  matter. At the quit, the world closes come from BEAST.World's
+--  before-hook on OnPrepareToShutdown, and so does their save request;
+--  the game's own quit save runs before OnPrepareToShutdown (S8). Every
+--  change made before the quit is in that save (SavePlayer copies it in);
+--  whether a save asked for inside OnPrepareToShutdown still reaches the
+--  disk is S20's Q5, not yet proven (Lilith on #27). Nothing more is asked
+--  for at the shutdown event itself: it comes in the same call.
 --
 --  RemovePlayer (the game loading the profile again, or the exit): changes
 --  still waiting are copied in and a save is asked for, logged; then the
@@ -100,6 +110,7 @@ local REFUSALS_LOGGED = 3        -- a mod's refused Sets that are logged; later 
 local TOTAL_WARN      = 1048576  -- characters under tData.BEAST in all: X11 read back 1 MB (S5); past it, a warning
 local FIELDS          = { budget = true, version = true, migrate = true, onReady = true }
 local ASIDE           = "_aside"
+local LAST            = "_last"    -- BEAST's record of its last save (writeLast)
 
 Store.PART = PART
 Store.DEFAULT_BUDGET = DEFAULT_BUDGET
@@ -185,6 +196,27 @@ local function storeMods()
 	return tOut
 end
 
+-- mods off (a fail-safe stage, 4.18; stages a and b are decided at Setup,
+-- before LoadPlayer): the store runs no mod code (migrate, onReady) and
+-- takes no mod writes, as hooks, ticks, world events and pages don't
+-- (Kitten on #27)
+local function modsOff()
+	local FailSafe = need("BEAST.FailSafe")
+	return FailSafe ~= nil and FailSafe.ModsOff() == true
+end
+
+-- why this mod's store code mustn't run now, or nil: mods are off, or the
+-- mod was skipped after fnAdd gave it its handle (an overlay that failed;
+-- 3.13: a skipped mod gets nothing; Old Man on #27)
+local function noModCode(tRec)
+	if tRec.sStatus == "skipped" then
+		return "the mod was skipped"
+	elseif modsOff() then
+		return "mods are off"
+	end
+	return nil
+end
+
 -- tData.BEAST, made when bMake and missing; nil when it isn't a table
 local function area(bMake)
 	local tData = St.tData
@@ -203,7 +235,9 @@ end
 -- The page store's pushes
 -----------------------------------------------------------------------
 
--- the mod has scripts on this page
+-- the mod has scripts on this page. With mods off, a page that loaded
+-- before the stage keeps getting its slot's pushes (reading changes
+-- nothing), but its writes are refused by Set (Old Man on #27)
 local function onPage(tRec, sWhere)
 	local tSpec = (sWhere == "hub" and tRec.tHub) or (sWhere == "park" and tRec.tPark) or nil
 	return tSpec ~= nil and tRec.sStatus == "ready" and type(tSpec.tScripts) == "table" and #tSpec.tScripts > 0
@@ -228,6 +262,9 @@ end
 -- every slot due, to every view with the mod's page (the frame hook)
 local function pushAll()
 	St.bPushDue = false
+	if St.bStopped then
+		return
+	end
 	local Core = need("BEAST.Core")
 	for _, tRec in ipairs(Core and Core.Mods() or {}) do
 		if tRec.tStore ~= nil and tRec.tStore.bPushDue then
@@ -457,6 +494,12 @@ local function loadSlot(tRec)
 			sWhy = "its data version " .. nFrom .. " is newer than the mod's " .. t.nVersion
 		elseif t.fnMigrate == nil then
 			sWhy = "its data version " .. nFrom .. " is older than the mod's " .. t.nVersion .. ", and the mod has no migrate"
+		elseif noModCode(tRec) then
+			-- a migration is mod code: the slot stays in place, unread, never
+			-- saved over; the next load with the mod running migrates it
+			t.bNoSave, t.bReady = true, true
+			t.sState = "not migrated: " .. noModCode(tRec) .. " (data version " .. nFrom .. ", the mod's " .. t.nVersion .. ")"
+			return
 		else
 			local bOk, tNew = pcall(t.fnMigrate, tValue, nFrom, t.nVersion)
 			local sNew, sWhyNew = nil, nil
@@ -519,7 +562,7 @@ end
 
 local function readyNow(tRec)
 	local t = tRec.tStore
-	if t.fnOnReady == nil then
+	if t.fnOnReady == nil or noModCode(tRec) then
 		return
 	end
 	local tValue = get(tRec)
@@ -551,6 +594,12 @@ local function set(tRec, tValue)
 	end
 	if not St.bLoaded or not t.bReady then
 		return refuse(tRec, "not loaded")
+	end
+	if tRec.sStatus == "skipped" then
+		return refuse(tRec, "the mod was skipped (see BEAST Debug's Mods view)")
+	end
+	if modsOff() then
+		return refuse(tRec, "mods are off (BEAST's fail-safe, 4.18)")
 	end
 	-- the bad record stays in place and is never written over, so a change
 	-- could never be saved: refused, not taken in memory only (Kitten on #24)
@@ -694,9 +743,28 @@ Store.LoadPlayer = function(tPlayer, loader)
 	log("info", "BEAST", "store: profile loaded (load " .. St.nLoads .. "): " .. #tMods .. " slots, " .. nChars .. " characters"
 		.. (nAside > 0 and (", " .. nAside .. " set aside") or ""))
 	checkTotal("at load")
+	if modsOff() then
+		log("warn", "BEAST", "store: mods are off (4.18): slots loaded and checked, but no migrate or onReady runs, and Sets are refused")
+	end
 	for _, tRec in ipairs(tMods) do
 		readyNow(tRec)
 	end
+end
+
+-- BEAST's own record of each save, tData.BEAST._last { load, saves, after,
+-- beast }: the load count, this run's SavePlayer calls, and the last world
+-- event BEAST had sent. The next start's Copy BEAST data then shows whether
+-- a save ran after the quit's world events (after = "shutdown") or not,
+-- which a lost quit save needs to tell its two causes apart (Kitten on #27)
+local function writeLast()
+	local tArea = area(true)
+	if tArea == nil then
+		return
+	end
+	local World = need("BEAST.World")
+	local tSent = World and World.State().tSent or {}
+	tArea[LAST] = { load = string.format("%d", St.nLoads), saves = string.format("%d", St.nSaves),
+		after = tostring(tSent[#tSent] or "none"), beast = beastVersion() }
 end
 
 Store.SavePlayer = function(tPlayer, saver)
@@ -715,6 +783,10 @@ Store.SavePlayer = function(tPlayer, saver)
 	end
 	if copyIn() > 0 then
 		checkTotal("at a save")
+	end
+	-- only where a mod uses the store: BEAST alone adds nothing to the profile
+	if #storeMods() > 0 then
+		writeLast()
 	end
 	-- everything waiting is in this save, set-aside moves included
 	St.nFirstUnsaved, St.nLastChange, St.nAskedAt = nil, nil, nil
@@ -775,6 +847,9 @@ end
 
 -- a page view BEAST serves: its mods' slots now, and later pushes
 Store.AttachView = function(oView, sWhere)
+	if St.bStopped then
+		return
+	end
 	local bOk, sErr = pcall(function()
 		St.tViews[oView] = sWhere
 		for _, tRec in ipairs(storeMods()) do
@@ -839,10 +914,28 @@ Store.PageSet = function(oView, v)
 	end
 end
 
+-- no more pushes to page views that may be gone (Lilith on #27): a park's
+-- views at its close (its page goes with its world; the next park's view
+-- attaches at its own ready), and every view at shutdown, after which the
+-- page store stops (a view alive into the quit crashes it, 2.62)
+local function dropViews(sWhere)
+	for oView, s in pairs(St.tViews) do
+		if sWhere == nil or s == sWhere then
+			St.tViews[oView] = nil
+		end
+	end
+end
+
 -- BEAST.World, after the mods' handlers: a save at every world close (4.12d)
 Store.OnWorld = function(sEvent)
 	if (sEvent == "hub-close" or sEvent == "park-close") and St.bLoaded and (St.nFirstUnsaved ~= nil or waiting() > 0) then
 		requestSave("world close: " .. sEvent)
+	end
+	if sEvent == "park-close" then
+		dropViews("park")
+	elseif sEvent == "shutdown" then
+		dropViews(nil)
+		St.bStopped = true
 	end
 end
 
@@ -953,6 +1046,9 @@ Store.DataText = function()
 		if tWaiting[sName] ~= nil then
 			local t = tWaiting[sName]
 			tOut[#tOut + 1] = "Slot " .. sName .. ": v" .. t.nVersion .. ", " .. #t.sText .. " characters, not saved yet\n" .. t.sText
+		elseif sName == LAST and type(v) == "table" then
+			tOut[#tOut + 1] = "BEAST's last save: load " .. tostring(v.load) .. ", SavePlayer call " .. tostring(v.saves)
+				.. " that run, after the world event " .. tostring(v.after) .. " (BEAST " .. tostring(v.beast) .. ")"
 		elseif sName == ASIDE and type(v) == "table" then
 			local tMods = {}
 			for k in pairs(v) do
