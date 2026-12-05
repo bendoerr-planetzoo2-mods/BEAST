@@ -14,12 +14,18 @@
 //
 // Mods may import this module ('/js/beast/beast.js') for report() and page(): the same URL gives the
 // same module instance as the launcher's.
+//
+// A mod script may export start(mod) (phase 2 plan step 4): once the script has imported, beast.js calls
+// it with the mod's page handle { name, version, where, store }, once per script and page. store is the
+// mod's slot on the page (storecore.js) when the mod registered a store in Lua, else null. A start that
+// throws fails the mod like a script that doesn't import.
 
 export const VERSION = '0.1.0';
 export const ASK_MS = 250;        // how often to ask for the list until it arrives
 export const GIVE_UP_MS = 30000;  // stop asking after this long (the list may still come)
 export const LOAD_MS = 10000;     // one script's import may take this long; then the next one loads
 import { createModsLine, LINE_MS } from './modsline.js';
+import { createStores } from './storecore.js';
 
 export { LINE_MS };               // the loaded-mods line's fallback time (modsline.js)
 let modsLineCtl = null;
@@ -88,6 +94,23 @@ export function createPage(env) {
         else queue.push(line);
     }
 
+    // the mods' store slots on this page (storecore.js); Lua's pushes come from the start
+    const stores = createStores({
+        trigger: line => env.engine.trigger('BEAST_StoreSet', line),
+        setTimeout: (fn, n) => env.setTimeout(fn, n),
+        clearTimeout: id => env.clearTimeout(id),
+        report,
+    });
+    const handles = new Map();   // mod name -> the page handle start(mod) gets
+
+    function handleFor(mod, where) {
+        const name = String(mod && mod.name);
+        if (!handles.has(name)) {
+            handles.set(name, { name, version: mod.version, where, store: mod.store === true ? stores.handle(name) : null });
+        }
+        return handles.get(name);
+    }
+
     function race(promise, what) {
         let limit = null;
         const timeout = new Promise((_, reject) => {
@@ -127,10 +150,19 @@ export function createPage(env) {
                 if (added.has(js)) continue;
                 added.add(js);
                 nFiles += 1;
+                let m = null;
                 try {
-                    await race(env.importScript(js), js);
+                    m = await race(env.importScript(js), js);
                 } catch (e) {
                     errors.push(`${js}: ${message(e)}`);
+                    continue;
+                }
+                if (m && typeof m.start === 'function') {
+                    try {
+                        await race(Promise.resolve(m.start(handleFor(mod, l.where))), `${js} start`);
+                    } catch (e) {
+                        errors.push(`${js}: start threw: ${message(e)}`);
+                    }
                 }
             }
             const tMod = env.now() - t;
@@ -211,12 +243,14 @@ export function createPage(env) {
 
     function start() {
         env.engine.on('BEAST_List', onList);
+        env.engine.on('BEAST_Store', p => stores.onPush(p));
         timer = env.setInterval(tick, ASK_MS);
     }
 
     return {
         start,
         report,
+        stores,
         page: () => ({ version: VERSION, where: list ? list.where : null, status: new Map(status), extraLists }),
     };
 }

@@ -30,7 +30,7 @@ function fakePage(scripts = {}) {
             const s = scripts[path] || { ms: 5 };
             if (s.never) return new Promise(() => {});
             return new Promise((resolve, reject) => {
-                env.setTimeout(() => (s.fail ? reject(new Error(s.fail)) : resolve({})), s.ms);
+                env.setTimeout(() => (s.fail ? reject(new Error(s.fail)) : resolve(s.module || {})), s.ms);
             });
         },
         addStyle: (path, onError) => {
@@ -256,4 +256,39 @@ test('the loaded-mods line follows the game\'s Build label (S17 8.3)', async () 
     assert.equal(line2.state().fellBack, true);
     assert.equal(line2.state().shown, true);
     assert.equal(FALLBACK_LINE_MS, 20000);
+});
+
+test('start(mod): called once per script after its import, with the mod\'s page handle and store (phase 2 step 4)', async () => {
+    const calls = [];
+    const f = fakePage({
+        'js/mods/paged/main.js': { ms: 5, module: { start: mod => { calls.push(mod); } } },
+        'js/mods/plain/main.js': { ms: 5, module: { start: mod => { calls.push(mod); } } },
+        'js/mods/broken/main.js': { ms: 5, module: { start: () => { throw new Error('start boom'); } } },
+    });
+    f.p.start();
+    f.deliver('BEAST_Store', { mod: 'Paged', ready: true, text: '{"dim"=true}' });
+    f.deliver('BEAST_List', {
+        where: 'hub', via: 'push', beast: '0.1.0',
+        mods: [
+            { name: 'Paged', version: '0.2.0', css: [], scripts: ['js/mods/paged/main.js'], store: true },
+            { name: 'Plain', version: '0.1.0', css: [], scripts: ['js/mods/plain/main.js'], store: false },
+            { name: 'Broken', version: '0.1.0', css: [], scripts: ['js/mods/broken/main.js'] },
+        ],
+    });
+    await f.advance(ASK_MS + 50);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].name, 'Paged');
+    assert.equal(calls[0].version, '0.2.0');
+    assert.equal(calls[0].where, 'hub');
+    assert.deepEqual(calls[0].store.get(), { dim: true }, 'a push that came before the list is kept for the mod');
+    assert.equal(calls[1].store, null, 'a mod without a store gets store: null');
+    const r = f.reports();
+    assert.ok(r.some(l => /^Paged\tloaded\t/.test(l)));
+    assert.ok(r.some(l => /^Broken\tfail\tjs\/mods\/broken\/main\.js: start threw: start boom$/.test(l)), r.join('\n'));
+    const write = calls[0].store.set({ dim: false });
+    assert.deepEqual(f.sent.at(-1), ['BEAST_StoreSet', 'Paged\t1\t{"dim"=false}'], 'a page write goes to Lua as BEAST_StoreSet');
+    f.deliver('BEAST_Store', { mod: 'Paged', id: 1, ok: true, why: '', ready: true, text: '{"dim"=false}' });
+    await f.advance(5);
+    await write;
+    assert.deepEqual(calls[0].store.get(), { dim: false });
 });

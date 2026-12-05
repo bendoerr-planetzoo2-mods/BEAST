@@ -12,6 +12,9 @@
 --    mod list pushed as a Lua table (2.67) in event BEAST_List; the page
 --    can ask again with BEAST_Hello. BEAST's ready work runs before the
 --    game's own (4.4), so onPage can't use the game's page state.
+--  - The page store (phase 2 plan step 4): each view gets its mods' store
+--    slots after the list (BEAST.Store.AttachView), again when it asks
+--    for the list, and sends writes as BEAST_StoreSet.
 --  - Page objects are held only in weak tables (4.18).
 -----------------------------------------------------------------------
 local global       = _G
@@ -89,7 +92,8 @@ Swap.ListFor = function(sWhere, sVia)
 	for _, tRec in ipairs(Core and Core.Mods() or {}) do
 		local tSpec = (sWhere == "hub" and tRec.tHub) or (sWhere == "park" and tRec.tPark) or nil
 		if tRec.sStatus == "ready" and tSpec ~= nil then
-			tMods[#tMods + 1] = { name = tRec.sName, version = tRec.sVersion, css = copy(tSpec.tCss), scripts = copy(tSpec.tScripts) }
+			tMods[#tMods + 1] = { name = tRec.sName, version = tRec.sVersion, css = copy(tSpec.tCss), scripts = copy(tSpec.tScripts),
+				store = tRec.tStore ~= nil }
 		end
 	end
 	-- skipped mods too, for the loaded-mods line (4.6): registration skips and overlay skips
@@ -205,15 +209,36 @@ Swap.OnReady = function(oView, sWhere)
 			Swap.OnReport(oView, sWhere, v)
 		end, oView)
 	end)
+	-- the page store (phase 2 plan step 4): a page's write, "mod\tid\ttext"
+	local Store = need("BEAST.Store")
+	pcall(function()
+		oView:AddEventListener("BEAST_StoreSet", 1, function(a, b)
+			local v = b
+			if v == nil and type(a) ~= "table" then
+				v = a
+			end
+			if Store ~= nil then
+				Store.PageSet(oView, v)
+			end
+		end, oView)
+	end)
 	pcall(function()
 		oView:AddEventListener("BEAST_Hello", 1, function()
 			W.nAnswers = W.nAnswers + 1
 			pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_List", Swap.ListFor(sWhere, "ask"))
+			-- a page that missed the list missed its store slots too
+			if Store ~= nil then
+				Store.AttachView(oView, sWhere)
+			end
 		end, oView)
 	end)
 	local tList = Swap.ListFor(sWhere, "push")
 	local bOk, sErr = pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_List", tList)
 	W.nPushes = W.nPushes + 1
+	-- the slots of the page's mods, after the list (Lua owns the data, step 4)
+	if Store ~= nil then
+		Store.AttachView(oView, sWhere)
+	end
 	if bOk and FailSafe ~= nil then
 		FailSafe.Watch(oView, sWhere)
 		W.tPushFrames[oView] = FailSafe.Frames()
