@@ -223,10 +223,12 @@ export function createRows(env) {
     }
 
     // ----- the late repaint (spec 2.78) -----
-    // Queued when a box's badges change or it moves to a new host, never for a put-back, which only moves a box
-    // back where it was drawn. S21: a `before` badge's put-backs (about 11 a game frame) flooded REPAINT_MAX and
-    // evicted every mod's repaint (Kitten on #43); S23: deduped, they repainted every 2.5 s, and each overlay cost
-    // the game a 50-60 ms frame. A put-back box draws right without one (S21 B, S23 B)
+    // Queued when a box's badges change or it moves to a new host, never for the afterUpdate hook's put-back: that
+    // one happens inside the game's own redraw, so no frame is drawn without the box. S21: a `before` badge's
+    // put-backs (about 11 a game frame) flooded REPAINT_MAX and evicted every mod's repaint (Kitten on #43); S23:
+    // deduped, they repainted every 2.5 s, and each overlay cost the game a 50-60 ms frame. A hook put-back draws
+    // right without one (S21 B, S23b). A box the scan or a pass puts back (lookRow) still queues its pair: a frame
+    // was drawn without it, so it is a change on screen (Kitten on #48)
     function queueRepaint(box) {
         if (typeof env.setTimeout !== 'function' || !env.document.body) return;
         const t = env.now();

@@ -1,6 +1,6 @@
 # Session S23: phase 2's closing timing run (step 13), and S23b
 
-Status: **run 2026-12-05** (S23 21:18–21:53 UTC, S23b 21:56–22:05 UTC), by the agent with computer use. Builds: S23's B with BEAST `main` `35550fb` (#47, step 13); S23b's B with BEAST `phase2/s23-putback-repaint` `0b2bf27`; Gene Lens `eaf54a0`, ThirdTest 0.3 and FrameWatch 0.1.0 in both. Plan 12.4's pass lines: **G2's 5.4a and 5.4c's sorts met, 5.4b and the Storage scroll not met; G7 part; line b changed (deviation 9.14).** S23 found a regression in step 13: deduped put-back repaints made a 50–60 ms frame every 2.5 s on idle Trading. The fix is that put-backs queue no repaint (`0b2bf27`). S23b confirms it.
+Status: **run 2026-12-05** (S23 21:18–21:53 UTC, S23b 21:56–22:05 UTC), by the agent with computer use. Builds: S23's B with BEAST `main` `35550fb` (#47, step 13); S23b's B with BEAST `phase2/s23-putback-repaint` `0b2bf27`; Gene Lens `eaf54a0`, ThirdTest 0.3 and FrameWatch 0.1.0 in both. Plan 12.4's pass lines: **G2's 5.4a and 5.4c's sorts met, 5.4b and the Storage scroll not met; G7 part; line b changed (deviation 9.14).** S23 found a regression in step 13: deduped put-back repaints made a 50–60 ms frame every 2.5 s on idle Trading. The fix is that the `afterUpdate` hook's put-backs queue no repaint (`0b2bf27`). S23b confirms it.
 
 ## 1. Bottom line
 
@@ -14,7 +14,7 @@ Status: **run 2026-12-05** (S23 21:18–21:53 UTC, S23b 21:56–22:05 UTC), by t
 | G2, 5.4b | **Not met.** Passes and slices stay in budget except rows named by `rowMax`/`rowMod`/`rowReadMax`, plus two kinds of miss. (1) A one-row overshoot when a row is slower than the last: passes of 2.03, 2.08 and 2.89 ms, slices of 3.26, 3.39 and 4.00 ms. (2) One slice of 6.739 ms in S23 whose slowest row read took 0.21 ms (cause not known) | 3.3 |
 | G2, 5.4c | **Met for the Storage sort** (B −0.3%, S23b +6.2%). **Market next page and sort can't decide** (A spreads 12.3% and 15.2%). **Storage scroll not met on frames over 33 ms**: no frame of 50 ms or more, but 73 frames over 33 ms against 9–14 | 3.1 |
 | G7 | **Part.** Keys and re-reads are right: no miss, key-field or unreadable line in B or S23b, and the list after the park starts with a fresh read. Slices are as 5.4b's | 3.3, 3.6 |
-| b | **Changed (deviation 9.14).** The `before` chip was drawn on every zoomed Trading row in both B starts. 12.4's "`repaints` above 0 on idle Trading" assumed deduped put-back repaints. S23 showed they cost a frame every 2.5 s, so put-backs now queue none: S23b had 0 repaints on idle Trading and the chip was still drawn | 3.4 |
+| b | **Changed (deviation 9.14).** The `before` chip was drawn on every zoomed Trading row in both B starts. 12.4's "`repaints` above 0 on idle Trading" assumed deduped put-back repaints. S23 showed they cost a frame every 2.5 s, so the hook's put-backs now queue none: S23b had 0 repaints on idle Trading and the chip was still drawn | 3.4 |
 | d | **Works on a list's change; doesn't idle in the park.** The hidden hub page keeps the Trading and Storage rows in its DOM, so the lists still count as shown | 3.6 |
 | Quits | **Met.** Six clean quits, no new dump | 2.1 |
 
@@ -92,7 +92,7 @@ Status: **run 2026-12-05** (S23 21:18–21:53 UTC, S23b 21:56–22:05 UTC), by t
 
 3.4. **b, the repaint queue.**
 
-| | S21 B (before step 13) | S23 B (step 13: put-backs deduped) | S23b (`0b2bf27`: put-backs queue none) |
+| | S21 B (before step 13) | S23 B (step 13: put-backs deduped) | S23b (`0b2bf27`: the hook's put-backs queue none) |
 |---|---|---|---|
 | Repaints on idle Trading | 0 (the queue flooded and evicted them) | 3–4 per 10 s | **0** |
 | Slow frames on idle Trading (FrameWatch, 50 ms or more) | none | 51–60 ms every 2.4–2.5 s (7 in the 20 s between the last page and the first sort) | **none in that window after the last page's two repaints; none in a 57 s idle minute** after the opening's two |
@@ -100,7 +100,8 @@ Status: **run 2026-12-05** (S23 21:18–21:53 UTC, S23b 21:56–22:05 UTC), by t
 
 - **Each repaint overlay costs the game one frame of 50–60 ms** (spec 2.87).
   - In S23 B, the `before` box was dropped and put back about 11 times a game frame. Its deduped repaints therefore fell due every 2.5 s, forever.
-  - A put-back box draws right without a repaint (S21 B had none, S23b none), so `0b2bf27` queues none for a put-back.
+  - The hook's put-back happens inside the game's own redraw, so no frame is drawn without the box. It draws right without a repaint (S21 B had none, S23b none), so `0b2bf27` queues none for it.
+  - A box the scan or a pass puts back (`lookRow`) still queues its pair. A frame was drawn without it, so it is a change on screen, as in 2.78 (Kitten on #48).
 - A content change (new badges, or a box moved to a new host) still queues its pair at 2.5 s and 5 s (spec 2.78).
   - In S23b each page change and sort gave two 50–66 ms frames at about +2.5 s and +5 s. A has none of these.
   - They are the repaints working as designed. Their cost is a phase 3 item (4 e).
@@ -123,4 +124,5 @@ Status: **run 2026-12-05** (S23 21:18–21:53 UTC, S23b 21:56–22:05 UTC), by t
 | d | The Storage scroll's frames over 33 ms (73 against 9–14) | 3.1; S21 9.2 |
 | e | The repaint overlay's 50–60 ms frame: one overlay for every box due in a window (they are already batched per change), or a cheaper repaint | 3.4 |
 | f | The Market sort's slow middle instance: why the second sort is slower in every start, mods or not | 3.1 |
-| g | Plan 12.3 f–k, as they stand | plan 12.3 |
+| g | Count the scan's and the passes' put-backs on the timing line. Each queues a repaint pair, and today only the hook's put-backs are counted. A dropped box that missed the hook would be put back every 500 ms, costing a 50–60 ms frame each time, and nothing would show it | Kitten on #48 |
+| h | Plan 12.3 f–k, as they stand | plan 12.3 |
