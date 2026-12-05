@@ -325,7 +325,7 @@ check(T.nFrames == 100 and math.abs(T.nPerFrame - 0.01) < 1e-6 and G.logHas("10 
 -----------------------------------------------------------------------
 G.advance(200)
 fnReport("BEAST\tdatatiming\twindow=10000 reads=1 rereads=2 rows=300 sliceMs=13.000 sliceMax=2.500")
-check(G.logHas("data layer on the hub page: 0.010 ms a game frame over 1300 game frames (1 reads, 2 re-reads, 300 rows; slowest slice 2.5 ms) in 10000 ms"),
+check(G.logHas("data layer on the hub page: 0.010 ms a game frame over 1300 game frames (1 reads, 2 re-reads, 300 rows; slices 13.0 ms, slowest 2.5 ms) in 10000 ms"),
 	"the data layer's line counts the game frames since the page opened: " .. (G.logText():match("data layer on[^\n]*") or "none"))
 local D = require("BEAST.Swap").State().tDataTiming.hub
 check(D and D.nFrames == 1300 and math.abs(D.nPerFrame - 0.01) < 1e-6 and D.nWorst == 2.5, "the data layer's timing is kept apart")
@@ -336,9 +336,12 @@ fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 calls=
 T = require("BEAST.Swap").State().tTiming.hub
 check(T.nFrames == 300, "the row helper's frame counter isn't moved by the data layer's report: " .. tostring(T.nFrames))
 G.advance(400)
-fnReport("BEAST\tdatatiming\twindow=10000 reads=0 rereads=1 rows=300 sliceMs=2.000 sliceMax=1.000")
+fnReport("BEAST\tdatatiming\twindow=10000 reads=0 rereads=1 rows=300 sliceMs=1.000 sliceMax=1.000 subMs=1.000 subMax=0.600 subMod=GeneLens")
 D = require("BEAST.Swap").State().tDataTiming.hub
-check(D.nFrames == 500 and math.abs(D.nPerFrame - 0.004) < 1e-6, "the data layer's next window counts from its own last report")
+check(D.nFrames == 500 and math.abs(D.nPerFrame - 0.004) < 1e-6,
+	"the data layer's next window counts from its own last report; its subscribers count as page work")
+check(G.logHas("slices 1.0 ms, slowest 1.0 ms; subscribers 1.0 ms, slowest 0.6 ms (GeneLens)) in 10000 ms"),
+	"the subscribers are logged apart, with the slowest's mod (Kitten on #39): " .. (G.logText():match("data layer on[^\n]*subscribers[^\n]*") or "none"))
 -- the profiler's page figure is the row helper's plus the data layer's
 local Profile = require("BEAST.Profile")
 local tP = Profile.Report().tPages

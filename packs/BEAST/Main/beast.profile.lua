@@ -231,7 +231,9 @@ end
 
 -- { bOn, nFrames, tRows = { { sMod, sWhat, nCalls, nMs, nMaxMs, nPerFrame } }, slowest first,
 --   nMods, nBEAST (ms a game frame on average over the window, mods' code and BEAST's own; nMaxMs is
---   the slowest single call, not the worst frame), tPages = { hub = ms, park = ms },
+--   the slowest single call, not the worst frame), tPages = { hub = ms, park = ms } (the sum of the page's
+--   last timing reports, the row helper's and the data layer's, each over its own window: an estimate, not
+--   one window; Kitten on #39),
 --   nOpen (regions open now: 0 between frames; more means a region that never closed, Kitten on #37) }
 Profile.Report = function()
 	local nEnd = P.bOn and frames() or (P.nStopFrame or frames())

@@ -82,14 +82,17 @@ function same(a, b) {
 export function createData(env) {
     const lists = new Map();          // screen -> its state, from the first time it is asked for
     const stats = { epochs: 0, reads: 0, rereads: 0, rows: 0, slices: 0, sliceMs: 0, sliceMax: 0, readMs: 0, errors: 0,
-        unreadable: 0, unkeyed: 0 };
+        unreadable: 0, unkeyed: 0, subMs: 0 };
     let frameAsked = false;
     let checkTimer = null;
     let stopped = false;
     // the 10 s timing window, reported to Lua under its own status (BEAST datatiming), so its frame count stays
     // apart from the row helper's (Lilith on #37)
-    const fresh = () => ({ since: env.now(), reads: 0, rereads: 0, rows: 0, sliceMs: 0, sliceMax: 0 });
+    // Subscribers (mods' code) are timed apart from the slices: a slice is the data layer's own work and its 3 ms
+    // budget (Kitten on #39)
+    const fresh = () => ({ since: env.now(), reads: 0, rereads: 0, rows: 0, sliceMs: 0, sliceMax: 0, subMs: 0, subMax: 0, subMod: '' });
     let win = fresh();
+    let subInFrame = 0;                // subscriber time inside this frame's slices, taken out of the slice
 
     function list(screen) {
         if (stopped) return null;
@@ -121,7 +124,10 @@ export function createData(env) {
         for (const f of st.keyFields) st.fields.set(f, parseField(f));
         lists.set(screen, st);
         attach(st);
-        if (checkTimer === null) checkTimer = env.setInterval(checkRereads, CHECK_MS);
+        if (checkTimer === null) {
+            win = fresh();                 // the first window starts with the first list, not at import (Kitten on #39)
+            checkTimer = env.setInterval(checkRereads, CHECK_MS);
+        }
         return st;
     }
 
@@ -192,6 +198,7 @@ export function createData(env) {
         frameAsked = false;
         if (stopped) return;
         let more = false;
+        subInFrame = 0;
         const t0 = env.now();
         for (const st of lists.values()) {
             if (st.pending) {
@@ -213,7 +220,8 @@ export function createData(env) {
                 if (readSlice(st, t0)) more = true;
             }
         }
-        const ms = env.now() - t0;
+        const ms = env.now() - t0 - subInFrame;
+        subInFrame = 0;
         if (ms > 0) {
             stats.slices += 1;
             stats.sliceMs += ms;
@@ -368,9 +376,10 @@ export function createData(env) {
         if (stopped) return;
         const t = env.now();
         // a quiet window isn't reported: it stays open, so the next report covers the game frames since the last one
-        if (t - win.since >= STATS_MS && (win.reads || win.rereads || win.sliceMs > 0)) {
+        if (t - win.since >= STATS_MS && (win.reads || win.rereads || win.sliceMs > 0 || win.subMs > 0)) {
             env.report('BEAST', 'datatiming', `window=${(t - win.since).toFixed(0)} reads=${win.reads} rereads=${win.rereads}`
-                + ` rows=${win.rows} sliceMs=${win.sliceMs.toFixed(3)} sliceMax=${win.sliceMax.toFixed(3)}`);
+                + ` rows=${win.rows} sliceMs=${win.sliceMs.toFixed(3)} sliceMax=${win.sliceMax.toFixed(3)}`
+                + ` subMs=${win.subMs.toFixed(3)} subMax=${win.subMax.toFixed(3)} subMod=${win.subMod || '-'}`);
             win = fresh();
         }
         for (const st of lists.values()) {
@@ -385,6 +394,7 @@ export function createData(env) {
     function notify(st, info) {
         for (const s of [...st.subs]) {
             if (!st.subs.has(s)) continue;
+            const ts = env.now();
             try {
                 s.fn({ epoch: info.epoch, complete: info.complete, changed: info.changed.slice() });
             } catch (e) {
@@ -394,6 +404,17 @@ export function createData(env) {
                 if (s.errors >= MAX_ERRORS) {
                     st.subs.delete(s);
                     env.report(s.mod, 'fail', `data layer (${st.screen}) subscriber dropped after ${MAX_ERRORS} errors`);
+                }
+            }
+            // the subscriber's time, the mod's own, apart from the slice it ran in
+            const d = env.now() - ts;
+            if (d > 0) {
+                subInFrame += d;
+                stats.subMs += d;
+                win.subMs += d;
+                if (d > win.subMax) {
+                    win.subMax = d;
+                    win.subMod = s.mod.replace(/\s/g, '_');
                 }
             }
         }

@@ -198,13 +198,18 @@ Swap.OnDataTiming = function(oView, sWhere, sText)
 	local nNow = FailSafe and FailSafe.Frames() or 0
 	local nFrames = nNow - (W.tDataFrames[oView] or W.tPushFrames[oView] or nNow)
 	W.tDataFrames[oView] = nNow
-	local nWork = t.sliceMs or 0
+	-- the slices are the data layer's own work; its subscribers (mods' code) are timed apart (Kitten on #39),
+	-- and both are page work
+	local nWork = (t.sliceMs or 0) + (t.subMs or 0)
 	local sPer = nFrames > 0 and string.format("%.3f ms a game frame over %d game frames", nWork / nFrames, nFrames)
 		or "game frames unknown"
-	W.tDataTiming[sWhere] = { nPerFrame = nFrames > 0 and nWork / nFrames or nil, nWorst = t.sliceMax, nFrames = nFrames, sText = sText }
+	W.tDataTiming[sWhere] = { nPerFrame = nFrames > 0 and nWork / nFrames or nil, nWorst = t.sliceMax, nWorstSub = t.subMax, nFrames = nFrames, sText = sText }
 	log("info", "BEAST", "data layer on the " .. sWhere .. " page: " .. sPer .. " (" .. tostring(t.reads or 0) .. " reads, "
-		.. tostring(t.rereads or 0) .. " re-reads, " .. tostring(t.rows or 0) .. " rows; slowest slice " .. tostring(t.sliceMax or 0)
-		.. " ms) in " .. tostring(t.window) .. " ms")
+		.. tostring(t.rereads or 0) .. " re-reads, " .. tostring(t.rows or 0) .. " rows; slices " .. tostring(t.sliceMs or 0)
+		.. " ms, slowest " .. tostring(t.sliceMax or 0) .. " ms"
+		.. ((t.subMs or 0) > 0 and ("; subscribers " .. tostring(t.subMs) .. " ms, slowest " .. tostring(t.subMax) .. " ms ("
+			.. (string.match(sText, "subMod=(%S+)") or "?") .. ")") or "")
+		.. ") in " .. tostring(t.window) .. " ms")
 end
 
 -- the view's ready callback: once per view. The hub and park views load once,

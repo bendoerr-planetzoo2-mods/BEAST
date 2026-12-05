@@ -27,6 +27,7 @@ function fakeGame() {
         frameCount: 0, frameMs: [],
     };
     g.now = () => t;
+    g.burn = ms => { t += ms; };   // a subscriber's own work: page time passes
     g.env = {
         ds: {
             getValues(ctx, names) {
@@ -399,7 +400,7 @@ test('its timing goes to Lua every STATS_MS under its own status; a quiet window
     g.advance(STATS_MS + 1000);
     const lines = () => g.reports.filter(r => r.startsWith('BEAST datatiming '));
     assert.equal(lines().length, 1, lines().join(' | '));
-    const m = lines()[0].match(/^BEAST datatiming window=(\d+) reads=(\d+) rereads=(\d+) rows=(\d+) sliceMs=([\d.]+) sliceMax=([\d.]+)$/);
+    const m = lines()[0].match(/^BEAST datatiming window=(\d+) reads=(\d+) rereads=(\d+) rows=(\d+) sliceMs=([\d.]+) sliceMax=([\d.]+) subMs=([\d.]+) subMax=([\d.]+) subMod=(\S+)$/);
     assert.ok(m, lines()[0]);
     assert.ok(Number(m[1]) >= STATS_MS);
     assert.equal(Number(m[2]), 1, 'one read');
@@ -420,4 +421,31 @@ test('its timing goes to Lua every STATS_MS under its own status; a quiet window
     assert.equal(lines().length, n + 1, 'the next read is reported');
     assert.match(lines().at(-1), / reads=1 rereads=0 rows=10 /);
     assert.ok(Number(lines().at(-1).match(/window=(\d+)/)[1]) > 3 * STATS_MS, 'the quiet time is in its window: ' + lines().at(-1));
+});
+
+test('a subscriber\'s time is the mod\'s, not the slice\'s: subMs, subMax and the slowest mod on the line (Kitten on #39)', () => {
+    const g = fakeGame();
+    const d = createData(g.env);
+    let tBurn = 0;
+    d.subscribe('market', [], n => { if (n.complete) g.burn(3); tBurn += 1; }, 'Slow Mod');
+    g.fill('market', animals(50));
+    g.advance(STATS_MS + 1000);
+    const line = g.reports.find(r => r.startsWith('BEAST datatiming '));
+    assert.ok(line, g.reports.join(' | '));
+    const num = k => Number(line.match(new RegExp(` ${k}=([0-9.]+)`))[1]);
+    assert.ok(num('sliceMax') < 3, `the 3 ms subscriber isn't in the slice: ${line}`);
+    assert.ok(num('subMs') >= 3 && num('subMax') >= 3, line);
+    assert.match(line, / subMod=Slow_Mod$/);
+    assert.ok(tBurn > 0);
+});
+
+test('the first window starts with the first list, not at import (Kitten on #39)', () => {
+    const g = fakeGame();
+    const d = createData(g.env);
+    g.advance(60000);                  // the page sits a minute before any mod asks for a list
+    d.subscribe('market', [], () => {}, 'Test');
+    g.fill('market', animals(5));
+    g.advance(STATS_MS + 1000);
+    const line = g.reports.find(r => r.startsWith('BEAST datatiming '));
+    assert.ok(line && Number(line.match(/window=(\d+)/)[1]) < STATS_MS + 1100, line);
 });
