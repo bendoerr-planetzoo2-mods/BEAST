@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs only; every commit on main gets its own verdict.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lua:
@@ -61,11 +62,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
       # The quoted glob is required: `node --test tests/` fails on Node 24.
-      - run: node --test "tests/**/*.test.mjs"
+      # `node --test` exits 0 when the glob matches nothing, so refuse an empty set first.
+      - run: |
+          n=$(git ls-files 'tests/*.test.mjs' | wc -l)
+          echo "page test files: $n"
+          test "$n" -gt 0
+          node --test "tests/**/*.test.mjs"
 
   python:
     name: Game-update check (Python)
