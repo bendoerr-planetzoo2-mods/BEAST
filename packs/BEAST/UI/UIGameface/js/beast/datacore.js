@@ -290,8 +290,9 @@ export function createData(env) {
         const base = st.keyFields.map(f => String(values[f])).join('|');
         const n = (r.seen.get(base) || 0) + 1;
         r.seen.set(base, n);
-        // frozen: every mod reads the same record, so none may write it (Lilith on #37)
-        return Object.freeze({ key: n === 1 ? base : `${base}#${n}`, slot, context: ctx, values: Object.freeze(values) });
+        // frozen: every mod reads the same record, so none may write it (Lilith on #37). The context is a frozen
+        // copy: the list's own array keys its slots (Kitten on #37)
+        return Object.freeze({ key: n === 1 ? base : `${base}#${n}`, slot, context: Object.freeze(ctx.slice()), values: Object.freeze(values) });
     }
 
     // a read's problems, told once until they change (a re-read every 10 s would repeat them)

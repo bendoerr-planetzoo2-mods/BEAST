@@ -64,7 +64,7 @@ Nothing else: the owner's PZ2QoL and PZ2Guardian, SearchFix, FailTest and S20's 
 | 4.1 | A game lock note in the notes folder (`GAME-IN-USE-beast-S21`) | No other session's note says IN USE |
 | 4.2 | Copy `Saves\player` to `saves-backup\player-S21` | sha256 equal |
 | 4.3 | `beast_session_mods.py out` (notes folder): the owner's mods out | sha256 equal, then removed |
-| 4.4 | Remove every other mod folder from `Win64\ovldata`: S20 left BEAST, BEAST Debug and HookTest A and B there (S20 5.3, 7.5), beside BEAST Console, Gene Lens, ThirdTest and SearchFix (Lilith on #37). Then install FrameWatch | `ovldata` holds only the game's own folders and FrameWatch: the listing compared with a clean install's (`Content*`, `GameMain` and the game's other folders) |
+| 4.4 | Move every other mod folder out of `Win64\ovldata` to `Helix\cache\removed-mods\S21-<name>`: S20 left BEAST, BEAST Debug and HookTest A and B there (S20 5.3, 7.5), beside BEAST Console, Gene Lens, ThirdTest and SearchFix (Lilith on #37). Gene Lens and SearchFix are the owner's own installs, so they are kept, not deleted (Kitten on #37). Then install FrameWatch | Each move sha256 checked; `ovldata` holds only the game's own folders and FrameWatch: the listing compared with a clean install's (`Content*`, `GameMain` and the game's other folders) |
 
 ## 5. The starts (agent, computer use)
 
@@ -105,14 +105,14 @@ Nothing else: the owner's PZ2QoL and PZ2Guardian, SearchFix, FailTest and S20's 
 
 6.3. Between starts, swap the packs (section 3); installed sha1 equal to the builds.
 
-6.4. **The end, or an abort** (a crash, a profile that didn't load, the owner's word): remove every test pack; `beast_session_mods.py back` (sha256); check the profile (the Franchise lists the owner's zoos at the owner's next start, or restore from the backup); the lock note to DONE with the reason. A crash keeps its dump and is recorded (section 9).
+6.4. **The end, or an abort** (a crash, a profile that didn't load, the owner's word): remove every test pack; put 4.4's folders back from `removed-mods\S21-*` (sha256), except the S20 test packs the owner doesn't keep (HookTest), unless the owner says otherwise; `beast_session_mods.py back` (sha256); check the profile (the Franchise lists the owner's zoos at the owner's next start, or restore from the backup); the lock note to DONE with the reason. A crash keeps its dump and is recorded (section 9).
 
 ## 7. Pass
 
 | Q | Pass |
 |---|---|
 | Q1 | Per 1.2, each action; a too-noisy action is recorded, not passed |
-| Q2 | On each idle minute, page work (the row helper's and the data layer's lines over whole windows, plus P's re-attach time) plus P's Lua for that place under 0.5 ms a game frame on average; 5.4a is a steady-play average. Also reported: the worst 10 s window inside each minute, where the 10 s re-read and rework land (Kitten on #37) |
+| Q2 | On each idle minute, page work (the row helper's and the data layer's lines over whole windows, plus the re-attach bound: P's cost per re-attach, `reattachMs / reattach`, times B's own `reattach` count, since B's `before` chip re-attaches far more often than P's `end` badges: Kitten on #37) plus P's Lua for that place under 0.5 ms a game frame on average; 5.4a is a steady-play average. Also reported: the worst 10 s window inside each minute, where the 10 s re-read and rework land (Kitten on #37) |
 | Q3 | No `passMax` over 2 ms and no data layer `sliceMax` over 3 ms (plan 3.7's budgets, whose sum is 5.4b's 5 ms); `scanMax`, `queryMax` and `rowMax` with `rowMod` reported, the big scan provoked (5.8) |
 | Q4 | Every noted animal shows its own score after each sort, and every "T3 <appeal>" chip matches its row's appeal after each scroll; no `matched the data layer`, `key field(s) missing` or `rows unreadable` line. A key-field line is a finding for 9.8 (a), not a failed badge check |
 | Q5 | On every Trading row zoomed after the pages and sorts: the "T3b" chip before the name line, the columns in place, the price button whole; no `place ".ListItem_subLabel\|before" not found` line (Lilith on #37). Or a finding (1.4). B's and P's `reattach` and `repaints` per game frame on the Trading minute recorded; a large jump with the `before` badge means own anchors at `start`, `before` and `after` cost a re-attach on every redraw of their parent even when they look right, and spec 4.7 says so |

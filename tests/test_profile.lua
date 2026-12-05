@@ -238,6 +238,24 @@ local t8 = Profile.Report()
 check(row(t8, "Fail", "b") == nil and near(row(t8, "Fail", "c").nMs, 0.1) and near(row(t8, "Fail", "a").nMs, 0.5),
 	"a failed timer read: that region is dropped, its own time falls to the region around it, nothing is counted twice")
 check(P.nOpen == 0 and P.nInner == 0, "and the count is back to 0")
+
+-----------------------------------------------------------------------
+-- 8. The row total is a compensated sum: a guard that runs on CI's 64-bit Lua and on this 32-bit-float build alike
+-- (Old Man on #37). At a total where the float's step is 2 ms (2^53 in doubles, 2^24 in floats) a plain total doesn't
+-- move for a 1 ms add; the compensated one gains each
+-----------------------------------------------------------------------
+local nWarm = (2 ^ 24 + 1 == 2 ^ 24) and 2 ^ 24 or 2 ^ 53
+Profile.Reset()
+local tK, nK = Profile.Begin()
+Profile.End(tK, nK, "Kahan", "x")
+local rK = P.tRows["Kahan\tx"]
+rK.nMs, rK.nComp = nWarm, 0
+for _ = 1, 10 do
+	tK, nK = Profile.Begin()
+	G.nPerf = G.nPerf + 1.0
+	Profile.End(tK, nK, "Kahan", "x")
+end
+check(rK.nMs - nWarm == 10, "ten 1 ms calls on a " .. tostring(nWarm) .. " ms total add 10 ms (a plain sum adds 0): " .. tostring(rK.nMs - nWarm))
 Profile.Off()
 
 G.done("test_profile")
