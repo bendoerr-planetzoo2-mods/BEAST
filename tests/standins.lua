@@ -142,13 +142,10 @@ api = {
 			end
 			G.nSaveRequests = G.nSaveRequests + 1
 		end,
-		-- the game's scheduler step (api.gamesave.lua): counted; with
-		-- G.bDriveSaves it runs a profile save at once (G.savePlayer)
+		-- the game's scheduler step (api.gamesave.lua): only counted, so a
+		-- test can check that BEAST never calls it (runbook 8.11)
 		ScheduledSaveAdvance = function()
 			G.nDriven = G.nDriven + 1
-			if G.bDriveSaves and G.tPlayer ~= nil then
-				G.savePlayer()
-			end
 		end,
 	},
 	-- G.bInWorldSwitch: the game is between worlds (BaseGame's bInWorldSwitch)
@@ -374,7 +371,7 @@ function G.reset()
 	G.nFrames = 0
 	G.nExpensive = 0
 	G.nSaveRequests, G.bSaveThrows = 0, false
-	G.nDriven, G.bDriveSaves = 0, false
+	G.nDriven = 0
 	G.tPlayer, G.tDisk, G.nSaves, G.bMainPlayerLast = nil, nil, 0, false
 	G.tOverlays, G.tOverlayRules, G.tUiCalls, G.tViews = {}, {}, {}, {}
 	G.bCheckSilent = false
