@@ -59,13 +59,16 @@
 --  profile every frame. The SavePlayer pack hook copies the changed slots
 --  into tData.BEAST; the game's saver gets that same table
 --  (database.mainplayer.lua), so the order of the packs' hooks doesn't
---  matter. At the quit, the world closes come from BEAST.World's
---  before-hook on OnPrepareToShutdown, and so does their save request;
---  the game's own quit save runs before OnPrepareToShutdown (S8). Every
---  change made before the quit is in that save (SavePlayer copies it in);
---  whether a save asked for inside OnPrepareToShutdown still reaches the
---  disk is S20's Q5, not yet proven (Lilith on #27). Nothing more is asked
---  for at the shutdown event itself: it comes in the same call.
+--  matter. At the quit, a save asked for inside OnPrepareToShutdown is
+--  lost (S20 Q5, 2.83); the game's own quit save, where there is one, runs
+--  earlier (from a park, S8; from the main menu with no park there was
+--  none). So BEAST.World closes the open worlds earlier, when the world
+--  goes to none (0.9-2.8 s before OnPrepareToShutdown), and at those closes
+--  (tInfo.quitting) the save is asked for and driven at once: the game's
+--  scheduler step (api.save.ScheduledSaveAdvance), then every frame while
+--  changes wait (plan deviation 9.7). Whether it lands before the exit is
+--  S20's rerun (runbook 8). Every change made before a game save is in it
+--  (SavePlayer copies it in). Nothing more is asked for at shutdown.
 --
 --  RemovePlayer (the game loading the profile again, or the exit): changes
 --  still waiting are copied in and a save is asked for, logged; then the
@@ -287,6 +290,17 @@ local function changed()
 	St.nLastChange = nNow
 end
 
+-- no save may be started any more: the store has stopped, or the quit's
+-- OnPrepareToShutdown has begun (BEAST.World marks it before anything there
+-- can throw; Kitten on #29)
+local function driveStopped()
+	if St.bStopped then
+		return true
+	end
+	local World = need("BEAST.World")
+	return World ~= nil and World.ShutdownStarted()
+end
+
 local function waiting()
 	local n = 0
 	for _, tRec in ipairs(storeMods()) do
@@ -297,7 +311,16 @@ local function waiting()
 	return n
 end
 
-local function requestSave(sWhy)
+-- bDrive (the quit's closes): the game's own scheduler step is called at
+-- once, so the save starts in this frame rather than whenever the engine
+-- next runs it: api.save.ScheduledSaveAdvance starts a wanted save when
+-- none is running and saving isn't suspended (api.gamesave.lua
+-- _TryFulfilSaveRequests), and SavePlayer runs as it starts (S8). Logged
+-- with whether a save started (SavePlayer ran; not yet that it's on disk).
+-- Never once the quit's OnPrepareToShutdown has begun: a save started in
+-- the exit window could be cut mid-write, and whether the profile write is
+-- atomic isn't known (Kitten on #29)
+local function requestSave(sWhy, bDrive)
 	St.nFirstUnsaved, St.nLastChange = nil, nil
 	St.nAskedAt = now()
 	St.nRequests = St.nRequests + 1
@@ -306,6 +329,22 @@ local function requestSave(sWhy)
 		log("info", "BEAST", "store: a profile save asked for (" .. sWhy .. ")")
 	else
 		log("error", "BEAST", "store: RequestSaveMainPlayer failed (" .. sWhy .. "): " .. tostring(sErr))
+		return
+	end
+	if bDrive and not driveStopped() then
+		-- and every frame after while changes wait (Store.Frame): a second
+		-- close's change waits for the save the first one started
+		St.bQuitDrive = true
+		local nBefore = St.nSaves
+		local bDriven, sDriveErr = pcall(function() api.save.ScheduledSaveAdvance() end)
+		St.nDriven = (St.nDriven or 0) + 1
+		if bDriven then
+			log("info", "BEAST", "store: the save driven at once (" .. sWhy .. "): "
+				.. (St.nSaves > nBefore and "a save started (SavePlayer ran)"
+					or "no save started yet (a save already running, or saving suspended)"))
+		else
+			log("error", "BEAST", "store: ScheduledSaveAdvance failed (" .. sWhy .. "): " .. tostring(sDriveErr))
+		end
 	end
 end
 
@@ -847,6 +886,16 @@ local function frame()
 	if not St.bLoaded then
 		return
 	end
+	-- the quit: the game's scheduler step every frame while changes wait, so
+	-- the next save starts as soon as the last ends (requestSave's bDrive)
+	if St.bQuitDrive and not driveStopped() then
+		if waiting() > 0 then
+			pcall(function() api.save.ScheduledSaveAdvance() end)
+			St.nDriven = (St.nDriven or 0) + 1
+		else
+			St.bQuitDrive = false
+		end
+	end
 	if St.nFirstUnsaved ~= nil then
 		local nNow = now()
 		if nNow - St.nLastChange >= QUIET then
@@ -952,16 +1001,33 @@ local function dropViews(sWhere)
 	end
 end
 
--- BEAST.World, after the mods' handlers: a save at every world close (4.12d)
-Store.OnWorld = function(sEvent)
-	if (sEvent == "hub-close" or sEvent == "park-close") and St.bLoaded and (St.nFirstUnsaved ~= nil or waiting() > 0) then
-		requestSave("world close: " .. sEvent)
+-- BEAST.World, after the mods' handlers: a save at every world close (4.12d).
+-- A quit's closes (tInfo.quitting) come when the world goes to none (plan
+-- deviation 9.7); their save is driven at once, not only asked for, since
+-- the engine's own scheduler may not run in that window, and from the main
+-- menu there may be no game quit save to join (2.83; Kitten on #28, #29).
+-- The fallback closes inside OnPrepareToShutdown (tInfo.atShutdown) only ask:
+-- no save is started in the exit window (Kitten on #29).
+-- Every page view goes then too: the hub page has shut down before
+-- OnPrepareToShutdown (2.63; Lilith on #27)
+Store.OnWorld = function(sEvent, tInfo)
+	local bQuitting = type(tInfo) == "table" and tInfo.quitting == true
+	local bAtShutdown = type(tInfo) == "table" and tInfo.atShutdown == true
+	if bAtShutdown then
+		-- stops the per-frame drive before the closes ask (Store.Frame)
+		St.bStopped = true
 	end
-	if sEvent == "park-close" then
-		dropViews("park")
-	elseif sEvent == "shutdown" then
+	if (sEvent == "hub-close" or sEvent == "park-close") and St.bLoaded and (St.nFirstUnsaved ~= nil or waiting() > 0) then
+		requestSave("world close: " .. sEvent .. (bQuitting and ", quitting" or "") .. (bAtShutdown and ", at shutdown" or ""),
+			bQuitting and not bAtShutdown)
+	end
+	if sEvent == "shutdown" then
 		dropViews(nil)
 		St.bStopped = true
+	elseif bQuitting then
+		dropViews(nil)
+	elseif sEvent == "park-close" then
+		dropViews("park")
 	end
 end
 

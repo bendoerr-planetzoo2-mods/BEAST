@@ -144,7 +144,8 @@ end
 
 local function onWorld(sEvent, tInfo)
 	M.tEvents[#M.tEvents + 1] = sEvent
-	log("info", "world " .. sEvent .. " (" .. tostring(tInfo.world) .. (tInfo.parkKept and ", park kept" or "") .. "): " .. counts())
+	log("info", "world " .. sEvent .. " (" .. tostring(tInfo.world) .. (tInfo.parkKept and ", park kept" or "")
+		.. (tInfo.quitting and ", quitting" or "") .. "): " .. counts())
 	if (sEvent == "hub-close" or sEvent == "park-close") and M.tSlot ~= nil then
 		M.tSlot.closes = M.tSlot.closes + 1
 		-- with the run, so the next load names which run's close reached the disk
