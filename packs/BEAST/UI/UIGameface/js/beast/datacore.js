@@ -104,6 +104,7 @@ export function createData(env) {
             keyFields: KEY_FIELDS[screen],
             reading: null,            // { epoch, reread, i, rows, seen, changed, t0 }
             rows: [],                 // this epoch's rows, in list order (complete or not)
+            byContext: new Map(),     // a row's context key (its slot) -> that row, in this epoch (rowAt)
             complete: false,
             byKey: new Map(),         // key -> the row as last read (rows in the list now)
             readAt: -Infinity,        // when the last read of this list ended
@@ -168,6 +169,7 @@ export function createData(env) {
             stats.epochs += 1;
             st.reading = null;
             st.rows = [];
+            st.byContext = new Map();
             st.complete = false;
             notify(st, { epoch: st.epoch, complete: false, changed: [] });
         }
@@ -236,7 +238,10 @@ export function createData(env) {
             r.rows.push(row);
             const old = st.byKey.get(row.key);
             if (!old || !sameValues(old.values, row.values)) r.changed.push(row.key);
-            if (!r.reread) st.rows = r.rows;        // the epoch's rows grow as they are read
+            if (!r.reread) {
+                st.rows = r.rows;                    // the epoch's rows grow as they are read
+                st.byContext.set(contextKey(ctx), row);
+            }
             r.i += 1;
         }
         r.ms += env.now() - sliceStart;
@@ -318,6 +323,7 @@ export function createData(env) {
             stats.unkeyed += 1;
             if (!r.reread) {
                 st.rows = [];
+                st.byContext = new Map();
                 st.complete = false;
                 st.retry = true;
             }
@@ -325,6 +331,7 @@ export function createData(env) {
         }
         st.retry = false;
         st.rows = r.rows;
+        st.byContext = new Map(r.rows.map(row => [contextKey(row.context), row]));
         st.complete = true;
         const byKey = new Map();
         for (const row of r.rows) byKey.set(row.key, row);
@@ -390,6 +397,14 @@ export function createData(env) {
         return () => { st.subs.delete(s); };
     }
 
+    // the row in a slot (its context key, `…/list/animal_<slot>`), as this epoch read it; null before it is read.
+    // The row helper asks this for each row element (step 7): the slot is all the element knows
+    function rowAt(screen, ctxKey) {
+        const st = lists.get(screen);
+        if (!st || stopped) return null;
+        return st.byContext.get(ctxKey) || null;
+    }
+
     function rows(screen) {
         const st = list(screen);
         if (!st) return { rows: [], complete: false, epoch: 0 };
@@ -431,5 +446,5 @@ export function createData(env) {
             problem: st.problem };
     }
 
-    return { subscribe, rows, stop, stats: () => ({ ...stats }), state };
+    return { subscribe, rows, rowAt, stop, stats: () => ({ ...stats }), state };
 }
