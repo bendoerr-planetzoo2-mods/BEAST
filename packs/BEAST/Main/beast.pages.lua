@@ -50,7 +50,9 @@ Pages.tDepends = {
 -- game page files BEAST's page code relies on (paths in a game source pack)
 Pages.tPageFiles = {
 	{ sFile = "ui/js/common/lib/preact.js", sWhy = "options.afterUpdate: the row helper's re-attach (4.7)" },
-	{ sFile = "ui/js/common/core/DataStore.js", sWhy = "getValue: the row helper's reads (4.7)" },
+	{ sFile = "ui/js/common/core/DataStore.js", sWhy = "getValue: the row helper's reads (4.7); getValues, getContextChildrenListener and releaseListener (it throws on an unknown id): the data layer (phase 2 step 5)" },
+	{ sFile = "ui/js/project/utils/ContextUtil.js", sWhy = "the Market and Storage list contexts the data layer listens to (hubAnimalsData/animalMarketData|animalStorageData; phase 2 step 5)" },
+	{ sFile = "ui/js/project/data/Schemas/AnimalMarketAndStorageSchema.js", sWhy = "a row's fields: the data layer's key (species, name, gender, genes, colormorphLabel, auctionSource / source) and `id` being the slot (step 6 survey; plan 9.8 a)" },
 	{ sFile = "ui/js/project/modules/AnimalMarket/Components/MarketAnimalListItem.js", sWhy = "the row class the row helper finds, and the columns' container classes, the anchors of the named places (4.7; step 6 survey 3.6)" },
 	{ sFile = "ui/css/project/components/AnimalMarket/Components/MarketAnimalListItem.css", sWhy = "the columns' container classes and their layout, where named places sit (step 6 survey 3.6)" },
 	{ sFile = "ui/js/project/modules/ListItems/ListItem.js", sWhy = "ListItem_labelContainer: the row helper's host, the row's name column (4.7)" },
