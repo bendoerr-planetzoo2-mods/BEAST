@@ -17,8 +17,12 @@
 --    2.81). The way back activates the park again. The hub world stays
 --    resident (GameScript's tResidentWorlds), so its close coming a frame
 --    after the change tears nothing down.
+--  - A full change always closes the park, open or kept, also into a world
+--    of the same name (a park reloaded, another save; Kitten on #23).
 --  - Open events come from the frame check, once the new world is active
---    and has a script. The intro and the loading screen send none.
+--    and has a script, and never while the game is between worlds
+--    (api.game.IsInWorldSwitch), so the world being closed can't reopen.
+--    The intro and the loading screen send none.
 --  Sequence: hub-open (main menu) -> to a park: hub-close (before), then
 --  park-open -> Trading & Storage: hub-open { parkKept } -> back:
 --  hub-close, no new park-open -> to the menu: park-close (before), then
@@ -52,8 +56,8 @@ if type(S) ~= "table" then
 	global.BEASTState = S
 end
 if type(S.tWorld) ~= "table" then
-	S.tWorld = { sWorld = nil, sWhere = nil, nFrame = 0, nWhereAt = nil, bHubOpen = false, sPark = nil, bParkOpen = false,
-		bShutdown = false, tSent = {}, bFailedLogged = false }
+	S.tWorld = { sWorld = nil, sWhere = nil, nFrame = 0, nWhereAt = nil, bHubOpen = false, sPark = nil,
+		bShutdown = false, tSent = {}, bFailedLogged = false, bCloseFailedLogged = false }
 end
 local W = S.tWorld
 
@@ -69,19 +73,30 @@ local function log(sLevel, sSource, sText)
 end
 
 -- BEAST's modules, looked up once (no require every frame: BEAST's require
--- wrapper re-checks every hooked module after each call)
+-- wrapper re-checks every hooked module after each call). A failed lookup is
+-- kept too (false), so a broken install doesn't bring the per-frame require
+-- back (Kitten on #23)
 local tModules = {}
 local function need(sName)
 	local t = tModules[sName]
 	if t ~= nil then
-		return t
+		return t or nil
 	end
 	local bOk, tLoaded = pcall(global.require, sName)
 	if bOk and type(tLoaded) == "table" then
 		tModules[sName] = tLoaded
 		return tLoaded
 	end
+	tModules[sName] = false
+	log("error", "BEAST", "the world check can't load " .. sName .. ": " .. tostring(tLoaded))
 	return nil
+end
+
+-- the game is between worlds (BaseGame.TransitionToNewWorld's bInWorldSwitch):
+-- no open events then, so the world being closed is never opened again
+local function inWorldSwitch()
+	local bOk, b = pcall(function() return api.game.IsInWorldSwitch() end)
+	return bOk and b == true
 end
 
 -----------------------------------------------------------------------
@@ -101,16 +116,18 @@ local function hasScript(w)
 	return bOk and script ~= nil
 end
 
+-- the place, the world's name in lower case (for comparing), and as the game spells it (for the log)
 local function placeOf(w)
-	local sWorld = w ~= nil and string.lower(tostring(w)) or "?"
+	local sRaw = w ~= nil and tostring(w) or "?"
+	local sWorld = string.lower(sRaw)
 	if sWorld == "introsequence" then
-		return "intro", sWorld
+		return "intro", sWorld, sRaw
 	elseif sWorld == HUB_WORLD then
-		return "hub", sWorld
+		return "hub", sWorld, sRaw
 	elseif sWorld == "loadingscreen" or w == nil or not hasScript(w) then
-		return "loading", sWorld
+		return "loading", sWorld, sRaw
 	end
-	return "park", sWorld
+	return "park", sWorld, sRaw
 end
 
 -----------------------------------------------------------------------
@@ -153,8 +170,15 @@ local function closeAll()
 	end
 	if W.sPark ~= nil then
 		local sPark = W.sPark
-		W.sPark, W.bParkOpen = nil, false
+		W.sPark = nil
 		send("park-close", { world = sPark })
+	end
+end
+
+local function closeFailed(sWhere, sErr)
+	if not W.bCloseFailedLogged then
+		W.bCloseFailedLogged = true
+		log("error", "BEAST", "world closes failed " .. sWhere .. " (logged once): " .. tostring(sErr))
 	end
 end
 
@@ -167,14 +191,15 @@ end
 local function frame()
 	W.nFrame = W.nFrame + 1
 	local w = activeWorld()
-	local sWhere, sWorld = placeOf(w)
+	local sWhere, sWorld, sRaw = placeOf(w)
 	local FailSafe = need("BEAST.FailSafe")
 	W.nWhereAt = FailSafe and FailSafe.Frames() or nil
 	if sWorld ~= W.sWorld or sWhere ~= W.sWhere then
-		log("info", "BEAST", "world " .. sWorld .. " (ticks see \"" .. sWhere .. "\")")
+		-- the game's own spelling, which S20 checks (Kitten on #23)
+		log("info", "BEAST", "world " .. sRaw .. " (ticks see \"" .. sWhere .. "\")")
 		W.sWorld, W.sWhere = sWorld, sWhere
 	end
-	if W.bShutdown then
+	if W.bShutdown or inWorldSwitch() then
 		return
 	end
 	if sWhere == "hub" then
@@ -182,7 +207,6 @@ local function frame()
 			W.bHubOpen = true
 			-- a park still loaded under the hub: Trading & Storage from a park (2.50)
 			send("hub-open", { world = HUB_WORLD, parkKept = W.sPark ~= nil })
-			W.bParkOpen = false
 		end
 	elseif sWhere == "park" then
 		if W.bHubOpen then
@@ -197,10 +221,9 @@ local function frame()
 			send("park-close", { world = sOld })
 		end
 		if W.sPark == nil then
-			W.sPark, W.bParkOpen = sWorld, true
+			W.sPark = sWorld
 			send("park-open", { world = sWorld })
 		end
-		W.bParkOpen = true
 	end
 end
 
@@ -214,13 +237,16 @@ end
 
 -- before GameScript.TransitionToNewWorld(old, new): the old world still runs
 World.BeforeTransition = function(_, sOld, sNew)
-	pcall(function()
+	local bOk, sErr = pcall(function()
 		local sNewLower = string.lower(tostring(sNew or ""))
 		log("info", "BEAST", "world change " .. tostring(sOld) .. " -> " .. tostring(sNew))
-		-- a park, open or kept under the hub, that the change takes away: it closes first
-		if W.sPark ~= nil and sNewLower ~= W.sPark then
+		-- a park, open or kept under the hub, always closes: a full change unloads
+		-- the old world, also when the new one has the same name (a park reloaded,
+		-- or another save in a park; Kitten on #23). The frame check opens the new
+		-- one once the switch is over
+		if W.sPark ~= nil then
 			local sPark = W.sPark
-			W.sPark, W.bParkOpen = nil, false
+			W.sPark = nil
 			send("park-close", { world = sPark })
 		end
 		-- the hub closes unless the change leads to it (leaving a kept park for the
@@ -230,18 +256,24 @@ World.BeforeTransition = function(_, sOld, sNew)
 			send("hub-close", { world = HUB_WORLD })
 		end
 	end)
+	if not bOk then
+		closeFailed("before a world change", sErr)
+	end
 end
 
 -- before GameScript.OnPrepareToShutdown: the open worlds close, then shutdown
 World.BeforeShutdown = function()
-	pcall(function()
+	local bOk, sErr = pcall(function()
 		if W.bShutdown then
 			return
 		end
-		closeAll(false)
+		closeAll()
 		W.bShutdown = true
 		send("shutdown", { world = W.sWorld })
 	end)
+	if not bOk then
+		closeFailed("before the quit", sErr)
+	end
 end
 
 -- where the player is this frame (ticks, 4.11): the frame check's answer

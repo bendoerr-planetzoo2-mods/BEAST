@@ -134,6 +134,8 @@ api = {
 		PerformanceTimeToMilliseconds = function(n) return n end,
 	},
 	content = { GetLoadedContentPackDebugNames = function() return G.tPacks end },
+	-- G.bInWorldSwitch: the game is between worlds (BaseGame's bInWorldSwitch)
+	game = { IsInWorldSwitch = function() return G.bInWorldSwitch == true end },
 	debug = { IsDebugAllowed = function() return false end, Trace = function() end, Warning = function() end },
 	-- the world and its dialog stack (the fail-safe notice, 3.13)
 	world = {
@@ -351,6 +353,7 @@ function G.reset()
 	G.nPerf, G.nPerfStep, G.bNoPerfTimer = 0, 0, false
 	G.sWorld = "startscreenglobe" -- api.world.GetCurrent / GetActive
 	G.bNoWorldScript = false      -- true: the world has no script (the intro, 2.80)
+	G.bInWorldSwitch = false      -- true: api.game.IsInWorldSwitch()
 	G.nFrames = 0
 	G.nExpensive = 0
 	G.tOverlays, G.tOverlayRules, G.tUiCalls, G.tViews = {}, {}, {}, {}

@@ -119,6 +119,55 @@ G.quit()
 check(events() == "hub-close,park-close,shutdown", "a quit over a kept park: hub-close, park-close, then shutdown")
 
 -----------------------------------------------------------------------
+-- 2b. Review of #23: a park reloaded under the same world name; frames
+-- between worlds; the game's spelling; a failing close is logged
+-----------------------------------------------------------------------
+game({ mod("Watcher", watcher("Watcher")) })
+transition("introsequence", "startscreenglobe")
+transition("startscreenglobe", "franchise", 1)
+events()
+transition("franchise", "franchise", 2)
+check(events() == "park-close,park-open", "a park reloaded under the same world name: park-close, then park-open (Kitten on #23)")
+
+-- frames while the game is between worlds, the old park still active: it isn't opened again
+G.GameScript:TransitionToNewWorld("franchise", "startscreenglobe")
+G.sWorld, G.bNoWorldScript, G.bInWorldSwitch = "franchise", false, true
+G.advance(3)
+check(events() == "park-close", "between worlds: the closing park isn't reopened by the frame check")
+G.sWorld, G.bInWorldSwitch = "startscreenglobe", false
+G.advance(1)
+check(events() == "hub-open", "once the switch is over, the new world opens")
+
+transition("startscreenglobe", "franchise", 1)
+events()
+G.sWorld = "StartScreenGlobe"
+G.advance(1)
+check(G.logHas("world StartScreenGlobe (ticks see \"hub\")") and events() == "hub-open(kept)",
+	"the log keeps the game's spelling, and the place is still the hub")
+
+require("BEAST.World").State().tSent = nil
+G.GameScript:TransitionToNewWorld("startscreenglobe", "franchise")
+check(G.logHas("world closes failed before a world change (logged once)"), "a failing close is logged, not lost silently")
+
+-- a broken install: a BEAST module that won't load is looked up once, not every frame
+G.reset()
+tGot, tSeenAt = {}, {}
+G.addPack("WorldMods", G.modPack(function(fnAdd) fnAdd(mod("Watcher", watcher("Watcher"))) end))
+package.preload["BEAST.FailSafe"] = function() error("a broken install") end
+G.start({ "BEAST", "WorldMods" })
+G.advance(1)
+local fnRequire0 = require
+local nRequires0 = 0
+require = function(...)
+	nRequires0 = nRequires0 + 1
+	return fnRequire0(...)
+end
+G.advance(10)
+require = fnRequire0
+check(nRequires0 == 0, "a module that failed to load isn't asked for again every frame: " .. nRequires0)
+check(events() == "hub-open", "and world events still work")
+
+-----------------------------------------------------------------------
 -- 3. Errors, mods off, bad handlers, ticks still told where
 -----------------------------------------------------------------------
 local nThrows = 0

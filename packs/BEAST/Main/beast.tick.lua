@@ -85,13 +85,16 @@ local tModules = {}
 local function need(sName)
 	local t = tModules[sName]
 	if t ~= nil then
-		return t
+		return t or nil
 	end
 	local bOk, tLoaded = pcall(global.require, sName)
 	if bOk and type(tLoaded) == "table" then
 		tModules[sName] = tLoaded
 		return tLoaded
 	end
+	-- a failed lookup is kept too (false): a broken install doesn't bring the
+	-- per-frame require back (Kitten on #23)
+	tModules[sName] = false
 	return nil
 end
 
