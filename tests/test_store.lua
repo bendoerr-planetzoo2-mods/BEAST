@@ -592,6 +592,19 @@ local nDrivenAtQuit = G.nDriven
 G.advance(12)
 check(G.nDriven == nDrivenAtQuit, "after OnPrepareToShutdown it isn't called again, though the change still waits: "
 	.. nDrivenAtQuit .. " then " .. G.nDriven)
+-- and if BeforeShutdown fails before it sends shutdown, the drive stops all the same
+game({ keeper() })
+G.loadPlayer({})
+G.advance(1)
+tHandles.Keeper.store.Set({ neverSaved = true })
+G.sWorld, G.bNoWorldScript = "", true
+G.advance(2)
+require("BEAST.World").State().tSent = nil
+G.quit()
+local nDrivenAtBrokenQuit = G.nDriven
+G.advance(12)
+check(G.logHas("world closes failed before the quit") and G.nDriven == nDrivenAtBrokenQuit,
+	"a BeforeShutdown that throws before shutdown: the drive stops anyway (World marks the start first)")
 
 -- a scheduler that starts the save at once (api.gamesave.lua _TryFulfilSaveRequests): the quit's
 -- change is in a save before the world-none frame ends, after the close; a park quit's close too

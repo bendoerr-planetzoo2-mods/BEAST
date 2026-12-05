@@ -290,6 +290,17 @@ local function changed()
 	St.nLastChange = nNow
 end
 
+-- no save may be started any more: the store has stopped, or the quit's
+-- OnPrepareToShutdown has begun (BEAST.World marks it before anything there
+-- can throw; Kitten on #29)
+local function driveStopped()
+	if St.bStopped then
+		return true
+	end
+	local World = need("BEAST.World")
+	return World ~= nil and World.ShutdownStarted()
+end
+
 local function waiting()
 	local n = 0
 	for _, tRec in ipairs(storeMods()) do
@@ -320,7 +331,7 @@ local function requestSave(sWhy, bDrive)
 		log("error", "BEAST", "store: RequestSaveMainPlayer failed (" .. sWhy .. "): " .. tostring(sErr))
 		return
 	end
-	if bDrive and not St.bStopped then
+	if bDrive and not driveStopped() then
 		-- and every frame after while changes wait (Store.Frame): a second
 		-- close's change waits for the save the first one started
 		St.bQuitDrive = true
@@ -877,7 +888,7 @@ local function frame()
 	end
 	-- the quit: the game's scheduler step every frame while changes wait, so
 	-- the next save starts as soon as the last ends (requestSave's bDrive)
-	if St.bQuitDrive and not St.bStopped then
+	if St.bQuitDrive and not driveStopped() then
 		if waiting() > 0 then
 			pcall(function() api.save.ScheduledSaveAdvance() end)
 			St.nDriven = (St.nDriven or 0) + 1

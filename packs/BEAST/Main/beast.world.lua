@@ -338,6 +338,9 @@ end
 -- fallback: normally the frame check closed them when the world went to
 -- none), then shutdown
 World.BeforeShutdown = function()
+	-- first, before anything that can throw: the store's drive stops on it
+	-- (no save started in the exit window; Kitten on #29)
+	W.bShutdownStarted = true
 	local bOk, sErr = pcall(function()
 		if W.bShutdown then
 			return
@@ -380,6 +383,11 @@ end
 -- the quit's events have been sent
 World.ShutDown = function()
 	return W.bShutdown == true
+end
+
+-- OnPrepareToShutdown has begun (set before anything there can throw)
+World.ShutdownStarted = function()
+	return W.bShutdownStarted == true
 end
 
 -----------------------------------------------------------------------
