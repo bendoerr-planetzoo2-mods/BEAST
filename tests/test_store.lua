@@ -620,8 +620,9 @@ G.savePlayer()
 local sData = Store.DataText()
 check(string.find(sData, "BEAST data: 4 keys under tData.BEAST, ", 1, true) ~= nil and string.find(sData, " characters in all (X11 proved 1048576)", 1, true) ~= nil,
 	"Copy BEAST data counts the keys (Keeper, Other, _aside, _last) and the characters in all: " .. string.sub(sData, 1, 90))
-check(string.find(sData, "BEAST's last save: load 1, SavePlayer call 1 that run, after the world event none (BEAST 0.1.0)", 1, true) ~= nil,
-	"Copy BEAST data shows BEAST's last save")
+check(string.find(sData, "\nBEAST's last save before this load: none recorded\n", 1, true) ~= nil
+	and string.find(sData, "BEAST's last save: start 1, load 1, SavePlayer call 1 that start, after the world event none (BEAST 0.1.0)", 1, true) ~= nil,
+	"Copy BEAST data shows the last save before this load, and BEAST's last save")
 
 -- the total under tData.BEAST: a warning past the 1 MB X11 proved (Kitten on #24)
 game({ keeper() })
@@ -802,6 +803,29 @@ check(tDisk.BEAST._last.after == "shutdown" and tDisk.BEAST._last.saves == "2", 
 game({ { name = "NoStore", version = "0.1.0", needsBEAST = "0.1" } })
 G.loadPlayer({})
 check(G.savePlayer().BEAST == nil, "no mod uses the store: no _last, nothing added to the profile")
+
+-- the record the quit's save wrote is kept at the next load, before that start's own saves replace it (Old Man on #27)
+game({ keeper() })
+G.loadPlayer({})
+G.advance(1)
+tHandles.Keeper.store.Set({ last = "before the quit" })
+G.quit()
+local tQuitDisk = G.savePlayer()
+check(tQuitDisk.BEAST._last.after == "shutdown" and tQuitDisk.BEAST._last.start == "1", "the quit's save: start 1, after shutdown")
+game({ keeper() })
+G.loadPlayer(G.deepCopy(tQuitDisk))
+check(G.logHas("store: the last save before this load: start 1, load 1, SavePlayer call 1 that start, after the world event shutdown (BEAST 0.1.0); this is start 2"),
+	"the next load logs the kept record, once, and counts this start on from it")
+tHandles.Keeper.store.Set({ last = "after the restart" })
+G.advance(QUIET_FRAMES + 1)
+local tNextDisk = G.savePlayer()
+check(tNextDisk.BEAST._last.after == "hub-open" and tNextDisk.BEAST._last.start == "2", "this start's first save replaces the record on disk (start 2)")
+check(string.find(require("BEAST.Store").DataText(), "\nBEAST's last save before this load: start 1, load 1, SavePlayer call 1 that start, after the world event shutdown", 1, true) ~= nil,
+	"Copy BEAST data still shows the kept record after that save")
+-- a profile reload in the same start keeps the start count
+G.removePlayer()
+G.loadPlayer(G.deepCopy(tNextDisk))
+check(G.logHas("store: the last save before this load: start 2, load 1,") and G.logHas("; this is start 2"), "a reload in the same start: still start 2")
 
 -- page views that may be gone get no pushes (Lilith on #27): a park's at its close, all at shutdown
 local function fakeView()

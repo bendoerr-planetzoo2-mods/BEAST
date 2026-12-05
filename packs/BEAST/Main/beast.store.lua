@@ -470,6 +470,31 @@ local function setAside(tRec, tRecord, sWhy)
 	return true
 end
 
+-- BEAST's _last record as one line
+local function lastText(t)
+	return "start " .. tostring(t.start or "?") .. ", load " .. tostring(t.load) .. ", SavePlayer call " .. tostring(t.saves)
+		.. " that start, after the world event " .. tostring(t.after) .. " (BEAST " .. tostring(t.beast) .. ")"
+end
+
+-- the _last record the last save before this load wrote, kept before any
+-- save here can replace it (the first ordinary save comes a few seconds
+-- after the load) and logged once: how the previous run's quit save went
+-- (Old Man on #27). The start count goes on from it, once a game start
+local function keepPrevLast()
+	local tArea = area(false)
+	local tLast = tArea and tArea[LAST] or nil
+	St.tPrevLast = nil
+	if type(tLast) == "table" then
+		St.tPrevLast = { start = tostring(tLast.start or "?"), load = tostring(tLast.load), saves = tostring(tLast.saves),
+			after = tostring(tLast.after), beast = tostring(tLast.beast) }
+	end
+	if St.nStart == nil then
+		St.nStart = ((St.tPrevLast and whole(tonumber(St.tPrevLast.start))) or 0) + 1
+	end
+	log("info", "BEAST", "store: the last save before this load: " .. (St.tPrevLast and lastText(St.tPrevLast) or "none recorded")
+		.. "; this is start " .. St.nStart)
+end
+
 local function loadSlot(tRec)
 	local t = tRec.tStore
 	t.sText, t.sSum, t.bDirty, t.bReady, t.bNoSave = nil, nil, false, false, false
@@ -729,6 +754,7 @@ Store.LoadPlayer = function(tPlayer, loader)
 	St.tPlayer, St.tData = tPlayer, tData
 	St.bLoaded = true
 	St.nLoads = St.nLoads + 1
+	keepPrevLast()
 	St.nFirstUnsaved, St.nLastChange, St.nAskedAt = nil, nil, nil
 	local tMods = storeMods()
 	local nChars, nAside = 0, 0
@@ -751,11 +777,11 @@ Store.LoadPlayer = function(tPlayer, loader)
 	end
 end
 
--- BEAST's own record of each save, tData.BEAST._last { load, saves, after,
--- beast }: the load count, this run's SavePlayer calls, and the last world
--- event BEAST had sent. The next start's Copy BEAST data then shows whether
--- a save ran after the quit's world events (after = "shutdown") or not,
--- which a lost quit save needs to tell its two causes apart (Kitten on #27)
+-- BEAST's own record of each save, tData.BEAST._last { start, load, saves,
+-- after, beast }: the game start (counted on from the record), the load
+-- count and SavePlayer calls of that start, and the last world event BEAST
+-- had sent. Whether a save ran after the quit's world events (after =
+-- "shutdown") tells a lost quit save's two causes apart (Kitten on #27)
 local function writeLast()
 	local tArea = area(true)
 	if tArea == nil then
@@ -763,8 +789,8 @@ local function writeLast()
 	end
 	local World = need("BEAST.World")
 	local tSent = World and World.State().tSent or {}
-	tArea[LAST] = { load = string.format("%d", St.nLoads), saves = string.format("%d", St.nSaves),
-		after = tostring(tSent[#tSent] or "none"), beast = beastVersion() }
+	tArea[LAST] = { start = string.format("%d", St.nStart or 0), load = string.format("%d", St.nLoads),
+		saves = string.format("%d", St.nSaves), after = tostring(tSent[#tSent] or "none"), beast = beastVersion() }
 end
 
 Store.SavePlayer = function(tPlayer, saver)
@@ -1040,15 +1066,16 @@ Store.DataText = function()
 	end
 	table.sort(tNames)
 	local tOut = { "BEAST data: " .. #tNames .. " keys under tData.BEAST, " .. recordSize(area(false)) .. " characters in all (X11 proved "
-		.. TOTAL_WARN .. ")" }
+		.. TOTAL_WARN .. ")",
+		-- kept at the load, before this start's saves replaced it (Old Man on #27)
+		"BEAST's last save before this load: " .. (St.tPrevLast and lastText(St.tPrevLast) or "none recorded") }
 	for _, sName in ipairs(tNames) do
 		local v = tArea[sName]
 		if tWaiting[sName] ~= nil then
 			local t = tWaiting[sName]
 			tOut[#tOut + 1] = "Slot " .. sName .. ": v" .. t.nVersion .. ", " .. #t.sText .. " characters, not saved yet\n" .. t.sText
 		elseif sName == LAST and type(v) == "table" then
-			tOut[#tOut + 1] = "BEAST's last save: load " .. tostring(v.load) .. ", SavePlayer call " .. tostring(v.saves)
-				.. " that run, after the world event " .. tostring(v.after) .. " (BEAST " .. tostring(v.beast) .. ")"
+			tOut[#tOut + 1] = "BEAST's last save: " .. lastText(v)
 		elseif sName == ASIDE and type(v) == "table" then
 			local tMods = {}
 			for k in pairs(v) do
