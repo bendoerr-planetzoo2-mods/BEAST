@@ -70,6 +70,11 @@ if type(S.tTick) ~= "table" then
 		bNoTimer = false, bFailedLogged = false }
 end
 local T = S.tTick
+-- the profiler's flag (BEAST.Profile, step 8): off, one check a tick
+if type(S.tProfile) ~= "table" then
+	S.tProfile = { bOn = false }
+end
+local P = S.tProfile
 
 local Log = nil
 local function log(sLevel, sSource, sText)
@@ -261,8 +266,18 @@ local function run(nDelta)
 				local nGive = t.nPending + nDelta
 				t.nPending = 0
 				local tStart = perfNow()
+				local Profile, tPStart, nPAt = nil, nil, nil
+				if P.bOn then
+					Profile = need("BEAST.Profile")
+					if Profile ~= nil then
+						tPStart, nPAt = Profile.Begin()
+					end
+				end
 				local bOk, sErr = pcall(t.fn, nGive, sWhere)
 				local nMs = perfMs(tStart)
+				if tPStart ~= nil then
+					Profile.End(tPStart, nPAt, tRec.sName, "tick")
+				end
 				nSpent = nSpent + nMs
 				nRan = nRan + 1
 				judge(tRec, t, bOk, sErr, nMs)

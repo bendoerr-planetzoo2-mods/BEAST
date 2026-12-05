@@ -69,7 +69,7 @@ test('the log a page at a time, newest first; only newer lines added; the next a
     f.p.open();
     f.handlers.BEAST_Log({ beast: '0.1.0', seq: 30, dropped: 0, entries: entries(1, 30), packs: ['BEAST'], mods: [] });
     let texts = f.p.root().texts();
-    assert.ok(texts[0].startsWith('BEAST 0.1.0 · BEAST Debug 0.1.0 · 30 log lines'));
+    assert.ok(texts[0].startsWith('BEAST 0.1.0 · BEAST Debug 0.2.0 · 30 log lines'));
     assert.ok(texts.includes(`30  30.00  BEAST: line 30`), 'the newest line on page 1');
     assert.ok(!texts.includes(`${30 - PAGE_LINES}  ${30 - PAGE_LINES}.00  BEAST: line ${30 - PAGE_LINES}`), 'older lines on later pages');
     assert.ok(texts.includes('page 1 of 3'));
@@ -130,4 +130,36 @@ test('Copy BEAST data goes through Lua on its own button; the Mods view shows ea
         mods: [{ name: 'Keeper', version: '0.1.0', status: 'ready', why: '', pages: '', store: 'v1, 13 of 100 characters; at load: empty; 1 sets' }] });
     f.p.root().find('Mods (1)').click();
     assert.ok(f.p.root().texts().includes('Keeper 0.1.0: ready; store: v1, 13 of 100 characters; at load: empty; 1 sets'));
+});
+
+test('the Profile view: Start, Stop and Reset go through Lua; rows per game frame; asked again while shown (phase 2 step 8)', () => {
+    const f = fake();
+    f.p.open();
+    f.p.root().find('Profile').click();
+    assert.deepEqual(f.sent.at(-1), ['BEASTDebug_Profile', 'get'], 'opening the view asks for the report');
+    assert.ok(f.p.root().texts().includes('asking BEAST for the profiler...'));
+    f.handlers.BEAST_Profile({ on: false, frames: 0, mods: 0, beast: 0, rows: {}, more: 0 });
+    assert.ok(f.p.root().find('Start'));
+    f.p.root().find('Start').click();
+    assert.deepEqual(f.sent.at(-1), ['BEASTDebug_Profile', 'on']);
+    f.handlers.BEAST_Profile({ on: true, frames: 600, mods: 0.42, beast: 0.05, hub: 1.25, more: 2,
+        rows: [{ mod: 'GeneLens', what: 'tick', calls: 600, perFrame: 0.31, ms: 186, max: 0.9 },
+            { mod: 'HookTestA', what: 'GameHelpers.ModeHelper.Advance before', calls: 1200, perFrame: 0.11, ms: 66, max: 0.2 }] });
+    const t = f.p.root().texts();
+    assert.ok(t.includes('profiler on · 600 game frames · mods 0.420 ms a game frame · BEAST 0.050 ms'), t.join('\n'));
+    assert.ok(t.includes('page work on the hub page: 1.250 ms a game frame (its last timing report)'));
+    assert.ok(t.includes('GeneLens tick: 0.310 ms a game frame · 600 calls · slowest 0.900 ms'));
+    assert.ok(t.includes('2 more (Copy has them all)'));
+    assert.ok(f.p.root().find('Stop'), 'on: the button stops it');
+    const n = f.sent.length;
+    f.tick();
+    assert.deepEqual(f.sent.slice(n).map(s => s[0]), ['BEASTDebug_Get', 'BEASTDebug_Profile'], 'asked again every ASK_MS while shown');
+    f.p.root().find('Reset').click();
+    assert.deepEqual(f.sent.at(-1), ['BEASTDebug_Profile', 'reset']);
+    f.handlers.BEAST_Profile({ missing: true });
+    assert.ok(f.p.root().texts().includes('this BEAST has no profiler'));
+    f.p.root().find('Log').click();
+    const m = f.sent.length;
+    f.tick();
+    assert.deepEqual(f.sent.slice(m).map(s => s[0]), ['BEASTDebug_Get'], 'not asked when another view is shown');
 });

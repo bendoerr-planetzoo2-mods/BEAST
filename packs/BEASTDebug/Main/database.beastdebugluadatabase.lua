@@ -1,6 +1,7 @@
 -----------------------------------------------------------------------
---  Database.BEASTDebugLuaDatabase: BEAST Debug 0.1.0, BEAST's developer
---  pack (spec 4.8; phase 1 plan step 9). Installed only while developing.
+--  Database.BEASTDebugLuaDatabase: BEAST Debug 0.2.0, BEAST's developer
+--  pack (spec 4.8; phase 1 plan step 9; phase 2 step 8, the profiler).
+--  Installed only while developing.
 --
 --  It registers with BEAST like any mod. Its page code (a small panel on
 --  BEAST's hub and park pages, not a view: plan 3.5) shows BEAST's log,
@@ -15,6 +16,10 @@
 --   BEASTDebug_CopyData -> BEASTDebug_CopyDataResult (text): Copy BEAST
 --                   data, everything under tData.BEAST, set-aside copies
 --                   included (phase 2 plan 3.5): the backup that matters most
+--   BEASTDebug_Profile ("on" | "off" | "reset" | "get") -> BEAST_Profile
+--                   { on, frames, mods, beast, hub, park, rows, more }:
+--                   BEAST's profiler (BEAST.Profile, phase 2 step 8), each
+--                   mod's hook and tick code per game frame, slowest first
 --  Writes nothing to saves. Uninstall: delete Win64\ovldata\BEASTDebug
 --  while the game is closed.
 -----------------------------------------------------------------------
@@ -27,11 +32,13 @@ local tonumber = global.tonumber
 local ipairs   = global.ipairs
 local string   = global.string
 local table    = global.table
+local math     = global.math
 
 local Database = module(...)
 
-local VERSION  = "0.1.0"
+local VERSION  = "0.2.0"
 local MAX_SEND = 200   -- log entries in one answer; the page asks again for the rest
+local MAX_ROWS = 40    -- profiler rows sent to the page (Copy has them all)
 
 local function beast(sName)
 	local bOk, t = pcall(global.require, sName)
@@ -162,9 +169,34 @@ local function copyText()
 		tLines[#tLines + 1] = e.nSeq .. "\t" .. (e.nTime and string.format("%.2f", e.nTime) or "?") .. "\t" .. e.sLevel
 			.. "\t" .. e.sSource .. "\t" .. e.sText
 	end
+	-- the profiler's report, when it has anything (phase 2 step 8)
+	local Profile = beast("BEAST.Profile")
+	if Profile ~= nil and (Profile.IsOn() or #Profile.Report().tRows > 0) then
+		for _, s in ipairs(Profile.Lines()) do
+			tLines[#tLines + 1] = "Profile: " .. s
+		end
+	end
 	local sText = table.concat(tLines, "\n")
 	api.input.CopyToClipboard(sText)
 	return "copied " .. (#tLines - 1) .. " lines (" .. #sText .. " characters)"
+end
+
+-- the profiler's report for the page: the slowest MAX_ROWS rows
+local function profileAnswer()
+	local Profile = beast("BEAST.Profile")
+	if Profile == nil then
+		return { on = false, missing = true, frames = 0, mods = 0, beast = 0, rows = {}, more = 0 }
+	end
+	local t = Profile.Report()
+	local tRows = {}
+	for i, r in ipairs(t.tRows) do
+		if i > MAX_ROWS then
+			break
+		end
+		tRows[i] = { mod = r.sMod, what = r.sWhat, calls = r.nCalls, perFrame = r.nPerFrame, ms = r.nMs, max = r.nMaxMs }
+	end
+	return { on = t.bOn, frames = t.nFrames, mods = t.nMods, beast = t.nBEAST, hub = t.tPages.hub, park = t.tPages.park,
+		rows = tRows, more = math.max(0, #t.tRows - MAX_ROWS) }
 end
 
 -- Copy BEAST data: everything under tData.BEAST as text (BEAST.Store)
@@ -204,6 +236,24 @@ local function onPage(oView, sWhere)
 	oView:AddEventListener("BEASTDebug_CopyData", 1, function()
 		local bOk, sResult = pcall(copyData)
 		pcall(oView.TriggerEventAtNextAdvance, oView, "BEASTDebug_CopyDataResult", bOk and sResult or ("copy failed: " .. tostring(sResult)))
+	end, oView)
+	-- the profiler: on, off, reset, or just the report (phase 2 step 8)
+	oView:AddEventListener("BEASTDebug_Profile", 1, function(a, b)
+		local sCmd = tostring(eventArg(a, b) or "get")
+		local Profile = beast("BEAST.Profile")
+		if Profile ~= nil then
+			if sCmd == "on" then
+				pcall(Profile.On)
+			elseif sCmd == "off" then
+				pcall(Profile.Off)
+			elseif sCmd == "reset" then
+				pcall(Profile.Reset)
+			end
+		end
+		local bOk, t = pcall(profileAnswer)
+		if bOk then
+			pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_Profile", t)
+		end
 	end, oView)
 end
 

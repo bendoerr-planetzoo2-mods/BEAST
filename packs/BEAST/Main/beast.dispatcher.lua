@@ -66,6 +66,28 @@ if type(S.tDispatch) ~= "table" then
 end
 local D = S.tDispatch
 
+-- the profiler's flag (BEAST.Profile, phase 2 step 8): off, a call costs
+-- this one check and no timer read (3.8)
+if type(S.tProfile) ~= "table" then
+	S.tProfile = { bOn = false }
+end
+local P = S.tProfile
+local Prof = nil
+local function prof()
+	if Prof == nil then
+		local bOk, t = pcall(global.require, "BEAST.Profile")
+		Prof = (bOk and type(t) == "table") and t or false
+	end
+	return Prof or nil
+end
+local function profBegin()
+	local Pr = prof()
+	if Pr then
+		return Pr.Begin()
+	end
+	return nil
+end
+
 Dispatcher.MAX_ERRORS = MAX_ERRORS
 
 local Log = nil
@@ -99,6 +121,7 @@ local function fault(target, h, sWhen, sErr)
 	h.sLastError = tostring(sErr)
 	if h.nErrors >= MAX_ERRORS and not h.bOff then
 		h.bOff = true
+		target.tActive = nil
 		log("error", h.sMod .. "'s hook on " .. target.sName .. " switched off after " .. h.nErrors
 			.. " errors (" .. sWhen .. "); last: " .. h.sLastError)
 	end
@@ -109,7 +132,14 @@ local function runHooks(target, sWhen, ...)
 		local fn = h[sWhen]
 		if fn ~= nil and not h.bOff then
 			h.nCalls = h.nCalls + 1
+			local tStart, nAt = nil, nil
+			if P.bOn then
+				tStart, nAt = profBegin()
+			end
 			local bOk, sErr = pcall(fn, ...)
+			if tStart ~= nil then
+				prof().End(tStart, nAt, h.sMod, target.sName .. " " .. sWhen)
+			end
 			if not bOk then
 				fault(target, h, sWhen, sErr)
 			end
@@ -117,8 +147,13 @@ local function runHooks(target, sWhen, ...)
 	end
 end
 
--- the around hooks still on, outermost first (tList is sorted), or nil
+-- the around hooks still on, outermost first (tList is sorted), or nil.
+-- Kept on the target and built again only when a hook is added or goes
+-- off (target.tActive = nil), not on every call (Kitten on #21; step 8)
 local function activeArounds(target)
+	if target.tActive ~= nil then
+		return target.tActive or nil
+	end
 	local t = nil
 	for _, h in ipairs(target.tList) do
 		if h.around ~= nil and not h.bOff then
@@ -126,6 +161,7 @@ local function activeArounds(target)
 			t[#t + 1] = h
 		end
 	end
+	target.tActive = t or false
 	return t
 end
 
@@ -179,11 +215,33 @@ local function runAround(target, fnOriginal, tArounds, ...)
 				return table.unpack(tNext, 1, tNext.n)
 			end
 			bNext = true
-			tNext = table.pack(step(i + 1, ...))
+			-- profiling: what fnNext runs (the next arounds, the game's
+			-- original) is taken off this around's time (BEAST.Profile.Skip)
+			local tIn, nIn = nil, nil
+			if P.bOn then
+				tIn, nIn = profBegin()
+			end
+			if tIn == nil then
+				tNext = table.pack(step(i + 1, ...))
+			else
+				local tS = table.pack(pcall(step, i + 1, ...))
+				prof().Skip(tIn, nIn)
+				if not tS[1] then
+					error(tS[2], 0)
+				end
+				tNext = table.pack(table.unpack(tS, 2, tS.n))
+			end
 			return table.unpack(tNext, 1, tNext.n)
 		end
 		h.nCalls = h.nCalls + 1
+		local tStart, nAt = nil, nil
+		if P.bOn then
+			tStart, nAt = profBegin()
+		end
 		local tR = table.pack(pcall(h.around, fnNext, ...))
+		if tStart ~= nil then
+			prof().End(tStart, nAt, h.sMod, target.sName .. " around")
+		end
 		if tR[1] then
 			return table.unpack(tR, 2, tR.n)
 		end
@@ -412,6 +470,7 @@ Dispatcher.Hook = function(sMod, tSpec)
 		target.nAround = target.nAround + 1
 	end
 	sortHooks(target.tList)
+	target.tActive = nil
 	local tLoaded = loadedModule(tMod)
 	if sMod ~= "BEAST" and tLoaded ~= nil then
 		-- 2.40: an environment that already ran may hold the function from before
@@ -431,6 +490,7 @@ local function switchOff(fnWhich, sWhy)
 			for _, h in ipairs(target.tList) do
 				if fnWhich(h.sMod) and not h.bOff then
 					h.bOff, h.sLastError = true, tostring(sWhy)
+					target.tActive = nil
 					n = n + 1
 				end
 			end
