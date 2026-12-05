@@ -3,14 +3,16 @@
 //
 // A "BEAST" chip at the top right opens the panel: BEAST's log a page at a time (the game's UI never
 // scrolls by itself, so pages and buttons, like the lab's panel), the loaded packs, the mods and their
-// status, and Copy (everything to the clipboard, through Lua). While the panel is open it asks Lua every
+// status, the profiler (phase 2 step 8: each mod's hook and tick code per game frame, slowest first, with
+// Start, Stop and Reset), and Copy (everything to the clipboard, through Lua). While the panel is open it asks Lua every
 // ASK_MS for log lines newer than the last it has; while closed it does nothing.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 export const ASK_MS = 1000;
 export const PAGE_LINES = 12;
 export const KEEP = 500;          // log lines kept on the page (BEAST keeps 500 too)
 export const COPY_SHOW_MS = 4000;
+export const PROFILE_LINES = 16;   // profiler rows shown
 
 const COLORS = { info: '#9fb3c8', warn: '#f0c060', error: '#ff6b6b' };
 const BOX = 'display:flex;position:absolute;right:1.5rem;top:9rem;z-index:9998;border-radius:0.4rem;'
@@ -27,7 +29,8 @@ function list(v) {
 
 // env: { engine, document, setInterval, clearInterval, setTimeout, clearTimeout }
 export function createDebugPanel(env) {
-    const state = { open: false, view: 'log', page: 0, entries: [], seq: 0, dropped: 0, packs: [], mods: [], beast: '?', copy: '', copyData: '' };
+    const state = { open: false, view: 'log', page: 0, entries: [], seq: 0, dropped: 0, packs: [], mods: [], beast: '?', copy: '', copyData: '',
+        profile: null };
     let chip = null;
     let root = null;
     let timer = null;
@@ -50,6 +53,16 @@ export function createDebugPanel(env) {
     function ask() {
         try {
             env.engine.trigger('BEASTDebug_Get', String(state.seq));
+            if (state.view === 'profile') env.engine.trigger('BEASTDebug_Profile', 'get');
+        } catch (e) {
+            // asked again in ASK_MS
+        }
+    }
+
+    // the profiler: 'on', 'off', 'reset' or 'get'; Lua answers BEAST_Profile
+    function profile(cmd) {
+        try {
+            env.engine.trigger('BEASTDebug_Profile', cmd);
         } catch (e) {
             // asked again in ASK_MS
         }
@@ -62,6 +75,7 @@ export function createDebugPanel(env) {
     function setView(v) {
         state.view = v;
         state.page = 0;
+        if (v === 'profile') profile('get');
         render();
     }
 
@@ -75,6 +89,12 @@ export function createDebugPanel(env) {
         buttons.appendChild(button('Log', () => setView('log'), state.view === 'log'));
         buttons.appendChild(button(`Packs (${state.packs.length})`, () => setView('packs'), state.view === 'packs'));
         buttons.appendChild(button(`Mods (${state.mods.length})`, () => setView('mods'), state.view === 'mods'));
+        buttons.appendChild(button('Profile', () => setView('profile'), state.view === 'profile'));
+        if (state.view === 'profile') {
+            const on = !!(state.profile && state.profile.on);
+            buttons.appendChild(button(on ? 'Stop' : 'Start', () => profile(on ? 'off' : 'on')));
+            buttons.appendChild(button('Reset', () => profile('reset')));
+        }
         if (state.view === 'log') {
             buttons.appendChild(button('Older', () => { state.page = Math.min(state.page + 1, pages() - 1); render(); }));
             buttons.appendChild(button('Newer', () => { state.page = Math.max(state.page - 1, 0); render(); }));
@@ -93,6 +113,8 @@ export function createDebugPanel(env) {
             }
         } else if (state.view === 'packs') {
             body.appendChild(el('div', LINE, state.packs.join(', ') || 'no packs listed'));
+        } else if (state.view === 'profile') {
+            for (const text of profileLines(state.profile)) body.appendChild(el('div', LINE, text));
         } else {
             for (const m of state.mods) {
                 body.appendChild(el('div', LINE + `color:${m.status === 'skipped' ? COLORS.warn : COLORS.info};`,
@@ -101,6 +123,31 @@ export function createDebugPanel(env) {
             if (!state.mods.length) body.appendChild(el('div', LINE, 'no mods'));
         }
         root.appendChild(body);
+    }
+
+    // the profiler's report, as lines: per game frame (the page's own figures too, from its timing reports)
+    function profileLines(p) {
+        if (!p) return ['asking BEAST for the profiler...'];
+        if (p.missing) return ['this BEAST has no profiler'];
+        const ms = n => (typeof n === 'number' ? n.toFixed(3) : '?');
+        const out = [`profiler ${p.on ? 'on' : 'off'} · ${p.frames} game frames · mods ${ms(p.mods)} ms a game frame · BEAST ${ms(p.beast)} ms`];
+        for (const w of ['hub', 'park']) {
+            if (typeof p[w] === 'number') out.push(`page work on the ${w} page: ${ms(p[w])} ms a game frame (its last timing report)`);
+        }
+        const rows = list(p.rows);
+        for (const r of rows.slice(0, PROFILE_LINES)) {
+            out.push(`${r.mod} ${r.what}: ${ms(r.perFrame)} ms a game frame · ${r.calls} calls · slowest ${ms(r.max)} ms`);
+        }
+        const more = Math.max(0, rows.length - PROFILE_LINES) + (p.more || 0);
+        if (more > 0) out.push(`${more} more (Copy has them all)`);
+        if (!rows.length) out.push(p.on ? 'no mod code ran yet' : 'Start times each mod\'s hooks and ticks per game frame');
+        return out;
+    }
+
+    function onProfile(p) {
+        if (!p || typeof p !== 'object') return;
+        state.profile = p;
+        render();
     }
 
     // Lua's answer to BEASTDebug_Get: only lines newer than the last kept are added
@@ -182,7 +229,9 @@ export function createDebugPanel(env) {
         env.engine.on('BEAST_Log', onLog);
         env.engine.on('BEASTDebug_CopyResult', onCopyResult);
         env.engine.on('BEASTDebug_CopyDataResult', onCopyDataResult);
+        env.engine.on('BEAST_Profile', onProfile);
     }
 
-    return { start, open, close, state, chip: () => chip, root: () => root, _onLog: onLog, _onCopyResult: onCopyResult, _onCopyDataResult: onCopyDataResult };
+    return { start, open, close, state, chip: () => chip, root: () => root, _onLog: onLog, _onCopyResult: onCopyResult, _onCopyDataResult: onCopyDataResult,
+        _onProfile: onProfile, _profileLines: profileLines };
 }
