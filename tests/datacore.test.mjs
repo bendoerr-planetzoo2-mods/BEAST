@@ -5,7 +5,7 @@
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createData, SCREENS, SLICE_MS, EMPTY_MS, REREAD_MS, MAX_ERRORS, KEY_FIELDS } from '../packs/BEAST/UI/UIGameface/js/beast/datacore.js';
+import { createData, SCREENS, SLICE_MS, EMPTY_MS, REREAD_MS, MAX_ERRORS, KEY_FIELDS, STATS_MS } from '../packs/BEAST/UI/UIGameface/js/beast/datacore.js';
 
 const FRAME_MS = 16;
 const ROW_MS = 0.044;
@@ -390,4 +390,34 @@ test('the records are frozen and rows() is a copy: one mod can\'t change what an
     notices.length = 0;
     g.advance(REREAD_MS + 1500);
     assert.equal(notices.length, 0, 'the re-read finds nothing changed');
+});
+
+test('its timing goes to Lua every STATS_MS under its own status; a quiet window stays open (S21 runbook 2.3)', () => {
+    const { g, on } = setup();
+    on('market');
+    g.fill('market', animals(100));
+    g.advance(STATS_MS + 1000);
+    const lines = () => g.reports.filter(r => r.startsWith('BEAST datatiming '));
+    assert.equal(lines().length, 1, lines().join(' | '));
+    const m = lines()[0].match(/^BEAST datatiming window=(\d+) reads=(\d+) rereads=(\d+) rows=(\d+) sliceMs=([\d.]+) sliceMax=([\d.]+)$/);
+    assert.ok(m, lines()[0]);
+    assert.ok(Number(m[1]) >= STATS_MS);
+    assert.equal(Number(m[2]), 1, 'one read');
+    assert.equal(Number(m[4]), 100, '100 rows read');
+    assert.ok(Number(m[5]) > 0 && Number(m[6]) > 0 && Number(m[6]) <= Number(m[5]));
+    // the re-read REREAD_MS after the read is the next window's work
+    g.advance(STATS_MS + 1000);
+    assert.equal(lines().length, 2);
+    assert.match(lines()[1], / reads=0 rereads=1 rows=100 /);
+    // nothing listed: no reads, no re-reads, so no line; the window stays open until there is work
+    g.clear('market');
+    g.advance(STATS_MS);
+    const n = lines().length;
+    g.advance(3 * STATS_MS);
+    assert.equal(lines().length, n, 'quiet: no line: ' + lines().slice(2).join(' | '));
+    g.fill('market', animals(10));
+    g.advance(2000);
+    assert.equal(lines().length, n + 1, 'the next read is reported');
+    assert.match(lines().at(-1), / reads=1 rereads=0 rows=10 /);
+    assert.ok(Number(lines().at(-1).match(/window=(\d+)/)[1]) > 3 * STATS_MS, 'the quiet time is in its window: ' + lines().at(-1));
 });

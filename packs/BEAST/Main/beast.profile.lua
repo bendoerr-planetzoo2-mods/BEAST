@@ -256,11 +256,14 @@ Profile.Report = function()
 	local tPages = {}
 	local Swap = need("BEAST.Swap")
 	local bOk, W = pcall(function() return Swap and Swap.State() end)
-	if bOk and type(W) == "table" and type(W.tTiming) == "table" then
-		for _, sWhere in ipairs({ "hub", "park" }) do
-			local t = W.tTiming[sWhere]
-			if type(t) == "table" and t.nPerFrame ~= nil then
-				tPages[sWhere] = t.nPerFrame
+	if bOk and type(W) == "table" then
+		-- a page's work: the row helper's and the data layer's last timing reports
+		for _, tTimings in ipairs({ W.tTiming, W.tDataTiming }) do
+			for _, sWhere in ipairs({ "hub", "park" }) do
+				local t = type(tTimings) == "table" and tTimings[sWhere] or nil
+				if type(t) == "table" and t.nPerFrame ~= nil then
+					tPages[sWhere] = (tPages[sWhere] or 0) + t.nPerFrame
+				end
 			end
 		end
 	end
