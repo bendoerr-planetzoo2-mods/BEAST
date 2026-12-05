@@ -676,6 +676,13 @@ tMsgs = storeMsgs()
 check(#tMsgs == 1 and tMsgs[1].id == 7 and tMsgs[1].ok == true and tMsgs[1].why == "" and tMsgs[1].text == "{\"dim\"=false,\"n\"=2.5}",
 	"a page write is taken and answered at once with Lua's value, in BEAST's order")
 check(same(tHandles.Paged.store.Get(), { dim = false, n = 2.5 }), "Lua's Get sees the page's write")
+-- the page writes Lua's number keys back bare (storecore.js, Kitten on #25): Lua keeps them numbers
+oView.tListeners.BEAST_StoreSet[1]("Paged\t12\t{\"byId\"={12=\"Zed\",9007199254740993=\"Fola\"}}")
+storeMsgs()
+local tById = tHandles.Paged.store.Get().byId
+check(tById[12] == "Zed" and tById["12"] == nil and tById[9007199254740993] == "Fola" and math.type(next(tById)) == "integer",
+	"number keys from the page stay integer keys in Lua, a 64-bit id key exact")
+tHandles.Paged.store.Set({ dim = false, n = 2.5 })
 G.advance(1)
 storeMsgs()
 oView.tListeners.BEAST_StoreSet[1]("Paged\t8\t{\"long\"=\"" .. string.rep("x", 60) .. "\"}")

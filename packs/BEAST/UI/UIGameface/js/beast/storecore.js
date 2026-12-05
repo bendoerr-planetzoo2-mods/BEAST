@@ -19,6 +19,11 @@
 // value inside itself, nesting deeper than MAX_DEPTH. A key left undefined in an object is left out.
 // Read back: a table whose keys are exactly 1..n is an array, any other an object (number keys as
 // strings), {} an empty object.
+// Number keys (Kitten on #25): an object parse() gives remembers, out of sight (a WeakMap), which of its
+// keys were Lua number keys and Lua's own text for each; write() sends those back bare, so Lua's t[12]
+// stays t[12], never t["12"], and a big id key stays exact with or without BigInt. Keys the page adds
+// are strings. A copy the mod makes (a spread, JSON) doesn't carry the memory: change the object get()
+// gave, or its keys go to Lua as strings.
 // Numbers (Kitten on #25): Lua's 64-bit integers past 2^53 read as BigInt where the page has it, and a
 // BigInt is written back as its digits, so an id stays exact both ways. A JS number that is a whole
 // number past 2^53 (and below 2^63) is refused, never written rounded: without BigInt, a slot holding
@@ -32,6 +37,9 @@ export const MAX_DEPTH = 32;
 export const SET_MS = 10000;   // a write Lua never answers is rejected after this
 
 const TOO_BIG = 2 ** 63;
+
+// object -> Map(key -> Lua's text for that number key): parse() fills it, write() writes those keys bare
+const LUA_NUMBER_KEYS = new WeakMap();
 
 // UTF-8 bytes of a JS string (lone surrogates as U+FFFD)
 function utf8(s) {
@@ -159,13 +167,16 @@ function write(v, out, onPath, path, depth) {
                 parts.push(`${i + 1}=${item.join('')}`);
             }
         } else {
+            const numberKeys = LUA_NUMBER_KEYS.get(v);
             for (const k of Object.keys(v)) {
                 if (v[k] === undefined) continue;
                 const item = [];
                 path.push(k);
                 write(v[k], item, onPath, path, depth + 1);
                 path.pop();
-                parts.push(`${quote(k)}=${item.join('')}`);
+                // a key that was a Lua number goes back as one, in Lua's own text (Kitten on #25)
+                const keyText = numberKeys ? numberKeys.get(k) : undefined;
+                parts.push(`${keyText !== undefined ? keyText : quote(k)}=${item.join('')}`);
             }
         }
         onPath.delete(v);
@@ -233,10 +244,18 @@ export function parse(text, opts = {}) {
         const entries = [];
         if (s[i] === '}') { i += 1; return {}; }
         for (;;) {
-            const key = s[i] === '"' ? str() : num();
+            let key;
+            let keyText = null;   // Lua's text for a number key
+            if (s[i] === '"') {
+                key = str();
+            } else {
+                const at = i;
+                key = num();
+                keyText = s.slice(at, i);
+            }
             if (s[i] !== '=') fail('= expected');
             i += 1;
-            entries.push([key, value(depth + 1)]);
+            entries.push([key, value(depth + 1), keyText]);
             if (s[i] === '}') { i += 1; break; }
             if (s[i] !== ',') fail(', or } expected');
             i += 1;
@@ -247,11 +266,14 @@ export function parse(text, opts = {}) {
             if (sorted.every(([k], n) => k === n + 1)) return sorted.map(([, v]) => v);
         }
         const o = {};
-        for (const [k, v] of entries) {
+        const numberKeys = new Map();
+        for (const [k, v, keyText] of entries) {
             const key = String(k);
             if (Object.prototype.hasOwnProperty.call(o, key)) fail('a key twice');
             o[key] = v;
+            if (keyText !== null) numberKeys.set(key, keyText);
         }
+        if (numberKeys.size) LUA_NUMBER_KEYS.set(o, numberKeys);
         return o;
     }
     if (s[0] !== '{') fail("the text doesn't start with {");

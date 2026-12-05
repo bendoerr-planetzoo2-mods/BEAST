@@ -49,6 +49,26 @@ test('Lua\'s 64-bit ids survive a page round trip: BigInt where the page has it,
     assert.throws(() => serialise({ n: 2 ** 53 }), /past 2\^53/, '2^53 itself isn\'t safe');
 });
 
+test('Lua\'s number keys stay number keys through a page round trip (Kitten on #25)', () => {
+    const five = parse('{5="five",9="nine"}');
+    assert.deepEqual(five, { 5: 'five', 9: 'nine' });
+    five[5] = 'FIVE';
+    assert.equal(serialise(five), '{5="FIVE",9="nine"}', 'written bare, not quoted');
+    const ids = parse('{"byId"={9007199254740993="Fola",12="Zed"},"n"=1}');
+    ids.n = 2;
+    ids.byId['12'] = 'Zed2';
+    assert.equal(serialise(ids), '{"byId"={12="Zed2",9007199254740993="Fola"},"n"=2}', 'a big id key stays exact, in Lua\'s own text');
+    const noBig = parse('{"byId"={9007199254740993="Fola"}}', { bigint: false });
+    assert.equal(serialise(noBig), '{"byId"={9007199254740993="Fola"}}', 'exact without BigInt too: the key goes back as Lua wrote it');
+    const floatKey = parse('{1.5="half",-3="neg"}');
+    floatKey.added = true;
+    floatKey['7'] = 'page key';
+    const keys = serialise(floatKey);
+    assert.ok(keys.includes('1.5="half"') && keys.includes('-3="neg"'), `float and negative keys bare: ${keys}`);
+    assert.ok(keys.includes('"7"="page key"') && keys.includes('"added"=true'), `keys the page adds are strings: ${keys}`);
+    assert.equal(serialise({ ...parse('{12="a"}') }), '{"12"="a"}', 'a copy the mod makes loses the memory (documented)');
+});
+
 test('a page write of a slot holding a big id keeps it exact, through the handle', async () => {
     const sent = [];
     const timers = [];
