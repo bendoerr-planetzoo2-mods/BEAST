@@ -1,6 +1,6 @@
 # Session S21: phase 2 timing (the data layer, row helper 2, Gene Lens 0.2)
 
-Status: **runbook, not run.** For review point B (phase 2 plan 2.2, step 8). Run by the agent with computer use once the builds in section 2 are merged, the reviewers' findings are fixed, and the owner has OK'd the installs. Results go in section 9.
+Status: **run 2026-12-05** (18:33–20:26 UTC), by the agent with computer use; results in section 9. Builds: BEAST `main` `b8e2726` (#39–#42), Gene Lens `eaf54a0` (GeneLens#2), ThirdTest 0.3 and HookTest 0.2 from `main`, ThirdTest 0.2 from `3375af2`, P's BEAST with `TIME_REATTACH = true`. Q1, Q2 and Q4–Q8 met (Q1's Storage scroll by one frame short of the strict rule); Q3 not met (9.4).
 
 ## 1. Bottom line
 
@@ -130,4 +130,89 @@ Nothing else: the owner's PZ2QoL and PZ2Guardian, SearchFix, FailTest and S20's 
 
 ## 9. Results
 
-Not run.
+**Run 2026-12-05, 18:33–20:26 UTC, by the agent with computer use.** Six starts (A0, A1, A2, B, A3, P), six clean quits, no crash dump. Raw files: notes folder `2026-12-05_S21_raw` (each start's FrameWatch copy, B's and P's BEAST logs, P's three profile copies, P's console output, wall times).
+
+9.1. **Verdicts.**
+
+| Q | Verdict | Evidence |
+|---|---|---|
+| Q1 | **Met for the sorts and pages; the Storage scroll misses by one frame** | 9.2 |
+| Q2 | **Met by the page timers, with two costs found:** the hub page keeps working in the park, and the `afterUpdate` hook costs about 0.2 ms a game frame on Trading | 9.3 |
+| Q3 | **Not met.** One data layer slice of 17.1 ms (the first read) and one of 6.5 ms; one pass of 16.4 ms; a scan of 6.5 ms | 9.4 |
+| Q4 | **Met** (the scroll check done by console, not by the chip) | 9.5 |
+| Q5 | **Met for drawing; costs a put-back about 11 times a game frame** | 9.6 |
+| Q6 | **Met** | 9.7 |
+| Q7 | **Met**, with the around at 1.9–2.5 times a before | 9.8 |
+| Q8 | **Met** | 9.9 |
+
+9.2. **Q1, FrameWatch.** The median of each action's three instances, each instance's longest frame:
+
+| Action | A1 | A2 | A3 | A mean | A spread | B | B against A |
+|---|---|---|---|---|---|---|---|
+| Storage sort | 130 | 134 | 128 | 130.7 | 4.6% | 138 | +5.6%, above the A spread |
+| Market next page | 268 | 262 | 263 | 264.3 | 2.3% | 252 | −4.7% |
+| Market sort | 205 | 211 | 209 | 208.3 | 2.9% | 214 | +2.7%, above the A spread |
+
+- **Phase 1's slow third Storage sort is gone:** B's third sort took 127 ms, against 144, 134 and 123 in A1, A2 and A3. Phase 1 had 147–159 ms with mods against 127 (plan 9.16).
+- **Storage scroll:** B has one frame of 52 ms, 59.7 s into Storage, around the third scroll. A has none in its scroll windows (A1's 63 ms frame is the tab change). So the strict rule fails, by one frame 2 ms over FrameWatch's listing line. FrameWatch's screen table shows a real cost: on Storage, B had **69 frames over 33 ms against 12, 12 and 13**, with the same 16.8 ms mean. Each scroll reworks the recycled rows and builds Gene Lens badges.
+- **Trading's mean frame:** B 19.3 ms against 17.3–17.4. It can't be separated: B's first Trading visit (35 s) held the dim setting, two full-size screenshots and the first reads. The timed Trading actions made no extra slow-frame clusters.
+- The B zooms used a larger image scale than the A zooms (0.6–0.7 against 0.4–0.5); a screen capture costs the game little, but it is an asymmetry.
+
+9.3. **Q2, steady play** (B's timing lines, whole 10 s windows; P's profiler):
+
+| Place | Row helper | Data layer | `afterUpdate` hook (P, timed) | Lua (P) | Total |
+|---|---|---|---|---|---|
+| Trading, idle | 0.044–0.046 ms a game frame | 0.001 ms | 0.29–0.33 ms page work in all in P, of which the hook's time was 117–128 ms per 10 s, about 0.2 ms a game frame | BEAST 0.039 ms; HookTest's own 0.12 ms | about 0.3 ms with BEAST's Lua, under 0.5 ms |
+| Storage, idle | 0.038–0.045 ms | 0.011–0.016 ms | 0 | BEAST 0.042 ms | about 0.1 ms |
+| Park, Trading & Storage closed | **0.17–0.20 ms** | **0.028–0.044 ms** | 0 | BEAST 0.046 ms | about 0.27 ms |
+
+- **The re-attach bound can't be taken as planned.** P's build times the hook, but P counts only put-backs, and P had none: `end` boxes were never dropped, 0 put-backs in every window. So P's cost per re-attach is undefined. P's hook time (about 0.2 ms a game frame, timer included) bounds the hook without put-backs; B's put-backs (9.6) are not timed.
+- **Work in the park.** After Trading & Storage closes, the hub page stays alive (2.81). The Storage list's 104 rows stay in the data layer and are re-read every 10 s, and the row helper scans 39–52 times per 10 s against 20 when idle on a screen. It's under 0.25 ms a game frame, but it is work for a screen nobody sees.
+- FrameWatch can't confirm or deny 0.5 ms (9.2, Trading's mean).
+
+9.4. **Q3, frame budgets** (B, unless marked P):
+
+| Figure | Budget | Worst seen | Typical |
+|---|---|---|---|
+| Data layer slice (`sliceMax`) | 3 ms | **17.146 ms** (the first read of the session, 12 rows); **6.545 ms** (a Storage re-read) | 3.0–3.8 ms: the check comes after a row, so a slice overshoots by one row |
+| Row helper pass (`passMax`) | 2 ms | **16.362 ms**: one row of 16.151 ms with no mod's time in it (`rowMod` `-`), on Trading idle | 1.4–2.6 ms, once 3.3 ms; P 1.7–2.4 ms |
+| Scan (`scanMax`) | 5 ms (5.4b) | **6.511 ms** (the first Trading scan); 5.274 ms | 2.4–4.2 ms |
+| Page query (`queryMax`) | none | 1.709 ms | 0.2–1.2 ms; phase 1's 17.6 ms scan didn't recur |
+| Slowest row (`rowMax`) | none | 16.151 ms (`-`); 6.056 ms (Gene Lens, the first Trading render) | 0.4–2.2 ms (Gene Lens) |
+| Data layer subscribers (`subMax`) | none | 1.092 ms (Gene Lens's first best-value pass) | 0.1–0.9 ms |
+
+9.5. **Q4.** No `matched the data layer`, `key field(s) missing` or `rows unreadable` line in B's or P's log. On Storage, the same animals showed the same Gene Lens scores before and after each sort (zooms). **Deviation:** the scroll check couldn't use ThirdTest's chip, because `appeal` is a raw text key (9.10 a). Instead, in P, after 15 scrolls on Storage, BEAST Console compared each row on screen with the data layer's record for its slot: **12 of 12 matched**, including recycled elements (slots 24–26 drawn above 15–23). On the Trading row P dumped, Gene Lens's four bars (33, 25, 67, 100%) match the row's own gene columns (33, 25, 66, 100%).
+
+9.6. **Q5.** The "T3b" chip sat before the name line's sub-label on every zoomed Trading row, after each next page and each sort. The columns, the countdown and the price button were where A shows them. No `not found` line. **Cost:** on idle Trading, B made **6,589 put-backs per 10 s (about 11 a game frame)**; P, with `end` badges only, made **0**. So preact drops a box among its own children (`before`) on every re-diff of the parent and BEAST puts it back, but never drops a box appended at the end. Spec 4.7 should say that `start`, `before` and `after` cost a put-back on every redraw of their parent, even when they look right.
+
+9.7. **Q6.** Gene Lens 0.2: the star went to the best candidate on each page (Seren, V 250 among scores ≥60; the zebra's V 440 at score 44 got none), and only once the list was read. The dim chip appeared only while Trading had rows (hidden on the main menu, in the park and on Storage). Two clicks set "dim below 60", and the rows under 60 faded at once (shoals, the zebra at 44). The dim held through the three sorts and the page changes, and **across starts**: P loaded "dim below 60" from the profile (the page store's round trip). **Deviation:** the dim was set on Trading in B (the chip shows only there), not on the main menu (5.2).
+
+9.8. **Q7, P's profiler:**
+
+| Row | Trading minute | Storage minute | Park minute |
+|---|---|---|---|
+| HookTestA tick, a call | **0.1055 ms** | **0.1062 ms** | **0.1061 ms** |
+| BEAST `Game.GameScript.OnAdvance` before (the tick runner), a game frame | 0.039 ms | 0.042 ms | 0.046 ms |
+| HookTestB around, a call | 6.1 µs | 5.6 µs | 6.2 µs |
+| HookTestA before, a call | 2.9 µs | 3.0 µs | 2.5 µs |
+| Around against before | 2.1× | 1.9× | **2.5×** |
+| Open regions | 0 | 0 | 0 |
+
+Every HookTest row was present, and Copy carried the report. BEAST's own row sits below the tick's. The around costs 1.9–2.5 times a before, its `fnNext` and `Skip` included: "about 2×" holds on Trading and Storage, and is a little over in the park. Also: BEAST's `OnAdvance` hook runs **4 times a game frame** (15,492 calls in 3,873 frames). 8.2 (timer precision) and 8.3 (coroutines) aren't settled: P's averages can't show 15 µs steps, and no hook sat near 0 beside a yielding around.
+
+9.9. **Q8.** Six quits from the park's menu; each time Steam logged the app stopped within 12 s. No new file in `%LOCALAPPDATA%\CrashDumps` (newest 2026-11-24) and nothing in `%LOCALAPPDATA%\Temp\Frontier`. The Franchise listed the owner's zoos every start. The profile was 17,637–17,776 bytes each start (backup `player-S21`, 17,676). `ovldata` is back to its state before S21, except HookTest A and B (`removed-mods\S21-HookTestA`, `-B`). The owner's PZ2QoL and PZ2Guardian stay out: the owner's word is to keep them out until phase 2 is done.
+
+9.10. **Found on the way.**
+- a. **`appeal` is a text key, not display text.** In the data layer and through `row.get`, it reads `[AnimalLis…` (a localisation key holding the number); the column shows `translate(appeal)`, for example "5142". The S17b note ("display text with a thousands separator") is wrong for this build.
+- b. **8.1 is settled.** The four `geneticStat` columns are, in order, Size, Longevity, Fertility and Immunity (their icons `IconSize`, `IconLongevity`, `IconFertility`, `IconImmunity` in P's dump). Step 7's places can name them.
+- c. The data layer's first read came 151 s after the page loaded, and its first window covered all of that (by design: a quiet window stays open).
+- d. P's `TIME_REATTACH` build counts put-backs, not hook calls (9.3), so the runbook's Q2 bound needs a hook-call count in a later build.
+
+9.11. **Follow-ups** (for review point C and the plan's section 9):
+- the data layer's first slice (17.1 ms) and the one-row overshoot of its 3 ms budget;
+- the 16.4 ms pass (a 16 ms row with no mod's time);
+- the hub page's work in the park (stop the re-reads and scans while no list is shown);
+- the `afterUpdate` hook's cost on Trading (about 0.2 ms a game frame in P, timer included);
+- spec 4.7 on the put-back cost of `start`, `before` and `after`;
+- the Storage scroll's frames over 33 ms;
+- the four gene places (9.10 b).
