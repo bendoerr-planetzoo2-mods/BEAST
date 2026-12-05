@@ -134,6 +134,15 @@ api = {
 		PerformanceTimeToMilliseconds = function(n) return n end,
 	},
 	content = { GetLoadedContentPackDebugNames = function() return G.tPacks end },
+	-- the profile save request (api.gamesave.lua): counted; G.bSaveThrows makes it throw
+	save = {
+		RequestSaveMainPlayer = function()
+			if G.bSaveThrows then
+				error("no save scheduler")
+			end
+			G.nSaveRequests = G.nSaveRequests + 1
+		end,
+	},
 	-- G.bInWorldSwitch: the game is between worlds (BaseGame's bInWorldSwitch)
 	game = { IsInWorldSwitch = function() return G.bInWorldSwitch == true end },
 	debug = { IsDebugAllowed = function() return false end, Trace = function() end, Warning = function() end },
@@ -356,6 +365,8 @@ function G.reset()
 	G.bInWorldSwitch = false      -- true: api.game.IsInWorldSwitch()
 	G.nFrames = 0
 	G.nExpensive = 0
+	G.nSaveRequests, G.bSaveThrows = 0, false
+	G.tPlayer, G.tDisk, G.nSaves, G.bMainPlayerLast = nil, nil, 0, false
 	G.tOverlays, G.tOverlayRules, G.tUiCalls, G.tViews = {}, {}, {}, {}
 	G.bCheckSilent = false
 	G.bNoDialogStack = false
@@ -387,6 +398,57 @@ function G.start(tPacks, fnBetween)
 		end
 		Main.CallOnContent("Setup")
 	end)
+end
+
+-- a deep copy (tables only), as a profile written to disk and read back
+function G.deepCopy(v)
+	if type(v) ~= "table" then
+		return v
+	end
+	local t = {}
+	for k, x in pairs(v) do
+		t[k] = G.deepCopy(x)
+	end
+	return t
+end
+
+-- The player profile, as database.gamedatabase.lua and
+-- database.mainplayer.lua have it. G.loadPlayer(tDisk): a new player table
+-- (the game's own AddPlayer gives it tData = {}), every pack's AddPlayer,
+-- then LoadPlayer(tPlayer, loader) with loader.Data = tDisk. The game's own
+-- LoadPlayer, which puts loader.Data in tPlayer.tData, runs before the
+-- packs' hooks, or after them when G.bMainPlayerLast (the order isn't
+-- promised). G.savePlayer(): every pack's SavePlayer(tPlayer, saver), then
+-- the game's (saver.Data = tPlayer.tData); G.tDisk is a copy of what was
+-- written. G.removePlayer(): every pack's RemovePlayer(tPlayer).
+function G.loadPlayer(tDisk)
+	local tPlayer = { tData = {} }
+	Main.CallOnContent("AddPlayer", tPlayer)
+	local loader = { Data = tDisk }
+	if not G.bMainPlayerLast then
+		tPlayer.tData = loader.Data
+	end
+	Main.CallOnContent("LoadPlayer", tPlayer, loader)
+	if G.bMainPlayerLast then
+		tPlayer.tData = loader.Data
+	end
+	G.tPlayer = tPlayer
+	return tPlayer
+end
+
+function G.savePlayer()
+	local saver = {}
+	Main.CallOnContent("SavePlayer", G.tPlayer, saver)
+	G.tPlayer.tData.bSaveGameExists = true
+	saver.Data = G.tPlayer.tData
+	G.tDisk = G.deepCopy(saver.Data)
+	G.nSaves = G.nSaves + 1
+	return G.tDisk
+end
+
+function G.removePlayer()
+	Main.CallOnContent("RemovePlayer", G.tPlayer)
+	G.tPlayer = nil
 end
 
 -- the quit's first step: the game calls GameScript.OnPrepareToShutdown

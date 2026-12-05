@@ -40,6 +40,9 @@ Pages.tDepends = {
 	{ sModule = "Common.Object", sWhy = "subclasses copy their parent's functions when created (2.52)" },
 	{ sModule = "Game.BaseGame", sWhy = "TransitionToNewWorld, which GameScript copies (2.52): world events' closes (phase 2 step 3)" },
 	{ sModule = "Windows.MainHUD", sWhy = "Trading & Storage from a park activates StartScreenGlobe without a world change (phase 2 step 3)" },
+	{ sModule = "Database.GameDatabase", sWhy = "calls LoadPlayer, SavePlayer and RemovePlayer on every pack; RemovePlayer comes before a profile loads again: the store (phase 2 step 4)" },
+	{ sModule = "Database.MainPlayer", sWhy = "LoadPlayer puts the loader's Data in tPlayer.tData; SavePlayer gives the saver that same table: the store (phase 2 step 4)" },
+	{ sModule = "API.GameSave", sWhy = "api.save.RequestSaveMainPlayer only sets a save wanted (2.30): the store's paced saves (phase 2 step 4)" },
 	{ sModule = "Interfaces.IDialogStack", sWhy = "the fail-safe notice's priorities (3.13)" },
 	{ sModule = "Managers.DialogStackManager", sWhy = "the fail-safe notice: ShowDialog's data (3.13)" },
 }
