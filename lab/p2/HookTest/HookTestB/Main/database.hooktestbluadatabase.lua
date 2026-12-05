@@ -17,9 +17,12 @@
 --  - at each load: whether the slot read back exactly (0.07 a float,
 --    9007199254740993 an integer), the run count, and the last world
 --    close the previous run stored, so S20 can see that the quit's close
---    reached the disk (spec 4.12d);
---  - at each world close: the close is stored with Set, before BEAST's
---    own save at that close (plan deviation 9.4 k).
+--    reached the disk (spec 4.12d). A "run" is a profile load (onReady
+--    runs after every LoadPlayer), not a game start: if the game reloads
+--    the profile mid-session (RemovePlayer, then LoadPlayer), one start
+--    counts two runs (Kitten on #26);
+--  - at each world close: the close is stored with Set, with its run,
+--    before BEAST's own save at that close (plan deviation 9.4 k).
 --  Reports are lines in BEAST's log under the pack's name (BEAST Debug's
 --  Copy): one at each world event, with the hook, tick and place counts so
 --  far; nothing every frame. State lives in the global HookTestState
@@ -126,7 +129,9 @@ local function onWorld(sEvent, tInfo)
 	log("info", "world " .. sEvent .. " (" .. tostring(tInfo.world) .. (tInfo.parkKept and ", park kept" or "") .. "): " .. counts())
 	if (sEvent == "hub-close" or sEvent == "park-close") and M.tSlot ~= nil then
 		M.tSlot.closes = M.tSlot.closes + 1
-		M.tSlot.last = sEvent .. " " .. tostring(tInfo.world)
+		-- with the run, so the next load names which run's close reached the disk
+		-- (a main-menu quit's close is hub-close every run; Kitten on #26)
+		M.tSlot.last = sEvent .. " " .. tostring(tInfo.world) .. " (run " .. M.tSlot.runs .. ")"
 		save(sEvent)
 	end
 end

@@ -125,10 +125,11 @@ local nRequests = G.nSaveRequests
 transition("franchise", "startscreenglobe")
 check(G.nSaveRequests > nRequests, "the park's close: HookTest stores it, and BEAST asks for a save at that close")
 local tA1 = Core.Mod("HookTestA").tHandle.store.Get()
-check(tA1.last == "park-close franchise" and tA1.closes == 3 and tA1.runs == 1, "the slot holds the last close: " .. tostring(tA1.last) .. ", close " .. tostring(tA1.closes))
+check(tA1.last == "park-close franchise (run 1)" and tA1.closes == 3 and tA1.runs == 1,
+	"the slot holds the last close, with its run (Kitten on #26): " .. tostring(tA1.last) .. ", close " .. tostring(tA1.closes))
 G.quit()
 local tA2 = Core.Mod("HookTestA").tHandle.store.Get()
-check(tA2.last == "hub-close startscreenglobe" and tA2.closes == 4, "the quit's close is stored too: " .. tostring(tA2.last))
+check(tA2.last == "hub-close startscreenglobe (run 1)" and tA2.closes == 4, "the quit's close is stored too: " .. tostring(tA2.last))
 check(A.tPlaces.park > 0 and B.tPlaces.hub > 0 and A.nTicks == B.nTicks, "both ticked in every place, the same number of times")
 local tDisk = G.savePlayer()
 check(type(tDisk.BEAST.HookTestA) == "table" and type(tDisk.BEAST.HookTestB) == "table", "the save carries both slots")
@@ -138,12 +139,22 @@ check(type(tDisk.BEAST.HookTestA) == "table" and type(tDisk.BEAST.HookTestB) == 
 -----------------------------------------------------------------------
 game()
 G.loadPlayer(G.deepCopy(tDisk))
-check(G.logHas("HookTestA: store round trip ok: fraction 0.07 (float), id 9007199254740993 (integer); run 1; the last world close it stored: hub-close startscreenglobe (close 4)"),
-	"after a restart: 0.07 a float, the 64-bit id exact, and the quit's close")
+check(G.logHas("HookTestA: store round trip ok: fraction 0.07 (float), id 9007199254740993 (integer); run 1; the last world close it stored: hub-close startscreenglobe (run 1) (close 4)"),
+	"after a restart: 0.07 a float, the 64-bit id exact, and the quit's close with its run")
 check(G.logHas("HookTestB: store round trip ok: fraction 0.07 (float), id 9007199254740993 (integer); run 1;"), "B's slot too")
 -- a restart's BEAST is a fresh module with fresh state (G.reset)
 local tRun2 = require("BEAST.Core").Mod("HookTestA").tHandle.store.Get()
 check(tRun2.runs == 2 and tRun2.closes == 0, "the new run counts on from the stored one: run " .. tostring(tRun2.runs) .. ", closes " .. tostring(tRun2.closes))
+
+-- a main-menu quit closes hub-close every run: the next start names which run's quit reached the disk
+G.advance(1)
+transition("introsequence", "startscreenglobe")
+G.quit()
+local tDisk2 = G.savePlayer()
+game()
+G.loadPlayer(G.deepCopy(tDisk2))
+check(G.logHas("HookTestA: store round trip ok: fraction 0.07 (float), id 9007199254740993 (integer); run 2; the last world close it stored: hub-close startscreenglobe (run 2) (close 1)"),
+	"a main-menu quit in run 2: the next start names run 2's close (Kitten on #26)")
 
 -- a slot whose id came back wrong is reported, not passed over
 local Text = require("BEAST.StoreText")
