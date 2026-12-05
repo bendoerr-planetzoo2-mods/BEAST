@@ -312,7 +312,7 @@ test('timing is reported every STATS_MS through BEAST_Report (C14)', () => {
     const t = p.reports.find(r => r[1] === 'timing');
     assert.ok(t, 'a timing report');
     assert.equal(t[0], 'BEAST');
-    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ scanMax=[\d.]+ queryMs=[\d.]+ queryMax=[\d.]+ rowMax=[\d.]+ rowMod=\S+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1 repaints=\d+ repaintMs=[\d.]+$/);
+    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ scanMax=[\d.]+ queryMs=[\d.]+ queryMax=[\d.]+ rowMax=[\d.]+ rowMod=\S+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1 repaints=\d+ repaintMs=[\d.]+ refreshes=\d+ refreshMod=\S+$/);
 });
 
 test('the source is replaceable (plan 3.6)', () => {

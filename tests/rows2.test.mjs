@@ -5,7 +5,7 @@
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRows, dataSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PLACE_CLASS, PASS_MS, SCAN_MS, STATS_MS }
+import { createRows, dataSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PLACE_CLASS, PASS_MS, SCAN_MS, SCAN_SOON_MS, STATS_MS }
     from '../packs/BEAST/UI/UIGameface/js/beast/rowcore.js';
 
 class El {
@@ -257,6 +257,13 @@ test('the timing line has the scan\'s page query apart and the slowest row with 
     const line = p.reports.find(r => r.startsWith('BEAST timing'));
     assert.ok(line, p.reports.join('\n'));
     assert.match(line, / queryMs=[\d.]+ queryMax=[\d.]+ rowMax=0\.4\d* rowMod=Slow /);
+    assert.match(line, / refreshes=0 refreshMod=-$/);
+    // refreshes are counted with the last mod that asked (Kitten on #42)
+    p.helper.refresh('Slow');
+    p.helper.refresh('Slow');
+    p.frame(STATS_MS);
+    const next = p.reports.filter(r => r.startsWith('BEAST timing')).at(-1);
+    assert.match(next, / refreshes=2 refreshMod=Slow$/);
 });
 
 test('one data layer subscription a screen: the old one goes when the fields change or the source does (Kitten on #34)', () => {
@@ -325,4 +332,31 @@ test('the miss guard still looks when the page query is slow (the row budget sta
     p.frame(SCAN_MS);
     p.frame(SCAN_MS);
     assert.equal(p.reports.filter(r => r.includes('matched the data layer')).length, 1, p.reports.join('\n'));
+});
+
+test('refresh(mod): every row worked out again within SCAN_SOON_MS, for a badge that depends on more than its row (S21 build 2.1)', () => {
+    const p = fakePage(2);
+    let best = 'A0';
+    let dim = false;
+    p.helper.addRowBadge({ mod: 'Gene', id: 'star', screens: ['market'],
+        render: row => chip(row.get('name') === best ? `${row.get('name')} *` : row.get('name')),
+        rowClass: () => (dim ? 'Gene_dim' : null) });
+    p.frame(SCAN_MS);
+    const text = i => { const b = boxIn(p.q(i, HOST_SELECTOR)); return b ? b.childNodes[0].textContent : null; };
+    assert.deepEqual([text(0), text(1)], ['A0 *', 'A1']);
+    best = 'A1';
+    dim = true;
+    p.frame(SCAN_MS);
+    assert.deepEqual([text(0), text(1)], ['A0 *', 'A1'], 'without a refresh: nothing changes before the 10 s rework');
+    assert.equal(p.helper.refresh('Gene'), true);
+    p.frame(SCAN_SOON_MS);
+    assert.deepEqual([text(0), text(1)], ['A0', 'A1 *'], 'worked out again at the next scan');
+    assert.ok(p.rowEls[0].classList.contains('Gene_dim') && p.rowEls[1].classList.contains('Gene_dim'), 'row classes too');
+    best = 'none';
+    p.helper.refresh('Gene');
+    p.frame(SCAN_SOON_MS);
+    assert.equal(text(1), 'A1');
+    assert.equal(p.helper.refresh('Nobody'), false, 'a mod with no badge');
+    p.helper.refresh('Nobody');
+    assert.equal(p.reports.filter(r => r.startsWith('Nobody fail refreshRowBadges')).length, 1, 'told once');
 });
