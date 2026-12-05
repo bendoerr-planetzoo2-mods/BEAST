@@ -57,6 +57,7 @@ export const STATS_MS = 10000;      // timing reported this often (C14)
 export const PASS_BUDGET_MS = 2;
 export const MAX_ERRORS = 3;        // a mod's badge is switched off after this many errors
 export const SAME_DEPTH = 8;        // levels compared when a rebuilt badge may equal the one on the row
+export const MISS_SCANS = 2;        // scans in a row with no row matching a complete data layer list before it is told
 // the late repaint (spec 2.78): at 2 s and 5 s it drew the text in game, at 0.3 s and 1 s it didn't
 export const REPAINT_MS = [2500, 5000];
 export const REPAINT_HOLD_MS = 100;
@@ -140,9 +141,16 @@ export function dataSource(data, getValue) {
             for (const f of extra) s += `${String(f in r.values ? r.values[f] : screen.get(ctx, f))}|`;
             return s;
         },
-        // the helper's fields for a screen, and a call when the data layer's rows change
+        // the helper's fields for a screen, and a call when the data layer's rows change; returns an unsubscribe
         watch(screenName, fields, onChange) {
             return data.subscribe(screenName, fields, onChange, 'BEAST');
+        },
+        // the data layer's list: complete or not, its rows, and one row's slot (the miss guard, Kitten on #34)
+        health(screenName) {
+            if (typeof data.rows !== 'function') return null;
+            const r = data.rows(screenName);
+            const first = r.rows.length ? r.rows[0].context : null;
+            return { complete: r.complete, rows: r.rows.length, sample: Array.isArray(first) ? first.join('/') : String(first) };
         },
     };
 }
@@ -158,7 +166,8 @@ export function createRows(env) {
     const identityAt = [...DEFAULT_IDENTITY_AT];
     const extraIdentity = [];              // fields mods asked for, read beside the id
     const told = new Set();                // problems reported once (a missing place, a class without the mod's name)
-    const watched = new Map();             // screen -> the fields the data source was given
+    const watched = new Map();             // screen -> { want: the fields the data source was given, off: its unsubscribe }
+    const missed = new Map();              // screen -> scans in a row where no row on screen matched the data layer
     let generation = 0;
     let installed = false;
     let lastPass = -Infinity;
@@ -169,6 +178,7 @@ export function createRows(env) {
     let scanSoon = false;                  // a component outside any row updated, or the data changed, since the last scan
     let repaintQueue = [];                 // { due, box }: boxes to repaint (spec 2.78)
     let repaintTimer = null;
+    let seen = null;                       // what the last lookRow saw of its row (lookTimed)
     const fresh = () => ({ since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, queryMs: 0,
         queryMax: 0, rowMax: 0, rowMod: '-', calls: 0, callMs: 0, reattach: 0, reattachMs: 0, repaints: 0, repaintMs: 0 });
     const stats = fresh();
@@ -526,12 +536,14 @@ export function createRows(env) {
         const ctxKey = e !== undefined && e.ctx === ctx ? e.ctxKey : source.keyOf(ctx);
         const screen = source.screenOf(ctxKey);
         if (!screen) return clearRow(rowEl, e);
+        seen = { screen, ctxKey, hit: false };
         if (e === undefined) {
             e = { boxes: new Map(), classes: new Set(), ctx: null, ctxKey: '', screen: null, ident: null, gen: -1 };
             rows.set(rowEl, e);
         }
         const ident = typeof source.identity === 'function' ? source.identity(ctx, ctxKey, screen, extraIdentity) : identityOf(ctx);
         e.ctx = ctx;
+        seen.hit = ident !== null;
         if (ident === null) {
             // the data layer hasn't read this slot (a new epoch): show nothing rather than the last animal's badges
             if (e.ident !== null) {
@@ -569,15 +581,41 @@ export function createRows(env) {
         }
     }
 
-    // one row, timed: the slowest row of the window and the mod slowest in it go into the timing line (S18 9.10 b)
+    // one row, timed: the slowest row of the window and the mod slowest in it go into the timing line (S18 9.10 b).
+    // Returns what lookRow saw of it ({ screen, ctxKey, hit }), or null
     function lookTimed(rowEl) {
         const t = env.now();
         const slow = { ms: 0, mod: '-' };
+        seen = null;
         lookRow(rowEl, slow);
         const ms = env.now() - t;
         if (ms > stats.rowMax) {
             stats.rowMax = ms;
             stats.rowMod = slow.mod;
+        }
+        return seen;
+    }
+
+    // after a scan: a screen whose rows on screen all missed the data layer, while its list is complete with rows,
+    // for MISS_SCANS scans in a row, is told once with both keys. An unread epoch is a passing miss; a key shape
+    // that never matches would hide every badge silently (Kitten on #34)
+    function checkMisses(tally) {
+        for (const [screen, n] of tally) {
+            if (n.hits > 0) {
+                missed.set(screen, 0);
+                continue;
+            }
+            const h = typeof source.health === 'function' ? source.health(screen) : null;
+            if (!h || !h.complete || !h.rows) {
+                missed.set(screen, 0);
+                continue;
+            }
+            const c = (missed.get(screen) || 0) + 1;
+            missed.set(screen, c);
+            if (c >= MISS_SCANS) {
+                tellOnce(`miss:${screen}`, 'BEAST', `row badges: no ${screen} row on screen matched the data layer's ${h.rows} rows in ${c} scans `
+                    + `(a row's slot "${n.ctxKey}", the data layer's first "${h.sample}"); badges stay hidden there`);
+            }
         }
     }
 
@@ -658,6 +696,7 @@ export function createRows(env) {
         stats.queryMs += q;
         if (q > stats.queryMax) stats.queryMax = q;
         rowsSeen = list.length;
+        const tally = new Map();           // screen -> { hits, ctxKey }: rows looked at and found in the data layer
         for (let i = 0; i < list.length; i++) {
             // over the budget, the rest wait for the next pass (5.4b)
             if (env.now() - t >= PASS_BUDGET_MS) {
@@ -665,11 +704,17 @@ export function createRows(env) {
                 continue;
             }
             try {
-                lookTimed(list[i]);
+                const r = lookTimed(list[i]);
+                if (r) {
+                    const n = tally.get(r.screen) || { hits: 0, ctxKey: r.ctxKey };
+                    if (r.hit) n.hits += 1;
+                    tally.set(r.screen, n);
+                }
             } catch (err) {
                 fail(err);
             }
         }
+        checkMisses(tally);
         timed(t, true);
     }
 
@@ -706,6 +751,13 @@ export function createRows(env) {
         }, SCAN_MS);
     }
 
+    function unwatch(w) {
+        if (typeof w.off !== 'function') return;
+        try {
+            w.off();
+        } catch (err) { /* the old source's */ }
+    }
+
     // the data source: the helper's fields for each screen its badges use; any change of the data layer's rows
     // (a new epoch, a read complete, values changed) brings the next scan forward
     function watch() {
@@ -714,15 +766,19 @@ export function createRows(env) {
         for (const screen of ['market', 'storage']) {
             if (!badges.some(b => b.screens.has(screen))) continue;
             const want = fields.join('\n');
-            if (watched.get(screen) === want) continue;
-            watched.set(screen, want);
+            const w = watched.get(screen);
+            if (w && w.want === want) continue;
+            // one subscription a screen: the old one goes before the new one comes (Kitten on #34)
+            if (w) unwatch(w);
+            let off = null;
             try {
-                source.watch(screen, fields, () => {
+                off = source.watch(screen, fields, () => {
                     scanSoon = true;
                 });
             } catch (err) {
                 env.report('BEAST', 'fail', `row badges: the data layer: ${String((err && err.message) || err)}`);
             }
+            watched.set(screen, { want, off });
         }
     }
 
@@ -769,8 +825,10 @@ export function createRows(env) {
     return {
         addRowBadge,
         setRowSource(s) {
+            for (const w of watched.values()) unwatch(w);
             source = s;
             watched.clear();
+            missed.clear();
             watch();
             generation += 1;
         },

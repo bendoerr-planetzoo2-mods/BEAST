@@ -24,7 +24,7 @@
 import { options } from '/js/common/lib/preact.js';
 import { getValue } from '/js/common/core/DataStore.js';
 import { report } from '/js/beast/beast.js';
-import { subscribe, rowAt } from '/js/beast/data.js';
+import { subscribe, rowAt, rows } from '/js/beast/data.js';
 import { createRows, dataSource } from '/js/beast/rowcore.js';
 
 // timing the re-attaches costs a clock read per game update: only in a build made for it (C14, S18)
@@ -33,7 +33,7 @@ export const TIME_REATTACH = false;
 const perf = globalThis.performance;
 const rowsHelper = createRows({
     options,
-    source: dataSource({ subscribe, rowAt }, getValue),
+    source: dataSource({ subscribe, rowAt, rows }, getValue),
     now: perf && typeof perf.now === 'function' ? () => perf.now() : () => Date.now(),
     requestFrame: fn => globalThis.requestAnimationFrame(fn),
     setInterval: (fn, n) => globalThis.setInterval(fn, n),

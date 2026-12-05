@@ -75,14 +75,25 @@ const STORAGE = ['hubAnimalsData', 'animalStorageData', 'list'];
 function fakeData() {
     const rows = new Map();
     const subs = [];
-    return {
+    const d = {
         subs,
-        subscribe(screen, fields, fn) { subs.push({ screen, fields, fn }); return () => {}; },
-        rowAt: (screen, ctxKey) => rows.get(ctxKey) || null,
+        calls: { subscribe: 0, off: 0 },
+        complete: true,
+        keyShape: k => k,               // how the data layer spells a slot (the miss guard's test changes it)
+        subscribe(screen, fields, fn) {
+            d.calls.subscribe += 1;
+            const sub = { screen, fields, fn };
+            subs.push(sub);
+            return () => { d.calls.off += 1; const i = subs.indexOf(sub); if (i >= 0) subs.splice(i, 1); };
+        },
+        rowAt: (screen, ctxKey) => rows.get(d.keyShape(ctxKey)) || null,
+        rows: screen => ({ complete: d.complete, rows: [...rows.entries()].filter(([k]) => k.includes(screen === 'market' ? 'animalMarketData' : 'animalStorageData'))
+            .map(([k, r]) => ({ ...r, context: k.split('/') })) }),
         set: (ctxKey, key, values) => rows.set(ctxKey, { key, values }),
         drop: ctxKey => rows.delete(ctxKey),
-        notify: info => { for (const s of subs) s.fn(info); },
+        notify: info => { for (const x of [...subs]) x.fn(info); },
     };
+    return d;
 }
 
 // a page of n rows, each with the name column, a portrait and the maturity column (the survey's anchors)
@@ -246,4 +257,41 @@ test('the timing line has the scan\'s page query apart and the slowest row with 
     const line = p.reports.find(r => r.startsWith('BEAST timing'));
     assert.ok(line, p.reports.join('\n'));
     assert.match(line, / queryMs=[\d.]+ queryMax=[\d.]+ rowMax=0\.4\d* rowMod=Slow /);
+});
+
+test('one data layer subscription a screen: the old one goes when the fields change or the source does (Kitten on #34)', () => {
+    const p = fakePage(1);
+    p.helper.addRowBadge({ mod: 'A', id: 'a', screens: ['market', 'storage'], fields: ['x'], render: () => chip('a') });
+    p.helper.addRowBadge({ mod: 'B', id: 'b', screens: ['market', 'storage'], fields: ['y'], render: () => chip('b') });
+    p.helper.addRowBadge({ mod: 'C', id: 'c', screens: ['market', 'storage'], identity: ['z'], render: () => chip('c') });
+    assert.equal(p.data.subs.length, 2, 'one a screen');
+    assert.equal(p.data.calls.subscribe - p.data.calls.off, 2);
+    assert.deepEqual(p.data.subs.find(x => x.screen === 'market').fields.sort(), ['x', 'y', 'z']);
+    const other = fakeData();
+    p.helper.setRowSource(dataSource(other, () => undefined));
+    assert.equal(p.data.subs.length, 0, 'the old source\'s subscriptions are gone');
+    assert.equal(other.subs.length, 2);
+});
+
+test('rows on screen that never match a complete data layer list are told once, with both keys (Kitten on #34)', () => {
+    const p = fakePage(2);
+    p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], render: row => chip(row.get('name')) });
+    p.data.keyShape = k => k.replace(/\//g, '.');     // the data layer spells slots another way
+    p.frame(SCAN_MS);
+    p.frame(SCAN_MS);
+    p.frame(SCAN_MS);
+    const told = p.reports.filter(r => r.includes('matched the data layer'));
+    assert.equal(told.length, 1, p.reports.join('\n'));
+    assert.match(told[0], /^BEAST fail row badges: no market row on screen matched the data layer's 2 rows in 2 scans \(a row's slot "hubAnimalsData\/animalMarketData\/list\/animal_\d", the data layer's first "hubAnimalsData\/animalMarketData\/list\/animal_0"\)/);
+});
+
+test('an unread epoch is a passing miss, not told', () => {
+    const p = fakePage(2);
+    p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], render: row => chip(row.get('name')) });
+    p.frame(SCAN_MS);
+    p.data.drop(p.ctxKey(0));
+    p.data.drop(p.ctxKey(1));
+    p.data.complete = false;
+    for (let i = 0; i < 5; i++) p.frame(SCAN_MS);
+    assert.equal(p.reports.filter(r => r.includes('matched the data layer')).length, 0);
 });

@@ -202,6 +202,8 @@ BEAST adds its own module to the list the same way, keeps the list (the game pas
   - **Places** (plan 10.1, D1). `place` is a named place or `{ anchor: '<selector in the row>', at: 'start' | 'end' | 'before' | 'after' }`; left out, `name-end`.
     - Named places, from the survey: `name-end`, `portrait`, `gender`, `maturity`, `ratings`, `appeal`, `time` (Trading), `location` and `storage-tag` (Storage). No place covers the price (the buy button), and the four gene columns wait until it's known which gene each is.
     - Each row has one box per place; mods in one place share it in order. A place missing in a row is skipped and reported once.
+    - Only `end` is proven in game (phase 1's append after the game's own children; every named place uses it). `start`, `before` and `after` put BEAST's box among preact's own children, which no game session has tried yet; S21 does (Kitten on #34).
+    - If no row on screen matches a complete data layer list for two scans, BEAST reports it once with both keys, so a key mismatch can't hide every badge silently (Kitten on #34).
   - **Row classes.** A badge's `rowClass(row)` returns classes BEAST keeps on the row element through the game's redraws, and removes when the mod returns none. Each must start with the mod's name and `_`; another is ignored and reported once. A badge needs `render`, `rowClass` or both.
   - **Timing.** The scan's page query is timed apart from its rows (`queryMs`, `queryMax`), and the slowest row is logged with its slowest mod (`rowMax`, `rowMod`; S18 runbook 9.10 b).
   - A phase 1 badge works unchanged: it goes to `name-end`.
