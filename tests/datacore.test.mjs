@@ -32,7 +32,7 @@ function fakeGame() {
         ds: {
             getValues(ctx, names) {
                 g.calls.getValues += 1;
-                t += ROW_MS;
+                t += ROW_MS + (g.rowCost ? g.rowCost(ctx[ctx.length - 1]) : 0);   // a slow row, when a test asks
                 const a = g.data.get(ctx.join('/'));
                 const out = {};
                 for (const n of names) out[n] = a ? (n === 'id' ? String(a.slot) : a[n]) : null;
@@ -448,4 +448,29 @@ test('the first window starts with the first list, not at import (Kitten on #39)
     g.advance(STATS_MS + 1000);
     const line = g.reports.find(r => r.startsWith('BEAST datatiming '));
     assert.ok(line && Number(line.match(/window=(\d+)/)[1]) < STATS_MS + 1100, line);
+});
+
+test('a slice stops before a row that would pass SLICE_MS, judged by the last row (plan 12.3 a; Kitten on #43)', () => {
+    const { g, notices, on } = setup();
+    on('market');
+    g.rowCost = () => 1.2;                       // every row about 1.2 ms: the old check read 3 a slice, 3.6 ms
+    g.fill('market', animals(30));
+    g.advance(2000);
+    assert.ok(notices.some(n => n.complete), 'the read finished');
+    const worst = Math.max(...g.frameMs);
+    assert.ok(worst < SLICE_MS, `every frame within SLICE_MS: worst ${worst.toFixed(3)} ms`);
+});
+
+test('one slow row doesn\'t stall the read: each slice reads at least one row; rowReadMax names it (Kitten on #46)', () => {
+    const { g, notices, on } = setup();
+    on('market');
+    g.rowCost = slot => (slot === 'animal_3' ? 20 : 0);
+    g.fill('market', animals(40));
+    g.advance(2000);
+    assert.ok(notices.some(n => n.complete), 'the read finished past the 20 ms row');
+    const over = g.frameMs.filter(ms => ms >= SLICE_MS);
+    assert.equal(over.length, 1, `one frame over SLICE_MS (the slow row\'s): ${over.map(x => x.toFixed(1)).join(', ')}`);
+    g.advance(STATS_MS);
+    const line = g.reports.find(r => r.startsWith('BEAST datatiming '));
+    assert.ok(Number(line.match(/rowReadMax=([0-9.]+)/)[1]) >= 20, line);
 });

@@ -94,10 +94,10 @@ export function createData(env) {
         rowReadMax: 0 });
     let win = fresh();
     let subInFrame = 0;                // subscriber time inside this frame's slices, taken out of the slice
-    // The slice stops before a row that would pass SLICE_MS, judged by the last row's read time; the first row of a
-    // frame always reads, so a list always moves on. S21 saw slices of 3.0-3.8 ms against 3, because the check came
-    // only before each row (plan 12.3 a; Kitten on #43)
-    let frameRows = 0;                 // rows read in this frame, every list
+    // The slice stops before a row that would pass SLICE_MS, judged by the last row's read time (not a mean, so one
+    // slow row doesn't hold the budget down for the rest of the read); each slice reads at least one row, so a slow
+    // row can't stall the read. S21 saw slices of 3.0-3.8 ms against 3, because the check came only before each row
+    // (plan 12.3 a; Kitten on #43, #46)
     let lastRowMs = 0;                 // the last row's read time
 
     function list(screen) {
@@ -205,7 +205,6 @@ export function createData(env) {
         if (stopped) return;
         let more = false;
         subInFrame = 0;
-        frameRows = 0;
         const t0 = env.now();
         for (const st of lists.values()) {
             if (st.pending) {
@@ -258,14 +257,15 @@ export function createData(env) {
         const paths = [];
         for (const f of st.fields.values()) (f.plain ? plain : paths).push(f);
         const sliceStart = env.now();
+        let sliceRows = 0;
         while (r.i < st.children.length) {
-            if (frameRows > 0 && env.now() - frameStart + lastRowMs >= SLICE_MS) break;
+            if (sliceRows > 0 && env.now() - frameStart + lastRowMs >= SLICE_MS) break;
             const ctx = st.children[r.i];
             const tRow = env.now();
             const row = readRow(st, r, ctx, r.i, plain, paths);
             lastRowMs = env.now() - tRow;
             if (lastRowMs > win.rowReadMax) win.rowReadMax = lastRowMs;
-            frameRows += 1;
+            sliceRows += 1;
             r.nRead += 1;
             r.i += 1;
             // a row with no key field is never handed out: its key would be its slot again (Lilith on #37)

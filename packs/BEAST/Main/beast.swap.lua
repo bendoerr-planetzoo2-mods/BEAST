@@ -170,7 +170,9 @@ Swap.OnTiming = function(oView, sWhere, sText)
 	W.tTimingFrames[oView] = nNow
 	-- the mods' calls run inside the passes and scans, so callMs is part of them;
 	-- the late repaints (spec 2.78) are their own figure (review C)
-	local nWork = (t.passMs or 0) + (t.scanMs or 0) + math.max(t.reattachMs or -1, 0) + (t.repaintMs or 0)
+	-- put-backs are timed in every build (plan 12.3 c); a TIME_REATTACH build's reattachMs holds them already
+	local nPutBack = (t.reattachMs or -1) >= 0 and 0 or (t.putBackMs or 0)
+	local nWork = (t.passMs or 0) + (t.scanMs or 0) + math.max(t.reattachMs or -1, 0) + (t.repaintMs or 0) + nPutBack
 	local sPer = nFrames > 0 and string.format("%.3f ms a game frame over %d game frames", nWork / nFrames, nFrames)
 		or "game frames unknown"
 	W.tTiming[sWhere] = { nPerFrame = nFrames > 0 and nWork / nFrames or nil, nWorst = t.passMax, nWorstScan = t.scanMax, nFrames = nFrames, sText = sText }
@@ -183,6 +185,7 @@ Swap.OnTiming = function(oView, sWhere, sText)
 		.. (t.rowMax and (", slowest row " .. tostring(t.rowMax) .. " ms (" .. (string.match(sText, "rowMod=(%S+)") or "?") .. ")") or "")
 		.. "; " .. tostring(t.reattach) .. " re-attaches; " .. tostring(t.passes) .. " passes and "
 		.. tostring(t.scans or 0) .. " scans" .. (t.repaintMs and (" and " .. tostring(t.repaints) .. " repaints (" .. tostring(t.repaintMs) .. " ms)") or "")
+		.. ((t.putBackMs or 0) > 0 and ("; put-backs " .. tostring(t.putBackMs) .. " ms, slowest " .. tostring(t.putBackMax) .. " ms") or "")
 		-- refreshes a mod asked for (refreshRowBadges): each reworks every row at the next scan (Kitten on #42)
 		.. ((t.refreshes or 0) > 0 and ("; " .. tostring(t.refreshes) .. " refreshes (last " .. (string.match(sText, "refreshMod=(%S+)") or "?") .. ")") or "")
 		.. " in " .. tostring(t.window) .. " ms")

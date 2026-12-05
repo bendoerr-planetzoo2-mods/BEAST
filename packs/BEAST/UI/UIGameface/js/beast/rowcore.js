@@ -184,7 +184,7 @@ export function createRows(env) {
     let seen = null;                       // what the last lookRow saw of its row (lookTimed)
     const fresh = () => ({ since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, queryMs: 0,
         queryMax: 0, rowMax: 0, rowMod: '-', calls: 0, callMs: 0, reattach: 0, reattachMs: 0, repaints: 0, repaintMs: 0,
-        refreshes: 0, refreshMod: '-' });
+        refreshes: 0, refreshMod: '-', putBackMs: 0, putBackMax: 0 });
     const stats = fresh();
 
     function key(b) {
@@ -348,7 +348,13 @@ export function createRows(env) {
         if (e === undefined) return;
         for (const b of e.boxes.values()) {
             if (!b.anchor || !b.box.childNodes.length || inPlace(b)) continue;
+            // the put-back is timed in every build, around putBox only: about 11 clock reads a game frame with a
+            // `before` badge, none with `end` (TIME_REATTACH times the whole hook; plan 12.3 c, Kitten on #46)
+            const tPut = env.now();
             putBox(b);
+            const msPut = env.now() - tPut;
+            stats.putBackMs += msPut;
+            if (msPut > stats.putBackMax) stats.putBackMax = msPut;
             stats.reattach += 1;
             queueRepaint(b.box);
         }
@@ -619,7 +625,9 @@ export function createRows(env) {
         const ms = env.now() - t;
         if (ms > stats.rowMax) {
             stats.rowMax = ms;
-            stats.rowMod = slow.mod;
+            // the slowest badge's name when its time is at least half the row's; otherwise BEAST, whose own row work
+            // (or a stall: GC, a layout flush) took the time. S21's 16 ms row read `-` (plan 12.3 c; Kitten on #43)
+            stats.rowMod = slow.mod !== '-' && slow.ms * 2 >= ms ? slow.mod : 'BEAST';
         }
         return seen;
     }
@@ -655,7 +663,8 @@ export function createRows(env) {
             + ` calls=${stats.calls} callMs=${stats.callMs.toFixed(3)}`
             + ` reattach=${stats.reattach} reattachMs=${env.timeReattach ? stats.reattachMs.toFixed(3) : '-1'}`
             + ` repaints=${stats.repaints} repaintMs=${stats.repaintMs.toFixed(3)}`
-            + ` refreshes=${stats.refreshes} refreshMod=${stats.refreshMod}`);
+            + ` refreshes=${stats.refreshes} refreshMod=${stats.refreshMod}`
+            + ` putBackMs=${stats.putBackMs.toFixed(3)} putBackMax=${stats.putBackMax.toFixed(3)}`);
         Object.assign(stats, fresh());
     }
 
