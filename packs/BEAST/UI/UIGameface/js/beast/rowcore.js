@@ -147,6 +147,10 @@ export function dataSource(data, getValue) {
         watch(screenName, fields, onChange) {
             return data.subscribe(screenName, fields, onChange, 'BEAST');
         },
+        // the scan's word on whether a screen has rows on screen: a list not shown isn't re-read (plan 12.3 d)
+        shown(screenName, isShown) {
+            if (typeof data.shown === 'function') data.shown(screenName, isShown);
+        },
         // the data layer's list: complete or not, its rows, and one row's slot (the miss guard, Kitten on #34)
         health(screenName) {
             if (typeof data.rows !== 'function') return null;
@@ -170,6 +174,7 @@ export function createRows(env) {
     const told = new Set();                // problems reported once (a missing place, a class without the mod's name)
     const watched = new Map();             // screen -> { want: the fields the data source was given, off: its unsubscribe }
     const missed = new Map();              // screen -> scans in a row where no row on screen matched the data layer
+    const shownLast = new Map();           // screen -> whether the last scan looked at rows of it (tellShown)
     let generation = 0;
     let installed = false;
     let lastPass = -Infinity;
@@ -179,11 +184,14 @@ export function createRows(env) {
     let rowsSeen = 0;                      // rows the last scan found
     let scanSoon = false;                  // a component outside any row updated, or the data changed, since the last scan
     let repaintQueue = [];                 // { due, box }: boxes to repaint (spec 2.78)
+    const repaintPending = new Map();      // box -> its entries in the queue: one set of repaints a box at a time
     let repaintTimer = null;
     let seen = null;                       // what the last lookRow saw of its row (lookTimed)
+    let lastLookMs = 0;                    // the last row's time: a pass or scan stops before a row that would pass
+                                           // PASS_BUDGET_MS, but looks at one row at least (plan 12.3 a; Old Man on #46)
     const fresh = () => ({ since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, queryMs: 0,
         queryMax: 0, rowMax: 0, rowMod: '-', calls: 0, callMs: 0, reattach: 0, reattachMs: 0, repaints: 0, repaintMs: 0,
-        refreshes: 0, refreshMod: '-' });
+        refreshes: 0, refreshMod: '-', putBackMs: 0, putBackMax: 0 });
     const stats = fresh();
 
     function key(b) {
@@ -216,12 +224,27 @@ export function createRows(env) {
     }
 
     // ----- the late repaint (spec 2.78) -----
-    function queueRepaint(box) {
+    // A put-back (moveOnly) of a box already waiting for its repaints isn't queued again: a box preact drops on
+    // every redraw (`start`, `before`, `after` a managed child) is put back about 11 times a game frame, and two
+    // entries each overflowed REPAINT_MAX in 0.3 s, so every mod's repaint was evicted before it fell due (S21 9.3;
+    // Kitten on #43). A content change always queues its own set: its new text needs a repaint about 2 s or more
+    // after the change, not the tail of an older set (Kitten on #47)
+    function queueRepaint(box, moveOnly) {
         if (typeof env.setTimeout !== 'function' || !env.document.body) return;
+        if (moveOnly && repaintPending.has(box)) return;
         const t = env.now();
         for (const d of REPAINT_MS) repaintQueue.push({ due: t + d, box });
-        if (repaintQueue.length > REPAINT_MAX) repaintQueue.splice(0, repaintQueue.length - REPAINT_MAX);
+        repaintPending.set(box, (repaintPending.get(box) || 0) + REPAINT_MS.length);
+        if (repaintQueue.length > REPAINT_MAX) {
+            for (const q of repaintQueue.splice(0, repaintQueue.length - REPAINT_MAX)) unpend(q.box);
+        }
         armRepaint();
+    }
+
+    function unpend(box) {
+        const n = (repaintPending.get(box) || 0) - 1;
+        if (n > 0) repaintPending.set(box, n);
+        else repaintPending.delete(box);
     }
 
     function armRepaint() {
@@ -246,8 +269,10 @@ export function createRows(env) {
         const boxes = new Set();
         const keep = [];
         for (const q of repaintQueue) {
-            if (q.due <= t + REPAINT_SLACK_MS) boxes.add(q.box);
-            else keep.push(q);
+            if (q.due <= t + REPAINT_SLACK_MS) {
+                boxes.add(q.box);
+                unpend(q.box);
+            } else keep.push(q);
         }
         repaintQueue = keep;
         try {
@@ -332,9 +357,15 @@ export function createRows(env) {
         if (e === undefined) return;
         for (const b of e.boxes.values()) {
             if (!b.anchor || !b.box.childNodes.length || inPlace(b)) continue;
+            // the put-back is timed in every build, around putBox only: about 11 clock reads a game frame with a
+            // `before` badge, none with `end` (TIME_REATTACH times the whole hook; plan 12.3 c, Kitten on #46)
+            const tPut = env.now();
             putBox(b);
+            const msPut = env.now() - tPut;
+            stats.putBackMs += msPut;
+            if (msPut > stats.putBackMax) stats.putBackMax = msPut;
             stats.reattach += 1;
-            queueRepaint(b.box);
+            queueRepaint(b.box, true);
         }
         if (e.classes.size) keepClasses(rowEl, e);
     }
@@ -601,9 +632,12 @@ export function createRows(env) {
         seen = null;
         lookRow(rowEl, slow);
         const ms = env.now() - t;
+        lastLookMs = ms;
         if (ms > stats.rowMax) {
             stats.rowMax = ms;
-            stats.rowMod = slow.mod;
+            // the slowest badge's name when its time is at least half the row's; otherwise BEAST, whose own row work
+            // (or a stall: GC, a layout flush) took the time. S21's 16 ms row read `-` (plan 12.3 c; Kitten on #43)
+            stats.rowMod = slow.mod !== '-' && slow.ms * 2 >= ms ? slow.mod : 'BEAST';
         }
         return seen;
     }
@@ -639,7 +673,8 @@ export function createRows(env) {
             + ` calls=${stats.calls} callMs=${stats.callMs.toFixed(3)}`
             + ` reattach=${stats.reattach} reattachMs=${env.timeReattach ? stats.reattachMs.toFixed(3) : '-1'}`
             + ` repaints=${stats.repaints} repaintMs=${stats.repaintMs.toFixed(3)}`
-            + ` refreshes=${stats.refreshes} refreshMod=${stats.refreshMod}`);
+            + ` refreshes=${stats.refreshes} refreshMod=${stats.refreshMod}`
+            + ` putBackMs=${stats.putBackMs.toFixed(3)} putBackMax=${stats.putBackMax.toFixed(3)}`);
         Object.assign(stats, fresh());
     }
 
@@ -666,14 +701,16 @@ export function createRows(env) {
         const list = dirty;
         dirty = new Set();
         let failed = false;
+        let looked = 0;
         for (const rowEl of list) {
-            // over the budget, the rest wait for the next pass (5.4b)
-            if (env.now() - t >= PASS_BUDGET_MS) {
+            // over the budget, the rest wait for the next pass (5.4b): judged before the row, by the last row's time
+            if (looked > 0 && env.now() - t + lastLookMs > PASS_BUDGET_MS) {
                 dirty.add(rowEl);
                 continue;
             }
             // one row that throws doesn't drop the rest of the pass (review B)
             try {
+                looked += 1;
                 if (rowEl.parentNode) lookTimed(rowEl);
             } catch (err) {
                 if (!failed) env.report('BEAST', 'fail', `row badges: ${String((err && err.message) || err)}`);
@@ -715,7 +752,7 @@ export function createRows(env) {
             // over the budget, the rest wait for the next pass (5.4b). The budget is the rows', counted after the
             // page query: a slow query would otherwise leave every row to the passes, and the miss guard blind
             // on the big lists it is for (Lilith on #37)
-            if (env.now() - tRows >= PASS_BUDGET_MS) {
+            if (i > 0 && env.now() - tRows + lastLookMs > PASS_BUDGET_MS) {
                 dirty.add(list[i]);
                 continue;
             }
@@ -731,7 +768,23 @@ export function createRows(env) {
             }
         }
         checkMisses(tally);
+        tellShown(tally);
         timed(t, true);
+    }
+
+    // after a scan: each watched screen shown or not (rows of it looked at), told to the source on a change only
+    function tellShown(tally) {
+        if (typeof source.shown !== 'function') return;
+        for (const screen of watched.keys()) {
+            const isShown = tally.has(screen);
+            if (shownLast.get(screen) === isShown) continue;
+            shownLast.set(screen, isShown);
+            try {
+                source.shown(screen, isShown);
+            } catch (err) {
+                env.report('BEAST', 'fail', `row badges: the data layer (shown): ${String((err && err.message) || err)}`);
+            }
+        }
     }
 
     function maybePass() {
@@ -862,6 +915,7 @@ export function createRows(env) {
             source = s;
             watched.clear();
             missed.clear();
+            shownLast.clear();
             watch();
             generation += 1;
         },

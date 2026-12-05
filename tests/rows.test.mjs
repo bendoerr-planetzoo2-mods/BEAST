@@ -312,7 +312,7 @@ test('timing is reported every STATS_MS through BEAST_Report (C14)', () => {
     const t = p.reports.find(r => r[1] === 'timing');
     assert.ok(t, 'a timing report');
     assert.equal(t[0], 'BEAST');
-    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ scanMax=[\d.]+ queryMs=[\d.]+ queryMax=[\d.]+ rowMax=[\d.]+ rowMod=\S+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1 repaints=\d+ repaintMs=[\d.]+ refreshes=\d+ refreshMod=\S+$/);
+    assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ scanMax=[\d.]+ queryMs=[\d.]+ queryMax=[\d.]+ rowMax=[\d.]+ rowMod=\S+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1 repaints=\d+ repaintMs=[\d.]+ refreshes=\d+ refreshMod=\S+ putBackMs=[\d.]+ putBackMax=[\d.]+$/);
 });
 
 test('the source is replaceable (plan 3.6)', () => {
@@ -365,7 +365,7 @@ test('a pass stops working rows out after PASS_BUDGET_MS; the rest follow in the
     while (a.n < 10 && frames < 20) { p.frame(); frames += 1; }
     assert.equal(a.n, 10, 'the rest follow in the next passes');
     assert.ok(frames <= 5, `in ${frames} more frames`);
-    assert.ok(p.helper.stats().passMax <= PASS_BUDGET_MS + 1, `no pass longer than the budget plus one row: ${p.helper.stats().passMax}`);
+    assert.ok(p.helper.stats().passMax <= PASS_BUDGET_MS, `no pass longer than the budget (plan 12.3 a): ${p.helper.stats().passMax}`);
     for (let i = 0; i < 10; i++) assert.ok(p.box(i), `row ${i} has its badge`);
 });
 
@@ -519,11 +519,13 @@ test('a rework that gives the same badge keeps the element on the row and queues
     p.frame(REWORK_MS);
     assert.equal(p.box(0).childNodes[0], first, 'the same element stays');
     assert.equal(p.helper._repaintsQueued(), queued, 'nothing changed on screen: no repaint');
+    t.run();                                   // the first render's repaints, long due, ran
+    const after = p.helper._repaintsQueued();
     p.data.set(`${['hubAnimalsData', 'animalMarketData', 'list', 0].join('/')}|age`, 4);
     p.frame(REWORK_MS);
     assert.notEqual(p.box(0).childNodes[0], first, 'a changed value: a new element');
     assert.equal(p.box(0).childNodes[0].textContent, 'Animal0 age 4');
-    assert.ok(p.helper._repaintsQueued() > queued, 'and its repaint queued');
+    assert.ok(p.helper._repaintsQueued() > after, 'and its repaint queued');
     assert.ok(t.list.length > 0);
 });
 
@@ -570,4 +572,42 @@ test('a rebuilt badge that differs only in an attribute replaces the old one; eq
     p.frame(REWORK_MS);
     assert.notEqual(p.box(0).childNodes[0], first, 'data-tier changed: a new element, though class and text are the same');
     assert.equal(p.box(0).childNodes[0].getAttribute('data-tier'), '4');
+});
+
+test('passes and scans stop before a row that would pass PASS_BUDGET_MS, judged by the last row (plan 12.3 a; Old Man on #46)', async () => {
+    const { PASS_BUDGET_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
+    const p = fakePage(10);
+    const a = { n: 0 };
+    // 0.8 ms a row: the old check (before each row, on the time spent) looked at 3 rows, 2.4 ms
+    p.helper.addRowBadge({ mod: 'SlowMod', id: 's', screens: ['market'], render(row) { a.n += 1; p.advance(0.8); const el = new El('Slow'); el.textContent = String(row.get('name')); return el; } });
+    let frames = 0;
+    while (a.n < 10 && frames < 30) { p.frame(); frames += 1; }
+    assert.equal(a.n, 10, 'every row worked out');
+    const st = p.helper.stats();
+    assert.ok(st.passMax <= PASS_BUDGET_MS, `no pass over the budget: ${st.passMax}`);
+    assert.ok(st.scanMax <= PASS_BUDGET_MS, `no scan over the budget: ${st.scanMax}`);
+});
+
+test('a content change while the box waits for an older set still gets its own repaints about 2.5 s later (Kitten on #47)', () => {
+    const p = fakePage();
+    const t = timers(p);
+    const a = { n: 0 };
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
+    p.frame();
+    p.box(0)._rect = { x: 10, y: 20, w: 100, h: 50 };
+    const overlays = () => p.root.childNodes.filter(c => c.className === REPAINT_CLASS);
+    p.advance(REPAINT_MS[0]);
+    t.run();                                  // the first set's 2.5 s repaint; its 5 s entry still pending
+    const first = p.helper.stats().repaints;
+    p.advance(4000 - REPAINT_MS[0]);          // 4 s after the first queue: the row's animal changes
+    p.setAnimal(0, 'Other');
+    p.update(0);
+    p.frame();
+    p.box(0)._rect = { x: 10, y: 20, w: 100, h: 50 };
+    p.advance(REPAINT_MS[1] - 4000);          // the old set's 5 s entry: 1 s after the change
+    t.run();
+    p.advance(REPAINT_MS[0] - (REPAINT_MS[1] - 4000));   // 2.5 s after the change
+    t.run();
+    assert.ok(p.helper.stats().repaints >= first + 2, `a repaint about 2.5 s after the change too: ${p.helper.stats().repaints - first}`);
+    assert.ok(overlays().length >= 1, 'its overlay is up');
 });

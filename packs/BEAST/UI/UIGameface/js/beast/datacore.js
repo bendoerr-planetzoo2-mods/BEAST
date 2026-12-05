@@ -90,9 +90,15 @@ export function createData(env) {
     // apart from the row helper's (Lilith on #37)
     // Subscribers (mods' code) are timed apart from the slices: a slice is the data layer's own work and its 3 ms
     // budget (Kitten on #39)
-    const fresh = () => ({ since: env.now(), reads: 0, rereads: 0, rows: 0, sliceMs: 0, sliceMax: 0, subMs: 0, subMax: 0, subMod: '' });
+    const fresh = () => ({ since: env.now(), reads: 0, rereads: 0, rows: 0, sliceMs: 0, sliceMax: 0, subMs: 0, subMax: 0, subMod: '',
+        rowReadMax: 0 });
     let win = fresh();
     let subInFrame = 0;                // subscriber time inside this frame's slices, taken out of the slice
+    // The slice stops before a row that would pass SLICE_MS, judged by the last row's read time (not a mean, so one
+    // slow row doesn't hold the budget down for the rest of the read); each slice reads at least one row, so a slow
+    // row can't stall the read. S21 saw slices of 3.0-3.8 ms against 3, because the check came only before each row
+    // (plan 12.3 a; Kitten on #43, #46)
+    let lastRowMs = 0;                 // the last row's read time
 
     function list(screen) {
         if (stopped) return null;
@@ -172,18 +178,35 @@ export function createData(env) {
         }
         st.eventSeen = true;
         st.eventAt = env.now();
-        if (!st.pending) {
-            // the burst's first event: a new epoch, and this epoch's rows start empty (byKey stays: a row read
-            // before and read again in this epoch counts as changed only if its values did)
-            st.pending = true;
-            st.epoch += 1;
-            stats.epochs += 1;
-            st.reading = null;
-            st.rows = [];
-            st.byContext = new Map();
-            st.complete = false;
-            notify(st, { epoch: st.epoch, complete: false, changed: [] });
-        }
+        newEpoch(st);
+        askFrame();
+    }
+
+    // a new epoch, and this epoch's rows start empty (byKey stays: a row read before and read again in this epoch
+    // counts as changed only if its values did); once per burst of list events
+    function newEpoch(st) {
+        if (st.pending) return;
+        st.pending = true;
+        st.epoch += 1;
+        stats.epochs += 1;
+        st.reading = null;
+        st.rows = [];
+        st.byContext = new Map();
+        st.complete = false;
+        notify(st, { epoch: st.epoch, complete: false, changed: [] });
+    }
+
+    // whether the list's screen has rows on screen (the row helper says, after its scans). A list not shown isn't
+    // re-read every REREAD_MS: in a park the hub page kept re-reading Storage's 104 rows (S21 9.3). Shown again, it
+    // starts a new epoch and reads afresh, so subscribers see it incomplete until rows read now land, and Gene Lens's
+    // star and dim never act on rows from before (plan 12.3 d; Kitten on #46)
+    function shown(screen, isShown) {
+        const st = lists.get(screen);
+        if (!st || stopped) return;
+        const was = st.shown !== false;
+        st.shown = isShown !== false;
+        if (was || !st.shown || !st.children.length) return;
+        newEpoch(st);
         askFrame();
     }
 
@@ -251,10 +274,17 @@ export function createData(env) {
         const paths = [];
         for (const f of st.fields.values()) (f.plain ? plain : paths).push(f);
         const sliceStart = env.now();
+        // the one-row guarantee is per list, while frameStart is the frame's: a second list reading in the same frame
+        // still gets its row past the budget. Accepted: only the shown tab's list has rows (2.36; Kitten on #47)
+        let sliceRows = 0;
         while (r.i < st.children.length) {
-            if (env.now() - frameStart >= SLICE_MS) break;
+            if (sliceRows > 0 && env.now() - frameStart + lastRowMs > SLICE_MS) break;
             const ctx = st.children[r.i];
+            const tRow = env.now();
             const row = readRow(st, r, ctx, r.i, plain, paths);
+            lastRowMs = env.now() - tRow;
+            if (lastRowMs > win.rowReadMax) win.rowReadMax = lastRowMs;
+            sliceRows += 1;
             r.nRead += 1;
             r.i += 1;
             // a row with no key field is never handed out: its key would be its slot again (Lilith on #37)
@@ -379,10 +409,12 @@ export function createData(env) {
         if (t - win.since >= STATS_MS && (win.reads || win.rereads || win.sliceMs > 0 || win.subMs > 0)) {
             env.report('BEAST', 'datatiming', `window=${(t - win.since).toFixed(0)} reads=${win.reads} rereads=${win.rereads}`
                 + ` rows=${win.rows} sliceMs=${win.sliceMs.toFixed(3)} sliceMax=${win.sliceMax.toFixed(3)}`
-                + ` subMs=${win.subMs.toFixed(3)} subMax=${win.subMax.toFixed(3)} subMod=${win.subMod || '-'}`);
+                + ` subMs=${win.subMs.toFixed(3)} subMax=${win.subMax.toFixed(3)} subMod=${win.subMod || '-'}`
+                + ` rowReadMax=${win.rowReadMax.toFixed(3)}`);
             win = fresh();
         }
         for (const st of lists.values()) {
+            if (st.shown === false) continue;
             if (st.pending || st.reading || !st.children.length || !(st.complete || st.retry)) continue;
             if (t - st.readAt < REREAD_MS) continue;
             startRead(st, st.complete);
@@ -496,5 +528,5 @@ export function createData(env) {
             problem: st.problem };
     }
 
-    return { subscribe, rows, rowAt, stop, stats: () => ({ ...stats }), state };
+    return { subscribe, rows, rowAt, shown, stop, stats: () => ({ ...stats }), state };
 }

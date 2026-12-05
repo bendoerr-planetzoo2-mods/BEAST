@@ -28,6 +28,8 @@ export const subscribe = (screen, fields, fn, mod) => data.subscribe(screen, fie
 export const rows = screen => data.rows(screen);
 // the row in a slot, by its context key (the row helper's source, step 7)
 export const rowAt = (screen, ctxKey) => data.rowAt(screen, ctxKey);
+// whether a list's screen has rows on screen (the row helper says): a list not shown isn't re-read (plan 12.3 d)
+export const shown = (screen, isShown) => data.shown(screen, isShown);
 // BEAST's own: release every listener (a page end, when one is found; plan 9.8 c), the counters, a list's state
 export const stop = () => data.stop();
 export const dataStats = () => data.stats();

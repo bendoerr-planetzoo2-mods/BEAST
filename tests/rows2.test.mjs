@@ -5,7 +5,7 @@
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRows, dataSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PLACE_CLASS, PASS_MS, SCAN_MS, SCAN_SOON_MS, STATS_MS }
+import { createRows, dataSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PLACE_CLASS, PASS_MS, SCAN_MS, SCAN_SOON_MS, STATS_MS, REPAINT_MS, REPAINT_MAX }
     from '../packs/BEAST/UI/UIGameface/js/beast/rowcore.js';
 
 class El {
@@ -92,12 +92,14 @@ function fakeData() {
         set: (ctxKey, key, values) => rows.set(ctxKey, { key, values }),
         drop: ctxKey => rows.delete(ctxKey),
         notify: info => { for (const x of [...subs]) x.fn(info); },
+        shownCalls: [],
+        shown: (screen, isShown) => { d.shownCalls.push(`${screen} ${isShown}`); },
     };
     return d;
 }
 
 // a page of n rows, each with the name column, a portrait and the maturity column (the survey's anchors)
-function fakePage(n = 2, list = MARKET) {
+function fakePage(n = 2, list = MARKET, extra = {}) {
     let now = 1000;
     const frames = [];
     const reports = [];
@@ -130,6 +132,7 @@ function fakePage(n = 2, list = MARKET) {
         document: { createElement: () => new El(), querySelectorAll: sel => root.querySelectorAll(sel), body: root },
         report: (mod, status, text) => reports.push(`${mod} ${status} ${text}`),
         timeReattach: false,
+        ...extra,
     };
     const helper = createRows(env);
     function frame(ms = PASS_MS) {
@@ -257,13 +260,13 @@ test('the timing line has the scan\'s page query apart and the slowest row with 
     const line = p.reports.find(r => r.startsWith('BEAST timing'));
     assert.ok(line, p.reports.join('\n'));
     assert.match(line, / queryMs=[\d.]+ queryMax=[\d.]+ rowMax=0\.4\d* rowMod=Slow /);
-    assert.match(line, / refreshes=0 refreshMod=-$/);
+    assert.match(line, / refreshes=0 refreshMod=- putBackMs=0\.000 putBackMax=0\.000$/);
     // refreshes are counted with the last mod that asked (Kitten on #42)
     p.helper.refresh('Slow');
     p.helper.refresh('Slow');
     p.frame(STATS_MS);
     const next = p.reports.filter(r => r.startsWith('BEAST timing')).at(-1);
-    assert.match(next, / refreshes=2 refreshMod=Slow$/);
+    assert.match(next, / refreshes=2 refreshMod=Slow putBackMs=[\d.]+ putBackMax=[\d.]+$/);
 });
 
 test('one data layer subscription a screen: the old one goes when the fields change or the source does (Kitten on #34)', () => {
@@ -359,4 +362,36 @@ test('refresh(mod): every row worked out again within SCAN_SOON_MS, for a badge 
     assert.equal(p.helper.refresh('Nobody'), false, 'a mod with no badge');
     p.helper.refresh('Nobody');
     assert.equal(p.reports.filter(r => r.startsWith('Nobody fail refreshRowBadges')).length, 1, 'told once');
+});
+
+test('a box preact drops on every redraw is queued for repaint once, so it no longer evicts other boxes\' repaints (Kitten on #43)', () => {
+    const timers = [];
+    const p = fakePage(1, MARKET, { setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });
+    p.helper.addRowBadge({ mod: 'E', id: 'e', screens: ['market'], render: () => chip('E') });
+    p.helper.addRowBadge({ mod: 'B', id: 'b', screens: ['market'], place: { anchor: '.ListItem_subLabel', at: 'before' }, render: () => chip('B') });
+    p.frame(SCAN_MS);
+    const host = p.q(0, HOST_SELECTOR);
+    const sub = p.q(0, '.ListItem_subLabel');
+    const queuedAtRender = p.helper._repaintsQueued();
+    assert.equal(queuedAtRender, 2 * REPAINT_MS.length, 'both new boxes queued once');
+    // preact drops the before box on every redraw, and BEAST puts it back: far more than REPAINT_MAX entries' worth
+    for (let i = 0; i < REPAINT_MAX; i++) {
+        const box = host.childNodes[host.childNodes.indexOf(sub) - 1];
+        host.removeChild(box);
+        p.options.afterUpdate({ base: sub });
+    }
+    assert.equal(p.helper.stats().reattach, REPAINT_MAX, 'put back every time');
+    assert.equal(p.helper._repaintsQueued(), queuedAtRender, 'no new entries while its own are pending; the end box\'s entries stay');
+});
+
+test('the scan tells the data layer whether a screen has rows on screen, on a change only (plan 12.3 d)', () => {
+    const p = fakePage(2);
+    p.helper.addRowBadge({ mod: 'G', id: 'g', screens: ['market', 'storage'], render: () => chip('G') });
+    p.frame(SCAN_MS);
+    p.frame(SCAN_MS);
+    assert.deepEqual(p.data.shownCalls, ['market true', 'storage false'], 'told once each, after the first scan');
+    for (const el of p.rowEls) p.root.removeChild(el);
+    p.frame(SCAN_MS);
+    p.frame(SCAN_MS);
+    assert.deepEqual(p.data.shownCalls.slice(2), ['market false'], 'the list closed: told once');
 });
