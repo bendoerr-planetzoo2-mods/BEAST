@@ -15,7 +15,9 @@
 //    spec 2.76), over the rows that updated since the last one: each row's identity worked out once for all
 //    mods, and a mod's render() and rowClass() called only when the row's animal changed;
 //  - a scan of the whole page every SCAN_MS, for rows mounted without an update, and to work every row
-//    out again every REWORK_MS (ages and other values outside the identity).
+//    out again every REWORK_MS (ages and other values outside the identity);
+//  - refresh(mod): every row worked out again at the next scan, within SCAN_SOON_MS, for a badge that
+//    depends on more than its own row (a page-wide best, a setting; Gene Lens 0.2, S21 build 2.1).
 // S17 (runbook 8.4): a page-wide row search and five identity reads on every pass cost 0.35-0.83 ms a
 // game frame on Trading and Storage; hence passes over updated rows only, and the scan twice a second.
 //
@@ -834,8 +836,22 @@ export function createRows(env) {
         return true;
     }
 
+    // a mod's render() and rowClass() called again on every row at the next scan, for a badge that depends on
+    // more than its row: a page-wide best, a setting. Every mod's badges are worked out again (one generation);
+    // a rebuild equal to the badge on the row keeps that element, so nothing else changes on screen
+    function refresh(mod) {
+        if (!badges.some(b => b.mod === mod)) {
+            tellOnce(`refresh:${String(mod)}`, String(mod || '?'), 'refreshRowBadges: this mod has no row badge');
+            return false;
+        }
+        generation += 1;
+        scanSoon = true;
+        return true;
+    }
+
     return {
         addRowBadge,
+        refresh,
         setRowSource(s) {
             for (const w of watched.values()) unwatch(w);
             source = s;
