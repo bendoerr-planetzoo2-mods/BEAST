@@ -35,6 +35,9 @@
 --  Copy): one at each world event, with the hook, tick and place counts so
 --  far; nothing every frame. State lives in the global HookTestState
 --  (2.46). Writes only its own store slot, tData.BEAST.<pack>.
+--  0.2.0 (S21 build 2.4; Lilith on #37): HookTestA's tick keeps the CPU
+--  busy for CONFIG.nSpinMs (0.1 ms) on the performance timer, a known
+--  cost for the profiler to find (S21 Q7); HookTestB's spins 0.
 --  Uninstall: delete Win64\ovldata\HookTestA (or B) while the game is
 --  closed; the slot stays in the profile, unread (4.12j).
 -----------------------------------------------------------------------
@@ -52,9 +55,9 @@ local coroutine = global.coroutine
 
 local Database = module(...)
 
-local CONFIG = { sName = "HookTestB", sForm = "around", bProbes = true }
+local CONFIG = { sName = "HookTestB", sForm = "around", bProbes = true, nSpinMs = 0 }
 
-local VERSION  = "0.1.0"
+local VERSION  = "0.2.0"
 local FRACTION = 0.07               -- 2.73's example: a 32-bit float needs %.9g
 local ID       = 9007199254740993   -- 2^53 + 1: exact only as a 64-bit integer
 local PLACES   = { "intro", "hub", "loading", "park" }
@@ -136,10 +139,30 @@ end
 -----------------------------------------------------------------------
 -- Tick, world events, the hook
 -----------------------------------------------------------------------
+-- the CPU kept busy for nMs on the performance timer (S21 Q7: a known cost);
+-- bounded (10,000 reads is far more than 0.1 ms, and a frozen timer costs a
+-- hitch, not a stall), quiet if the timer is missing, and no closure a tick
+-- (Kitten on #41), so the GC adds no noise to the known cost
+local function spinBody(nMs)
+	local t0 = api.time.GetPerformanceTimer()
+	for _ = 1, 10000 do
+		if api.time.PerformanceTimeToMilliseconds(api.time.DiffPerformanceTimers(api.time.GetPerformanceTimer(), t0)) >= nMs then
+			return
+		end
+	end
+end
+
+local function spin(nMs)
+	pcall(spinBody, nMs)
+end
+
 local function tick(nDelta, sWhere)
 	M.nTicks = M.nTicks + 1
 	M.nDelta = M.nDelta + (type(nDelta) == "number" and nDelta or 0)
 	M.tPlaces[sWhere] = (M.tPlaces[sWhere] or 0) + 1
+	if CONFIG.nSpinMs > 0 then
+		spin(CONFIG.nSpinMs)
+	end
 end
 
 local function onWorld(sEvent, tInfo)
