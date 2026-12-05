@@ -277,7 +277,7 @@ BEAST adds its own module to the list the same way, keeps the list (the game pas
 - **Slices and idling (phase 2 step 13).** A data layer slice stops before a row whose read, judged by the last row's, would pass `SLICE_MS`, and reads at least one row, so a slow row can't stall a read; the row helper's passes and scans do the same against `PASS_BUDGET_MS` (S21's passes had ended at 1.4–2.6 ms against 2); the timing line names the slowest row read (`rowReadMax`). A list whose screen has no rows on screen (the row helper says, after its scans) isn't re-read every 10 s; shown again, it starts a new epoch and reads afresh, so subscribers see it incomplete until the fresh read lands (plan 12.3 a, d). Limits (S23):
   - A row slower than the last still overshoots by that row (passes to 2.9 ms, slices to 4.0 ms).
   - The hub page keeps its rows while hidden in a park (2.88), so its lists don't idle there.
-  - Both are carried into phase 3 (plan 9.15).
+  - Both are carried into phase 4 (plan 9.15; phase 3 skipped, 6.1).
 
 4.18. BEAST-wide fail-safe. Every mod depends on BEAST, so one break after a game update would take out every mod at once. If BEAST's start-up or its checks fail, BEAST leaves the game's own launchers in place (the vanilla `sViewAddress`), switches its mods off and shows one notice: a game dialog from Lua through the world's dialog stack, once per run, after the hub page is ready (phase 1 plan 9.7; the named stages are in plan step 7). Proven in S17: the route works from the main menu. It waits for a world that can show a dialog (none during the intro, 2.80) and offers **Copy BEAST's log**, since BEAST Debug is off in every case it covers (S19). Its strings are text keys, so plain text goes in `[STRING_LITERAL:Value=|text|]`, as the game's own code does. The game must always work with BEAST broken. Its database file's top level must never raise: an error there crashes the game at start-up, before any fail-safe can act (2.55); every global it uses is a local taken before `module(...)` (2.56). It must not destroy views in the quit steps, nor leave any alive into them (2.62, 2.63): it destroys mod views right after the game's hub page shuts down (2.64). It never holds a strong reference to a game page object (a ViewWrapper): only weak tables, so the game can drop the page. Good hygiene in any case; S9's and S11's quit crashes stopped when the lab began doing this (2.69, cause not proven).
 
@@ -387,9 +387,18 @@ Session runbooks and results: `docs/experiments/`.
 | 0 | Experiments X1–X4, X6–X11 and X13–X19, in the order of 5.6 (X17 needs a profiler build first, 5.5a). Done 2026-12-03 (S1–S16); X16's run with GeneLens badges moved to phase 1 | Results written here; 5.4 targets confirmed |
 | 1 | BEAST v0: pages (4A, less 4.9a), versions, BEAST Debug v0 (the log, the pack list), the fail-safe (4.18) and the update check (4.19); GeneLens step 1 (score badges on Trading and Storage rows; HistoryColorsFix dropped, 2.9). Plan: `docs/2026-12-03 Phase 1 plan.md` | Both load beside a dummy third mod, within 5.4a–c (X16's run with GeneLens badges included) |
 | 2 | BEAST game layer (4B): patch hook, ticks, save storage, world events; the shared data layer (4.17); BEAST Debug's script profiler; the search fix (second mod) if it needs 4B. Plan: `docs/2026-12-04 Phase 2 plan.md` | Two dummy mods share a patched function and a tick; GeneLens's badges read through the data layer, within 5.4's targets |
-| 3 | First game-logic mod: the zoo helpers (Autosave, stuck aquarium animals, crash guard; section 8) | Works with PZ2QoL removed; its PZ2QoL features switched off |
-| 4 | Mod-owned pages (4.9a); the Market mod, then the breeding mod (Kin, Species board, Auto mode); PZ2QoL and PZ2Guardian retired when the breeding mod works | Owner's daily play runs without PZ2QoL and without PZ2Guardian |
+| 3 | **Skipped** (owner, 2026-12-05; 6.1). Was: the zoo helpers mod (Autosave, stuck aquarium animals, crash guard; section 8) | — |
+| 4 | Phase 2's carried-over follow-ups (6.1); mod-owned pages (4.9a); the Market mod, then the breeding mod (Kin, Species board, Auto mode); PZ2QoL and PZ2Guardian retired when the breeding mod works | Owner's daily play runs without PZ2QoL and without PZ2Guardian |
 | 5 | Share | Owner's call (Nexus; tell Mike) |
+
+6.1. **Phase 3 is skipped** (owner, 2026-12-05). The game now does what the helpers mod was for, so the mod is dropped (section 8, 7r):
+- **Autosave.** Fixed in the game.
+- **Stuck aquarium animals.** Fixed in the game.
+- **Crash guard.** The Move screen checks the selection when it opens (`VerifyAnimals` in `Init`), and `SetupAnimalMovementContext` skips the species count when that fails (seen in builds 26547737 and 27037565). That count was the code that crashed on 1.0.4 and 1.0.5.
+- **Boxed-animal and quarantine notes, park launcher, pause sliders.** Fixed or not needed (owner).
+- **Every filter:** Zoo Animals, Market quick filters, Animal Storage filters. The game's own filters cover them.
+
+Phase 2's carried-over follow-ups (phase 2 plan 9.15; S23 results section 4; plan 12.3 f–k) go to phase 4. Items those documents mark "phase 3" mean phase 4.
 
 ## 7. Decisions
 
@@ -402,7 +411,7 @@ Session runbooks and results: `docs/experiments/`.
 | e | Follow ACSE's design (3.1) | Owner 2026-12-01: fold the ideas in |
 | f | Game-code layer early (4B, phase 2) | Owner 2026-12-01 |
 | g | PZ2QoL out for good, or only during BEAST tests (1.6) | Only during BEAST sessions, with PZ2Guardian, until the breeding mod works (owner 2026-12-03: BEAST can't work beside them) |
-| h | Mod split (section 8) and the names of the market, breeding and helpers mods | Open |
+| h | Mod split (section 8) and the names of the market and breeding mods (the helpers mod is dropped, r) | Open |
 | i | Storage design (4.12) and experiments X10, X11 | Owner 2026-12-01 |
 | j | Mods that swap pages themselves | Not supported; BEAST is the integration point (owner 2026-12-01; 1.3b, 4.5) |
 | k | Mod-owned pages (option D, 4.9a, X13) | Yes, owner 2026-12-01 |
@@ -412,6 +421,7 @@ Session runbooks and results: `docs/experiments/`.
 | o | Lilith's review, the rest (2.38–2.42): patch order and timing, cooperative budgets, call conventions, on-screen conflict line, incompatibility rule, both-sided APIs, fail-safe, update check, test order | Owner 2026-12-01: fold it in |
 | q | Kitten's review: base page hook (2.43, 4.3, X3), PZ2Guardian leaves with PZ2QoL (1.6, phase 4), BEAST's own tick guarded (4.11), one-call slot updates and the removal check (4.12c, X11), a small registration table (4.1) | Owner 2026-12-01: fold in. Skipped for now: the game's shared Lua function table (`AddDatabaseFunctions`, for 4.15's Lua side in phase 4), scheduling 4C, re-init guards. Not adopted: a tick through injected managers (the `OnAdvance` tick is simpler; X8(c) keeps the route) and BEAST's own `saver` key (it would vanish without BEAST, 2.29) |
 | p | Ways in that replace game files: option C (any game file) and option E (the debug-module seam) | Rejected, owner 2026-12-01: too easy to break; X5 dropped. The launcher swap (4.3) stays |
+| r | Phase 3, the helpers mod and every filter | Dropped, owner 2026-12-05: fixed in the game or not needed (6.1) |
 
 ## 8. PZ2QoL inventory (proposed split)
 
@@ -423,14 +433,15 @@ Session runbooks and results: `docs/experiments/`.
 | History colors fix | page | none: the game fixed it in build 27037565 (2.9) | 4A |
 | Kin: badges in zoo management, info panels, Compare Mates, Genealogy, Storage; planner; alerts | page plus park scan | breeding mod | 4A, 4B ticks |
 | Species board, Breeding programme, Thin out, habitat assignments, Breeding window, Auto mode | page plus park moves and save data | breeding mod | 4A, 4B ticks, save |
-| Market quick filters, storage filters, select-all guard, toolbars | page | market mod | 4A |
+| Select-all guard, toolbars | page | market mod | 4A |
+| Market quick filters, storage filters, Zoo Animals filters | page | none: the game's own filters cover them (owner, 2026-12-05; 6.1) | — |
 | Market picks, price book | page plus saved data | market mod | 4A, 4B save |
 | Market lister and desk; check market prices | page plus hub Lua (lists on the Franchise market) | market mod | 4A, 4B hub tick |
 | Trade shortcuts, Bring to the trade centre, Find a habitat | page plus park and hub Lua | market mod | 4A, 4B patches |
-| Zoo animal filters, park launcher, pause sliders | page | helpers mod | 4A |
-| Boxed-animal alerts, stuck aquarium animals, quarantine notices | page plus park Lua | helpers mod | 4A, 4B patches, ticks |
-| Crash guard (Move screen) | game code | helpers mod | 4B patches |
-| Autosave | game code | helpers mod | 4B patches, ticks, save |
+| Park launcher, pause sliders | page | none: dropped with phase 3 (6.1) | — |
+| Boxed-animal alerts, stuck aquarium animals, quarantine notices | page plus park Lua | none: fixed in the game (6.1) | — |
+| Crash guard (Move screen) | game code | none: the game checks the selection itself since build 27037565 or earlier (6.1) | — |
+| Autosave | game code | none: fixed in the game (6.1) | — |
 | Page swap, overlays, error banner, styles, row-badge helpers | infrastructure | BEAST (4A) | — |
 | Player profile store, game clock, patch hook | infrastructure | BEAST (4B) | — |
 | Debug log, script profiler, checkpoint trace | infrastructure | BEAST Debug (4.8) | — |
