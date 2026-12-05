@@ -394,7 +394,7 @@ Session runbooks and results: `docs/experiments/`.
 6.1. **Phase 3 is skipped** (owner, 2026-12-05). The game now does what the helpers mod was for, so the mod is dropped (section 8, 7r):
 - **Autosave.** Fixed in the game.
 - **Stuck aquarium animals.** Fixed in the game.
-- **Crash guard.** Build 27037565's Move screen checks the selection when it opens (`VerifyAnimals` in `Init`), and `SetupAnimalMovementContext` skips the species count when that fails. That count was the code that crashed on 1.0.4 and 1.0.5.
+- **Crash guard.** The Move screen checks the selection when it opens (`VerifyAnimals` in `Init`), and `SetupAnimalMovementContext` skips the species count when that fails (seen in builds 26547737 and 27037565). That count was the code that crashed on 1.0.4 and 1.0.5.
 - **Boxed-animal and quarantine notes, park launcher, pause sliders.** Fixed or not needed (owner).
 - **Every filter:** Zoo Animals, Market quick filters, Animal Storage filters. The game's own filters cover them.
 
@@ -420,8 +420,8 @@ Phase 2's carried-over follow-ups (phase 2 plan 9.15; S23 results section 4; pla
 | n | Review defects B1–B3 (2.35–2.37): mods insert themselves in `AddContentToCall` and BEAST collects in `Setup`; the tick is `GameScript.OnAdvance`; patches are wrapped against run-time errors | Owner 2026-12-01: fold them in; confirmed by X7–X9 |
 | o | Lilith's review, the rest (2.38–2.42): patch order and timing, cooperative budgets, call conventions, on-screen conflict line, incompatibility rule, both-sided APIs, fail-safe, update check, test order | Owner 2026-12-01: fold it in |
 | q | Kitten's review: base page hook (2.43, 4.3, X3), PZ2Guardian leaves with PZ2QoL (1.6, phase 4), BEAST's own tick guarded (4.11), one-call slot updates and the removal check (4.12c, X11), a small registration table (4.1) | Owner 2026-12-01: fold in. Skipped for now: the game's shared Lua function table (`AddDatabaseFunctions`, for 4.15's Lua side in phase 4), scheduling 4C, re-init guards. Not adopted: a tick through injected managers (the `OnAdvance` tick is simpler; X8(c) keeps the route) and BEAST's own `saver` key (it would vanish without BEAST, 2.29) |
-| r | Phase 3, the helpers mod and every filter | Dropped, owner 2026-12-05: fixed in the game or not needed (6.1) |
 | p | Ways in that replace game files: option C (any game file) and option E (the debug-module seam) | Rejected, owner 2026-12-01: too easy to break; X5 dropped. The launcher swap (4.3) stays |
+| r | Phase 3, the helpers mod and every filter | Dropped, owner 2026-12-05: fixed in the game or not needed (6.1) |
 
 ## 8. PZ2QoL inventory (proposed split)
 
