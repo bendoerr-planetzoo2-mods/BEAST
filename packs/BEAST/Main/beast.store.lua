@@ -61,6 +61,16 @@
 --  still waiting are copied in and a save is asked for, logged; then the
 --  slots are dropped until the next LoadPlayer, which loads them again and
 --  runs onReady again.
+--
+--  The page store (D3; js/beast/storecore.js): a mod with page scripts
+--  reaches the same slot on its pages. BEAST.Swap attaches each view
+--  (AttachView), which gets { mod, ready, text } for each of its mods'
+--  slots, and again whenever the slot loads, is dropped, or Lua code
+--  changes it (at most once a frame, from the frame hook). A page's write
+--  comes as BEAST_StoreSet "mod\tid\ttext" (PageSet): read with
+--  BEAST.StoreText, then Set like Lua's, and answered to that view with
+--  { mod, id, ok, why, ready, text }, Lua's value after the write. Views
+--  are held only weakly (4.18).
 --  State: BEASTState.tStore, and each mod record's tStore (2.46).
 -----------------------------------------------------------------------
 local global   = _G
@@ -72,6 +82,7 @@ local tonumber = global.tonumber
 local pairs    = global.pairs
 local ipairs   = global.ipairs
 local rawequal = global.rawequal
+local setmetatable = global.setmetatable
 local string   = global.string
 local table    = global.table
 local math     = global.math
@@ -110,6 +121,11 @@ if type(S.tStore) ~= "table" then
 		bFailedLogged = false, bOtherTableLogged = false }
 end
 local St = S.tStore
+-- the page store's views (view -> "hub" or "park"), held weakly (4.18)
+if type(St.tViews) ~= "table" then
+	St.tViews = setmetatable({}, { __mode = "k" })
+	St.bPushDue, St.nPushes, St.nPageSets = false, 0, 0
+end
 
 local Log = nil
 local function log(sLevel, sSource, sText)
@@ -181,6 +197,48 @@ local function area(bMake)
 		tData.BEAST = tArea
 	end
 	return type(tArea) == "table" and tArea or nil
+end
+
+-----------------------------------------------------------------------
+-- The page store's pushes
+-----------------------------------------------------------------------
+
+-- the mod has scripts on this page
+local function onPage(tRec, sWhere)
+	local tSpec = (sWhere == "hub" and tRec.tHub) or (sWhere == "park" and tRec.tPark) or nil
+	return tSpec ~= nil and tRec.sStatus == "ready" and type(tSpec.tScripts) == "table" and #tSpec.tScripts > 0
+end
+
+-- the slot as the page gets it; with an answer to its write when nId
+local function pushTo(oView, tRec, nId, bOk, sWhy)
+	local t = tRec.tStore
+	local tMsg = { mod = tRec.sName, ready = St.bLoaded and t.bReady and not tRec.bDropped, text = t.sText or "{}" }
+	if nId ~= nil then
+		tMsg.id, tMsg.ok, tMsg.why = nId, bOk == true, sWhy or ""
+	end
+	St.nPushes = St.nPushes + 1
+	pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_Store", tMsg)
+end
+
+local function pushDue(tRec)
+	tRec.tStore.bPushDue = true
+	St.bPushDue = true
+end
+
+-- every slot due, to every view with the mod's page (the frame hook)
+local function pushAll()
+	St.bPushDue = false
+	local Core = need("BEAST.Core")
+	for _, tRec in ipairs(Core and Core.Mods() or {}) do
+		if tRec.tStore ~= nil and tRec.tStore.bPushDue then
+			tRec.tStore.bPushDue = false
+			for oView, sWhere in pairs(St.tViews) do
+				if onPage(tRec, sWhere) then
+					pushTo(oView, tRec)
+				end
+			end
+		end
+	end
 end
 
 -----------------------------------------------------------------------
@@ -517,6 +575,7 @@ local function set(tRec, tValue)
 	t.sText, t.sSum = sText, Text.Checksum(sText)
 	t.bDirty = true
 	changed()
+	pushDue(tRec)
 	return true
 end
 
@@ -626,6 +685,7 @@ Store.LoadPlayer = function(tPlayer, loader)
 	local nChars, nAside = 0, 0
 	for _, tRec in ipairs(tMods) do
 		loadSlot(tRec)
+		pushDue(tRec)
 		nChars = nChars + (tRec.tStore.sText and #tRec.tStore.sText or 0)
 		if string.find(tRec.tStore.sState, "^set aside") then
 			nAside = nAside + 1
@@ -675,6 +735,7 @@ Store.RemovePlayer = function(tPlayer)
 		local t = tRec.tStore
 		t.sText, t.sSum, t.bDirty, t.bReady, t.bNoSave = nil, nil, false, false, false
 		t.sState = "not loaded (RemovePlayer)"
+		pushDue(tRec)
 	end
 	log("info", "BEAST", "store: player removed; slots dropped until the next LoadPlayer")
 end
@@ -682,6 +743,9 @@ end
 -- every game frame (BEAST's before-hook on GameScript.OnAdvance): the paced save
 local function frame()
 	St.nFrames = St.nFrames + 1
+	if St.bPushDue then
+		pushAll()
+	end
 	if not St.bLoaded then
 		return
 	end
@@ -702,6 +766,63 @@ Store.Frame = function()
 	if not bOk and not St.bFailedLogged then
 		St.bFailedLogged = true
 		log("error", "BEAST", "the store's save check failed (logged once): " .. tostring(sErr))
+	end
+end
+
+-----------------------------------------------------------------------
+-- The page store (BEAST.Swap)
+-----------------------------------------------------------------------
+
+-- a page view BEAST serves: its mods' slots now, and later pushes
+Store.AttachView = function(oView, sWhere)
+	local bOk, sErr = pcall(function()
+		St.tViews[oView] = sWhere
+		for _, tRec in ipairs(storeMods()) do
+			if onPage(tRec, sWhere) then
+				pushTo(oView, tRec)
+			end
+		end
+	end)
+	if not bOk then
+		log("error", "BEAST", "store: attaching the " .. tostring(sWhere) .. " page failed: " .. tostring(sErr))
+	end
+end
+
+local function pageSet(oView, v)
+	St.nPageSets = St.nPageSets + 1
+	local sName, sId, sText = nil, nil, nil
+	if type(v) == "string" then
+		sName, sId, sText = string.match(v, "^([^\t]*)\t(%d+)\t(.*)$")
+	end
+	if sName == nil then
+		log("warn", "BEAST", "store: a page write that isn't one: " .. string.sub(tostring(v), 1, 80))
+		return
+	end
+	local nId = tonumber(sId)
+	local Core = need("BEAST.Core")
+	local tRec = Core and Core.Mod(sName) or nil
+	if tRec == nil or tRec.tStore == nil then
+		-- answered anyway, so the page's promise settles
+		pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_Store",
+			{ mod = sName, id = nId, ok = false, why = "no store slot for " .. sName, ready = false, text = "{}" })
+		return
+	end
+	local Text = need("BEAST.StoreText")
+	local tValue, sWhy = Text.Parse(sText)
+	local bSet
+	if tValue == nil then
+		bSet, sWhy = refuse(tRec, "the page's text doesn't read: " .. tostring(sWhy))
+	else
+		bSet, sWhy = set(tRec, tValue)
+	end
+	pushTo(oView, tRec, nId, bSet, sWhy)
+end
+
+-- a page's write, BEAST_StoreSet "mod\tid\ttext" (storecore.js)
+Store.PageSet = function(oView, v)
+	local bOk, sErr = pcall(pageSet, oView, v)
+	if not bOk then
+		log("error", "BEAST", "store: a page write failed: " .. tostring(sErr))
 	end
 end
 
