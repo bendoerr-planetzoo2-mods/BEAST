@@ -130,13 +130,14 @@ export function createDebugPanel(env) {
         if (!p) return ['asking BEAST for the profiler...'];
         if (p.missing) return ['this BEAST has no profiler'];
         const ms = n => (typeof n === 'number' ? n.toFixed(3) : '?');
-        const out = [`profiler ${p.on ? 'on' : 'off'} · ${p.frames} game frames · mods ${ms(p.mods)} ms a game frame · BEAST ${ms(p.beast)} ms`];
+        const out = [`profiler ${p.on ? 'on' : 'off'} · ${p.frames} game frames · mods ${ms(p.mods)} ms a game frame on average · BEAST ${ms(p.beast)} ms`
+            + ` · open regions ${p.open || 0}`];
         for (const w of ['hub', 'park']) {
             if (typeof p[w] === 'number') out.push(`page work on the ${w} page: ${ms(p[w])} ms a game frame (its last timing report)`);
         }
         const rows = list(p.rows);
         for (const r of rows.slice(0, PROFILE_LINES)) {
-            out.push(`${r.mod} ${r.what}: ${ms(r.perFrame)} ms a game frame · ${r.calls} calls · slowest ${ms(r.max)} ms`);
+            out.push(`${r.mod} ${r.what}: ${ms(r.perFrame)} ms a game frame on average · ${r.calls} calls · slowest call ${ms(r.max)} ms`);
         }
         const more = Math.max(0, rows.length - PROFILE_LINES) + (p.more || 0);
         if (more > 0) out.push(`${more} more (Copy has them all)`);

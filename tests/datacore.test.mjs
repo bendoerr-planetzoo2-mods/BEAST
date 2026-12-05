@@ -362,3 +362,32 @@ test('a key field the game doesn\'t give is named in one report; the list still 
     g.advance(REREAD_MS + 1500);
     assert.equal(g.reports.filter(r => r.includes('key field(s) missing')).length, 1, 'the re-read doesn\'t repeat it');
 });
+
+test('rows with no key field are never handed out, not even while the read runs (Lilith on #37)', () => {
+    const { g, d, notices, on } = setup();
+    on('market');
+    const blank = { species: undefined, name: undefined, gender: undefined, colormorphLabel: undefined, auctionSource: undefined,
+        genes: { size: undefined, longevity: undefined, fertility: undefined, immunity: undefined } };
+    g.fill('market', Array.from({ length: 250 }, () => ({ ...blank })));
+    g.advance(2 * FRAME_MS);
+    assert.equal(d.rows('market').rows.length, 0, 'mid-read: nothing handed out');
+    assert.equal(d.rowAt('market', SCREENS.market.concat(['animal_0']).join('/')), null);
+    g.advance(2000);
+    assert.equal(notices.filter(n => n.complete).length, 0);
+    assert.equal(d.rows('market').rows.length, 0);
+    assert.ok(g.reports.some(r => r.includes('no row could be keyed')));
+});
+
+test('the records are frozen and rows() is a copy: one mod can\'t change what another reads (Lilith on #37)', () => {
+    const { g, d, notices, on } = setup();
+    on('market');
+    g.fill('market', animals(3));
+    g.advance(200);
+    const r = d.rows('market');
+    assert.throws(() => { r.rows[0].values.name = 'X'; }, TypeError, 'a write to a record throws');
+    r.rows.reverse();
+    assert.equal(d.rows('market').rows[0].values.name, animals(3)[0].name, 'the list is the layer\'s own');
+    notices.length = 0;
+    g.advance(REREAD_MS + 1500);
+    assert.equal(notices.length, 0, 'the re-read finds nothing changed');
+});

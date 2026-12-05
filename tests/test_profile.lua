@@ -178,7 +178,84 @@ Profile.Off()
 Profile.On()
 Profile.End(tO2, nO2, "Across", "on")
 check(near(row(Profile.Report(), "Across", "on").nMs, 2.0), "Off and On inside an open region: its own 2 ms")
-check(select("#", Profile.Begin()) == 2, "Begin gives two values, no table (Kitten on #36)")
+local tB2, nB2 = Profile.Begin()
+check(tB2 ~= nil and nB2 ~= nil, "Begin gives two values, no table (Kitten on #36)")
+Profile.End(tB2, nB2, "Two", "values")
+
+-----------------------------------------------------------------------
+-- 6. Game code under an around stays with the region that called it; the count goes back to 0 (Old Man on #37)
+-----------------------------------------------------------------------
+Profile.Reset()
+local P = Profile.State()
+check(P.nOpen == 0 and P.nInner == 0, "no region open: the count is 0")
+local tA, nA = Profile.Begin()            -- ModA's before hook calls a function ModB wraps
+G.nPerf = G.nPerf + 0.04                  -- ModA's own code
+local tW, nW = Profile.Begin()            -- ModB's around
+G.nPerf = G.nPerf + 0.02                  -- ModB's own code
+local tN, nN = Profile.Begin()            -- its fnNext
+G.nPerf = G.nPerf + 1.0                   -- the game's function
+local nGame = Profile.Skip(tN, nN)
+Profile.End(tW, nW, "ModB", "around", nGame)
+check(P.nOpen == 1, "the outer region still open")
+Profile.End(tA, nA, "ModA", "before")
+local t6 = Profile.Report()
+check(near(nGame, 1.0), "Skip measures the game code fnNext ran: " .. tostring(nGame))
+check(near(row(t6, "ModB", "around").nMs, 0.02), "the around: its own 0.02 ms")
+check(near(row(t6, "ModA", "before").nMs, 1.04), "the caller pays for the game code it caused, as without the around: "
+	.. tostring(row(t6, "ModA", "before").nMs))
+check(P.nOpen == 0 and P.nInner == 0, "the outermost region closed: the count back to 0, so it never grows large (32-bit floats, 2.73)")
+check(Profile.Report().nOpen == 0 and Profile.Lines()[1]:find("; open regions 0", 1, true) ~= nil, "the report shows the open regions (Kitten on #37)")
+
+-----------------------------------------------------------------------
+-- 7. Three levels deep, and a timer that fails inside (Lilith on #37)
+-----------------------------------------------------------------------
+Profile.Reset()
+local t1, n1 = Profile.Begin()
+G.nPerf = G.nPerf + 1.0
+local t2, n2 = Profile.Begin()
+G.nPerf = G.nPerf + 0.5
+local t3, n3 = Profile.Begin()
+G.nPerf = G.nPerf + 0.25
+Profile.End(t3, n3, "Deep", "c")
+Profile.End(t2, n2, "Deep", "b")
+Profile.End(t1, n1, "Deep", "a")
+local t7 = Profile.Report()
+check(near(row(t7, "Deep", "a").nMs, 1.0) and near(row(t7, "Deep", "b").nMs, 0.5) and near(row(t7, "Deep", "c").nMs, 0.25),
+	"three levels: each its own time (a " .. tostring(row(t7, "Deep", "a").nMs) .. ")")
+Profile.Reset()
+t1, n1 = Profile.Begin()
+G.nPerf = G.nPerf + 0.3
+t2, n2 = Profile.Begin()
+G.nPerf = G.nPerf + 0.2
+t3, n3 = Profile.Begin()
+G.nPerf = G.nPerf + 0.1
+Profile.End(t3, n3, "Fail", "c")
+G.bNoPerfTimer = true
+Profile.End(t2, n2, "Fail", "b")       -- its timer read fails
+G.bNoPerfTimer = false
+Profile.End(t1, n1, "Fail", "a")
+local t8 = Profile.Report()
+check(row(t8, "Fail", "b") == nil and near(row(t8, "Fail", "c").nMs, 0.1) and near(row(t8, "Fail", "a").nMs, 0.5),
+	"a failed timer read: that region is dropped, its own time falls to the region around it, nothing is counted twice")
+check(P.nOpen == 0 and P.nInner == 0, "and the count is back to 0")
+
+-----------------------------------------------------------------------
+-- 8. The row total is a compensated sum: a guard that runs on CI's 64-bit Lua and on this 32-bit-float build alike
+-- (Old Man on #37). At a total where the float's step is 2 ms (2^53 in doubles, 2^24 in floats) a plain total doesn't
+-- move for a 1 ms add; the compensated one gains each
+-----------------------------------------------------------------------
+local nWarm = (2 ^ 24 + 1 == 2 ^ 24) and 2 ^ 24 or 2 ^ 53
+Profile.Reset()
+local tK, nK = Profile.Begin()
+Profile.End(tK, nK, "Kahan", "x")
+local rK = P.tRows["Kahan\tx"]
+rK.nMs, rK.nComp = nWarm, 0
+for _ = 1, 10 do
+	tK, nK = Profile.Begin()
+	G.nPerf = G.nPerf + 1.0
+	Profile.End(tK, nK, "Kahan", "x")
+end
+check(rK.nMs - nWarm == 10, "ten 1 ms calls on a " .. tostring(nWarm) .. " ms total add 10 ms (a plain sum adds 0): " .. tostring(rK.nMs - nWarm))
 Profile.Off()
 
 G.done("test_profile")

@@ -295,3 +295,34 @@ test('an unread epoch is a passing miss, not told', () => {
     for (let i = 0; i < 5; i++) p.frame(SCAN_MS);
     assert.equal(p.reports.filter(r => r.includes('matched the data layer')).length, 0);
 });
+
+test('start and before keep their position when the game inserts a sibling, not only their parent (Lilith on #37)', () => {
+    const p = fakePage(1);
+    p.helper.addRowBadge({ mod: 'S', id: 's', screens: ['market'], place: { anchor: HOST_SELECTOR, at: 'start' }, render: () => chip('S') });
+    p.helper.addRowBadge({ mod: 'B', id: 'b', screens: ['market'], place: { anchor: '.ListItem_subLabel', at: 'before' }, render: () => chip('B') });
+    p.frame(SCAN_MS);
+    const host = p.q(0, HOST_SELECTOR);
+    const sub = p.q(0, '.ListItem_subLabel');
+    const startBox = host.firstChild;
+    assert.equal(startBox.childNodes[0].textContent, 'S', 'start: first in the name column');
+    const beforeBox = host.childNodes[host.childNodes.indexOf(sub) - 1];
+    assert.equal(beforeBox.childNodes[0].textContent, 'B', 'before: right before the sub-label');
+    // the game inserts a new first child, and a sibling between the box and its anchor
+    host.insertBefore(new El('MarketAnimalListItem_newTag'), host.firstChild);
+    host.insertBefore(new El('Game_inserted'), sub);
+    p.options.afterUpdate({ base: sub });
+    assert.equal(host.firstChild, startBox, 'start: first again');
+    assert.equal(host.childNodes[host.childNodes.indexOf(sub) - 1], beforeBox, 'before: right before its anchor again');
+});
+
+test('the miss guard still looks when the page query is slow (the row budget starts after it; Lilith on #37)', () => {
+    const p = fakePage(2);
+    p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], render: row => chip(row.get('name')) });
+    p.data.keyShape = k => k.split('/').join('.');
+    const query = p.env.document.querySelectorAll;
+    p.env.document.querySelectorAll = sel => { p.advance(5); return query(sel); };
+    p.frame(SCAN_MS);
+    p.frame(SCAN_MS);
+    p.frame(SCAN_MS);
+    assert.equal(p.reports.filter(r => r.includes('matched the data layer')).length, 1, p.reports.join('\n'));
+});
