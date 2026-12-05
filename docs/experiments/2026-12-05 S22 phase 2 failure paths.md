@@ -1,6 +1,6 @@
 # Session S22: phase 2's failure paths and three quit paths
 
-Status: **runbook, not run.** Phase 2 plan step 12 (G6, G10, G12). Run by the agent with computer use once this runbook is reviewed. Results go in section 8.
+Status: **run 2026-12-05** (20:40–20:54 UTC), by the agent with computer use; results in section 8. Phase 2 plan step 12 (G6, G10, G12). **F1–F7 all met:** every failure path reported and contained, three clean quits on the three paths, the profile restored.
 
 ## 1. Bottom line
 
@@ -96,4 +96,23 @@ Status: **runbook, not run.** Phase 2 plan step 12 (G6, G10, G12). Run by the ag
 
 ## 8. Results
 
-Not run.
+**Run 2026-12-05, 20:40–20:54 UTC, by the agent with computer use.** Builds: BEAST and BEAST Debug from `main` (code `b8e2726`), Gene Lens `eaf54a0`, FailTest 0.2.0 from `main`. Three starts, three clean quits on the three paths, no crash dump. Raw files: notes folder `2026-12-05_S22_raw` (each start's log and BEAST data, wall times).
+
+8.1. **Verdicts: F1–F7 all met.**
+
+| Q | Verdict | Evidence |
+|---|---|---|
+| F1 | **Met** | Every start: `FailHook's hook on GameHelpers.ModeHelper.Advance switched off after 3 errors (before); last: … FailHook: a deliberate error in a before hook`, and the same for FailAround (`around`, `… a deliberate error before fnNext`). Both at 28.2–28.4 s, on the main menu (8.2 a). The menu, the park and Trading & Storage ran on |
+| F2 | **Met** | Every start, at 1.95 s: `FailTick: tick switched off for this run: over twice its budget of 0.15 ms on 20 of its last 30 runs (slowest 0.46 ms)`. The game ran on |
+| F3 | **Met** | Every start: `FailBudget: store Set refused: over budget: 211 characters, the budget is 40`. Its slot stayed empty (`0 of 40 characters`) |
+| F4 | **Met** | Start 1: a clean slate (no `set aside` line, no `_aside` key; `profile loaded: 4 slots`, FailCorrupt and FailMigrate empty at load), then `FailCorrupt: broke my record's checksum on purpose` and `FailMigrate: planted a version 1 record` at the `hub-open` (29.8 s). Start 2: both slots `set aside as the first copy` (`its checksum is 489e455d; the record says 00000000`; `its migration from version 1 threw: … FailMigrate: a deliberate error in migrate`), both mods started empty, then broke and planted again. Start 3: both `set aside as the newest copy`; Copy BEAST data lists `first` and `newest` for each, the `first` copies unchanged |
+| F5 | **Met** | As in S19: `skipped mod FailNeeds: needs BEAST 0.2.0 …`; FailOddUI and FailGonePack skipped, their overlays never asked for; `onPage (hub) failed: … FailOnPage …` (and `(park)`); FailHang `timed out after 10000 ms`; FailThrow `FailThrow: a deliberate error as the script loads`; FailAfter `loaded after FailHang's import was given up on`; `4 of 6 mods loaded on the hub page`; FailRender `badge boom: … (call 1)`, then `switched off after 3 errors` on Trading |
+| F6 | **Met** | Start 1: Gene Lens's badges on every Trading row and no FailRender badge; Gene Lens's dim setting loaded from the profile (`below 60`). BEAST Debug's Copy and Copy BEAST data worked in every start |
+| F7 | **Met** | Start 1 quit from the park's menu; start 2 quit from the main menu with the park kept (after Exit to Main Menu); start 3 quit from the main menu with no park. Each time Steam logged the app stopped within 12 s; no new file in either crash folder. After 4.5, `player` equals `player-S22` (sha256) |
+
+8.2. **Found on the way.**
+- a. **FailHook and FailAround fail on the main menu, not only in a park,** as spec 2.36 and 2.49 already say (`ModeHelper.Advance` runs the current mode on the hub and the main menu); runbook 2.3 cited 2.51 (the cached dispatcher) wrongly for a park-only claim. Both switched off about 28 s in, as the hub world opened, which gives 2.49's unknown main-menu rate a floor: at least 3 advances on the hub before `hub-open` (Kitten on #45).
+- b. **Exit to Main Menu saves the profile.** In start 2, BEAST's save counter went from call 3 (before the park) to call 8, the last one after the `hub-open` with the park kept. Start 3 loaded what that save wrote (6.2's open question answered; Kitten on #44).
+- c. **The break survives BEAST's own saves.** In start 1, six `SavePlayer` calls after the break left FailCorrupt's broken record as it was: nothing marks the slot unsaved, so BEAST never rewrites it (1.2).
+- d. **A main-menu-only start still writes the profile** when a mod `Set`s at load: in start 3, BEAST asked for a save at about 6 s and the profile was saved at the main menu (`SavePlayer call 3 … after the world event none`: the **start-up** none, before `hub-open` at about 28 s, not the quit's none of spec 2.83). The profile file changed (17,865 to 17,840 bytes), which shows that a save happened, not the size of BEAST's area (8.2 e has that growing). The game's own quit from the main menu doesn't save (2.83), but a save BEAST asks for at start-up is served (Kitten on #45).
+- e. The profile grew by about 220 characters a start from the set-aside copies (349, 573, 797 characters under `tData.BEAST`), as 3.12's "first and newest" bounds it: a fourth start would replace `newest`, not add.
