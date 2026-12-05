@@ -250,7 +250,7 @@ test('nothing but the 10 s re-read while the list is still; an in-place change i
     assert.equal(d.rows('storage').rows[3].values.age, '[Age:99]');
 });
 
-test('the key uses each list\'s source field; twins get #2, and swap it when a sort swaps them (known limit, 9.8 a)', () => {
+test('the key uses each list\'s source field; twins get #2 in read order (their swap on a sort is a known limit, 9.8 a)', () => {
     assert.ok(KEY_FIELDS.market.includes('auctionSource') && KEY_FIELDS.storage.includes('source'));
     const { g, d, on } = setup();
     on('storage');
