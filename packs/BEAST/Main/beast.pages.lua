@@ -51,7 +51,8 @@ Pages.tDepends = {
 Pages.tPageFiles = {
 	{ sFile = "ui/js/common/lib/preact.js", sWhy = "options.afterUpdate: the row helper's re-attach (4.7)" },
 	{ sFile = "ui/js/common/core/DataStore.js", sWhy = "getValue: the row helper's reads (4.7)" },
-	{ sFile = "ui/js/project/modules/AnimalMarket/Components/MarketAnimalListItem.js", sWhy = "the row class the row helper finds (4.7)" },
+	{ sFile = "ui/js/project/modules/AnimalMarket/Components/MarketAnimalListItem.js", sWhy = "the row class the row helper finds, and the columns' container classes, the anchors of the named places (4.7; step 6 survey 3.6)" },
+	{ sFile = "ui/css/project/components/AnimalMarket/Components/MarketAnimalListItem.css", sWhy = "the columns' container classes and their layout, where named places sit (step 6 survey 3.6)" },
 	{ sFile = "ui/js/project/modules/ListItems/ListItem.js", sWhy = "ListItem_labelContainer: the row helper's host, the row's name column (4.7)" },
 	{ sFile = "ui/css/project/components/ListItems/ListItem.css", sWhy = "ListItem_labelContainer is position: relative, so BEAST's badge box sits in it (4.7)" },
 	{ sFile = "ui/js/project/modules/Frontend/FrontendModule.js", sWhy = "the Build label the loaded-mods line sits above (4.6)" },
