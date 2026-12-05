@@ -300,14 +300,33 @@ local function waiting()
 	return n
 end
 
+-- the mods whose slots have changed since the last save, for the log
+local function waitingNames()
+	local t = {}
+	for _, tRec in ipairs(storeMods()) do
+		if tRec.tStore.bDirty then
+			t[#t + 1] = tRec.sName
+		end
+	end
+	return #t > 0 and table.concat(t, ", ") or "none marked"
+end
+
 -- only asks: the game's scheduler starts the save (2.30). BEAST never calls
--- the scheduler step itself (runbook 8.11: at the quit it started none)
-local function requestSave(sWhy)
+-- the scheduler step itself (runbook 8.11: at the quit it started none).
+-- bQuitting (the quit's closes): no save starts once the world has gone to
+-- none (2.83), so the line is a warn that says the changes are lost and
+-- whose they are: a mod author's log tells them a mod wrote too late
+-- (4.12d; Kitten on #31)
+local function requestSave(sWhy, bQuitting)
+	local sMods = bQuitting and waitingNames() or nil
 	St.nFirstUnsaved, St.nLastChange = nil, nil
 	St.nAskedAt = now()
 	St.nRequests = St.nRequests + 1
 	local bOk, sErr = pcall(function() api.save.RequestSaveMainPlayer() end)
-	if bOk then
+	if bOk and bQuitting then
+		log("warn", "BEAST", "store: changes waiting at the quit are lost (" .. sWhy .. "; mods: " .. sMods
+			.. "): a save was asked for, but none starts once the world has gone to none (4.12d)")
+	elseif bOk then
 		log("info", "BEAST", "store: a profile save asked for (" .. sWhy .. ")")
 	else
 		log("error", "BEAST", "store: RequestSaveMainPlayer failed (" .. sWhy .. "): " .. tostring(sErr))
@@ -961,14 +980,15 @@ end
 -- A quit's closes (tInfo.quitting) come when the world goes to none (plan
 -- deviation 9.7), or as the fallback inside OnPrepareToShutdown
 -- (tInfo.atShutdown); they ask like any other close, but no save starts
--- after none, so what they write is lost (2.83; runbook 8.11).
+-- after none, so what they write is lost (2.83; runbook 8.11), and the log
+-- says so as a warn, with the mods (requestSave).
 -- Every page view goes then too: the hub page has shut down before
 -- OnPrepareToShutdown (2.63; Lilith on #27)
 Store.OnWorld = function(sEvent, tInfo)
 	local bQuitting = type(tInfo) == "table" and tInfo.quitting == true
 	local bAtShutdown = type(tInfo) == "table" and tInfo.atShutdown == true
 	if (sEvent == "hub-close" or sEvent == "park-close") and St.bLoaded and (St.nFirstUnsaved ~= nil or waiting() > 0) then
-		requestSave("world close: " .. sEvent .. (bQuitting and ", quitting" or "") .. (bAtShutdown and ", at shutdown" or ""))
+		requestSave("world close: " .. sEvent .. (bQuitting and ", quitting" or "") .. (bAtShutdown and ", at shutdown" or ""), bQuitting)
 	end
 	if sEvent == "shutdown" then
 		dropViews(nil)

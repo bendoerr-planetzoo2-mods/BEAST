@@ -546,7 +546,8 @@ G.loadPlayer({})
 G.advance(1)
 tHandles.Keeper.store.Set({ quitting = true })
 G.quit()
-check(G.nSaveRequests == 1 and G.logHas("(world close: hub-close, quitting, at shutdown)"), "the quit's world close asks for a save (the fallback at OnPrepareToShutdown)")
+check(G.nSaveRequests == 1 and G.logHas("warn BEAST: store: changes waiting at the quit are lost (world close: hub-close, quitting, at shutdown; mods: Keeper)"),
+	"the quit's world close asks for a save and warns that the change is lost, naming the mod (the fallback at OnPrepareToShutdown; Kitten on #31)")
 G.advance(5)
 check(G.nDriven == 0, "the fallback inside OnPrepareToShutdown only asks: BEAST never calls the game's scheduler step (runbook 8.11)")
 
@@ -562,8 +563,9 @@ require("BEAST.Store").AttachView(oQuitView, "hub")
 tHandles.Keeper.store.Set({ beforeQuit = true })
 G.sWorld, G.bNoWorldScript = "", true
 G.advance(1)
-check(G.nSaveRequests == 1 and G.logHas("store: a profile save asked for (world close: hub-close, quitting)"),
-	"the world goes to none: the hub closes and asks for its save, like any close")
+check(G.nSaveRequests == 1 and G.logHas("warn BEAST: store: changes waiting at the quit are lost (world close: hub-close, quitting; mods: Keeper)")
+	and not G.logHas("store: a profile save asked for (world close: hub-close, quitting"),
+	"the world goes to none: the hub closes, asks for its save, and warns that the change is lost, naming the mod (Kitten on #31)")
 G.advance(3)
 check(G.nDriven == 0 and not G.logHas("driven"), "BEAST doesn't drive the game's scheduler in the none window (runbook 8.11)")
 check(next(require("BEAST.Store").State().tViews) == nil, "every page view is dropped then")
@@ -584,8 +586,8 @@ tHandles.Keeper.store.Set({ inPark = true })
 local nRequestsBefore = G.nSaveRequests
 G.sWorld, G.bNoWorldScript = "", true
 G.advance(3)
-check(G.nSaveRequests == nRequestsBefore + 1 and G.logHas("store: a profile save asked for (world close: park-close, quitting)"),
-	"a park quit: the park closes and asks for its save")
+check(G.nSaveRequests == nRequestsBefore + 1 and G.logHas("warn BEAST: store: changes waiting at the quit are lost (world close: park-close, quitting; mods: Keeper)"),
+	"a park quit: the park closes, asks for its save, and warns that the change is lost")
 G.quit()
 G.advance(12)
 check(G.nDriven == 0, "nor in a park quit, before or after OnPrepareToShutdown")
