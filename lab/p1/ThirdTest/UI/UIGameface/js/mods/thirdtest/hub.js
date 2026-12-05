@@ -3,6 +3,9 @@
 //   in the row's star column, so the owner can see the chip follows its animal (a name is a text key, S17 8.1 d);
 // - asks its Lua side (registered in onPage) for a pong, and reports it to BEAST's log.
 // Its chip sits after Gene Lens's badge on the same row (order 90 against Gene Lens's 10; plan step 12).
+// 0.3 (S21 build 2.2): the chip asks the data layer for `appeal` (`fields`), so Q4's scroll check compares the chip
+// with the row's own appeal column; a second chip, "T3b", sits right before the name column's sub-label on Trading
+// (`{ anchor: '.ListItem_subLabel', at: 'before' }`): a box among preact's own children, on the Market list (Q5).
 import { report } from '/js/beast/beast.js';
 import { addCopyButton } from '/js/mods/thirdtest/copy.js';
 import { addRowBadge } from '/js/beast/rows.js';
@@ -24,6 +27,7 @@ addRowBadge({
     id: 'mark',
     screens: ['market', 'storage'],
     order: 90,
+    fields: ['appeal'],
     render(row) {
         rendered += 1;
         if (FAIL === 'render') {
@@ -38,7 +42,22 @@ addRowBadge({
     },
 });
 
-report('ThirdTest', 'info', 'hub script ran; badge registered on market and storage rows');
+// Q5: an own anchor, before a child preact manages (spec 4.7: only `end` is proven)
+addRowBadge({
+    mod: 'ThirdTest',
+    id: 'before',
+    screens: ['market'],
+    order: 90,
+    place: { anchor: '.ListItem_subLabel', at: 'before' },
+    render() {
+        const el = document.createElement('div');
+        el.className = 'BEAST_chip ThirdTest_chip';
+        el.textContent = 'T3b';
+        return el;
+    },
+});
+
+report('ThirdTest', 'info', 'hub script ran; badges registered: T3 on market and storage rows, T3b before the sub-label on market rows');
 
 let pongs = 0;
 engine.on('ThirdTest_Pong', text => {
