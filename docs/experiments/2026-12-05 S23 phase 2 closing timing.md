@@ -18,7 +18,7 @@ Status: **run 2026-12-05** (S23 21:18–21:53 UTC, S23b 21:56–22:05 UTC), by t
 | d | **Works on a list's change; doesn't idle in the park.** The hidden hub page keeps the Trading and Storage rows in its DOM, so the lists still count as shown | 3.6 |
 | Quits | **Met.** Six clean quits, no new dump | 2.1 |
 
-1.3. **Recommendation.** Merge the fix. Close G2 (5.4b, the scroll's frames over 33 ms) and G7 as deviations carried into phase 3, as plan 12.5 recommends (9.15, 10.5). The phase 3 items are listed in section 4.
+1.3. **Recommendation.** Merge the fix. Close G2 (5.4b, the scroll's frames over 33 ms) and G7 as deviations carried into the next phase, as plan 12.5 recommends (9.15, 10.5). The items are listed in section 4; they go to phase 4, since the owner skipped phase 3 (spec 6.1).
 
 ## 2. Run
 
@@ -104,7 +104,7 @@ Status: **run 2026-12-05** (S23 21:18–21:53 UTC, S23b 21:56–22:05 UTC), by t
   - A box the scan or a pass puts back (`lookRow`) still queues its pair. A frame was drawn without it, so it is a change on screen, as in 2.78 (Kitten on #48).
 - A content change (new badges, or a box moved to a new host) still queues its pair at 2.5 s and 5 s (spec 2.78).
   - In S23b each page change and sort gave two 50–66 ms frames at about +2.5 s and +5 s. A has none of these.
-  - They are the repaints working as designed. Their cost is a phase 3 item (4 e).
+  - They are the repaints working as designed. Their cost is a phase 4 item (4 e).
 - S23b's idle Trading minute averaged 16.9 ms a frame, about Storage's mean (16.8 ms) in every start.
 
 3.5. **Trading's mean frame** (FrameWatch screen table, all Trading visits): A 17.2–17.4 ms, B 18.7 ms, S23b 20.2 ms. S23b's visits were shorter and denser with actions, so the content-change repaints weigh more. Its idle minute alone was 16.9 ms (3.4).
@@ -114,7 +114,7 @@ Status: **run 2026-12-05** (S23 21:18–21:53 UTC, S23b 21:56–22:05 UTC), by t
 - After Trading & Storage closes, the Storage list's rows stay in the hidden hub page's DOM, so the list still counts as shown. As in S21, the list is re-read every 10 s in the park (104 rows), and the row helper scans 49–58 times per 10 s, against about 20 on an idle screen (spec 2.88).
 - `shown` works when a list's rows leave the DOM, but the hub page's lists don't leave it, so the park's work stays (0.17–0.25 ms a game frame). Telling that the page is hidden needs another signal (4 a).
 
-## 4. Follow-ups (phase 3)
+## 4. Follow-ups (phase 4; phase 3 skipped, spec 6.1)
 
 | # | Item | From |
 |---|---|---|
