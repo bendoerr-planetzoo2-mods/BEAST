@@ -36,6 +36,36 @@
   margin-bottom: 0.08rem;
 }
 
+/* the other named places (phase 2 step 7; step 6 survey 3.6). A column's box sits like the name
+   column's: inside the column (the game's MarketAnimalListItem_container, position: relative), at
+   its right end, centred on the row's height. The portrait's sits over the picture's lower right
+   corner. A mod's own anchor gets a box in the flow, placed as the mod asked: the mod styles its
+   element */
+.BEAST_rowBadges.BEAST_at_gender,
+.BEAST_rowBadges.BEAST_at_maturity,
+.BEAST_rowBadges.BEAST_at_ratings,
+.BEAST_rowBadges.BEAST_at_appeal,
+.BEAST_rowBadges.BEAST_at_time,
+.BEAST_rowBadges.BEAST_at_location,
+.BEAST_rowBadges.BEAST_at_storage-tag {
+  right: 0.3rem;
+}
+.BEAST_rowBadges.BEAST_at_portrait {
+  top: auto;
+  bottom: 0;
+  right: 0;
+  justify-content: flex-end;
+}
+.BEAST_rowBadges.BEAST_at_own {
+  position: relative;
+  top: auto;
+  bottom: auto;
+  right: auto;
+  z-index: auto;
+  flex-direction: row;
+  align-items: center;
+}
+
 /* a small rounded label, the shape of PZ2QoL's score badge */
 .BEAST_chip, .BEAST_chip * {
   display: flex;
