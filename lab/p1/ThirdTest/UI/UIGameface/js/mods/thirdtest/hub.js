@@ -35,14 +35,18 @@ addRowBadge({
         }
         const el = document.createElement('div');
         el.className = 'BEAST_chip ThirdTest_chip';
-        // the game keeps appeal as display text with a thousands separator, not a number (S17b)
+        // the game keeps appeal as display text with a thousands separator, not a number (S17b). The column shows
+        // translate(appeal) (MarketAnimalListItem.js:312); for display text that's the same, so a chip reading
+        // "[INTEGER_T..." would be a raw key, not a recycled row (Kitten on #40)
         const appeal = row.get('appeal');
         el.textContent = `T3 ${appeal == null ? '?' : String(appeal).slice(0, 10)}`;
         return el;
     },
 });
 
-// Q5: an own anchor, before a child preact manages (spec 4.7: only `end` is proven)
+// Q5: an own anchor, before a child preact manages (spec 4.7: only `end` is proven). Trading only: there the name
+// can't be edited (canEditName: false), so div.ListItem_subLabel always renders (ListItem.js:126); where a name can
+// be edited, a hover swaps it for an input and the anchor goes. Don't add 'storage' (Kitten on #40)
 addRowBadge({
     mod: 'ThirdTest',
     id: 'before',
