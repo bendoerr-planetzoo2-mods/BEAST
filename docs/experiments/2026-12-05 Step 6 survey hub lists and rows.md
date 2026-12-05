@@ -11,7 +11,7 @@ Status: **run 2026-12-05** (ended 15:31 UTC) by the agent with computer use (own
 | A1 | Do Market and Storage rows carry `id`? | **Yes, but it is the row's slot, not the animal.** `id` is the slot number as text ("0", "1", …), and the row's context is `…/list/animal_<slot>`. After a sort, slot "0" holds another animal. The row schema has no other id | Key rows by their values, not by `id` |
 | A2 | Does the children listener fire on sort, filter, page and refresh? | **Yes, on every one, but never as one event.** Each change removes every row, then adds every row. The Market's adds come 0.5–1.3 s after its removes; Storage's come in the same frame | A burst of events is one list change |
 | A3 | Does it fire when a value changes in place? | **No.** 27 s on Trading with the countdowns running gave no event | The 10 s re-read stays |
-| A4 | What happens when a screen opens and closes? (asked here) | Only the shown tab's list has rows. Leaving Trading & Storage empties it; opening it, or switching tab, fills it | An empty list means the screen is closed |
+| A4 | What happens when a screen opens and closes? (asked here) | Only the shown tab's list has rows. Leaving Trading & Storage empties it; opening it, or switching tab, fills it | A list that stays empty for 3 s means the screen is closed; a Market list is empty for up to 1.27 s in every redraw (Kitten on #32) |
 | A5 | Does a page get a signal when it ends? (asked here) | **No.** Handlers for `beforeunload`, `unload`, `pagehide` and `visibilitychange` reported nothing before the quit. The hub page also outlives a trip to the park | Listeners live as long as the page; `stop()` releases them |
 | A6 | Where would the named places sit? | Each column is a `MarketAnimalListItem_container` with its column's class (3.6) | Step 7 |
 
@@ -59,12 +59,16 @@ Each `Removed` and `Added` carries one context and the index −1. Removes go fr
 - source `[AnimalExchange_Source_Description:Value=|Halcyon Kalahari Cradle #3|]`;
 - numbers for `gender`, `maturity` and `storageTag`, and a boolean `isPregnant`.
 
+This survey read neither `geneticIdentities` nor `colormorphLabel`. PZ2QoL's notes describe both:
+- `geneticIdentities/<gene>/genes/gene0`–`gene5` are each gene's strands, six letter pairs a gene, proven filled on Market rows on 2026-10-29;
+- `colormorphLabel` is the shown colour morph's name.
+
 Genes are child contexts: `genetics/<size|longevity|fertility|immunity>`, property `value`, a fraction (0.9166666269302368). The Market row's schema (`AnimalMarketAndStorageSchema.js`) lists:
 - `id`, `name`, `age`, `species`, `gender`, `maturity`;
 - `auctionTimerSeconds`, `auctionSource`, `auctionPrice`, `auctionIsConservationCredits`;
 - `ratings`, `appeal`, `numberOfIndividuals`, `colormorphLabel`, `genetics`, `geneticIdentities`.
 
-None of them is an animal id.
+None of them is an animal id (Kitten on #32). The strands come nearest: siblings share many pairs, and they cost four more reads a row.
 
 3.3. **`id` follows the slot:**
 
@@ -102,8 +106,12 @@ The class names come from `MarketAnimalListItem.js` and `MarketAnimalListItem.cs
 ## 4. What follows
 
 4.1. For step 5 (plan deviation 9.8):
-- **Key:** a row's key comes from its values: species, name, gender and the four gene values. A repeat within one read gets `#2`, `#3`, … Age is left out, since it changes in place.
-- **Trigger:** any burst of events is one list change. A new epoch starts at once, and the read starts once a page frame passes with no event. An empty list is a closed screen.
+- **Key:** a row's key comes from its values: species, name, gender, the four gene values, the colour morph (`colormorphLabel`) and where the animal comes from (`auctionSource` on the Market, `source` on Storage). A repeat within one read gets `#2`, `#3`, … in read order. Age is left out, since it changes in place. Known limits (Kitten on #32):
+  - true twins swap their ordinals when a sort swaps them, so a mod's mark on one moves to the other. The strands would split most twins, at four more reads a row;
+  - a rename in Storage changes the key, so it reads as one animal gone and one new.
+- **Trigger:** any burst of events is one list change, and a new epoch starts at once.
+  - A list with rows is read once a page frame passes with no event.
+  - An empty list counts as closed only after 3 s with no event. The Market's adds came up to 1.27 s after its removes, the maximum of five samples, so 3 s leaves margin (Kitten on #32). Until then the epoch stays open and nothing read before is dropped, so a slow redraw costs a late read, not the rows' keyed state.
 - **Release:** the data layer holds its two listeners for the page's life, as the game's own hub components hold theirs until they unmount. It releases them in `stop()`, each once, with the guard.
 
 4.2. For step 7: the place table in 3.6 is the survey D1 asked for. Step 7 names the places (plan 10.1).
