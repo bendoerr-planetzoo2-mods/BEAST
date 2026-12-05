@@ -347,4 +347,14 @@ local Profile = require("BEAST.Profile")
 local tP = Profile.Report().tPages
 check(tP.hub and math.abs(tP.hub - (T.nPerFrame + D.nPerFrame)) < 1e-6, "the profiler's page work holds both: " .. tostring(tP.hub))
 
+-----------------------------------------------------------------------
+-- 10. Refreshes a mod asked for (refreshRowBadges), with the last mod
+--     (Kitten on #42); none: nothing said
+-----------------------------------------------------------------------
+check(not G.logHas("refreshes (last"), "no refreshes: not logged")
+G.advance(100)
+fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=0 reattachMs=-1 repaints=0 repaintMs=0.000 refreshes=3 refreshMod=GeneLens")
+check(G.logHas("10 passes and 4 scans and 0 repaints (0.0 ms); 3 refreshes (last GeneLens) in 2000 ms"),
+	"refreshes logged with the last mod: " .. (G.logText():match("page work[^\n]*refreshes[^\n]*") or "none"))
+
 G.done("test_swap")

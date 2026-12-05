@@ -44,6 +44,8 @@ const rowsHelper = createRows({
 });
 
 export const addRowBadge = spec => rowsHelper.addRowBadge(spec);
+// every row's badges worked out again soon (spec 4.7): for a badge that depends on more than its row
+export const refreshRowBadges = mod => rowsHelper.refresh(mod);
 export const setRowSource = source => rowsHelper.setRowSource(source);
 export const rowStats = () => rowsHelper.stats();
 export const rowPlaces = () => rowsHelper.places();
