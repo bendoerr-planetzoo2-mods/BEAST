@@ -74,7 +74,7 @@ for _, sName in ipairs({ "HookTestA", "HookTestB" }) do
 	local tRec = Core.Mod(sName)
 	check(tRec ~= nil and tRec.sStatus == "ready" and tRec.tTick ~= nil and tRec.tOnWorld ~= nil and tRec.tStore ~= nil,
 		sName .. " registered with a tick, onWorld and a store")
-	check(G.logHas(sName .. ": registered 0.1.0: handle with a store, hook form "), sName .. " logged its handle")
+	check(G.logHas(sName .. ": registered 0.2.0: handle with a store, hook form "), sName .. " logged its handle")
 end
 check(G.logHas("HookTestB: yield across pcall: yes (first resume true, yielded inside pcall; second true, true, resumed with x); Lua 5.3, math.type present"),
 	"B's Setup: a yield crosses pcall (offline Lua 5.3.6), logged with _VERSION")
@@ -198,5 +198,32 @@ for _ = 1, 50 do
 	ModeHelper.Advance({})
 end
 check(require("BEAST.Log").Count() == nLog, "no log line from ticks or hooks between world events")
+
+-----------------------------------------------------------------------
+-- 0.2.0: HookTestA's tick costs a known 0.1 ms on the performance timer;
+-- B's nothing; the profiler finds it (S21 build 2.4, Q7; Lilith on #37)
+-----------------------------------------------------------------------
+game()
+G.loadPlayer({})
+transition("introsequence", "startscreenglobe")
+local Profile = require("BEAST.Profile")
+G.nPerfStep = 0.01      -- every timer read moves the clock 0.01 ms
+Profile.On()
+G.advance(100)
+local tA, tB
+for _, r in ipairs(Profile.Report().tRows) do
+	if r.sWhat == "tick" and r.sMod == "HookTestA" then tA = r end
+	if r.sWhat == "tick" and r.sMod == "HookTestB" then tB = r end
+end
+check(tA ~= nil and tA.nCalls == 100 and tA.nMs / tA.nCalls >= 0.1 and tA.nMs / tA.nCalls < 0.15,
+	"HookTestA's tick: about 0.1 ms a call: " .. (tA and string.format("%d calls, %.3f ms a call", tA.nCalls, tA.nMs / tA.nCalls) or "no row"))
+check(tB ~= nil and tB.nCalls == 100 and tB.nMs / tB.nCalls < 0.05,
+	"HookTestB's tick: no spin: " .. (tB and string.format("%.3f ms a call", tB.nMs / tB.nCalls) or "no row"))
+check(require("BEAST.Core").Mod("HookTestA").sStatus == "ready", "the spin stays inside its 0.25 ms budget: still on")
+G.nPerfStep = 0
+G.bNoPerfTimer = true
+G.advance(3)
+check(HookTestState.HookTestA.nTicks > 0, "no timer: the spin is skipped quietly")
+G.bNoPerfTimer = false
 
 G.done("test_hooktest")
