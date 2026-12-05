@@ -114,3 +114,20 @@ test('Copy goes through Lua; the result shows on the button for a while', () => 
     f.fireTimeouts();
     assert.ok(f.p.root().find('Copy'), `back to Copy after ${COPY_SHOW_MS} ms`);
 });
+
+test('Copy BEAST data goes through Lua on its own button; the Mods view shows each store slot (phase 2 step 4)', () => {
+    const f = fake();
+    f.p.open();
+    f.p.root().find('Copy BEAST data').click();
+    assert.deepEqual(f.sent.at(-1), ['BEASTDebug_CopyData', 'data']);
+    assert.ok(f.p.root().texts().includes('Copying...'));
+    assert.ok(f.p.root().texts().includes('Copy'), 'the log Copy keeps its own label');
+    f.handlers.BEASTDebug_CopyDataResult('copied BEAST data (120 characters)');
+    assert.ok(f.p.root().find('copied BEAST data (120 characters)'));
+    f.fireTimeouts();
+    assert.ok(f.p.root().texts().includes('Copy BEAST data'), `back to Copy BEAST data after ${COPY_SHOW_MS} ms`);
+    f.handlers.BEAST_Log({ beast: '0.1.0', seq: 0, dropped: 0, entries: [], packs: [],
+        mods: [{ name: 'Keeper', version: '0.1.0', status: 'ready', why: '', pages: '', store: 'v1, 13 of 100 characters; at load: empty; 1 sets' }] });
+    f.p.root().find('Mods (1)').click();
+    assert.ok(f.p.root().texts().includes('Keeper 0.1.0: ready; store: v1, 13 of 100 characters; at load: empty; 1 sets'));
+});

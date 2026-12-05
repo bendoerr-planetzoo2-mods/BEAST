@@ -12,6 +12,9 @@
 --   BEASTDebug_Get  (the last log number the page has) -> BEAST_Log
 --                   { seq, dropped, entries, packs, mods, beast }
 --   BEASTDebug_Copy -> BEASTDebug_CopyResult (text)
+--   BEASTDebug_CopyData -> BEASTDebug_CopyDataResult (text): Copy BEAST
+--                   data, everything under tData.BEAST, set-aside copies
+--                   included (phase 2 plan 3.5): the backup that matters most
 --  Writes nothing to saves. Uninstall: delete Win64\ovldata\BEASTDebug
 --  while the game is closed.
 -----------------------------------------------------------------------
@@ -86,16 +89,23 @@ local function mods()
 		return tOut
 	end
 	local tHooks = hookTexts()
+	local Store = beast("BEAST.Store")
 	for _, r in ipairs(Core.Mods()) do
 		local t = r.tTick
 		local sTick = t and (t.sWhere .. ", budget " .. t.nBudget .. " ms: " .. t.nCalls .. " calls, slowest "
 			.. string.format("%.2f", t.nMaxMs) .. " ms, " .. t.nDeferred .. " waits" .. (t.nErrors > 0 and (", " .. t.nErrors .. " errors") or "")
 			.. (t.bOff and " (off)" or "")) or ""
+		-- the store slot: its size, state and set-aside copies (plan 3.12)
+		local sStore = ""
+		if r.tStore ~= nil and Store ~= nil then
+			local bOk, s = pcall(Store.Describe, r)
+			sStore = bOk and s or ("?: " .. tostring(s))
+		end
 		tOut[#tOut + 1] = { name = r.sName, version = r.sVersion, status = r.sStatus, why = r.sWhy or "", pages = pageText(r.tPages),
-			hooks = table.concat(tHooks[r.sName] or {}, "; "), tick = sTick }
+			hooks = table.concat(tHooks[r.sName] or {}, "; "), tick = sTick, store = sStore }
 	end
 	for _, r in ipairs(Core.Skipped()) do
-		tOut[#tOut + 1] = { name = r.sName, version = "", status = "skipped", why = r.sWhy or "", pages = "", hooks = "" }
+		tOut[#tOut + 1] = { name = r.sName, version = "", status = "skipped", why = r.sWhy or "", pages = "", hooks = "", store = "" }
 	end
 	return tOut
 end
@@ -142,6 +152,7 @@ local function copyText()
 			.. (m.why ~= "" and (" (" .. m.why .. ")") or "") .. (m.pages ~= "" and ("; pages: " .. m.pages) or "")
 			.. ((m.hooks or "") ~= "" and ("; hooks: " .. m.hooks) or "")
 			.. ((m.tick or "") ~= "" and ("; tick: " .. m.tick) or "")
+			.. ((m.store or "") ~= "" and ("; store: " .. m.store) or "")
 	end
 	-- the whole log, not only the last MAX_SEND
 	local Log = beast("BEAST.Log")
@@ -154,6 +165,17 @@ local function copyText()
 	local sText = table.concat(tLines, "\n")
 	api.input.CopyToClipboard(sText)
 	return "copied " .. (#tLines - 1) .. " lines (" .. #sText .. " characters)"
+end
+
+-- Copy BEAST data: everything under tData.BEAST as text (BEAST.Store)
+local function copyData()
+	local Store = beast("BEAST.Store")
+	if Store == nil then
+		return "no BEAST store to copy"
+	end
+	local sText = Store.DataText()
+	api.input.CopyToClipboard(sText)
+	return "copied BEAST data (" .. #sText .. " characters)"
 end
 
 -- callbacks get (callback argument, event argument): take the event's
@@ -178,6 +200,10 @@ local function onPage(oView, sWhere)
 	oView:AddEventListener("BEASTDebug_Copy", 1, function()
 		local bOk, sResult = pcall(copyText)
 		pcall(oView.TriggerEventAtNextAdvance, oView, "BEASTDebug_CopyResult", bOk and sResult or ("copy failed: " .. tostring(sResult)))
+	end, oView)
+	oView:AddEventListener("BEASTDebug_CopyData", 1, function()
+		local bOk, sResult = pcall(copyData)
+		pcall(oView.TriggerEventAtNextAdvance, oView, "BEASTDebug_CopyDataResult", bOk and sResult or ("copy failed: " .. tostring(sResult)))
 	end, oView)
 end
 
