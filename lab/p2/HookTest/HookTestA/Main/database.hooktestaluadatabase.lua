@@ -140,16 +140,20 @@ end
 -- Tick, world events, the hook
 -----------------------------------------------------------------------
 -- the CPU kept busy for nMs on the performance timer (S21 Q7: a known cost);
--- bounded, and quiet if the timer is missing
-local function spin(nMs)
-	pcall(function()
-		local t0 = api.time.GetPerformanceTimer()
-		for _ = 1, 100000 do
-			if api.time.PerformanceTimeToMilliseconds(api.time.DiffPerformanceTimers(api.time.GetPerformanceTimer(), t0)) >= nMs then
-				return
-			end
+-- bounded (10,000 reads is far more than 0.1 ms, and a frozen timer costs a
+-- hitch, not a stall), quiet if the timer is missing, and no closure a tick
+-- (Kitten on #41), so the GC adds no noise to the known cost
+local function spinBody(nMs)
+	local t0 = api.time.GetPerformanceTimer()
+	for _ = 1, 10000 do
+		if api.time.PerformanceTimeToMilliseconds(api.time.DiffPerformanceTimers(api.time.GetPerformanceTimer(), t0)) >= nMs then
+			return
 		end
-	end)
+	end
+end
+
+local function spin(nMs)
+	pcall(spinBody, nMs)
 end
 
 local function tick(nDelta, sWhere)
