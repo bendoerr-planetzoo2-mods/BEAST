@@ -27,13 +27,14 @@
 --  - "Exit to Main Menu" from a park is the same: the park stays loaded
 --    under the menu (2.82), so the hub opens with parkKept.
 --  - The quit: the world goes to none, outside a switch, 0.9-2.8 s before
---    OnPrepareToShutdown, and never anywhere else (2.83). The game's own
---    quit save has run by OnPrepareToShutdown, and a save asked for there
---    is lost (S20 Q5). So the frame check closes the open worlds when the
---    world goes to none (tInfo.quitting), and the store asks for its save
---    then; the close before OnPrepareToShutdown is the fallback (plan
---    deviation 9.7). A close handler at the quit runs after the world it
---    closes is gone.
+--    OnPrepareToShutdown, and never anywhere else (2.83). A save asked for
+--    inside OnPrepareToShutdown is lost (S20 Q5); the game's own quit save,
+--    where there is one, runs earlier (from a park, S8; from the main menu
+--    with no park there was none, 2.83). So the frame check closes the open
+--    worlds when the world goes to none (tInfo.quitting), and the store
+--    asks for its save then and drives it; the close before
+--    OnPrepareToShutdown is the fallback (plan deviation 9.7). A close
+--    handler at the quit runs after the world it closes is gone.
 --  Frames that run during a switch, and after shutdown, are counted
 --  (W.nSwitchFrames, logged when the switch is over; W.nAfterShutdown).
 --  Sequence: hub-open (main menu) -> to a park: hub-close (before), then
@@ -252,10 +253,9 @@ local function frame()
 	end
 	-- the quit's first sign (spec 2.83): the world goes to none, outside a
 	-- switch, 0.9-2.8 s before OnPrepareToShutdown, and never anywhere else
-	-- (S20). The game's own quit save has run by OnPrepareToShutdown, and a
-	-- save asked for there is lost (S20 Q5), so the open worlds close now, while
-	-- the game still saves; the close at OnPrepareToShutdown is the fallback
-	-- (plan deviation 9.7)
+	-- (S20). A save asked for inside OnPrepareToShutdown is lost (S20 Q5), so
+	-- the open worlds close now, while the game still saves; the close at
+	-- OnPrepareToShutdown is the fallback (plan deviation 9.7)
 	if w == nil or sRaw == "" then
 		if not W.bQuitClosed and (W.bHubOpen or W.sPark ~= nil) then
 			W.bQuitClosed = true
@@ -267,7 +267,10 @@ local function frame()
 	if W.bQuitClosed then
 		-- not seen (S20): a world after none, so not a quit after all
 		W.bQuitClosed = false
-		log("warn", "BEAST", "a world came back after the world went to none: not a quit after all; world events go on")
+		-- what it can't undo is said (Kitten on #29): the closes were sent as
+		-- quitting, a kept park now reads as closed, and the page views are gone
+		log("warn", "BEAST", "a world came back after the world went to none: not a quit after all; world events go on, "
+			.. "but the closes were sent as quitting, a kept park now reads as closed, and the store's page views were dropped")
 	end
 	if sWhere == "hub" then
 		if not W.bHubOpen then

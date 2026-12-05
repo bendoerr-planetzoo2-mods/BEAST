@@ -561,13 +561,38 @@ G.sWorld, G.bNoWorldScript = "", true
 G.advance(1)
 check(G.nSaveRequests == 1 and G.logHas("store: a profile save asked for (world close: hub-close, quitting)"),
 	"the world goes to none: the hub closes and the save is asked for at once (S20 Q5's fix)")
+check(G.nDriven >= 1 and G.logHas("store: the save driven at once (world close: hub-close, quitting): SavePlayer didn't run yet"),
+	"and driven: the game's scheduler step is called at once; here no save started (logged)")
+local nDrivenThen = G.nDriven
+G.advance(3)
+check(G.nDriven == nDrivenThen + 3, "while the change waits, the scheduler step is called every frame")
 check(next(require("BEAST.Store").State().tViews) == nil, "every page view is dropped then")
 G.savePlayer()
 check(G.tDisk.BEAST._last.after == "hub-close" and same(Text.Parse(G.tDisk.BEAST.Keeper.P1), { beforeQuit = true }),
 	"a save then carries the change, after the quit's close")
+nDrivenThen = G.nDriven
 G.advance(30)
+check(G.nDriven == nDrivenThen, "once nothing waits, the step isn't called any more")
 G.quit()
 check(G.nSaveRequests == 1 and G.logHas("world event shutdown (none, quitting)"), "OnPrepareToShutdown then sends only shutdown; nothing more to save")
+
+-- a scheduler that starts the save at once (api.gamesave.lua _TryFulfilSaveRequests): the quit's
+-- change is in a save before the world-none frame ends, after the close; a park quit's close too
+game({ keeper() })
+G.loadPlayer({})
+G.advance(1)
+G.GameScript:TransitionToNewWorld("startscreenglobe", "franchise")
+G.sWorld, G.bNoWorldScript = "franchise", false
+G.advance(1)
+tHandles.Keeper.store.Set({ inPark = true })
+G.bDriveSaves = true
+local nSavesBefore = G.nSaves
+G.sWorld, G.bNoWorldScript = "", true
+G.advance(1)
+check(G.nSaves == nSavesBefore + 1 and G.logHas("store: the save driven at once (world close: park-close, quitting): SavePlayer ran"),
+	"a park quit: the park closes and its save runs in the same frame")
+check(G.tDisk.BEAST._last.after == "park-close" and same(Text.Parse(G.tDisk.BEAST.Keeper.P1), { inPark = true }),
+	"the save holds the change, after the quit's park-close (what the next start would read)")
 
 -----------------------------------------------------------------------
 -- 9. RemovePlayer, and loading again (Old Man)

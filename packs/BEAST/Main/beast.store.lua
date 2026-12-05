@@ -59,14 +59,16 @@
 --  profile every frame. The SavePlayer pack hook copies the changed slots
 --  into tData.BEAST; the game's saver gets that same table
 --  (database.mainplayer.lua), so the order of the packs' hooks doesn't
---  matter. At the quit, the game's own quit save has run by
---  OnPrepareToShutdown, and a save asked for there is lost (S20 Q5, 2.83).
---  So BEAST.World closes the open worlds earlier, when the world goes to
---  none (0.9-2.8 s before OnPrepareToShutdown), and the save is asked for
---  at those closes (tInfo.quitting; plan deviation 9.7). Whether it lands
---  before the exit is S20's rerun (runbook 8). Every change made before
---  the game's own quit save is in that save (SavePlayer copies it in).
---  Nothing more is asked for at the shutdown event itself.
+--  matter. At the quit, a save asked for inside OnPrepareToShutdown is
+--  lost (S20 Q5, 2.83); the game's own quit save, where there is one, runs
+--  earlier (from a park, S8; from the main menu with no park there was
+--  none). So BEAST.World closes the open worlds earlier, when the world
+--  goes to none (0.9-2.8 s before OnPrepareToShutdown), and at those closes
+--  (tInfo.quitting) the save is asked for and driven at once: the game's
+--  scheduler step (api.save.ScheduledSaveAdvance), then every frame while
+--  changes wait (plan deviation 9.7). Whether it lands before the exit is
+--  S20's rerun (runbook 8). Every change made before a game save is in it
+--  (SavePlayer copies it in). Nothing more is asked for at shutdown.
 --
 --  RemovePlayer (the game loading the profile again, or the exit): changes
 --  still waiting are copied in and a save is asked for, logged; then the
@@ -298,7 +300,13 @@ local function waiting()
 	return n
 end
 
-local function requestSave(sWhy)
+-- bDrive (the quit's closes): the game's own scheduler step is called at
+-- once, so the save starts in this frame rather than whenever the engine
+-- next runs it: api.save.ScheduledSaveAdvance starts a wanted save when
+-- none is running and saving isn't suspended (api.gamesave.lua
+-- _TryFulfilSaveRequests), and SavePlayer runs as it starts (S8). Logged
+-- with whether SavePlayer ran (Kitten on #29)
+local function requestSave(sWhy, bDrive)
 	St.nFirstUnsaved, St.nLastChange = nil, nil
 	St.nAskedAt = now()
 	St.nRequests = St.nRequests + 1
@@ -307,6 +315,21 @@ local function requestSave(sWhy)
 		log("info", "BEAST", "store: a profile save asked for (" .. sWhy .. ")")
 	else
 		log("error", "BEAST", "store: RequestSaveMainPlayer failed (" .. sWhy .. "): " .. tostring(sErr))
+		return
+	end
+	if bDrive then
+		-- and every frame after while changes wait (Store.Frame): a second
+		-- close's change waits for the save the first one started
+		St.bQuitDrive = true
+		local nBefore = St.nSaves
+		local bDriven, sDriveErr = pcall(function() api.save.ScheduledSaveAdvance() end)
+		St.nDriven = (St.nDriven or 0) + 1
+		if bDriven then
+			log("info", "BEAST", "store: the save driven at once (" .. sWhy .. "): SavePlayer "
+				.. (St.nSaves > nBefore and "ran" or "didn't run yet (a save already running, or saving suspended)"))
+		else
+			log("error", "BEAST", "store: ScheduledSaveAdvance failed (" .. sWhy .. "): " .. tostring(sDriveErr))
+		end
 	end
 end
 
@@ -848,6 +871,16 @@ local function frame()
 	if not St.bLoaded then
 		return
 	end
+	-- the quit: the game's scheduler step every frame while changes wait, so
+	-- the next save starts as soon as the last ends (requestSave's bDrive)
+	if St.bQuitDrive then
+		if waiting() > 0 then
+			pcall(function() api.save.ScheduledSaveAdvance() end)
+			St.nDriven = (St.nDriven or 0) + 1
+		else
+			St.bQuitDrive = false
+		end
+	end
 	if St.nFirstUnsaved ~= nil then
 		local nNow = now()
 		if nNow - St.nLastChange >= QUIET then
@@ -954,13 +987,16 @@ local function dropViews(sWhere)
 end
 
 -- BEAST.World, after the mods' handlers: a save at every world close (4.12d).
--- A quit's closes (tInfo.quitting) come when the world goes to none, while
--- the game still saves (plan deviation 9.7); every page view goes then too:
--- the hub page has shut down before OnPrepareToShutdown (2.63; Lilith on #27)
+-- A quit's closes (tInfo.quitting) come when the world goes to none (plan
+-- deviation 9.7); their save is driven at once, not only asked for, since
+-- the engine's own scheduler may not run in that window, and from the main
+-- menu there may be no game quit save to join (2.83; Kitten on #28, #29).
+-- Every page view goes then too: the hub page has shut down before
+-- OnPrepareToShutdown (2.63; Lilith on #27)
 Store.OnWorld = function(sEvent, tInfo)
 	local bQuitting = type(tInfo) == "table" and tInfo.quitting == true
 	if (sEvent == "hub-close" or sEvent == "park-close") and St.bLoaded and (St.nFirstUnsaved ~= nil or waiting() > 0) then
-		requestSave("world close: " .. sEvent .. (bQuitting and ", quitting" or ""))
+		requestSave("world close: " .. sEvent .. (bQuitting and ", quitting" or ""), bQuitting)
 	end
 	if sEvent == "shutdown" then
 		dropViews(nil)
