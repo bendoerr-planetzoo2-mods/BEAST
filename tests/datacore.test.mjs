@@ -400,7 +400,7 @@ test('its timing goes to Lua every STATS_MS under its own status; a quiet window
     g.advance(STATS_MS + 1000);
     const lines = () => g.reports.filter(r => r.startsWith('BEAST datatiming '));
     assert.equal(lines().length, 1, lines().join(' | '));
-    const m = lines()[0].match(/^BEAST datatiming window=(\d+) reads=(\d+) rereads=(\d+) rows=(\d+) sliceMs=([\d.]+) sliceMax=([\d.]+) subMs=([\d.]+) subMax=([\d.]+) subMod=(\S+)$/);
+    const m = lines()[0].match(/^BEAST datatiming window=(\d+) reads=(\d+) rereads=(\d+) rows=(\d+) sliceMs=([\d.]+) sliceMax=([\d.]+) subMs=([\d.]+) subMax=([\d.]+) subMod=(\S+) rowReadMax=([\d.]+)$/);
     assert.ok(m, lines()[0]);
     assert.ok(Number(m[1]) >= STATS_MS);
     assert.equal(Number(m[2]), 1, 'one read');
@@ -435,7 +435,7 @@ test('a subscriber\'s time is the mod\'s, not the slice\'s: subMs, subMax and th
     const num = k => Number(line.match(new RegExp(` ${k}=([0-9.]+)`))[1]);
     assert.ok(num('sliceMax') < 3, `the 3 ms subscriber isn't in the slice: ${line}`);
     assert.ok(num('subMs') >= 3 && num('subMax') >= 3, line);
-    assert.match(line, / subMod=Slow_Mod$/);
+    assert.match(line, / subMod=Slow_Mod rowReadMax=[\d.]+$/);
     assert.ok(tBurn > 0);
 });
 

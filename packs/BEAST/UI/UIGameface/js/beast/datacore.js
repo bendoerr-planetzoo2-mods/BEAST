@@ -90,9 +90,15 @@ export function createData(env) {
     // apart from the row helper's (Lilith on #37)
     // Subscribers (mods' code) are timed apart from the slices: a slice is the data layer's own work and its 3 ms
     // budget (Kitten on #39)
-    const fresh = () => ({ since: env.now(), reads: 0, rereads: 0, rows: 0, sliceMs: 0, sliceMax: 0, subMs: 0, subMax: 0, subMod: '' });
+    const fresh = () => ({ since: env.now(), reads: 0, rereads: 0, rows: 0, sliceMs: 0, sliceMax: 0, subMs: 0, subMax: 0, subMod: '',
+        rowReadMax: 0 });
     let win = fresh();
     let subInFrame = 0;                // subscriber time inside this frame's slices, taken out of the slice
+    // The slice stops before a row that would pass SLICE_MS, judged by the last row's read time; the first row of a
+    // frame always reads, so a list always moves on. S21 saw slices of 3.0-3.8 ms against 3, because the check came
+    // only before each row (plan 12.3 a; Kitten on #43)
+    let frameRows = 0;                 // rows read in this frame, every list
+    let lastRowMs = 0;                 // the last row's read time
 
     function list(screen) {
         if (stopped) return null;
@@ -199,6 +205,7 @@ export function createData(env) {
         if (stopped) return;
         let more = false;
         subInFrame = 0;
+        frameRows = 0;
         const t0 = env.now();
         for (const st of lists.values()) {
             if (st.pending) {
@@ -252,9 +259,13 @@ export function createData(env) {
         for (const f of st.fields.values()) (f.plain ? plain : paths).push(f);
         const sliceStart = env.now();
         while (r.i < st.children.length) {
-            if (env.now() - frameStart >= SLICE_MS) break;
+            if (frameRows > 0 && env.now() - frameStart + lastRowMs >= SLICE_MS) break;
             const ctx = st.children[r.i];
+            const tRow = env.now();
             const row = readRow(st, r, ctx, r.i, plain, paths);
+            lastRowMs = env.now() - tRow;
+            if (lastRowMs > win.rowReadMax) win.rowReadMax = lastRowMs;
+            frameRows += 1;
             r.nRead += 1;
             r.i += 1;
             // a row with no key field is never handed out: its key would be its slot again (Lilith on #37)
@@ -379,7 +390,8 @@ export function createData(env) {
         if (t - win.since >= STATS_MS && (win.reads || win.rereads || win.sliceMs > 0 || win.subMs > 0)) {
             env.report('BEAST', 'datatiming', `window=${(t - win.since).toFixed(0)} reads=${win.reads} rereads=${win.rereads}`
                 + ` rows=${win.rows} sliceMs=${win.sliceMs.toFixed(3)} sliceMax=${win.sliceMax.toFixed(3)}`
-                + ` subMs=${win.subMs.toFixed(3)} subMax=${win.subMax.toFixed(3)} subMod=${win.subMod || '-'}`);
+                + ` subMs=${win.subMs.toFixed(3)} subMax=${win.subMax.toFixed(3)} subMod=${win.subMod || '-'}`
+                + ` rowReadMax=${win.rowReadMax.toFixed(3)}`);
             win = fresh();
         }
         for (const st of lists.values()) {

@@ -179,6 +179,7 @@ export function createRows(env) {
     let rowsSeen = 0;                      // rows the last scan found
     let scanSoon = false;                  // a component outside any row updated, or the data changed, since the last scan
     let repaintQueue = [];                 // { due, box }: boxes to repaint (spec 2.78)
+    const repaintPending = new Map();      // box -> its entries in the queue: one set of repaints a box at a time
     let repaintTimer = null;
     let seen = null;                       // what the last lookRow saw of its row (lookTimed)
     const fresh = () => ({ since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, queryMs: 0,
@@ -216,12 +217,25 @@ export function createRows(env) {
     }
 
     // ----- the late repaint (spec 2.78) -----
+    // A box already waiting for its repaints isn't queued again: a box preact drops on every redraw (`start`,
+    // `before`, `after` a managed child) is put back about 11 times a game frame, and two entries each overflowed
+    // REPAINT_MAX in 0.3 s, so every mod's repaint was evicted before it fell due (S21 9.3; Kitten on #43)
     function queueRepaint(box) {
         if (typeof env.setTimeout !== 'function' || !env.document.body) return;
+        if (repaintPending.has(box)) return;
         const t = env.now();
         for (const d of REPAINT_MS) repaintQueue.push({ due: t + d, box });
-        if (repaintQueue.length > REPAINT_MAX) repaintQueue.splice(0, repaintQueue.length - REPAINT_MAX);
+        repaintPending.set(box, REPAINT_MS.length);
+        if (repaintQueue.length > REPAINT_MAX) {
+            for (const q of repaintQueue.splice(0, repaintQueue.length - REPAINT_MAX)) unpend(q.box);
+        }
         armRepaint();
+    }
+
+    function unpend(box) {
+        const n = (repaintPending.get(box) || 0) - 1;
+        if (n > 0) repaintPending.set(box, n);
+        else repaintPending.delete(box);
     }
 
     function armRepaint() {
@@ -246,8 +260,10 @@ export function createRows(env) {
         const boxes = new Set();
         const keep = [];
         for (const q of repaintQueue) {
-            if (q.due <= t + REPAINT_SLACK_MS) boxes.add(q.box);
-            else keep.push(q);
+            if (q.due <= t + REPAINT_SLACK_MS) {
+                boxes.add(q.box);
+                unpend(q.box);
+            } else keep.push(q);
         }
         repaintQueue = keep;
         try {

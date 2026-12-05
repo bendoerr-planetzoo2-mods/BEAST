@@ -519,11 +519,13 @@ test('a rework that gives the same badge keeps the element on the row and queues
     p.frame(REWORK_MS);
     assert.equal(p.box(0).childNodes[0], first, 'the same element stays');
     assert.equal(p.helper._repaintsQueued(), queued, 'nothing changed on screen: no repaint');
+    t.run();                                   // the first render's repaints, long due, ran
+    const after = p.helper._repaintsQueued();
     p.data.set(`${['hubAnimalsData', 'animalMarketData', 'list', 0].join('/')}|age`, 4);
     p.frame(REWORK_MS);
     assert.notEqual(p.box(0).childNodes[0], first, 'a changed value: a new element');
     assert.equal(p.box(0).childNodes[0].textContent, 'Animal0 age 4');
-    assert.ok(p.helper._repaintsQueued() > queued, 'and its repaint queued');
+    assert.ok(p.helper._repaintsQueued() > after, 'and its repaint queued');
     assert.ok(t.list.length > 0);
 });
 
