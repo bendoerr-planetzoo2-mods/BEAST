@@ -305,7 +305,10 @@ end
 -- next runs it: api.save.ScheduledSaveAdvance starts a wanted save when
 -- none is running and saving isn't suspended (api.gamesave.lua
 -- _TryFulfilSaveRequests), and SavePlayer runs as it starts (S8). Logged
--- with whether SavePlayer ran (Kitten on #29)
+-- with whether a save started (SavePlayer ran; not yet that it's on disk).
+-- Never once the quit's OnPrepareToShutdown has begun: a save started in
+-- the exit window could be cut mid-write, and whether the profile write is
+-- atomic isn't known (Kitten on #29)
 local function requestSave(sWhy, bDrive)
 	St.nFirstUnsaved, St.nLastChange = nil, nil
 	St.nAskedAt = now()
@@ -317,7 +320,7 @@ local function requestSave(sWhy, bDrive)
 		log("error", "BEAST", "store: RequestSaveMainPlayer failed (" .. sWhy .. "): " .. tostring(sErr))
 		return
 	end
-	if bDrive then
+	if bDrive and not St.bStopped then
 		-- and every frame after while changes wait (Store.Frame): a second
 		-- close's change waits for the save the first one started
 		St.bQuitDrive = true
@@ -325,8 +328,9 @@ local function requestSave(sWhy, bDrive)
 		local bDriven, sDriveErr = pcall(function() api.save.ScheduledSaveAdvance() end)
 		St.nDriven = (St.nDriven or 0) + 1
 		if bDriven then
-			log("info", "BEAST", "store: the save driven at once (" .. sWhy .. "): SavePlayer "
-				.. (St.nSaves > nBefore and "ran" or "didn't run yet (a save already running, or saving suspended)"))
+			log("info", "BEAST", "store: the save driven at once (" .. sWhy .. "): "
+				.. (St.nSaves > nBefore and "a save started (SavePlayer ran)"
+					or "no save started yet (a save already running, or saving suspended)"))
 		else
 			log("error", "BEAST", "store: ScheduledSaveAdvance failed (" .. sWhy .. "): " .. tostring(sDriveErr))
 		end
@@ -873,7 +877,7 @@ local function frame()
 	end
 	-- the quit: the game's scheduler step every frame while changes wait, so
 	-- the next save starts as soon as the last ends (requestSave's bDrive)
-	if St.bQuitDrive then
+	if St.bQuitDrive and not St.bStopped then
 		if waiting() > 0 then
 			pcall(function() api.save.ScheduledSaveAdvance() end)
 			St.nDriven = (St.nDriven or 0) + 1
@@ -991,12 +995,20 @@ end
 -- deviation 9.7); their save is driven at once, not only asked for, since
 -- the engine's own scheduler may not run in that window, and from the main
 -- menu there may be no game quit save to join (2.83; Kitten on #28, #29).
+-- The fallback closes inside OnPrepareToShutdown (tInfo.atShutdown) only ask:
+-- no save is started in the exit window (Kitten on #29).
 -- Every page view goes then too: the hub page has shut down before
 -- OnPrepareToShutdown (2.63; Lilith on #27)
 Store.OnWorld = function(sEvent, tInfo)
 	local bQuitting = type(tInfo) == "table" and tInfo.quitting == true
+	local bAtShutdown = type(tInfo) == "table" and tInfo.atShutdown == true
+	if bAtShutdown then
+		-- stops the per-frame drive before the closes ask (Store.Frame)
+		St.bStopped = true
+	end
 	if (sEvent == "hub-close" or sEvent == "park-close") and St.bLoaded and (St.nFirstUnsaved ~= nil or waiting() > 0) then
-		requestSave("world close: " .. sEvent .. (bQuitting and ", quitting" or ""), bQuitting)
+		requestSave("world close: " .. sEvent .. (bQuitting and ", quitting" or "") .. (bAtShutdown and ", at shutdown" or ""),
+			bQuitting and not bAtShutdown)
 	end
 	if sEvent == "shutdown" then
 		dropViews(nil)

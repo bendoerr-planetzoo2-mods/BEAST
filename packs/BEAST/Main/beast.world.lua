@@ -200,15 +200,18 @@ end
 
 -- the closes before a full world change or the quit: the hub, then a park
 -- (kept or open), each only if open
-local function closeAll(bQuitting)
+-- bAtShutdown: the fallback inside OnPrepareToShutdown. BEAST's own listeners
+-- see it (tInfo.atShutdown; mods don't): the store only asks for a save
+-- there, never starts one (Kitten on #29)
+local function closeAll(bQuitting, bAtShutdown)
 	if W.bHubOpen then
 		W.bHubOpen = false
-		send("hub-close", { world = HUB_WORLD, quitting = bQuitting })
+		send("hub-close", { world = HUB_WORLD, quitting = bQuitting, atShutdown = bAtShutdown })
 	end
 	if W.sPark ~= nil then
 		local sPark = W.sPark
 		W.sPark = nil
-		send("park-close", { world = sPark, quitting = bQuitting })
+		send("park-close", { world = sPark, quitting = bQuitting, atShutdown = bAtShutdown })
 	end
 end
 
@@ -339,9 +342,9 @@ World.BeforeShutdown = function()
 		if W.bShutdown then
 			return
 		end
-		closeAll(true)
+		closeAll(true, true)
 		W.bShutdown = true
-		send("shutdown", { world = (W.sWorld ~= nil and W.sWorld ~= "") and W.sWorld or "none", quitting = true })
+		send("shutdown", { world = (W.sWorld ~= nil and W.sWorld ~= "") and W.sWorld or "none", quitting = true, atShutdown = true })
 	end)
 	if not bOk then
 		closeFailed("before the quit", sErr)
