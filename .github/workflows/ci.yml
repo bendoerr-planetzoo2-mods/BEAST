@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lua:
+    name: Lua 5.3 (compile + offline tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The game's Lua is 5.3 (cobra-tools bundles lua.exe/luac 5.3.6; Ubuntu 24.04 ships 5.3.6).
+      - name: Install Lua 5.3
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.3
+          lua5.3 -v
+
+      # The game drops a pack whose Lua does not compile, silently (Phase 0 prep 2.4),
+      # so every tracked Lua file must parse.
+      - name: Compile every Lua file
+        run: |
+          git ls-files -z '*.lua' | xargs -0 -n1 luac5.3 -p
+          echo "compiled $(git ls-files '*.lua' | wc -l) file(s)"
+
+      # Each suite runs from the repo root (they dofile("tests/standins.lua")).
+      - name: Offline tests (tests/ and lab/tests/)
+        run: |
+          failed=0
+          for f in tests/test_*.lua lab/tests/test_*.lua; do
+            echo "::group::$f"
+            if lua5.3 "$f"; then echo "ok $f"; else echo "::error file=$f::$f failed (rc=$?)"; failed=$((failed + 1)); fi
+            echo "::endgroup::"
+          done
+          echo "failed suites: $failed"
+          test "$failed" -eq 0
+
+  node:
+    name: Page code (Node ${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      # The quoted glob is required: `node --test tests/` fails on Node 24.
+      - run: node --test "tests/**/*.test.mjs"
+
+  python:
+    name: Game-update check (Python)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+      - run: python tests/test_check_game_update.py
