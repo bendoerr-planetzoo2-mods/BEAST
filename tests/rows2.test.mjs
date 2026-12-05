@@ -364,7 +364,7 @@ test('refresh(mod): every row worked out again within SCAN_SOON_MS, for a badge 
     assert.equal(p.reports.filter(r => r.startsWith('Nobody fail refreshRowBadges')).length, 1, 'told once');
 });
 
-test('a box preact drops on every redraw is queued for repaint once, so it no longer evicts other boxes\' repaints (Kitten on #43)', () => {
+test('a put-back queues no repaint, so a box preact drops on every redraw neither floods the queue nor repaints forever (S21, S23)', () => {
     const timers = [];
     const p = fakePage(1, MARKET, { setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });
     p.helper.addRowBadge({ mod: 'E', id: 'e', screens: ['market'], render: () => chip('E') });
@@ -381,7 +381,17 @@ test('a box preact drops on every redraw is queued for repaint once, so it no lo
         p.options.afterUpdate({ base: sub });
     }
     assert.equal(p.helper.stats().reattach, REPAINT_MAX, 'put back every time');
-    assert.equal(p.helper._repaintsQueued(), queuedAtRender, 'no new entries while its own are pending; the end box\'s entries stay');
+    assert.equal(p.helper._repaintsQueued(), queuedAtRender, 'no new entries; the end box\'s entries stay');
+    // once the render's repaints have run, put-backs still queue nothing (S23: a re-queue every 2.5 s cost a slow frame each)
+    p.advance(REPAINT_MS[REPAINT_MS.length - 1] + 100);
+    for (let k = 0; k < 10 && p.helper._repaintsQueued() > 0; k++) for (const t of timers.splice(0)) t.fn();
+    assert.equal(p.helper._repaintsQueued(), 0, 'the render\'s repaints ran');
+    for (let i = 0; i < 50; i++) {
+        const box = host.childNodes[host.childNodes.indexOf(sub) - 1];
+        host.removeChild(box);
+        p.options.afterUpdate({ base: sub });
+    }
+    assert.equal(p.helper._repaintsQueued(), 0, 'put-backs queue no repaint');
 });
 
 test('the scan tells the data layer whether a screen has rows on screen, on a change only (plan 12.3 d)', () => {
