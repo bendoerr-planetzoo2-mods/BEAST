@@ -146,9 +146,9 @@ test('the Profile view: Start, Stop and Reset go through Lua; rows per game fram
         rows: [{ mod: 'GeneLens', what: 'tick', calls: 600, perFrame: 0.31, ms: 186, max: 0.9 },
             { mod: 'HookTestA', what: 'GameHelpers.ModeHelper.Advance before', calls: 1200, perFrame: 0.11, ms: 66, max: 0.2 }] });
     const t = f.p.root().texts();
-    assert.ok(t.includes('profiler on · 600 game frames · mods 0.420 ms a game frame · BEAST 0.050 ms'), t.join('\n'));
+    assert.ok(t.includes('profiler on · 600 game frames · mods 0.420 ms a game frame on average · BEAST 0.050 ms · open regions 0'), t.join('\n'));
     assert.ok(t.includes('page work on the hub page: 1.250 ms a game frame (its last timing report)'));
-    assert.ok(t.includes('GeneLens tick: 0.310 ms a game frame · 600 calls · slowest 0.900 ms'));
+    assert.ok(t.includes('GeneLens tick: 0.310 ms a game frame on average · 600 calls · slowest call 0.900 ms'));
     assert.ok(t.includes('2 more (Copy has them all)'));
     assert.ok(f.p.root().find('Stop'), 'on: the button stops it');
     const n = f.sent.length;

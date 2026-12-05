@@ -96,12 +96,17 @@ local function diffMs(tStart)
 	return api.time.PerformanceTimeToMilliseconds(api.time.DiffPerformanceTimers(api.time.GetPerformanceTimer(), tStart))
 end
 
+-- ms since tStart, or nil when the timer read fails (then a region leaves the
+-- count alone, so the regions inside it aren't counted twice: Lilith on #37)
 local function ms(tStart)
 	if tStart == nil then
 		return 0
 	end
 	local bOk, n = pcall(diffMs, tStart)
-	return (bOk and type(n) == "number" and n > 0) and n or 0
+	if not bOk or type(n) ~= "number" then
+		return nil
+	end
+	return n > 0 and n or 0
 end
 
 -- a region closes; with none open, the count goes back to 0
@@ -140,6 +145,10 @@ Profile.End = function(tStart, nAt, sMod, sWhat, nGame)
 	end
 	nGame = nGame or 0
 	local nTotal = ms(tStart)
+	if nTotal == nil then
+		close()
+		return
+	end
 	local nSelf = nTotal - (P.nInner - nAt) - nGame
 	if nSelf < 0 then
 		nSelf = 0
@@ -152,11 +161,16 @@ Profile.End = function(tStart, nAt, sMod, sWhat, nGame)
 	local sKey = sMod .. "\t" .. sWhat
 	local r = P.tRows[sKey]
 	if r == nil then
-		r = { sMod = sMod, sWhat = sWhat, nCalls = 0, nMs = 0, nMaxMs = 0 }
+		r = { sMod = sMod, sWhat = sWhat, nCalls = 0, nMs = 0, nComp = 0, nMaxMs = 0 }
 		P.tRows[sKey] = r
 	end
 	r.nCalls = r.nCalls + 1
-	r.nMs = r.nMs + nSelf
+	-- a compensated sum: in the game's 32-bit floats (2.73) a plain total of
+	-- many tiny times stops growing once it is large (Lilith on #37)
+	local y = nSelf - r.nComp
+	local s = r.nMs + y
+	r.nComp = (s - r.nMs) - y
+	r.nMs = s
 	if nSelf > r.nMaxMs then
 		r.nMaxMs = nSelf
 	end
@@ -170,7 +184,12 @@ Profile.Skip = function(tStart, nAt)
 	if tStart == nil then
 		return 0
 	end
-	local nGame = ms(tStart) - (P.nInner - nAt)
+	local nTotal = ms(tStart)
+	if nTotal == nil then
+		close()
+		return 0
+	end
+	local nGame = nTotal - (P.nInner - nAt)
 	close()
 	if nGame < 0 then
 		nGame = 0
@@ -211,7 +230,9 @@ Profile.IsOn = function()
 end
 
 -- { bOn, nFrames, tRows = { { sMod, sWhat, nCalls, nMs, nMaxMs, nPerFrame } }, slowest first,
---   nMods, nBEAST (ms a game frame, mods' code and BEAST's own), tPages = { hub = ms, park = ms } }
+--   nMods, nBEAST (ms a game frame on average over the window, mods' code and BEAST's own; nMaxMs is
+--   the slowest single call, not the worst frame), tPages = { hub = ms, park = ms },
+--   nOpen (regions open now: 0 between frames; more means a region that never closed, Kitten on #37) }
 Profile.Report = function()
 	local nEnd = P.bOn and frames() or (P.nStopFrame or frames())
 	local nFrames = math.max(0, nEnd - (P.nStartFrame or nEnd))
@@ -243,14 +264,14 @@ Profile.Report = function()
 			end
 		end
 	end
-	return { bOn = P.bOn == true, nFrames = nFrames, tRows = tRows, nMods = nMods, nBEAST = nBEAST, tPages = tPages }
+	return { bOn = P.bOn == true, nFrames = nFrames, tRows = tRows, nMods = nMods, nBEAST = nBEAST, tPages = tPages, nOpen = P.nOpen }
 end
 
 -- the report as lines (BEAST Debug's Copy, and its panel)
 Profile.Lines = function(nMax)
 	local t = Profile.Report()
-	local tLines = { string.format("profiler %s: %d game frames; mods %.3f ms a game frame, BEAST %.3f ms", t.bOn and "on" or "off",
-		t.nFrames, t.nMods, t.nBEAST) }
+	local tLines = { string.format("profiler %s: %d game frames; mods %.3f ms a game frame on average, BEAST %.3f ms; open regions %d",
+		t.bOn and "on" or "off", t.nFrames, t.nMods, t.nBEAST, t.nOpen or 0) }
 	for _, sWhere in ipairs({ "hub", "park" }) do
 		if t.tPages[sWhere] ~= nil then
 			tLines[#tLines + 1] = string.format("page work on the %s page: %.3f ms a game frame (its last timing report)", sWhere, t.tPages[sWhere])
@@ -261,7 +282,7 @@ Profile.Lines = function(nMax)
 			tLines[#tLines + 1] = (#t.tRows - nMax) .. " more"
 			break
 		end
-		tLines[#tLines + 1] = string.format("%s %s: %.4f ms a game frame, %d calls, %.3f ms in all, slowest %.3f ms",
+		tLines[#tLines + 1] = string.format("%s %s: %.4f ms a game frame on average, %d calls, %.3f ms in all, slowest call %.3f ms",
 			r.sMod, r.sWhat, r.nPerFrame, r.nCalls, r.nMs, r.nMaxMs)
 	end
 	return tLines

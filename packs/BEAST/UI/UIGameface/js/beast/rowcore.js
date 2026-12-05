@@ -289,10 +289,15 @@ export function createRows(env) {
         return typeof place === 'string' ? PLACES[place] : place;
     }
 
-    // the box sits where its place says: in the anchor (start, end), or beside it (before, after)
+    // the box sits where its place says: at the anchor's end (its parent is enough: phase 1's proven place), first
+    // in the anchor, or right before or after it. A position, not only a parent, so a sibling the game inserts
+    // can't push the box out of place (Lilith on #37)
     function inPlace(b) {
-        const parent = b.at === 'before' || b.at === 'after' ? b.anchor.parentNode : b.anchor;
-        return !!parent && b.box.parentNode === parent;
+        const a = b.anchor;
+        if (b.at === 'end') return b.box.parentNode === a;
+        if (b.at === 'start') return b.box.parentNode === a && a.firstChild === b.box;
+        if (b.at === 'before') return !!a.parentNode && b.box.parentNode === a.parentNode && b.box.nextSibling === a;
+        return !!a.parentNode && b.box.parentNode === a.parentNode && a.nextSibling === b.box;
     }
 
     function putBox(b) {
@@ -696,14 +701,17 @@ export function createRows(env) {
         } catch (err) {
             fail(err);
         }
-        const q = env.now() - t;
+        const tRows = env.now();
+        const q = tRows - t;
         stats.queryMs += q;
         if (q > stats.queryMax) stats.queryMax = q;
         rowsSeen = list.length;
         const tally = new Map();           // screen -> { hits, ctxKey }: rows looked at and found in the data layer
         for (let i = 0; i < list.length; i++) {
-            // over the budget, the rest wait for the next pass (5.4b)
-            if (env.now() - t >= PASS_BUDGET_MS) {
+            // over the budget, the rest wait for the next pass (5.4b). The budget is the rows', counted after the
+            // page query: a slow query would otherwise leave every row to the passes, and the miss guard blind
+            // on the big lists it is for (Lilith on #37)
+            if (env.now() - tRows >= PASS_BUDGET_MS) {
                 dirty.add(list[i]);
                 continue;
             }

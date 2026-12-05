@@ -219,7 +219,7 @@ export function createData(env) {
 
     function startRead(st, reread) {
         st.reading = { epoch: st.epoch, reread, i: 0, rows: [], seen: new Map(), changed: [], t0: env.now(), ms: 0,
-            failed: 0, failNote: '', missing: new Map(), keyless: 0 };
+            failed: 0, failNote: '', missing: new Map(), keyless: 0, nRead: 0 };
         if (reread) stats.rereads += 1;
         else stats.reads += 1;
     }
@@ -235,6 +235,10 @@ export function createData(env) {
             if (env.now() - frameStart >= SLICE_MS) break;
             const ctx = st.children[r.i];
             const row = readRow(st, r, ctx, r.i, plain, paths);
+            r.nRead += 1;
+            r.i += 1;
+            // a row with no key field is never handed out: its key would be its slot again (Lilith on #37)
+            if (row === null) continue;
             r.rows.push(row);
             const old = st.byKey.get(row.key);
             if (!old || !sameValues(old.values, row.values)) r.changed.push(row.key);
@@ -242,7 +246,6 @@ export function createData(env) {
                 st.rows = r.rows;                    // the epoch's rows grow as they are read
                 st.byContext.set(contextKey(ctx), row);
             }
-            r.i += 1;
         }
         r.ms += env.now() - sliceStart;
         if (r.i < st.children.length) return true;
@@ -280,11 +283,15 @@ export function createData(env) {
             missing += 1;
             r.missing.set(f, (r.missing.get(f) || 0) + 1);
         }
-        if (missing === st.keyFields.length) r.keyless += 1;
+        if (missing === st.keyFields.length) {
+            r.keyless += 1;
+            return null;
+        }
         const base = st.keyFields.map(f => String(values[f])).join('|');
         const n = (r.seen.get(base) || 0) + 1;
         r.seen.set(base, n);
-        return { key: n === 1 ? base : `${base}#${n}`, slot, context: ctx, values };
+        // frozen: every mod reads the same record, so none may write it (Lilith on #37)
+        return Object.freeze({ key: n === 1 ? base : `${base}#${n}`, slot, context: ctx, values: Object.freeze(values) });
     }
 
     // a read's problems, told once until they change (a re-read every 10 s would repeat them)
@@ -298,9 +305,10 @@ export function createData(env) {
         if (sig === st.problem) return;
         st.problem = sig;
         const parts = [];
-        if (r.failed) parts.push(`${r.failed} of ${r.rows.length} rows unreadable (${r.failNote})`);
+        if (r.failed) parts.push(`${r.failed} of ${r.nRead} rows unreadable (${r.failNote})`);
         if (names.length) parts.push(`key field(s) missing: ${names.map(f => `${f} in ${r.missing.get(f)} rows`).join(', ')}`);
-        const unkeyed = r.rows.length && r.keyless === r.rows.length ? '; no row could be keyed, so the read is not used' : '';
+        const unkeyed = r.nRead && r.keyless === r.nRead ? '; no row could be keyed, so the read is not used'
+            : r.keyless ? `; ${r.keyless} rows with no key field left out` : '';
         env.report('BEAST', 'warn', `data layer, ${st.screen} list: ${parts.join('; ')}${unkeyed}`);
     }
 
@@ -317,7 +325,7 @@ export function createData(env) {
         stats.readMs += r.ms;
         if (r.failed) stats.unreadable += r.failed;
         tellProblems(st, r);
-        if (r.rows.length && r.keyless === r.rows.length) {
+        if (r.nRead && r.keyless === r.nRead) {
             // a list BEAST can't key is not a list it has read (Kitten on #33): no notice, and the keyed state
             // stays. A new epoch's read is tried again REREAD_MS later, or at the list's next change
             stats.unkeyed += 1;
@@ -408,7 +416,8 @@ export function createData(env) {
     function rows(screen) {
         const st = list(screen);
         if (!st) return { rows: [], complete: false, epoch: 0 };
-        return { rows: st.rows, complete: st.complete, epoch: st.epoch };
+        // a copy of the list: a mod may sort or filter its own, and the records themselves are frozen
+        return { rows: st.rows.slice(), complete: st.complete, epoch: st.epoch };
     }
 
     // the page's end, or BEAST switching the layer off: every listener released once, guarded
