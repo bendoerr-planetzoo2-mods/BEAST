@@ -30,7 +30,10 @@
 --  Set-aside copies (3.12): tData.BEAST._aside.<mod> = { first = copy,
 --  newest = copy }, each copy { why, beast = BEAST's version, record =
 --  the slot's record unchanged }. The first is never replaced; a later bad
---  slot replaces the newest. Other keys under tData.BEAST are left alone.
+--  slot replaces the newest. After a migration, the record from before it
+--  is kept once as _aside.<mod>.premigrate { from, beast, record }, replaced
+--  by the next migration. Other keys under tData.BEAST are left alone.
+--  Past TOTAL_WARN characters under tData.BEAST in all, a warning (once).
 --
 --  Load: BEAST's LoadPlayer pack hook (2.28, 4.11a), after Setup (S2). The
 --  data comes from the loader, which the game's own LoadPlayer also puts
@@ -83,6 +86,7 @@ local QUIET           = 4        -- s without a change before a save is asked fo
 local MAX_WAIT        = 30       -- s after the first unsaved change, at most
 local RETRY           = 30       -- s: ask again when a save asked for hasn't come
 local REFUSALS_LOGGED = 3        -- a mod's refused Sets that are logged; later ones are counted
+local TOTAL_WARN      = 1048576  -- characters under tData.BEAST in all: X11 read back 1 MB (S5); past it, a warning
 local FIELDS          = { budget = true, version = true, migrate = true, onReady = true }
 local ASIDE           = "_aside"
 
@@ -93,6 +97,7 @@ Store.QUIET = QUIET
 Store.MAX_WAIT = MAX_WAIT
 Store.RETRY = RETRY
 Store.ASIDE = ASIDE
+Store.TOTAL_WARN = TOTAL_WARN
 
 local S = global.BEASTState
 if type(S) ~= "table" then
@@ -293,10 +298,30 @@ local function recordSize(v)
 	return n
 end
 
--- the slot moved, unchanged, to tData.BEAST._aside.<mod>; false when it
--- can't be (then it stays where it is, and is never written over: the mod
--- runs without saving)
-local function setAside(tRec, tRecord, sWhy)
+-- every character under tData.BEAST, set-aside copies included; a warning
+-- once past TOTAL_WARN, the most X11 proved (Kitten on #24)
+local function checkTotal(sWhen)
+	local n = recordSize(area(false))
+	St.nTotal = n
+	if n > TOTAL_WARN then
+		if not St.bTotalWarned then
+			St.bTotalWarned = true
+			log("warn", "BEAST", "store: " .. n .. " characters under tData.BEAST (" .. sWhen .. "), past the "
+				.. TOTAL_WARN .. " X11 proved (S5); BEAST Debug shows each slot's size")
+		end
+	else
+		St.bTotalWarned = false
+	end
+end
+
+local function beastVersion()
+	local Core = need("BEAST.Core")
+	return Core and Core.VERSION or "?"
+end
+
+-- the mod's table under tData.BEAST._aside, made when missing; nil when
+-- _aside or the mod's entry there isn't BEAST's (a table)
+local function asideOf(tRec)
 	local tArea = area(true)
 	local tAside = tArea and tArea[ASIDE]
 	if tArea ~= nil and tAside == nil then
@@ -308,13 +333,33 @@ local function setAside(tRec, tRecord, sWhy)
 		tMine = {}
 		tAside[tRec.sName] = tMine
 	end
-	if type(tMine) ~= "table" then
+	return type(tMine) == "table" and tMine or nil
+end
+
+-- the record as it was before a migration, kept once and replaced by the
+-- next migration: a way back from a migrate that returns wrong data
+-- (Kitten on #24). Copy BEAST data shows it
+local function keepPremigrate(tRec, tRecord, nFrom)
+	local tMine = asideOf(tRec)
+	if tMine == nil then
+		log("warn", tRec.sName, "store: the record from before the migration can't be kept (tData.BEAST._aside isn't BEAST's)")
+		return
+	end
+	tMine.premigrate = { from = string.format("%d", nFrom), beast = beastVersion(), record = tRecord }
+end
+
+-- the slot moved, unchanged, to tData.BEAST._aside.<mod>; false when it
+-- can't be (then it stays where it is, and is never written over: the
+-- mod's Sets are refused)
+local function setAside(tRec, tRecord, sWhy)
+	local tArea = area(true)
+	local tMine = asideOf(tRec)
+	if tMine == nil then
 		log("error", tRec.sName, "store: the slot is bad (" .. sWhy .. ") and can't be set aside ("
-			.. "tData.BEAST._aside isn't BEAST's): it stays as it is, and this mod's changes won't be saved")
+			.. "tData.BEAST._aside isn't BEAST's): it stays as it is, and this mod's Sets are refused")
 		return false
 	end
-	local Core = need("BEAST.Core")
-	local tCopy = { why = sWhy, beast = Core and Core.VERSION or "?", record = tRecord }
+	local tCopy = { why = sWhy, beast = beastVersion(), record = tRecord }
 	local sWhich = "first"
 	if tMine.first == nil then
 		tMine.first = tCopy
@@ -374,15 +419,18 @@ local function loadSlot(tRec)
 		end
 	end
 	if sWhy ~= nil then
-		if not setAside(tRec, tRecord, sWhy) then
-			t.bNoSave = true
+		if setAside(tRec, tRecord, sWhy) then
+			t.sState = "set aside: " .. sWhy
+		else
+			t.bNoSave, t.sState = true, "bad, left in place (not saved over): " .. sWhy
 		end
-		t.bReady, t.sState = true, "set aside: " .. sWhy
+		t.bReady = true
 		return
 	end
 	t.sText, t.sSum = sText, Text.Checksum(sText)
 	t.bReady = true
 	if bMigrated then
+		keepPremigrate(tRec, tRecord, nFrom)
 		t.bDirty, t.sState = true, "migrated from version " .. nFrom
 		changed()
 		log("info", tRec.sName, "store: slot migrated from data version " .. nFrom .. " to " .. t.nVersion)
@@ -446,6 +494,11 @@ local function set(tRec, tValue)
 	if not St.bLoaded or not t.bReady then
 		return refuse(tRec, "not loaded")
 	end
+	-- the bad record stays in place and is never written over, so a change
+	-- could never be saved: refused, not taken in memory only (Kitten on #24)
+	if t.bNoSave then
+		return refuse(tRec, "the slot's bad record couldn't be set aside, so nothing is saved over it (see BEAST Debug)")
+	end
 	if type(tValue) ~= "table" then
 		return refuse(tRec, "Set takes a table, not a " .. type(tValue))
 	end
@@ -462,10 +515,8 @@ local function set(tRec, tValue)
 		return true
 	end
 	t.sText, t.sSum = sText, Text.Checksum(sText)
-	if not t.bNoSave then
-		t.bDirty = true
-		changed()
-	end
+	t.bDirty = true
+	changed()
 	return true
 end
 
@@ -582,6 +633,7 @@ Store.LoadPlayer = function(tPlayer, loader)
 	end
 	log("info", "BEAST", "store: profile loaded (load " .. St.nLoads .. "): " .. #tMods .. " slots, " .. nChars .. " characters"
 		.. (nAside > 0 and (", " .. nAside .. " set aside") or ""))
+	checkTotal("at load")
 	for _, tRec in ipairs(tMods) do
 		readyNow(tRec)
 	end
@@ -601,7 +653,9 @@ Store.SavePlayer = function(tPlayer, saver)
 		end
 		St.tData = tData
 	end
-	copyIn()
+	if copyIn() > 0 then
+		checkTotal("at a save")
+	end
 	-- everything waiting is in this save, set-aside moves included
 	St.nFirstUnsaved, St.nLastChange, St.nAskedAt = nil, nil, nil
 end
@@ -696,7 +750,13 @@ Store.Describe = function(tRec)
 		if tMine.newest ~= nil then
 			tSizes[#tSizes + 1] = "newest " .. number(recordSize(tMine.newest.record))
 		end
-		tOut[#tOut + 1] = "set aside: " .. table.concat(tSizes, ", ") .. " characters"
+		if #tSizes > 0 then
+			tOut[#tOut + 1] = "set aside: " .. table.concat(tSizes, ", ") .. " characters"
+		end
+		if type(tMine.premigrate) == "table" then
+			tOut[#tOut + 1] = "kept from before the migration from v" .. tostring(tMine.premigrate.from) .. ": "
+				.. number(recordSize(tMine.premigrate.record)) .. " characters"
+		end
 	end
 	return table.concat(tOut, "; ")
 end
@@ -752,7 +812,8 @@ Store.DataText = function()
 		return "BEAST data: nothing stored yet"
 	end
 	table.sort(tNames)
-	local tOut = { "BEAST data: " .. #tNames .. " keys under tData.BEAST" }
+	local tOut = { "BEAST data: " .. #tNames .. " keys under tData.BEAST, " .. recordSize(area(false)) .. " characters in all (X11 proved "
+		.. TOTAL_WARN .. ")" }
 	for _, sName in ipairs(tNames) do
 		local v = tArea[sName]
 		if tWaiting[sName] ~= nil then
@@ -772,6 +833,11 @@ Store.DataText = function()
 						tOut[#tOut + 1] = "Set aside " .. sMod .. " (" .. sWhich .. ", BEAST " .. tostring(tCopy.beast) .. "): "
 							.. tostring(tCopy.why) .. "\n" .. recordText(tCopy.record)
 					end
+				end
+				local tPre = type(tMine) == "table" and tMine.premigrate or nil
+				if type(tPre) == "table" then
+					tOut[#tOut + 1] = "Before migration " .. sMod .. " (from v" .. tostring(tPre.from) .. ", BEAST " .. tostring(tPre.beast)
+						.. "): " .. recordText(tPre.record)
 				end
 			end
 		else

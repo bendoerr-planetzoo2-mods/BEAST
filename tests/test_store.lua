@@ -367,7 +367,13 @@ badLoad({ v = "1", sum = Text.Checksum("{}"), n = "2", N = "5000", P1 = "{}" }, 
 game({ keeper() })
 local tWeird = { BEAST = { Keeper = "junk", _aside = "someone else's" } }
 G.loadPlayer(tWeird)
-check(G.logHas("can't be set aside") and tHandles.Keeper.store.Set({ a = 1 }) == true, "the slot can't be set aside: logged; the mod runs in memory")
+local bWeird, sWeird = tHandles.Keeper.store.Set({ a = 1 })
+check(G.logHas("can't be set aside") and bWeird == nil and string.find(sWeird, "couldn't be set aside", 1, true) ~= nil,
+	"the slot can't be set aside: logged, and Set is refused, not taken in memory only (Kitten on #24): " .. tostring(sWeird))
+check(same(tHandles.Keeper.store.Get(), {}), "Get gives the empty slot")
+local sWeirdState = require("BEAST.Store").Describe(require("BEAST.Core").Mod("Keeper"))
+check(string.find(sWeirdState, "at load: bad, left in place (not saved over): the slot is a string", 1, true) ~= nil
+	and not G.logHas("1 set aside"), "BEAST Debug says it was left in place, not set aside (Kitten on #24): " .. sWeirdState)
 tDisk = G.savePlayer()
 check(tDisk.BEAST.Keeper == "junk" and tDisk.BEAST._aside == "someone else's", "and the bad slot is never written over")
 
@@ -385,8 +391,23 @@ G.loadPlayer(diskWith("Keeper", { old = true }, 1))
 check(same(tHandles.Keeper.store.Get(), { old = true, added = "in 2" }) and same(tSeen, { 1, 2 }), "an older version is migrated (from, to)")
 check(G.logHas("store: slot migrated from data version 1 to 2"), "the migration is logged")
 check(same(tReadyGot, { old = true, added = "in 2" }), "onReady gets the migrated table")
+local tPre = G.tPlayer.tData.BEAST._aside.Keeper.premigrate
+local tPreWant = diskWith("Keeper", { old = true }, 1).BEAST.Keeper
+check(type(tPre) == "table" and tPre.from == "1" and same(tPre.record, tPreWant) and allStrings({ from = tPre.from, beast = tPre.beast }),
+	"the record from before the migration is kept, unchanged, in _aside (Kitten on #24)")
+local sPreDescribe = require("BEAST.Store").Describe(require("BEAST.Core").Mod("Keeper"))
+check(string.find(sPreDescribe, "kept from before the migration from v1: ", 1, true) ~= nil, "BEAST Debug shows it: " .. sPreDescribe)
 tDisk = G.savePlayer()
 check(tDisk.BEAST.Keeper.v == "2", "and it is saved as the new version")
+check(same(tDisk.BEAST._aside.Keeper.premigrate.record, tPreWant) and tDisk.BEAST._aside.Keeper.first == nil,
+	"the save keeps the pre-migration record, not counted as a set-aside copy")
+check(string.find(require("BEAST.Store").DataText(), "Before migration Keeper (from v1, BEAST 0.1.0): v1, ", 1, true) ~= nil,
+	"Copy BEAST data copies it")
+-- the next migration replaces it
+game({ keeper({ version = 3, migrate = function(t) t.three = true; return t end }) })
+G.loadPlayer(G.deepCopy(tDisk))
+tPre = G.tPlayer.tData.BEAST._aside.Keeper.premigrate
+check(tPre.from == "2" and same(tPre.record, tDisk.BEAST.Keeper), "the next migration replaces it with its own starting record")
 
 local tOld = diskWith("Keeper", { old = true }, 1)
 local tOldRecord = G.deepCopy(tOld.BEAST.Keeper)
@@ -597,7 +618,20 @@ check(string.find(sSmall, "at load: set aside: the slot is a string", 1, true) ~
 	"a set-aside slot's line names why and the copy's size: " .. sSmall)
 G.savePlayer()
 local sData = Store.DataText()
-check(string.find(sData, "BEAST data: 3 keys under tData.BEAST", 1, true) ~= nil, "Copy BEAST data counts the keys: " .. string.sub(sData, 1, 60))
+check(string.find(sData, "BEAST data: 3 keys under tData.BEAST, ", 1, true) ~= nil and string.find(sData, " characters in all (X11 proved 1048576)", 1, true) ~= nil,
+	"Copy BEAST data counts the keys and the characters in all: " .. string.sub(sData, 1, 90))
+
+-- the total under tData.BEAST: a warning past the 1 MB X11 proved (Kitten on #24)
+game({ keeper() })
+G.loadPlayer({ BEAST = { Other = string.rep("x", 1048576) } })
+check(not G.logHas("characters under tData.BEAST"), "exactly 1 MB: no warning")
+tHandles.Keeper.store.Set({ more = "y" })
+G.savePlayer()
+check(G.logHas("store: 1048600 characters under tData.BEAST (at a save), past the 1048576 X11 proved (S5)"),
+	"past it at a save: a warning (the record's 24 characters: v, sum, n, N, P1)")
+game({ keeper() })
+G.loadPlayer({ BEAST = { Other = string.rep("x", 1048577) } })
+check(G.logHas("store: 1048577 characters under tData.BEAST (at load), past the 1048576"), "past it at load: a warning")
 check(string.find(sData, "Slot Keeper: v1, 15 characters, checksum ok\n{\"shown\"=\"yes\"}", 1, true) ~= nil, "a slot's text, checked")
 check(string.find(sData, "Set aside Small (first, BEAST 0.1.0): the slot is a string", 1, true) ~= nil, "set-aside copies, with why")
 check(string.find(sData, "Slot Other: bad record: the slot is a string", 1, true) ~= nil, "a key that isn't a record is shown as it is")
