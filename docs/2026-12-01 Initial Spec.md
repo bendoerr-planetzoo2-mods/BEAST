@@ -431,7 +431,7 @@ Phase 2's carried-over follow-ups (phase 2 plan 9.15; S23 results section 4; pla
 |---|---|---|---|
 | Score badges on Trading and Storage rows | page | Gene Lens Master | 4A |
 | ▲Vit6 / ▲Long6 better-strand marks | page plus herd data from the Kin scan | Gene Lens Master (after Zoo Breeding Master's scan, if its spec keeps them) | 4A, 4B |
-| Gene names, storage bar (rename stored animals; the lister's rename job) | page plus hub Lua | Trade Center Master's spec decides | 4A, 4B |
+| Gene names, storage bar (rename stored animals; the lister's rename job) | page plus hub Lua | Gene Lens Master, later (TCM spec 2.3; Trade Center Master's engine drops the rename job, 7.1) | 4A, 4B |
 | Gene names, Species board (rename habitat animals; the park engine) | page plus park Lua | Zoo Breeding Master | 4A, 4B |
 | History colors fix | page | none: the game fixed it in build 27037565 (2.9) | 4A |
 | Kin: badges in zoo management, info panels, Compare Mates, Genealogy, Storage; planner; alerts | page plus park scan | Zoo Breeding Master | 4A, 4B ticks |
@@ -440,7 +440,7 @@ Phase 2's carried-over follow-ups (phase 2 plan 9.15; S23 results section 4; pla
 | Market quick filters, storage filters, Zoo Animals filters | page | none: the game's own filters cover them (owner, 2026-12-05; 6.1) | — |
 | Market picks, price book | page plus saved data | Trade Center Master | 4A, 4B save |
 | Market lister and desk; check market prices | page plus hub Lua (lists on the Franchise market) | Trade Center Master | 4A, 4B hub tick |
-| Trade shortcuts, Bring to the trade centre, Find a habitat | page plus park and hub Lua (the park engine's moves) | Bring to the trade centre and the trade shortcuts: Zoo Breeding Master (Species board). Find a habitat (Animal Storage): Trade Center Master's spec decides | 4A, 4B patches |
+| Trade shortcuts, Bring to the trade centre, Find a habitat | page plus park and hub Lua (the park engine's moves) | Bring to the trade centre and the trade shortcuts: Zoo Breeding Master (Species board). Find a habitat (Animal Storage): Zoo Breeding Master (TCM spec 2.3) | 4A, 4B patches |
 | Park launcher, pause sliders | page | none: dropped with phase 3 (6.1) | — |
 | Boxed-animal alerts, stuck aquarium animals, quarantine notices | page plus park Lua | none: fixed in the game (6.1) | — |
 | Crash guard (Move screen) | game code | none: the game checks the selection itself since build 27037565 or earlier (6.1) | — |
