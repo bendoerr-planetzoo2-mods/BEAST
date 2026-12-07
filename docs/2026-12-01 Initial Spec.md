@@ -20,7 +20,7 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 
 1.5. The game-code layer is needed early. Only Gene Lens's first badges are page-only (HistoryColorsFix was too, until the game fixed the bug, 2.9); every other PZ2QoL feature needs 4B before it can stand alone (section 8).
 
-1.6. PZ2QoL leaves while it is split into separate mods (owner, 2026-12-01). It swaps the same hub page, so BEAST can't be tested in game beside it. Proposed: take it out only for BEAST test sessions and put it back between them, so Auto mode keeps running until the breeding mod replaces it (7g). PZ2Guardian leaves with PZ2QoL for good (owner, 2026-12-01).
+1.6. PZ2QoL leaves while it is split into separate mods (owner, 2026-12-01). It swaps the same hub page, so BEAST can't be tested in game beside it. The two are never installed together; the owner plays with whichever set he chooses and asks for the switch, until Zoo Breeding Master covers his play (7g). PZ2Guardian leaves with PZ2QoL for good (owner, 2026-12-01).
 
 1.7. Next step: the experiments in section 5.
 
@@ -305,6 +305,8 @@ BEAST adds its own module to the list the same way, keeps the list (the game pas
 | X17 | Where does PZ2QoL spend its time today around refreshes? (baseline) | Needs a profiler build first (5.5). Then PZ2QoL's own script profiler (clock button or Ctrl+Shift+P) in Halcyon Kalahari Cradle #2 (the owner's slowest zoo), through the runs in 5.5 | Its top rows and spikes, written here; the starting point for 5.4 |
 | X18 | How many profile saves does a burst cost when the game merges requests (2.30)? | A dummy pack calls `RequestSaveMainPlayer` (a) 50 times in one frame, (b) once a frame for 10 s, (c) once per move through a simulated Auto mode run; count the writes of `Saves\player` (its modified time and Steam's cloud list). S8 counted them inside the game's Lua instead (the file's time shows only the last write) | Saves per case written here; decides whether 4.12d needs a debounce |
 | X19 | How long does Lua take to fetch animal data from the game? S9 timed only data Lua already holds (2.67); asked by the owner 2026-12-03 | A test pack times, per animal: (a) `api.ui2.GetDataStoreContextAsTable` on the Storage, Market and park Animals lists, as PZ2QoL's Lister reads them (its October crashes came from this call while the game rebuilt the list: call it only on a list that has settled); (b) the animal API calls Kin's scan makes, for every animal in a park | Time per animal each way, against the page's screen read (2.66). Decides whether pages read the screen (5.4d) or a mod's Lua fetches and sends tables |
+| X20 | Dropped (owner 2026-12-07, phase 4 plan D2): no bridge between PZ2QoL and BEAST | — | — |
+| X21 | Is there a cheaper way than an overlay to make the game draw a region (2.87)? Phase 4 plan 5a e | In S24: toggle a class on the row, step its opacity, or map one overlay a second for every box due; time each against the overlay's 50–60 ms frame | The cheapest way that still draws the first Market row's new badge text (2.78) |
 
 5.1. Installs only with the owner's approval, game closed, after backing up the mods already in `ovldata` (AGENTS.md 2.1). Every page-swapping mod out for each test session: PZ2QoL (1.6) and PZ2Guardian (it takes the park HUD, 2.25); except X16's PZ2QoL run and X17, which need it in (X17 with the profiler build, 5.5).
 
@@ -388,7 +390,7 @@ Session runbooks and results: `docs/experiments/`.
 | 1 | BEAST v0: pages (4A, less 4.9a), versions, BEAST Debug v0 (the log, the pack list), the fail-safe (4.18) and the update check (4.19); GeneLens step 1 (score badges on Trading and Storage rows; HistoryColorsFix dropped, 2.9). Plan: `docs/2026-12-03 Phase 1 plan.md` | Both load beside a dummy third mod, within 5.4a–c (X16's run with GeneLens badges included) |
 | 2 | BEAST game layer (4B): patch hook, ticks, save storage, world events; the shared data layer (4.17); BEAST Debug's script profiler; the search fix (second mod) if it needs 4B. Plan: `docs/2026-12-04 Phase 2 plan.md` | Two dummy mods share a patched function and a tick; GeneLens's badges read through the data layer, within 5.4's targets |
 | 3 | **Skipped** (owner, 2026-12-05; 6.1). Was: the zoo helpers mod (Autosave, stuck aquarium animals, crash guard; section 8) | — |
-| 4 | Phase 2's carried-over follow-ups (6.1); mod-owned pages (4.9a); the Market mod, then the breeding mod (Kin, Species board, Auto mode); PZ2QoL and PZ2Guardian retired when the breeding mod works | Owner's daily play runs without PZ2QoL and without PZ2Guardian |
+| 4 | Phase 2's carried-over follow-ups (6.1); GeneLens renamed Gene Lens Master; Trade Center Master (the Market mod), then Zoo Breeding Master (the breeding mod), each a rework with its own spec first (7h); the BEAST parts their specs call for (mod-owned pages, 4.9a, and the rest of 4C and 4.17); PZ2QoL and PZ2Guardian retired when Zoo Breeding Master covers the owner's play. Plan: `docs/2026-12-05 Phase 4 plan.md` | Owner's daily play runs without PZ2QoL and without PZ2Guardian |
 | 5 | Share | Owner's call (Nexus; tell Mike) |
 
 6.1. **Phase 3 is skipped** (owner, 2026-12-05). The game now does what the helpers mod was for, so the mod is dropped (section 8, 7r):
@@ -405,13 +407,13 @@ Phase 2's carried-over follow-ups (phase 2 plan 9.15; S23 results section 4; pla
 | # | Decision | Answer |
 |---|---|---|
 | a | Separate loader or embedded copies | Separate (option A), owner 2026-12-01 |
-| b | Names | BEAST (Bendo's Extension And Script Toolkit), GeneLens, HistoryColorsFix (dropped 2026-12-03, 2.9); repo = mod name |
-| c | Where they live | Own repos: `bendoerr/BEAST`, `bendoerr/GeneLens`, `bendoerr/HistoryColorsFix` (private to start) |
+| b | Names | BEAST (Bendo's Extension And Script Toolkit), GeneLens (renamed Gene Lens Master, owner 2026-12-07), HistoryColorsFix (dropped 2026-12-03, 2.9); Trade Center Master and Zoo Breeding Master (owner 2026-12-07, 7h); repo = mod name without spaces |
+| c | Where they live | Own repos: `bendoerr/BEAST`, `bendoerr/GeneLens` (to become `bendoerr/GeneLensMaster`), `bendoerr/HistoryColorsFix`, `bendoerr/TradeCenterMaster`, `bendoerr/ZooBreedingMaster` (private to start) |
 | d | Licence | MIT, with `ACKNOWLEDGMENTS.md` crediting Mike's Studios; PZ2QoL code may be copied or rewritten; if Mike objects, the mod comes down |
 | e | Follow ACSE's design (3.1) | Owner 2026-12-01: fold the ideas in |
 | f | Game-code layer early (4B, phase 2) | Owner 2026-12-01 |
-| g | PZ2QoL out for good, or only during BEAST tests (1.6) | Only during BEAST sessions, with PZ2Guardian, until the breeding mod works (owner 2026-12-03: BEAST can't work beside them) |
-| h | Mod split (section 8) and the names of the market and breeding mods (the helpers mod is dropped, r) | Open |
+| g | PZ2QoL out for good, or only during BEAST tests (1.6) | Never installed together, as intended; the owner asks when to switch sets, and PZ2Guardian goes with PZ2QoL. No bridge; the PZ2QoL fork is not changed (owner 2026-12-07, phase 4 plan D2). Was: only during BEAST sessions (owner 2026-12-03) |
+| h | Mod split (section 8) and the names of the market and breeding mods (the helpers mod is dropped, r) | **Trade Center Master**: the Market desk and the Market lister. **Zoo Breeding Master**: the Breeding programme and the Species board, with Kin. The split follows PZ2QoL's own grouping; smaller tools follow their screens, placed by each mod's spec. Both are reworks, not ports: each gets its own spec, written with the owner, before its code; the Market mod first (owner 2026-12-07, phase 4 plan D1, D3, D4) |
 | i | Storage design (4.12) and experiments X10, X11 | Owner 2026-12-01 |
 | j | Mods that swap pages themselves | Not supported; BEAST is the integration point (owner 2026-12-01; 1.3b, 4.5) |
 | k | Mod-owned pages (option D, 4.9a, X13) | Yes, owner 2026-12-01 |
@@ -423,21 +425,22 @@ Phase 2's carried-over follow-ups (phase 2 plan 9.15; S23 results section 4; pla
 | p | Ways in that replace game files: option C (any game file) and option E (the debug-module seam) | Rejected, owner 2026-12-01: too easy to break; X5 dropped. The launcher swap (4.3) stays |
 | r | Phase 3, the helpers mod and every filter | Dropped, owner 2026-12-05: fixed in the game or not needed (6.1) |
 
-## 8. PZ2QoL inventory (proposed split)
+## 8. PZ2QoL inventory (split decided, 7h)
 
 | Feature | Layer | Proposed mod | BEAST needs |
 |---|---|---|---|
-| Score badges on Trading and Storage rows | page | GeneLens | 4A |
-| ▲Vit6 / ▲Long6 better-strand marks | page plus herd data from the Kin scan | GeneLens (after the breeding mod's scan) | 4A, 4B |
-| Gene names (rename stored animals) | page plus hub Lua | GeneLens | 4A, 4B |
+| Score badges on Trading and Storage rows | page | Gene Lens Master | 4A |
+| ▲Vit6 / ▲Long6 better-strand marks | page plus herd data from the Kin scan | Gene Lens Master (after Zoo Breeding Master's scan, if its spec keeps them) | 4A, 4B |
+| Gene names, storage bar (rename stored animals; the lister's rename job) | page plus hub Lua | Trade Center Master's spec decides | 4A, 4B |
+| Gene names, Species board (rename habitat animals; the park engine) | page plus park Lua | Zoo Breeding Master | 4A, 4B |
 | History colors fix | page | none: the game fixed it in build 27037565 (2.9) | 4A |
-| Kin: badges in zoo management, info panels, Compare Mates, Genealogy, Storage; planner; alerts | page plus park scan | breeding mod | 4A, 4B ticks |
-| Species board, Breeding programme, Thin out, habitat assignments, Breeding window, Auto mode | page plus park moves and save data | breeding mod | 4A, 4B ticks, save |
-| Select-all guard, toolbars | page | market mod | 4A |
+| Kin: badges in zoo management, info panels, Compare Mates, Genealogy, Storage; planner; alerts | page plus park scan | Zoo Breeding Master | 4A, 4B ticks |
+| Species board, Breeding programme, Thin out, habitat assignments, Breeding window, Auto mode | page plus park moves and save data | Zoo Breeding Master | 4A, 4B ticks, save |
+| Select-all guard, toolbars | page | Trade Center Master's spec decides (phase 4 plan D7) | 4A |
 | Market quick filters, storage filters, Zoo Animals filters | page | none: the game's own filters cover them (owner, 2026-12-05; 6.1) | — |
-| Market picks, price book | page plus saved data | market mod | 4A, 4B save |
-| Market lister and desk; check market prices | page plus hub Lua (lists on the Franchise market) | market mod | 4A, 4B hub tick |
-| Trade shortcuts, Bring to the trade centre, Find a habitat | page plus park and hub Lua | market mod | 4A, 4B patches |
+| Market picks, price book | page plus saved data | Trade Center Master | 4A, 4B save |
+| Market lister and desk; check market prices | page plus hub Lua (lists on the Franchise market) | Trade Center Master | 4A, 4B hub tick |
+| Trade shortcuts, Bring to the trade centre, Find a habitat | page plus park and hub Lua (the park engine's moves) | Bring to the trade centre and the trade shortcuts: Zoo Breeding Master (Species board). Find a habitat (Animal Storage): Trade Center Master's spec decides | 4A, 4B patches |
 | Park launcher, pause sliders | page | none: dropped with phase 3 (6.1) | — |
 | Boxed-animal alerts, stuck aquarium animals, quarantine notices | page plus park Lua | none: fixed in the game (6.1) | — |
 | Crash guard (Move screen) | game code | none: the game checks the selection itself since build 27037565 or earlier (6.1) | — |
@@ -446,7 +449,7 @@ Phase 2's carried-over follow-ups (phase 2 plan 9.15; S23 results section 4; pla
 | Player profile store, game clock, patch hook | infrastructure | BEAST (4B) | — |
 | Debug log, script profiler, checkpoint trace | infrastructure | BEAST Debug (4.8) | — |
 
-8.1. Shared genetics maths (gene scores, strands, the chance of a 100% young) is used by GeneLens, the breeding mod and Market picks. Proposed: GeneLens owns it and the others require GeneLens.
+8.1. Shared genetics maths (gene scores, strands, the chance of a 100% young) is used by Gene Lens Master, Zoo Breeding Master and Market picks. Proposed: Gene Lens Master owns it and provides it to the others (4.15).
 
 ## 9. How other games load many mods
 
