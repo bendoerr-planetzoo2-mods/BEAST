@@ -39,7 +39,7 @@ let modsLineCtl = null;
 export const FIELD_KIT = 'css/beast/fieldkit.css';   // BEAST's shared classes (4.7), before the mods' stylesheets
 const FIELD_MAX = 400;
 
-// "0.1.0" -> "0.1", as the line shows versions (4.6: "BEAST 0.1: GeneLens 0.1")
+// "0.1.0" -> "0.1", as the line shows versions (4.6: "BEAST 0.1: GeneLensMaster 0.2")
 function shortVersion(v) {
     const s = String(v == null ? '?' : v);
     const t = s.replace(/(\.0)+$/, '');

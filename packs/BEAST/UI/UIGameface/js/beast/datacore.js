@@ -33,7 +33,7 @@
 //       if (!complete) return;                 // a new epoch has begun: the rows so far are this epoch's, not all
 //       const { rows: list } = rows('storage'); // every row, in list order: { key, slot, context, values }
 //       ...                                     // changed: the keys whose values are new since their last read
-//   }, 'GeneLens');
+//   }, 'GeneLensMaster');
 //
 // A field is a property of the row (`maturity`), or a path to a child context's property (`genetics/longevity/
 // value`). Values are as the game gives them: names and species are the game's text tokens

@@ -148,7 +148,7 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 |---|---|---|---|
 | A manifest per mod: version, dependencies, optional and incompatible mods; load order follows dependencies | World of Warcraft `.toc`, Factorio `info.json`, Don't Starve `modinfo.lua` | `AddBEASTMod` carries `depends`, `optional`, `incompatible`; BEAST orders mods by them | 4.14 |
 | Hooks add, never replace; each hook named, so it can be listed and removed | WoW `hooksecurefunc`, Garry's Mod `hook.Add(event, name, fn)`, Don't Starve post-init hooks, Payday 2 SuperBLT hooks | Every page and game-code hook is wrap-and-call-the-original, registered under the mod's name | 4.10, 4.14 |
-| Mods talk through declared APIs, not each other's files | Factorio `remote.add_interface` / `remote.call` | GeneLens publishes its genetics maths as an API through BEAST; other mods call it | 4.15 |
+| Mods talk through declared APIs, not each other's files | Factorio `remote.add_interface` / `remote.call` | Gene Lens Master publishes its genetics maths as an API through BEAST; other mods call it | 4.15 |
 | Settings declared by the mod; the game draws the settings page | Factorio mod settings, Don't Starve `configuration_options` | Mods declare options; BEAST draws one settings page and stores the values (4.12) | 4.16 |
 | Saved data per mod, written by the platform | WoW `SavedVariables`, Factorio per-mod `storage` | Same: 4.12 | 4.12 |
 | Additive own windows are safe; replacing game files conflicts | Civilization V/VI UI add-ins vs `ReplaceUIScript`; Garry's Mod and Flight Simulator file overrides | Option D allowed; options C and E rejected (7p) | 3, X5 |
@@ -162,16 +162,16 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 local BEASTEntry = {                  -- only BEAST's names: never the whole LuaDatabase
     AddBEASTMod = function(fnAdd)
         fnAdd({
-            name = "GeneLens",
-            version = "0.1.0",
+            name = "GeneLensMaster",
+            version = "0.2.1",
             needsBEAST = "0.1",
-            overlay = "GeneLens/UI/GeneLensUI",
+            overlay = "GeneLensMaster/UI/GeneLensMasterUI",
             hub = { css = { "css/mods/genelens.css" }, scripts = { "js/mods/genelens/badges.js" } },
         })
     end,
 }
 
-GeneLensLuaDatabase.AddContentToCall = function(t)
+GeneLensMasterLuaDatabase.AddContentToCall = function(t)
     table.insert(t, BEASTEntry)       -- without this the game never calls our hooks
 end
 ```
@@ -190,7 +190,7 @@ BEAST adds its own module to the list the same way, keeps the list (the game pas
 
 4.6. Versions and diagnostics.
 - `api.beast.version`. A mod that needs a newer BEAST, or another major version, is skipped (phase 1 plan 3.9: a mod for 0.1 loads on 0.2, not on 1.0), with the reason in the log and on screen.
-- A loaded-mods line, e.g. "BEAST 0.1: GeneLens 0.1", naming skipped and failed mods too. It sits just above the game's own Build label on the main menu (`.FrontendModule_connectionLabel`, bottom left), and shows only while that label does. The game hides the label while loading, in the hub's screens and in the credits (S17, phase 1 plan 9.6, 9.9).
+- A loaded-mods line, e.g. "BEAST 0.1: GeneLensMaster 0.2.1", naming skipped and failed mods too. It sits just above the game's own Build label on the main menu (`.FrontendModule_connectionLabel`, bottom left), and shows only while that label does. The game hides the label while loading, in the hub's screens and in the credits (S17, phase 1 plan 9.6, 9.9).
 - The log lists each mod: loaded, skipped (why) or failed (error).
 
 4.7. Shared page helpers, taken from PZ2QoL: the row-badge helpers (attach a mod's element to a game row so it survives the game's row recycling), the error banner, and the "field kit" stylesheet, so several mods can badge the same rows and look alike. The game redraws parts of its rows about 250 times a game frame on the Market (2.75). So on a redraw the row-badge helper does nothing but re-attach each mod's cached element, which preact drops on every redraw (PZ2QoL `badges.js`); no reads and no mod code. Beside that, it looks at the rows on screen once a frame and reads each row once, shared by every mod. It calls a mod's badge code only when the row's values have changed. PZ2QoL hooked every redraw: working every row out each time cost about 30 ms per game frame, and after its fixes being called about 260 times a game frame still cost about 1.2 ms (S12–S14, 2.76). Phase 1 (step 8, BEAST 0.1) built it in `js/beast/`:
@@ -264,7 +264,7 @@ BEAST adds its own module to the list the same way, keeps the list (the game pas
 
 4.14. Manifest. `AddBEASTMod` also carries `depends` (with minimum versions), `optional` and `incompatible`. BEAST loads mods in dependency order, skips a mod whose dependency is missing or too old, and refuses to load two incompatible mods, saying why: the mod that declares the incompatibility is the one not loaded, and one line on screen names both mods.
 
-4.15. APIs between mods. A mod publishes functions under its name (`beast.provide("GeneLens", api)`); another calls `beast.use("GeneLens")`, available only if GeneLens declared it and loaded. The shared genetics maths (8.1) lives in GeneLens and is reached this way, never by importing GeneLens's files. There are two registries: one on the page (JS), where the genetics maths lives today, and one in Lua for Lua-side callers; a mod provides on either side or both.
+4.15. APIs between mods. A mod publishes functions under its name (`beast.provide("GeneLensMaster", api)`); another calls `beast.use("GeneLensMaster")`, available only if GeneLensMaster declared it and loaded. The shared genetics maths (8.1) lives in Gene Lens Master and is reached this way, never by importing its files. There are two registries: one on the page (JS), where the genetics maths lives today, and one in Lua for Lua-side callers; a mod provides on either side or both.
 
 4.16. Declared settings. A mod lists its options (name, type, default, range, help text); BEAST draws one settings page for all mods and stores the values (4.12). No mod builds its own settings form.
 
@@ -407,8 +407,8 @@ Phase 2's carried-over follow-ups (phase 2 plan 9.15; S23 results section 4; pla
 | # | Decision | Answer |
 |---|---|---|
 | a | Separate loader or embedded copies | Separate (option A), owner 2026-12-01 |
-| b | Names | BEAST (Bendo's Extension And Script Toolkit), GeneLens (renamed Gene Lens Master, owner 2026-12-07), HistoryColorsFix (dropped 2026-12-03, 2.9); Trade Center Master and Zoo Breeding Master (owner 2026-12-07, 7h); repo = mod name without spaces |
-| c | Where they live | Own repos: `bendoerr/BEAST`, `bendoerr/GeneLens` (to become `bendoerr/GeneLensMaster`), `bendoerr/HistoryColorsFix`, `bendoerr/TradeCenterMaster`, `bendoerr/ZooBreedingMaster` (private to start) |
+| b | Names | BEAST (Bendo's Extension And Script Toolkit), Gene Lens Master (registered as `GeneLensMaster`; was GeneLens until phase 4 A1, owner 2026-12-07), HistoryColorsFix (dropped 2026-12-03, 2.9); Trade Center Master and Zoo Breeding Master (owner 2026-12-07, 7h); repo = mod name without spaces |
+| c | Where they live | Own repos: `bendoerr/BEAST`, `bendoerr/GeneLensMaster` (was `bendoerr/GeneLens`; GitHub forwards the old address), `bendoerr/HistoryColorsFix`, `bendoerr/TradeCenterMaster`, `bendoerr/ZooBreedingMaster` (private to start) |
 | d | Licence | MIT, with `ACKNOWLEDGMENTS.md` crediting Mike's Studios; PZ2QoL code may be copied or rewritten; if Mike objects, the mod comes down |
 | e | Follow ACSE's design (3.1) | Owner 2026-12-01: fold the ideas in |
 | f | Game-code layer early (4B, phase 2) | Owner 2026-12-01 |
