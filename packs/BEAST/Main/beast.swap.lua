@@ -55,6 +55,13 @@ local W = S.tSwap
 -- may already exist (2.46)
 W.tDataFrames = W.tDataFrames or setmetatable({}, { __mode = "k" })  -- view -> game frame of its last data timing
 W.tDataTiming = W.tDataTiming or {}                                   -- where -> the data layer's last timing
+-- phase 4 A0: the ready views by place (the hub page's world event, 5a a), and
+-- the notices every page's banner shows (the park guard, 3.12)
+W.tViews = W.tViews or setmetatable({}, { __mode = "k" })            -- view -> "hub" | "park"
+W.tNotices = W.tNotices or {}                                         -- { { mod, text } }, each once
+W.nWorldSends = W.nWorldSends or 0
+
+local MAX_NOTICES = 10
 
 local Log = nil
 local function log(sLevel, sSource, sText)
@@ -111,7 +118,53 @@ Swap.ListFor = function(sWhere, sVia)
 			tSkipped[#tSkipped + 1] = { name = tRec.sName, why = tRec.sWhy }
 		end
 	end
-	return { where = sWhere, via = sVia, beast = Core and Core.VERSION or "?", mods = tMods, skipped = tSkipped }
+	-- the hub page's gate (5a a): whether the hub is open now, so a page whose
+	-- list comes after Lua's last hub-open or hub-close starts right
+	local World = need("BEAST.World")
+	local bHubOpen = nil
+	if sWhere == "hub" and World ~= nil and World.State ~= nil then
+		bHubOpen = World.State().bHubOpen == true
+	end
+	local tNotices = {}
+	for i, t in ipairs(W.tNotices) do
+		tNotices[i] = { mod = t.mod, text = t.text }
+	end
+	return { where = sWhere, via = sVia, beast = Core and Core.VERSION or "?", mods = tMods, skipped = tSkipped, hubOpen = bHubOpen,
+		notices = tNotices }
+end
+
+-- a line for every page's banner (BEAST's own problems, e.g. the park guard
+-- failing closed, 3.12): each text once, sent to every ready page and in the
+-- lists of pages that load later
+Swap.Notice = function(sMod, sText)
+	sMod, sText = tostring(sMod), tostring(sText)
+	for _, t in ipairs(W.tNotices) do
+		if t.mod == sMod and t.text == sText then
+			return
+		end
+	end
+	if #W.tNotices >= MAX_NOTICES then
+		return
+	end
+	W.tNotices[#W.tNotices + 1] = { mod = sMod, text = sText }
+	for oView in global.pairs(W.tViews) do
+		pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_Notice", { mod = sMod, text = sText })
+	end
+end
+
+-- BEAST's world listener (BEAST.World.Listen "pages"): the hub page's lists are
+-- gated by hub-open and hub-close (phase 4 plan 5a a). The hidden hub page keeps
+-- its rows in a park (S23 4a, spec 2.88), so row presence alone can't idle them
+Swap.OnWorld = function(sEvent, tInfo)
+	if sEvent ~= "hub-open" and sEvent ~= "hub-close" then
+		return
+	end
+	for oView, sWhere in global.pairs(W.tViews) do
+		if sWhere == "hub" then
+			W.nWorldSends = W.nWorldSends + 1
+			pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_World", { event = sEvent, hubOpen = sEvent == "hub-open" })
+		end
+	end
 end
 
 -- a page report, "mod\tstatus\ttext" (beast.js; 5a BEAST_Report): into the
@@ -186,6 +239,9 @@ Swap.OnTiming = function(oView, sWhere, sText)
 		.. "; " .. tostring(t.reattach) .. " re-attaches; " .. tostring(t.passes) .. " passes and "
 		.. tostring(t.scans or 0) .. " scans" .. (t.repaintMs and (" and " .. tostring(t.repaints) .. " repaints (" .. tostring(t.repaintMs) .. " ms)") or "")
 		.. ((t.putBackMs or 0) > 0 and ("; put-backs " .. tostring(t.putBackMs) .. " ms, slowest " .. tostring(t.putBackMax) .. " ms") or "")
+		-- boxes the scans and passes put back, each with a repaint pair (phase 4 plan 5a g; Kitten on #48)
+		.. (((t.scanPutBacks or 0) + (t.passPutBacks or 0)) > 0 and ("; " .. tostring(t.scanPutBacks or 0) .. " scan and "
+			.. tostring(t.passPutBacks or 0) .. " pass put-backs") or "")
 		-- refreshes a mod asked for (refreshRowBadges): each reworks every row at the next scan (Kitten on #42)
 		.. ((t.refreshes or 0) > 0 and ("; " .. tostring(t.refreshes) .. " refreshes (last " .. (string.match(sText, "refreshMod=(%S+)") or "?") .. ")") or "")
 		.. " in " .. tostring(t.window) .. " ms")
@@ -227,6 +283,7 @@ Swap.OnReady = function(oView, sWhere)
 		return
 	end
 	W.tDone[oView] = true
+	W.tViews[oView] = sWhere
 	local FailSafe = need("BEAST.FailSafe")
 	if FailSafe ~= nil and sWhere == "hub" then
 		FailSafe.OnHubReady()

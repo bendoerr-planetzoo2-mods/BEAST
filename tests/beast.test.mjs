@@ -292,3 +292,54 @@ test('start(mod): called once per script after its import, with the mod\'s page 
     await write;
     assert.deepEqual(calls[0].store.get(), { dim: false });
 });
+
+// ----- phase 4 A0 -----
+
+test('the hub gate: the list\'s hubOpen, then BEAST_World; listeners hear each change and at once when they register (5a a)', async () => {
+    const f = fakePage();
+    f.p.start();
+    const heard = [];
+    const off = f.p.onHubGate(open => heard.push(open));
+    assert.equal(f.p.hubOpen(), null, 'not said yet (counts as open)');
+    assert.deepEqual(heard, [], 'nothing to tell yet');
+    f.deliver('BEAST_List', { ...LIST, hubOpen: false });
+    assert.deepEqual(heard, [false], 'the list says closed, at once (event order)');
+    f.deliver('BEAST_World', { event: 'hub-open', hubOpen: true });
+    f.deliver('BEAST_World', { event: 'hub-open', hubOpen: true });
+    f.deliver('BEAST_World', JSON.stringify({ event: 'hub-close' }));
+    assert.deepEqual(heard, [false, true, false], 'each change once; a JSON string and an event name alone work');
+    const late = [];
+    f.p.onHubGate(open => late.push(open));
+    assert.deepEqual(late, [false], 'a listener registered later hears the state at once');
+    off();
+    f.deliver('BEAST_World', { event: 'hub-open', hubOpen: true });
+    assert.deepEqual(heard, [false, true, false], 'a stopped listener hears nothing more');
+    assert.deepEqual(late, [false, true]);
+    assert.equal(f.p.page().worldEvents, 4);
+    f.p.onHubGate(() => { throw new Error('boom'); });
+    f.deliver('BEAST_World', { event: 'hub-close', hubOpen: false });
+    await f.advance(ASK_MS + 50);
+    assert.ok(f.reports().some(r => /^BEAST\tfail\tthe hub gate's listener: boom$/.test(r)), 'a listener that throws is reported');
+    assert.deepEqual(late, [false, true, false], 'and the others still hear');
+});
+
+test('notices: the list\'s and BEAST_Notice go to the banner, each once a page (park guard, 3.12)', async () => {
+    const f = fakePage();
+    const banners = [];
+    f.env.showBanner = (mod, text) => banners.push(`${mod}: ${text}`);
+    f.p.start();
+    f.deliver('BEAST_List', { ...LIST, notices: [{ mod: 'BEAST', text: 'park features are off: X is missing' }] });
+    f.deliver('BEAST_Notice', { mod: 'BEAST', text: 'park features are off: X is missing' });
+    f.deliver('BEAST_Notice', { mod: 'BEAST', text: 'park features are off: Y is missing' });
+    f.deliver('BEAST_Notice', { text: 'no mod named' });
+    assert.deepEqual(banners, ['BEAST: park features are off: X is missing', 'BEAST: park features are off: Y is missing',
+        'BEAST: no mod named']);
+    assert.equal(f.p.page().notices, 3);
+});
+
+test('a list with no hubOpen leaves the gate unsaid; Lua\'s empty notices table as an object works', () => {
+    const f = fakePage();
+    f.p.start();
+    f.deliver('BEAST_List', { ...LIST, notices: {} });
+    assert.equal(f.p.hubOpen(), null);
+});

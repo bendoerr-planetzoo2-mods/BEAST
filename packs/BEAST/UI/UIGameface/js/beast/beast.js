@@ -19,6 +19,12 @@
 // it with the mod's page handle { name, version, where, store }, once per script and page. store is the
 // mod's slot on the page (storecore.js) when the mod registered a store in Lua, else null. A start that
 // throws fails the mod like a script that doesn't import.
+//
+// Phase 4 A0: the hub page hears Lua's hub-open and hub-close (BEAST_World { event, hubOpen }; the list
+// carries hubOpen too), and BEAST's data layer and row helper idle while the hub is closed (onHubGate; plan
+// 5a a): the hub page stays loaded, rows and all, while the player is in a park. Until Lua says, the hub
+// counts as open. BEAST's own notices (BEAST_Notice { mod, text }, and the list's notices) go to the
+// banner, each once a page: the park guard failing closed says park features are off (plan 3.12).
 
 export const VERSION = '0.1.0';
 export const ASK_MS = 250;        // how often to ask for the list until it arrives
@@ -26,6 +32,7 @@ export const GIVE_UP_MS = 30000;  // stop asking after this long (the list may s
 export const LOAD_MS = 10000;     // one script's import may take this long; then the next one loads
 import { createModsLine, LINE_MS } from './modsline.js';
 import { createStores } from './storecore.js';
+import { bannerLine } from './banner.js';
 
 export { LINE_MS };               // the loaded-mods line's fallback time (modsline.js)
 let modsLineCtl = null;
@@ -75,6 +82,10 @@ export function createPage(env) {
     let gaveUp = false;
     let timer = null;
     let workMs = 0;            // BEAST's own page work, for C14 (plan 9a)
+    let hubOpen = null;        // Lua's hub-open / hub-close (5a a); null: not said yet, counts as open
+    const hubFns = new Set();  // onHubGate's listeners
+    const noticed = new Set(); // notices shown on this page ("mod\ttext")
+    let worldEvents = 0;
 
     function send(line) {
         try {
@@ -201,7 +212,71 @@ export function createPage(env) {
         if (!l || typeof l !== 'object' || typeof l.where !== 'string') return null;
         // Lua's empty table may arrive as an object, not an array
         const list = v => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []));
-        return { where: l.where, via: l.via, beast: l.beast, mods: list(l.mods), skipped: list(l.skipped) };
+        return { where: l.where, via: l.via, beast: l.beast, mods: list(l.mods), skipped: list(l.skipped),
+            hubOpen: typeof l.hubOpen === 'boolean' ? l.hubOpen : null, notices: list(l.notices) };
+    }
+
+    // the hub's gate (5a a): each listener told on a change, and at once when it registers
+    function setHub(open) {
+        if (hubOpen === open) return;
+        hubOpen = open;
+        for (const fn of [...hubFns]) {
+            try {
+                fn(open);
+            } catch (e) {
+                report('BEAST', 'fail', `the hub gate's listener: ${message(e)}`);
+            }
+        }
+    }
+
+    function onHubGate(fn) {
+        if (typeof fn !== 'function') return () => {};
+        hubFns.add(fn);
+        if (hubOpen !== null) {
+            try {
+                fn(hubOpen);
+            } catch (e) {
+                report('BEAST', 'fail', `the hub gate's listener: ${message(e)}`);
+            }
+        }
+        return () => hubFns.delete(fn);
+    }
+
+    function asObject(arg) {
+        if (typeof arg === 'string') {
+            try {
+                return JSON.parse(arg);
+            } catch (e) {
+                return null;
+            }
+        }
+        return arg && typeof arg === 'object' ? arg : null;
+    }
+
+    function onWorld(arg) {
+        const w = asObject(arg);
+        if (!w) return;
+        worldEvents += 1;
+        if (typeof w.hubOpen === 'boolean') setHub(w.hubOpen);
+        else if (w.event === 'hub-open' || w.event === 'hub-close') setHub(w.event === 'hub-open');
+    }
+
+    // a line for the banner, once a page
+    function notice(mod, text) {
+        const key = `${mod}\t${text}`;
+        if (noticed.has(key)) return;
+        noticed.add(key);
+        if (typeof env.showBanner !== 'function') return;
+        try {
+            env.showBanner(String(mod), String(text));
+        } catch (e) {
+            report('BEAST', 'fail', `the banner: ${message(e)}`);
+        }
+    }
+
+    function onNotice(arg) {
+        const n = asObject(arg);
+        if (n && n.text != null) notice(n.mod == null ? 'BEAST' : n.mod, n.text);
     }
 
     function onList(arg) {
@@ -214,6 +289,9 @@ export function createPage(env) {
             report('BEAST', 'fail', `a list that isn't one: ${field(typeof arg === 'string' ? arg : typeof arg).slice(0, 120)}`);
             return;
         }
+        // the gate and the notices now, in event order: a BEAST_World after this list is newer than it
+        if (l.hubOpen !== null) setHub(l.hubOpen);
+        for (const n of l.notices) if (n && n.text != null) notice(n.mod == null ? 'BEAST' : n.mod, n.text);
         pending = l;
     }
 
@@ -244,6 +322,8 @@ export function createPage(env) {
     function start() {
         env.engine.on('BEAST_List', onList);
         env.engine.on('BEAST_Store', p => stores.onPush(p));
+        env.engine.on('BEAST_World', onWorld);
+        env.engine.on('BEAST_Notice', onNotice);
         timer = env.setInterval(tick, ASK_MS);
     }
 
@@ -251,7 +331,10 @@ export function createPage(env) {
         start,
         report,
         stores,
-        page: () => ({ version: VERSION, where: list ? list.where : null, status: new Map(status), extraLists }),
+        onHubGate,
+        hubOpen: () => hubOpen,
+        page: () => ({ version: VERSION, where: list ? list.where : null, status: new Map(status), extraLists, hubOpen, worldEvents,
+            notices: noticed.size }),
     };
 }
 
@@ -285,6 +368,7 @@ function gameEnv() {
             }
             modsLineCtl.show(text);
         },
+        showBanner: (mod, text) => bannerLine(mod, text),
     };
 }
 
@@ -297,6 +381,12 @@ export function report(mod, status, text) {
 
 export function page() {
     return current ? current.page() : { version: VERSION, where: null, status: new Map(), extraLists: 0 };
+}
+
+// BEAST's own (data.js, rows.js): fn(open) on Lua's hub-open (true) and hub-close (false), and at once when the
+// page already knows; returns a function that stops it (phase 4 plan 5a a)
+export function onHubGate(fn) {
+    return current ? current.onHubGate(fn) : () => {};
 }
 
 if (globalThis.engine && typeof globalThis.engine.on === 'function' && typeof globalThis.engine.trigger === 'function') {

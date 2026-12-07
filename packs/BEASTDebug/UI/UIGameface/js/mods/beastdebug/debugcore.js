@@ -7,7 +7,7 @@
 // Start, Stop and Reset), and Copy (everything to the clipboard, through Lua). While the panel is open it asks Lua every
 // ASK_MS for log lines newer than the last it has; while closed it does nothing.
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 export const ASK_MS = 1000;
 export const PAGE_LINES = 12;
 export const KEEP = 500;          // log lines kept on the page (BEAST keeps 500 too)
@@ -30,7 +30,7 @@ function list(v) {
 // env: { engine, document, setInterval, clearInterval, setTimeout, clearTimeout }
 export function createDebugPanel(env) {
     const state = { open: false, view: 'log', page: 0, entries: [], seq: 0, dropped: 0, packs: [], mods: [], beast: '?', copy: '', copyData: '',
-        profile: null };
+        profile: null, guard: '' };
     let chip = null;
     let root = null;
     let timer = null;
@@ -113,6 +113,8 @@ export function createDebugPanel(env) {
             }
         } else if (state.view === 'packs') {
             body.appendChild(el('div', LINE, state.packs.join(', ') || 'no packs listed'));
+            // BEAST's park guard (phase 4 plan 3.12): its last answer and what it stands on
+            if (state.guard) body.appendChild(el('div', LINE, state.guard));
         } else if (state.view === 'profile') {
             for (const text of profileLines(state.profile)) body.appendChild(el('div', LINE, text));
         } else {
@@ -164,6 +166,7 @@ export function createDebugPanel(env) {
         state.packs = list(p.packs).map(String);
         state.mods = list(p.mods);
         if (p.beast) state.beast = String(p.beast);
+        if (typeof p.guard === 'string') state.guard = p.guard;
         render();
     }
 

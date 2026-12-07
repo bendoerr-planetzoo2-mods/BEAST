@@ -52,5 +52,11 @@ const banner = typeof document !== 'undefined'
 
 export function showBanner(mod, text) {
     report(mod, 'fail', `banner: ${text}`);
+    bannerLine(mod, text);
+}
+
+// a line on the page's one banner without a report: BEAST's own notices, which Lua has logged already
+// (beast.js; phase 4 plan 3.12)
+export function bannerLine(mod, text) {
     if (banner) banner.show(String(mod), String(text));
 }

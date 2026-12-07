@@ -98,7 +98,9 @@ class CheckGameUpdate(unittest.TestCase):
         # the real data module: every hooked module and the page files are in the list
         modules, files = cgu.dependencies(cgu.DEFAULT_PAGES)
         for m in ("UI2.ViewWrapper", "UI.Controllers.FrontEndUI", "UI.Controllers.HUDUI", "Game.GameScript", "Database.Main",
-                  "Environment.Environment", "GameHelpers.ModeHelper"):
+                  "Environment.Environment", "GameHelpers.ModeHelper",
+                  # the park guard's (phase 4 plan 3.12)
+                  "Managers.HeatMapManager", "StartScreen.Shared.StartScreenHUD"):
             self.assertIn(m, modules)
         for f in ("ui/Frontend.html", "ui/HUD.html", "ui/js/common/lib/preact.js"):
             self.assertIn(f, files)

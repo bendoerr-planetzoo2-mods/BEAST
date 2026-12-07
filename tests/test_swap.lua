@@ -370,5 +370,10 @@ G.advance(100)
 fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=1100 reattachMs=0.400 repaints=0 repaintMs=0.000 refreshes=0 refreshMod=- putBackMs=0.200 putBackMax=0.010")
 T = require("BEAST.Swap").State().tTiming.hub
 check(math.abs(T.nPerFrame - 0.012) < 1e-6, "with reattachMs timed, put-backs aren't counted twice: " .. tostring(T.nPerFrame))
+-- the scans' and passes' put-backs, counted apart (phase 4 plan 5a g)
+check(not G.logHas(" pass put-backs"), "none counted: no words for them")
+G.advance(100)
+fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=0 reattachMs=-1 repaints=2 repaintMs=0.100 refreshes=0 refreshMod=- putBackMs=0.000 putBackMax=0.000 scanPutBacks=4 passPutBacks=1")
+check(G.logHas("; 4 scan and 1 pass put-backs"), "scan and pass put-backs logged")
 
 G.done("test_swap")

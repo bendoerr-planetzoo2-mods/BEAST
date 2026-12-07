@@ -5,7 +5,8 @@
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRows, dataSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PLACE_CLASS, PASS_MS, SCAN_MS, SCAN_SOON_MS, STATS_MS, REPAINT_MS, REPAINT_MAX }
+import { createRows, dataSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PLACE_CLASS, PASS_MS, SCAN_MS, SCAN_SOON_MS, STATS_MS, REPAINT_MS, REPAINT_MAX,
+    PASS_BUDGET_MS }
     from '../packs/BEAST/UI/UIGameface/js/beast/rowcore.js';
 
 class El {
@@ -260,13 +261,13 @@ test('the timing line has the scan\'s page query apart and the slowest row with 
     const line = p.reports.find(r => r.startsWith('BEAST timing'));
     assert.ok(line, p.reports.join('\n'));
     assert.match(line, / queryMs=[\d.]+ queryMax=[\d.]+ rowMax=0\.4\d* rowMod=Slow /);
-    assert.match(line, / refreshes=0 refreshMod=- putBackMs=0\.000 putBackMax=0\.000$/);
+    assert.match(line, / refreshes=0 refreshMod=- putBackMs=0\.000 putBackMax=0\.000 scanPutBacks=0 passPutBacks=0$/);
     // refreshes are counted with the last mod that asked (Kitten on #42)
     p.helper.refresh('Slow');
     p.helper.refresh('Slow');
     p.frame(STATS_MS);
     const next = p.reports.filter(r => r.startsWith('BEAST timing')).at(-1);
-    assert.match(next, / refreshes=2 refreshMod=Slow putBackMs=[\d.]+ putBackMax=[\d.]+$/);
+    assert.match(next, / refreshes=2 refreshMod=Slow putBackMs=[\d.]+ putBackMax=[\d.]+ scanPutBacks=\d+ passPutBacks=\d+$/);
 });
 
 test('one data layer subscription a screen: the old one goes when the fields change or the source does (Kitten on #34)', () => {
@@ -404,4 +405,48 @@ test('the scan tells the data layer whether a screen has rows on screen, on a ch
     p.frame(SCAN_MS);
     p.frame(SCAN_MS);
     assert.deepEqual(p.data.shownCalls.slice(2), ['market false'], 'the list closed: told once');
+});
+
+// ----- phase 4 A0 -----
+
+test('the hub gate: no scan or pass while the hub is closed; open again, a scan comes soon (phase 4 plan 5a a)', () => {
+    const p = fakePage(2);
+    p.helper.addRowBadge({ mod: 'G', id: 'g', screens: ['market'], render: () => chip('G') });
+    p.frame(SCAN_MS);
+    assert.equal(p.helper.hubOpen(), true, 'open until Lua says');
+    const scans = p.helper.stats().scans;
+    p.helper.gate(false);
+    for (let i = 0; i < 5; i++) p.frame(SCAN_MS);
+    assert.equal(p.helper.stats().scans, scans, 'no scan while closed (the hidden hub page keeps its rows)');
+    p.helper.gate(true);
+    p.frame(SCAN_SOON_MS);
+    assert.equal(p.helper.stats().scans, scans + 1, 'a scan within SCAN_SOON_MS of hub-open');
+});
+
+test('scan and pass put-backs are counted on the timing line; a new or changed box is placed, not counted (phase 4 plan 5a g)', () => {
+    const p = fakePage(1);
+    p.helper.addRowBadge({ mod: 'E', id: 'e', screens: ['market'], render: () => chip('E') });
+    p.frame(SCAN_MS);
+    assert.equal(p.helper.stats().scanPutBacks, 0, 'the first placement is no put-back');
+    const host = p.q(0, HOST_SELECTOR);
+    const box = boxIn(host);
+    host.removeChild(box);                           // the game drops the box and the hook misses it
+    p.frame(SCAN_MS);
+    assert.equal(boxIn(host), box, 'the scan put it back');
+    assert.equal(p.helper.stats().scanPutBacks, 1);
+    assert.equal(p.helper.stats().passPutBacks, 0);
+    p.frame(STATS_MS);
+    const line = p.reports.filter(r => r.startsWith('BEAST timing')).at(-1);
+    assert.match(line, / scanPutBacks=1 passPutBacks=0$/);
+});
+
+test('a scan judges the next row by the slowest of the last ROW_WINDOW rows, not the last alone (phase 4 plan 5a c; S23 4c)', () => {
+    const p = fakePage(9);
+    // slow, fast, fast, slow...: judged by the last row, a fast row let a slow one in and the scan reached 2.2 ms
+    p.helper.addRowBadge({ mod: 'S', id: 's', screens: ['market'], render: row => {
+        p.advance(Number(String(row.slot).split('_').at(-1)) % 3 === 0 ? 0.9 : 0.2);
+        return chip('s');
+    } });
+    p.frame(SCAN_MS);
+    assert.ok(p.helper.stats().scanMax <= PASS_BUDGET_MS, `scanMax ${p.helper.stats().scanMax.toFixed(3)} ms`);
 });
