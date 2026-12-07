@@ -140,7 +140,7 @@ end
 G.reset()
 local tBad = {
 	{ nil, "AddBEASTMod gave a nil" },
-	{ "GeneLens", "AddBEASTMod gave a string" },
+	{ "GeneLensMaster", "AddBEASTMod gave a string" },
 	{ {}, "skipped mod ?: name must be" },
 	{ mod("has space"), "skipped mod has space: name must be" },
 	{ mod("9Lives"), "skipped mod 9Lives: name must be" },
