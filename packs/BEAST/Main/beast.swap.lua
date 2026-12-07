@@ -121,8 +121,10 @@ Swap.ListFor = function(sWhere, sVia)
 	-- the hub page's gate (5a a): whether the hub is open now, so a page whose
 	-- list comes after Lua's last hub-open or hub-close starts right
 	local World = need("BEAST.World")
+	-- nil (no word yet) until BEAST.World has seen a world: the page counts the
+	-- hub as open until Lua says, as beast.js does (Kitten on #54)
 	local bHubOpen = nil
-	if sWhere == "hub" and World ~= nil and World.State ~= nil then
+	if sWhere == "hub" and World ~= nil and World.State ~= nil and World.State().sWhere ~= nil then
 		bHubOpen = World.State().bHubOpen == true
 	end
 	local tNotices = {}

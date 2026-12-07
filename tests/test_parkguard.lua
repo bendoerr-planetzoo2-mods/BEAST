@@ -93,7 +93,7 @@ end
 local World = game()
 local oHub = page("UI.Controllers.FrontEndUI", HUB)
 local tList = sent(oHub, "BEAST_List")[1]
-check(tList ~= nil and tList.hubOpen == false, "the hub page's list says the hub isn't open yet (no frame has run)")
+check(tList ~= nil and tList.hubOpen == nil, "before the first frame the hub page's list gives no word on the hub (nil: the page counts it open)")
 check(type(tList.notices) == "table" and #tList.notices == 0, "no notices")
 G.sWorld = "startscreenglobe"
 G.startScreen(true)
@@ -149,7 +149,7 @@ G.bHeatMapStopped = true
 G.startScreen(true)
 G.startScreen(false)
 check(runs(2) == 0, "the start screen came and went with no Advance since: no park tick, though the last Advance is under 1 s old")
-check(reason() == "no heat-map frame since the start screen", "reason: " .. tostring(reason()))
+check(reason() == "no heat-map frame since the start screen or the last park", "reason: " .. tostring(reason()))
 G.bHeatMapStopped = false
 check(runs(1) == 1, "an Advance after it: it runs")
 
@@ -222,7 +222,53 @@ World = game(function() package.loaded["managers.heatmapmanager"] = nil end)
 toPark()
 check(runs(World.GUARD_MISSING_FRAMES + 5) == 0 and reason() == "no Managers.HeatMapManager.Advance",
 	"the heat map's module never loaded: fails closed (" .. tostring(reason()) .. ")")
-check(count("isn't hooked (absent, renamed, or its module never loaded)") == 1, "told")
+check(count("isn't hooked or gives nothing (absent, renamed, or its module never loaded)") == 1, "told")
+
+-----------------------------------------------------------------------
+-- 9a. A guard hook the dispatcher switched off counts as missing: with
+--     Activate's off, the stamp wouldn't clear (Lilith on #54)
+-----------------------------------------------------------------------
+World = game()
+toPark()
+check(runs(2) == 2, "all three hooked: it runs")
+local tTarget = BEASTState.tDispatch.tModules["startscreen.shared.startscreenhud"].tTargets.Activate
+for _, h in ipairs(tTarget.tList) do
+	if h.sMod == "BEAST" then
+		h.bOff = true
+	end
+end
+tTarget.tActive = nil
+check(runs(World.GUARD_MISSING_FRAMES + 5) == 0 and reason() == "no StartScreen.Shared.StartScreenHUD.Activate",
+	"BEAST's Activate hook switched off: fails closed (" .. tostring(reason()) .. ")")
+check(count("park features are off: the game's StartScreen.Shared.StartScreenHUD.Activate") == 1, "and it is told")
+
+-----------------------------------------------------------------------
+-- 9b. A performance timer that gives nothing: closed, and told once (Old Man on #54)
+-----------------------------------------------------------------------
+World = game()
+toPark()
+check(runs(2) == 2, "with the timer: it runs")
+G.bNoPerfTimer = true
+check(runs(3) == 0 and reason() == "no performance timer", "the timer gives nothing: no park tick (" .. tostring(reason()) .. ")")
+G.advance(20)
+check(count("park features are off: the game's api.time.GetPerformanceTimer") == 1, "told once in the log")
+check(string.find(World.GuardText(), "the performance timer gives nothing", 1, true) ~= nil, "Debug's text says why: " .. World.GuardText())
+G.bNoPerfTimer = false
+
+-----------------------------------------------------------------------
+-- 9c. The stamp belongs to its park: a full change to another park clears
+--     it, however short the switch (Old Man on #54)
+-----------------------------------------------------------------------
+World = game()
+toPark()
+check(runs(1) == 1, "in the first park: it runs")
+G.bHeatMapStopped = true
+G.GameScript.TransitionToNewWorld(G.GameScript, "franchise", "franchise2")
+G.sWorld = "franchise2"
+check(runs(2) == 0 and reason() == "no heat-map frame since the start screen or the last park",
+	"the next park, its heat map not advanced yet: no park tick on the first park's stamp (" .. tostring(reason()) .. ")")
+G.bHeatMapStopped = false
+check(runs(1) == 1, "its own Advance: it runs")
 
 -----------------------------------------------------------------------
 -- 10. The update check covers the three functions (4.19)
