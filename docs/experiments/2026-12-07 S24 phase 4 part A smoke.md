@@ -1,6 +1,6 @@
 # Session S24: phase 4 part A, smoke and timing (A0, A1)
 
-Status: **runbook, not run.** Phase 4 plan step A3. Builds (section 2): BEAST `main` `490f42a` (A0 #54, A1 #53), Gene Lens Master `main` `233113a` (GeneLensMaster#3), ParkTick 0.1.0, FrameWatch 0.1.0, ThirdTest 0.3, BEAST Debug 0.2.1, BEAST Console. Run by the agent with computer use (owner, 2026-12-07).
+Status: **run 2026-12-07** (20:38–21:47 UTC); results in section 10. Q1, Q8, Q9 met; Q2 part (the row helper's scans don't idle in a park); Q3 not met; Q4 repeated; Q5 recorded; Q6's cost decided, its drawing not; Q7: Storage sort met, Market next page not met (+11.0%), Market sort can't decide. Phase 4 plan step A3. Builds (section 2): BEAST `main` `490f42a` (A0 #54, A1 #53), Gene Lens Master `main` `233113a` (GeneLensMaster#3), ParkTick 0.1.0, FrameWatch 0.1.0, ThirdTest 0.3, BEAST Debug 0.2.1, BEAST Console. Run by the agent with computer use (owner, 2026-12-07).
 
 ## 1. Bottom line
 
@@ -151,4 +151,106 @@ Before every Enter, a zoom checks that the console's box has focus. With no page
 
 ## 10. Results
 
-(After the run.)
+10.1. **Run** 2026-12-07, 20:38–21:47 UTC, by the agent with computer use. Builds as section 2, packs as section 3.
+
+| Start | Launch (UTC) | Quit |
+|---|---|---|
+| A0 (warm-up) | 20:38 | clean |
+| A1 | 20:51 | clean |
+| A2 | 20:58 | clean |
+| B | 21:05 | clean |
+| A3 | 21:17 | clean |
+| P1 | 21:24 | clean, from the main menu over a kept park (6.6b) |
+| P2 | 21:43 | clean |
+
+- No new file in either crash folder. The Franchise listed the owner's zoos and the profile loaded every start.
+- 7.4 done: test packs removed; the BEAST set backed up to `removed-mods\beast-set-after-S24` (sha256); PZ2QoL and PZ2Guardian back (sha256); the lock note DONE at 21:47 UTC.
+- Raw files are in notes folder `2026-12-07_S24_raw`: each start's FrameWatch copy, B's BEAST log, and P1's four BEAST Debug copies.
+- **A game setting may have changed.** In A0 another window covered the game's mods notice, and the agent's click on Continue landed unseen. The notice hasn't shown since, so the click probably ticked its "don't show again".
+
+10.2. **Verdicts** (section 9):
+
+| Q | Verdict | Evidence |
+|---|---|---|
+| Q1 | **Met.** ParkTick's count at each `hub-open` equals the count at the next `hub-close` or `park-close`, Exit to Main Menu included. It grows again in the second zoo. Slowest call 0.24 ms, 0 waits. No `park features are off` notice. Clean quit from the main menu over the kept park | 10.3 |
+| Q2 | **Part.** The data layer idles: no read in the 66 s in the park, reads again after the reopen. **The row helper's scans don't idle:** 13–14 scans per 10 s in the park (B and P1), 0 passes. Cause: `rowcore.js` lines 844–846, the `setInterval` scan isn't behind `hubOpen`; the frame loop is (line 816) | 10.4 |
+| Q3 | **Not met.** Passes to 5.35 ms, slices to 18.8 ms (budgets 2 and 3 ms). Most over-budget passes are one slow row: Gene Lens Master's to 4.86 ms, BEAST's to 4.31 ms. **Put-back counts can't be read:** BEAST's log keeps 420 characters of a line, and the counts come after that. The put-back times show | 10.4 |
+| Q4 | **Repeated.** B, Storage: an 18.778 ms slice whose slowest row read took 0.768 ms. 5a b's fix is due | 10.4 |
+| Q5 | **Recorded.** No Storage scroll frame of 50 ms or more in any start. Frames over 33 ms on Storage: A 10–12, B 60, P1 81. In Lua, mods 0.000 ms and BEAST 0.025 ms a game frame (P1's profile). The extra frames track BEAST's repaint overlays (B 69 repaints on Storage, P1 about 120), which points to BEAST's own work, not Gene Lens Master's badges. Mods' row calls took 1.2–4.6 ms per 10 s on Storage | 10.5 |
+| Q6 | **Cost decided; drawing not.** The overlay made a 53–55 ms frame in 3 of 3 runs. Class and opacity made no frame of 50 ms or more in 3 of 3 each. The test line was drawn at once in every run, before any method, so 2.78's case didn't reproduce: no method can be shown to draw | 10.6 |
+| Q7 | **Storage sort met** (B −1.5%, A spread 9.3%). **Market next page not met:** B +11.0% over the A mean, A spread 4.3%. **Market sort can't decide:** A spread 10.1% | 10.5 |
+| Q8 | **Met.** Only `GeneLensMaster` registers (BEAST Debug's pack list; loaded-mods line `BEAST 0.1: GeneLensMaster 0.2, ThirdTest 0.3`). The store loaded empty and the chip read off before 6.3. Set to below 60 in P1; still below 60, rows dimmed, in P2. Badges as before in B's zooms | 5.9, 6.3, 6.7 |
+| Q9 | **Met.** Seven clean quits, no dump, the profile loads every start | 10.1 |
+
+10.3. **Q1, ParkTick in P1** (BEAST Debug's copies; game time):
+
+| s | World event | Count |
+|---|---|---|
+| 147.4 | `park-open` | 0 |
+| 205.2 | `hub-open` (Trading & Storage) | 1269 |
+| 667.4 | `hub-close` | 1269 |
+| 738.6 | `hub-open` | 2894 |
+| 767.8 | `hub-close` | 2894 |
+| 820.3 | `hub-open` (Exit to Main Menu, park kept) | 4172 |
+| 907.3 | `park-close`, `hub-close` (the second zoo loads) | 4172 |
+| 917.6 | `park-open` (Halcyon Kalahari Cradle #3) | 4172 |
+| 992.7 | `hub-open` (Trading & Storage) | 8672 |
+| 1028.8 | `hub-close` | 8672 |
+| 1042.5 | `hub-open` (Exit to Main Menu, park kept); then the quit | 9493 |
+
+- The guard line in the park: `open; heat map 19 ms ago`; in the second zoo `open; heat map 13 ms ago`. On the menu: `start screen up`.
+
+10.4. **Q2–Q4, the page timers** (B's BEAST log, 10 s windows; P1's copies):
+
+| Item | Figures |
+|---|---|
+| Data layer in the park | One window over the 66 s: 0 reads, 0 rows. The next window, after the reopen: 3 reads. The 10 s windows can't show the 1 s of section 9 |
+| Scans in the park | B 516–567 s: 0 passes, 13–14 scans per 10 s, 0.05–0.06 ms a game frame. P1 153–196 s, in the park before the hub first opened: 13–14 scans per 10 s |
+| Passes over 2 ms | B: 4.86, 4.77, 4.17, 3.40, 3.30, 2.80 ms, each one Gene Lens Master row within 0.02 ms of the pass, on Trading (pages, sorts, tab switches); 2.28 ms (slowest row 1.04 ms, BEAST). P1: 5.35 ms (BEAST row 4.31 ms, second zoo), 3.40 ms (BEAST row 2.89 ms), 2.08 ms (Gene Lens Master row 2.07 ms) |
+| Slices over 3 ms | B: 18.778 ms (slowest row read 0.768 ms), 6.687 ms (row read 4.995 ms), 3.584 ms (1.107 ms), three at 3.005–3.022 ms. P1: 3.05–3.39 ms |
+| Put-backs | Times only: to 21.6 ms per 10 s, slowest 4.093 ms. The counts are cut off with the line |
+| 5a h1, the first read | Slowest row read 0.848 ms. A later read had a 4.995 ms row; the log gives the time, not the row |
+
+10.5. **Q5 and Q7, FrameWatch.** Method: section 1.2. Each instance is the longest frame within 1.5 s of its time on the 5 s cadence, anchored on the group's first frame of 150 ms or more. B's other frames of 50–70 ms don't split its instances.
+
+| Action (scored instances) | A1 | A2 | A3 | A mean | A spread | B | B against A |
+|---|---|---|---|---|---|---|---|
+| Storage sort (1–3) | 83 | 85 | 91 | 86.3 | 9.3% | 85 | −1.5% |
+| Market next page (2–5) | 254.5 | 263.5 | 252.5 | 256.8 | 4.3% | 285 | **+11.0%**, not met |
+| Market sort (2–5) | 264 | 243 | 239 | 248.7 | 10.1%, can't decide | 239.5 | −3.7% |
+
+- Next page, all five instances (ms): A1 239, 269, 256, 253, 233; A2 228, 233, 247, 280, 287; A3 230, 279, 248, 254, 251; B 297, 277, 291, 279, 340.
+- B's windows with next pages: passes 23–28 ms, put-backs 19–20 ms and about 4,450 re-attaches per 10 s. Which share of the page's own frame is mod work isn't measured.
+- The sort alternates keys (5.6): Species (instances 2, 4) takes 260–320 ms, Maturity (3, 5) 190–215 ms. A median of 2–5 mixes the two, which spreads A.
+- B had 8 frames of 52–68 ms on Trading outside the instances' windows, most about 2.7 s after a page or sort; A had none. Each falls in a 10 s window with BEAST repaints, and the one window with no repaint has none.
+- Storage, frames over 33 ms: A1 12, A2 12, A3 10, B 60, P1 81. Over 50 ms: 8, 8, 7, 9, 4 (the open, and in A and B the sorts). Repaints on Storage: B 69 (28 and 30 in the scroll's two windows), P1 about 120.
+
+10.6. **Q6, X21** (P1, Trading). Run times come from the agent's action log, matched to FrameWatch's game time at the Trading & Storage close (667.4 s). Each overlay frame falls within 0.2 s of its run. FrameWatch lists only frames of 50 ms or more, so class's and opacity's costs are "under 50 ms".
+
+| Method | Runs | Frame of 50 ms or more within 1 s | Test line at 4 s |
+|---|---|---|---|
+| overlay | 3 | 55, 53, 55 ms | drawn, as before the method |
+| class | 3 | none | drawn, as before the method |
+| opacity | 3 (one lost to a focus loss was repeated after the clean-up, so it had no line to check) | none | drawn, as before the method (2 runs) |
+
+10.7. **Other findings:**
+- a. The hub page's fixed elements stay drawn over the park after Trading & Storage closes: Gene Lens Master's dim chip, BEAST Debug's panel and BEAST Console.
+- b. BEAST Debug's guard line starts with `open` while the guard is shut: on the hub and the menu it reads `open; heat map not since the start screen or the last park (… frames); start screen up`.
+- c. Every park load logs an `error`: `Managers.HeatMapManager.Advance is a nil, not a function (after a require); hooks wait for it`. In the same frame the next line reads `the function appeared (manager load)`. It recovers, so the `error` misleads.
+- d. 5a h4 (the `afterUpdate` hook's cost on Trading) and h5 (the timer's float width) weren't in this runbook. The timing line says `re-attaches not timed`; idle Trading runs about 6,600 re-attaches and 540 passes per 10 s at 0.08 ms a game frame.
+
+10.8. **Follow-ups** (for review point A):
+
+| # | Item | From |
+|---|---|---|
+| a | Put the row helper's `setInterval` scan behind `hubOpen` (`rowcore.js` lines 844–846), with a Node test: no scan while the hub is closed | Q2 |
+| b | What ran inside the 18.8 ms slice with no slow row (5a b: it repeated, so a fix is due) | Q4 |
+| c | The slow rows: Gene Lens Master's to 4.9 ms on Trading after a page or sort, BEAST's to 4.3 ms | Q3 |
+| d | The put-back counts where the log keeps them: before the 420-character cut, or a line of their own | Q3 |
+| e | A cheaper repaint than the overlay: class and opacity made no frame of 50 ms or more. First a case that reproduces 2.78, to show the method draws | Q5, Q6, Q7 |
+| f | Market next page +11.0% with mods: time the hook, passes and put-backs per frame after a page | Q7 |
+| g | Market sort: score Species and Maturity apart, so A can decide | Q7 |
+| h | Hide the hub page's fixed elements while the hub is closed | 10.7 a |
+| i | BEAST Debug's guard line: start with the verdict (shut while the start screen is up) | 10.7 b |
+| j | The `HeatMapManager.Advance` wait: no `error` when the function appears in the same load | 10.7 c |
+| k | 5a h4 and h5 | 10.7 d |
