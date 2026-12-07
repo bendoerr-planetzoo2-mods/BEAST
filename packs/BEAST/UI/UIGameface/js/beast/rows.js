@@ -3,7 +3,7 @@
 //
 //   import { addRowBadge } from '/js/beast/rows.js';
 //   addRowBadge({
-//       mod: 'GeneLens', id: 'score', screens: ['market', 'storage'], order: 10,
+//       mod: 'GeneLensMaster', id: 'score', screens: ['market', 'storage'], order: 10,
 //       place: 'name-end',                    // a named place (PLACES), or { anchor: '<selector in the row>', at:
 //                                             //   'start' | 'end' | 'before' | 'after' }; 'name-end' when left out
 //       identity: ['age'],                    // values that should redo the badge when they change
@@ -14,7 +14,7 @@
 //           el.textContent = String(row.get('name'));
 //           return el;                        // BEAST keeps it in its place through the game's redraws
 //       },
-//       rowClass(row) {                       // optional: classes BEAST keeps on the row ('GeneLens_dim'); each
+//       rowClass(row) {                       // optional: classes BEAST keeps on the row ('GeneLensMaster_dim'); each
 //           return null;                      //   must start with the mod's name and "_"
 //       },
 //   });

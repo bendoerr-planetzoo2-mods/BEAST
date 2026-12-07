@@ -341,14 +341,14 @@ test('the error banner keeps the last MAX_LINES messages; a click closes it', ()
         setTimeout: f => { fn = f; return 1; },
         clearTimeout: () => {},
     });
-    for (let k = 0; k < MAX_LINES + 2; k++) b.show('GeneLens', `problem ${k}`);
+    for (let k = 0; k < MAX_LINES + 2; k++) b.show('GeneLensMaster', `problem ${k}`);
     const el = body.childNodes[0];
     assert.equal(el.className, 'BEAST_banner');
     assert.equal(el.childNodes.length, MAX_LINES);
-    assert.equal(el.childNodes[MAX_LINES - 1].textContent, `GeneLens: problem ${MAX_LINES + 1}`);
+    assert.equal(el.childNodes[MAX_LINES - 1].textContent, `GeneLensMaster: problem ${MAX_LINES + 1}`);
     el.listeners.click();
     assert.equal(body.childNodes.length, 0);
-    b.show('GeneLens', 'again');
+    b.show('GeneLensMaster', 'again');
     fn();
     assert.equal(body.childNodes.length, 0, 'closes itself after BANNER_MS');
 });
@@ -357,7 +357,7 @@ test('a pass stops working rows out after PASS_BUDGET_MS; the rest follow in the
     const { PASS_BUDGET_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
     const p = fakePage(10);
     const a = { n: 0 };
-    // each render costs 1 ms of the page's time (Gene Lens's badges cost about 0.25 ms in S18)
+    // each render costs 1 ms of the page's time (Gene Lens's badges, now Gene Lens Master's, cost about 0.25 ms in S18)
     p.helper.addRowBadge({ mod: 'SlowMod', id: 's', screens: ['market'], render(row) { a.n += 1; p.advance(1); const el = new El('Slow'); el.textContent = String(row.get('name')); return el; } });
     p.frame();
     assert.equal(a.n, PASS_BUDGET_MS, 'the first scan works out as many rows as fit in the budget');

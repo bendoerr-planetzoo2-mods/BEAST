@@ -312,10 +312,10 @@ function page() {
         const host = el('div', HOST.slice(1), { x: 100, y, w: 300, h: 60 });
         host.appendChild(el('div', 'Name', { x: 100, y, w: 100, h: 20 }, `Animal ${i}`));
         const box = el('div', BOX.slice(1), { x: 340, y: y + 10, w: 50, h: 40 });
-        const badge = el('div', 'GeneLens_badge tier_3', { x: 340, y: y + 10, w: 50, h: 20 });
-        badge.appendChild(el('div', 'GeneLens_score', { x: 340, y: y + 10, w: 0, h: 20 }, String(60 + i)));
-        const stat = el('div', 'GeneLens_stat', { x: 360, y: y + 10, w: 20, h: 20 });
-        stat.appendChild(el('div', 'GeneLens_key', { x: 360, y: y + 10, w: 8, h: 20 }, 'B'));
+        const badge = el('div', 'GeneLensMaster_badge tier_3', { x: 340, y: y + 10, w: 50, h: 20 });
+        badge.appendChild(el('div', 'GeneLensMaster_score', { x: 340, y: y + 10, w: 0, h: 20 }, String(60 + i)));
+        const stat = el('div', 'GeneLensMaster_stat', { x: 360, y: y + 10, w: 20, h: 20 });
+        stat.appendChild(el('div', 'GeneLensMaster_key', { x: 360, y: y + 10, w: 8, h: 20 }, 'B'));
         badge.appendChild(stat);
         box.appendChild(badge);
         host.appendChild(box);
@@ -350,15 +350,15 @@ function page() {
 test('helpers: $, $$, rect, text, describe, dump, style', () => {
     const { h, rows } = page();
     assert.equal(h.$$(ROW).length, 5);
-    assert.equal(h.$('.GeneLens_score').textContent, '60');
+    assert.equal(h.$('.GeneLensMaster_score').textContent, '60');
     assert.deepEqual(h.rect(rows[0]), { x: 0, y: 190, w: 800, h: 60 });
     assert.equal(h.rect('.missing'), null);
     assert.equal(h.text(h.$('.Name')), 'Animal 0');
-    assert.equal(h.describe('.GeneLens_score'), '<div.GeneLens_score "60" 0x20 @ 340,200>');
+    assert.equal(h.describe('.GeneLensMaster_score'), '<div.GeneLensMaster_score "60" 0x20 @ 340,200>');
     const tree = h.dump(h.$(BOX), 3).split('\n');
     assert.equal(tree[0], '<div.BEAST_rowBadges "60B" 50x40 @ 340,200>');
     assert.ok(tree.includes('      "60" (2 chars)'), 'text nodes with their values, indented');
-    assert.deepEqual(h.style('.GeneLens_score', 'color', 'width'), { color: 'rgb(1, 2, 3)', width: '0px' });
+    assert.deepEqual(h.style('.GeneLensMaster_score', 'color', 'width'), { color: 'rgb(1, 2, 3)', width: '0px' });
     assert.ok(HELP['rows()'] && HELP['first()'] && HELP['inspector()']);
 });
 
@@ -369,7 +369,7 @@ test('rows(): top first, with animal id, shown in the list or not, transform, bo
     assert.deepEqual(r.map(x => x.shown), ['part', 'yes', 'yes', 'yes', 'no']);
     assert.equal(r[0].transform, 'translate(0px,-30px)');
     assert.deepEqual(r[1].box, { x: 340, y: 140, w: 50, h: 40 });
-    assert.deepEqual(r[1].badges, [{ cls: 'GeneLens_badge.tier_3', text: '62B', rect: { x: 340, y: 140, w: 50, h: 20 } }]);
+    assert.deepEqual(r[1].badges, [{ cls: 'GeneLensMaster_badge.tier_3', text: '62B', rect: { x: 340, y: 140, w: 50, h: 20 } }]);
     assert.ok(r[0].el && !Object.keys(r[0]).includes('el'), 'the row element is there but not printed');
     assert.ok(!format(r[0]).includes('MarketAnimalListItem_root'));
 });
@@ -381,7 +381,7 @@ test('first(): the first row shown, its badges\' text elements and their styles;
     assert.equal(f.shown, 'part');
     assert.deepEqual(f.viewport, { x: 0, y: 100, w: 800, h: 300 });
     const leaves = f.badges[0].leaves;
-    assert.deepEqual(leaves.map(l => [l.cls, l.text, l.rect.w]), [['GeneLens_score', '61', 0], ['GeneLens_key', 'B', 8]]);
+    assert.deepEqual(leaves.map(l => [l.cls, l.text, l.rect.w]), [['GeneLensMaster_score', '61', 0], ['GeneLensMaster_key', 'B', 8]]);
     assert.equal(leaves[0].textNodes, 1);
     assert.equal(leaves[0].style.color, 'rgb(1, 2, 3)');
     // the game replaced row 1's name column: the box is left elsewhere in the row

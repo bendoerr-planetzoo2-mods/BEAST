@@ -33,7 +33,7 @@ BEAST doesn't support mods that swap the same pages themselves, such as PZ2QoL a
 
 | Mod | What it does |
 |---|---|
-| [GeneLens](https://github.com/bendoerr/GeneLens) | Shows animal genetics where the game hides them: first, a score badge on Trading and Storage rows |
+| [Gene Lens Master](https://github.com/bendoerr/GeneLensMaster) | Shows animal genetics where the game hides them: a score badge on Trading and Storage rows, the best value and a dim on Trading |
 
 BEAST Debug (`packs/BEASTDebug`) is for mod makers: BEAST's log, the loaded packs and each mod's status, with Copy.
 

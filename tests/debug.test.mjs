@@ -89,7 +89,7 @@ test('levels are coloured; packs and mods have their own views; a Lua object for
     const f = fake();
     f.p.open();
     f.handlers.BEAST_Log({ beast: '0.1.0', seq: 2, dropped: 0, entries: [...entries(1, 1, 'error'), ...entries(2, 2, 'warn')],
-        packs: ['BEAST', 'BEASTDebug', 'Content0'], mods: [{ name: 'GeneLens', version: '0.1.0', status: 'ready', why: '', pages: 'hub loaded' },
+        packs: ['BEAST', 'BEASTDebug', 'Content0'], mods: [{ name: 'GeneLensMaster', version: '0.1.0', status: 'ready', why: '', pages: 'hub loaded' },
             { name: 'Old', version: '', status: 'skipped', why: 'needs BEAST 0.9.0', pages: '' }] });
     const err = f.p.root().find('1  1.00');
     assert.match(err.style.cssText, /color:#ff6b6b/);
@@ -98,11 +98,11 @@ test('levels are coloured; packs and mods have their own views; a Lua object for
     assert.ok(!f.p.root().texts().some(x => x.startsWith('park guard')), 'no guard line when Lua sends none');
     f.handlers.BEAST_Log({ seq: 2, dropped: 0, entries: [], packs: ['BEAST'], mods: [], guard: 'park guard: open; heat map 3 ms ago' });
     assert.ok(f.p.root().texts().includes('park guard: open; heat map 3 ms ago'), 'the park guard line on the Packs view (phase 4 plan 3.12)');
-    f.handlers.BEAST_Log({ seq: 2, dropped: 0, entries: [], packs: ['BEAST', 'BEASTDebug', 'Content0'], mods: [{ name: 'GeneLens', version: '0.1.0', status: 'ready', why: '', pages: 'hub loaded' },
+    f.handlers.BEAST_Log({ seq: 2, dropped: 0, entries: [], packs: ['BEAST', 'BEASTDebug', 'Content0'], mods: [{ name: 'GeneLensMaster', version: '0.1.0', status: 'ready', why: '', pages: 'hub loaded' },
         { name: 'Old', version: '', status: 'skipped', why: 'needs BEAST 0.9.0', pages: '' }] });
     f.p.root().find('Mods (2)').click();
     const texts = f.p.root().texts();
-    assert.ok(texts.includes('GeneLens 0.1.0: ready; pages: hub loaded'));
+    assert.ok(texts.includes('GeneLensMaster 0.1.0: ready; pages: hub loaded'));
     assert.ok(texts.includes('Old : skipped (needs BEAST 0.9.0)'));
     f.handlers.BEAST_Log({ seq: 2, dropped: 0, entries: {}, packs: {}, mods: {} });
     assert.equal(f.p.state.packs.length, 0);
@@ -148,12 +148,12 @@ test('the Profile view: Start, Stop and Reset go through Lua; rows per game fram
     f.p.root().find('Start').click();
     assert.deepEqual(f.sent.at(-1), ['BEASTDebug_Profile', 'on']);
     f.handlers.BEAST_Profile({ on: true, frames: 600, mods: 0.42, beast: 0.05, hub: 1.25, more: 2,
-        rows: [{ mod: 'GeneLens', what: 'tick', calls: 600, perFrame: 0.31, ms: 186, max: 0.9 },
+        rows: [{ mod: 'GeneLensMaster', what: 'tick', calls: 600, perFrame: 0.31, ms: 186, max: 0.9 },
             { mod: 'HookTestA', what: 'GameHelpers.ModeHelper.Advance before', calls: 1200, perFrame: 0.11, ms: 66, max: 0.2 }] });
     const t = f.p.root().texts();
     assert.ok(t.includes('profiler on · 600 game frames · mods 0.420 ms a game frame on average · BEAST 0.050 ms · open regions 0'), t.join('\n'));
     assert.ok(t.includes('page work on the hub page: 1.250 ms a game frame (its last timing report)'));
-    assert.ok(t.includes('GeneLens tick: 0.310 ms a game frame on average · 600 calls · slowest call 0.900 ms'));
+    assert.ok(t.includes('GeneLensMaster tick: 0.310 ms a game frame on average · 600 calls · slowest call 0.900 ms'));
     assert.ok(t.includes('2 more (Copy has them all)'));
     assert.ok(f.p.root().find('Stop'), 'on: the button stops it');
     const n = f.sent.length;

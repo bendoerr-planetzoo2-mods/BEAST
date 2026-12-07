@@ -1,4 +1,4 @@
-// The loaded-mods line (spec 4.6): "BEAST 0.1: GeneLens 0.1, ..." on the hub page, just above the game's
+// The loaded-mods line (spec 4.6): "BEAST 0.1: GeneLensMaster 0.2, ..." on the hub page, just above the game's
 // own Build label (FrontendModule's .FrontendModule_connectionLabel, bottom left), and shown only while
 // that label is: the game hides it while loading, in the hub's own screens and in the credits, and the
 // hub page stays drawn over a park (S17 8.3). The label is looked for every CHECK_MS. If it is never

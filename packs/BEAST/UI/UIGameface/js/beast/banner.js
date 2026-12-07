@@ -3,7 +3,7 @@
 // BANNER_MS. Each message also goes to BEAST's log.
 //
 //   import { showBanner } from '/js/beast/banner.js';
-//   showBanner('GeneLens', 'score badges failed and were switched off');
+//   showBanner('GeneLensMaster', 'score badges failed and were switched off');
 import { report } from './beast.js';
 
 export const BANNER_MS = 15000;

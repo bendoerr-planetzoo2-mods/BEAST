@@ -310,8 +310,8 @@ local T = require("BEAST.Swap").State().tTiming.hub
 check(T.nFrames == 300 and math.abs(T.nPerFrame - 0.015) < 1e-6, "the next window counts from the last report; timed re-attaches included")
 -- phase 2 step 7: the scan's page query apart, and the slowest row with its slowest mod (S18 runbook 9.10 b)
 G.advance(100)
-fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 queryMs=0.120 queryMax=0.060 rowMax=0.090 rowMod=GeneLens calls=3 callMs=0.100 reattach=0 reattachMs=-1")
-check(G.logHas("worst scan 0.1 ms, worst page query 0.06 ms, slowest row 0.09 ms (GeneLens)"),
+fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 queryMs=0.120 queryMax=0.060 rowMax=0.090 rowMod=GeneLensMaster calls=3 callMs=0.100 reattach=0 reattachMs=-1")
+check(G.logHas("worst scan 0.1 ms, worst page query 0.06 ms, slowest row 0.09 ms (GeneLensMaster)"),
 	"the page query and the slowest row are logged: " .. (G.logText():match("page work[^\n]*query[^\n]*") or "none"))
 G.advance(100)
 fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=0 reattachMs=-1 repaints=2 repaintMs=0.200")
@@ -336,11 +336,11 @@ fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 calls=
 T = require("BEAST.Swap").State().tTiming.hub
 check(T.nFrames == 300, "the row helper's frame counter isn't moved by the data layer's report: " .. tostring(T.nFrames))
 G.advance(400)
-fnReport("BEAST\tdatatiming\twindow=10000 reads=0 rereads=1 rows=300 sliceMs=1.000 sliceMax=1.000 subMs=1.000 subMax=0.600 subMod=GeneLens")
+fnReport("BEAST\tdatatiming\twindow=10000 reads=0 rereads=1 rows=300 sliceMs=1.000 sliceMax=1.000 subMs=1.000 subMax=0.600 subMod=GeneLensMaster")
 D = require("BEAST.Swap").State().tDataTiming.hub
 check(D.nFrames == 500 and math.abs(D.nPerFrame - 0.004) < 1e-6,
 	"the data layer's next window counts from its own last report; its subscribers count as page work")
-check(G.logHas("slices 1.0 ms, slowest 1.0 ms; subscribers 1.0 ms, slowest 0.6 ms (GeneLens)) in 10000 ms"),
+check(G.logHas("slices 1.0 ms, slowest 1.0 ms; subscribers 1.0 ms, slowest 0.6 ms (GeneLensMaster)) in 10000 ms"),
 	"the subscribers are logged apart, with the slowest's mod (Kitten on #39): " .. (G.logText():match("data layer on[^\n]*subscribers[^\n]*") or "none"))
 -- the profiler's page figure is the row helper's plus the data layer's
 local Profile = require("BEAST.Profile")
@@ -353,8 +353,8 @@ check(tP.hub and math.abs(tP.hub - (T.nPerFrame + D.nPerFrame)) < 1e-6, "the pro
 -----------------------------------------------------------------------
 check(not G.logHas("refreshes (last"), "no refreshes: not logged")
 G.advance(100)
-fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=0 reattachMs=-1 repaints=0 repaintMs=0.000 refreshes=3 refreshMod=GeneLens")
-check(G.logHas("10 passes and 4 scans and 0 repaints (0.0 ms); 3 refreshes (last GeneLens) in 2000 ms"),
+fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=0 reattachMs=-1 repaints=0 repaintMs=0.000 refreshes=3 refreshMod=GeneLensMaster")
+check(G.logHas("10 passes and 4 scans and 0 repaints (0.0 ms); 3 refreshes (last GeneLensMaster) in 2000 ms"),
 	"refreshes logged with the last mod: " .. (G.logText():match("page work[^\n]*refreshes[^\n]*") or "none"))
 
 -----------------------------------------------------------------------
