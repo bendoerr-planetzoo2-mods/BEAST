@@ -497,3 +497,63 @@ test('a list not shown is not re-read; shown again, it reads afresh and is incom
     d.shown('market', true);
     assert.equal(d.rows('market').complete, true, 'shown while shown: nothing');
 });
+
+// ----- phase 4 A0 -----
+
+test('the hub gate: closed, no read or re-read and a change waits; open again, a fresh read (phase 4 plan 5a a)', () => {
+    const { g, d, notices, on } = setup();
+    on('market');
+    assert.equal(d.hubOpen(), true, 'open until Lua says');
+    g.fill('market', animals(5));
+    g.advance(1000);
+    assert.equal(d.rows('market').complete, true);
+    const reads = d.stats().reads;
+    d.gate(false);
+    assert.equal(d.state('market').hubOpen, false);
+    g.advance(3 * REREAD_MS);
+    assert.equal(d.stats().rereads, 0, 'no 10 s re-reads while the hub is closed');
+    g.redraw('market', animals(6));                 // the hidden page's list changes in the park
+    g.advance(2000);
+    assert.equal(d.stats().reads, reads, 'no read while closed');
+    assert.equal(d.rows('market').complete, false, 'the change started an epoch; it waits');
+    notices.length = 0;
+    d.gate(true);
+    g.advance(500);
+    assert.equal(d.rows('market').complete, true, 'read once the hub opens');
+    assert.equal(d.rows('market').rows.length, 6);
+    assert.equal(d.stats().reads, reads + 1, 'one fresh read');
+    assert.equal(d.stats().gates, 2);
+    d.gate(true);
+    assert.equal(d.stats().gates, 2, 'open while open: nothing');
+});
+
+test('the hub gate: a read under way is dropped at hub-close; open again, the list is read afresh, and complete once', () => {
+    const { g, d, notices, on } = setup();
+    on('market');
+    g.rowCost = () => 0.5;                          // about 5 rows a slice: 40 rows take 8 frames
+    g.fill('market', animals(40));
+    g.advance(48);
+    assert.equal(d.state('market').reading, true, 'a read under way');
+    d.gate(false);
+    assert.equal(d.state('market').reading, false, 'dropped');
+    g.advance(2000);
+    assert.equal(d.rows('market').complete, false, 'not finished while closed');
+    const epoch = d.rows('market').epoch;
+    d.gate(true);
+    assert.equal(d.rows('market').epoch, epoch + 1, 'a new epoch at hub-open');
+    g.advance(2000);
+    assert.equal(d.rows('market').complete, true);
+    assert.equal(notices.filter(n => n.complete).length, 1, 'complete once');
+});
+
+test('a slice judges the next row by the slowest of the last ROW_WINDOW rows, not the last alone (phase 4 plan 5a c; S23 4c)', () => {
+    const { g, notices, on } = setup();
+    on('market');
+    // slow, fast, fast, slow...: judged by the last row, a fast row let a slow one in and the slice reached about 3.8 ms
+    g.rowCost = slot => (Number(String(slot).split('_')[1]) % 3 === 0 ? 1.4 : 0.4);
+    g.fill('market', animals(30));
+    g.advance(2000);
+    assert.ok(notices.some(n => n.complete), 'the read finished');
+    const worst = Math.max(...g.frameMs);
+    assert.ok(worst < SLICE_MS, `every frame within SLICE_MS: worst ${worst.toFixed(3)} ms`);
+});

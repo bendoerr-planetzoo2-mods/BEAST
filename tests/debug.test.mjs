@@ -69,7 +69,7 @@ test('the log a page at a time, newest first; only newer lines added; the next a
     f.p.open();
     f.handlers.BEAST_Log({ beast: '0.1.0', seq: 30, dropped: 0, entries: entries(1, 30), packs: ['BEAST'], mods: [] });
     let texts = f.p.root().texts();
-    assert.ok(texts[0].startsWith('BEAST 0.1.0 · BEAST Debug 0.2.0 · 30 log lines'));
+    assert.ok(texts[0].startsWith('BEAST 0.1.0 · BEAST Debug 0.2.1 · 30 log lines'));
     assert.ok(texts.includes(`30  30.00  BEAST: line 30`), 'the newest line on page 1');
     assert.ok(!texts.includes(`${30 - PAGE_LINES}  ${30 - PAGE_LINES}.00  BEAST: line ${30 - PAGE_LINES}`), 'older lines on later pages');
     assert.ok(texts.includes('page 1 of 3'));
@@ -95,6 +95,11 @@ test('levels are coloured; packs and mods have their own views; a Lua object for
     assert.match(err.style.cssText, /color:#ff6b6b/);
     f.p.root().find('Packs (3)').click();
     assert.ok(f.p.root().texts().includes('BEAST, BEASTDebug, Content0'));
+    assert.ok(!f.p.root().texts().some(x => x.startsWith('park guard')), 'no guard line when Lua sends none');
+    f.handlers.BEAST_Log({ seq: 2, dropped: 0, entries: [], packs: ['BEAST'], mods: [], guard: 'park guard: open; heat map 3 ms ago' });
+    assert.ok(f.p.root().texts().includes('park guard: open; heat map 3 ms ago'), 'the park guard line on the Packs view (phase 4 plan 3.12)');
+    f.handlers.BEAST_Log({ seq: 2, dropped: 0, entries: [], packs: ['BEAST', 'BEASTDebug', 'Content0'], mods: [{ name: 'GeneLens', version: '0.1.0', status: 'ready', why: '', pages: 'hub loaded' },
+        { name: 'Old', version: '', status: 'skipped', why: 'needs BEAST 0.9.0', pages: '' }] });
     f.p.root().find('Mods (2)').click();
     const texts = f.p.root().texts();
     assert.ok(texts.includes('GeneLens 0.1.0: ready; pages: hub loaded'));

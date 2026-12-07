@@ -50,6 +50,18 @@
 --  (a fail-safe stage) or skipped get nothing. BEAST's own listeners
 --  (World.Listen: the store's save at a world close, step 4) run after the
 --  mods' handlers, also when mods are off. State: BEASTState.tWorld.
+--
+--  The park guard (phase 4 plan 3.12, A0): a "park" tick runs only when
+--  World.ParkSafe says so: the park is the active world and open, no world
+--  switch is under way, the start screen isn't up, and the park's own
+--  per-frame work (Managers.HeatMapManager.Advance, stamped by BEAST's
+--  before-hook) ran within GUARD_FRESH_MS, after the start screen last
+--  came up (StartScreenHUD.Activate clears the stamp). Exit to Main Menu
+--  never shuts the park's heat-map manager down, and PZ2QoL's 2026-10-18
+--  crash came 0.5 s after Activate (kin.lua:293-299). It fails closed: if
+--  any of the three game functions isn't hooked (absent, renamed, or its
+--  module never loaded), park ticks don't run, BEAST logs it once and the
+--  pages' banner says park features are off (BEAST.Swap.Notice).
 -----------------------------------------------------------------------
 local global   = _G
 local api      = global.api
@@ -80,6 +92,24 @@ local W = S.tWorld
 if type(W.tListeners) ~= "table" then
 	W.tListeners = {}
 end
+-- the park guard (3.12): added after the table may already exist (2.46)
+if type(W.tGuard) ~= "table" then
+	W.tGuard = { nHeatAt = nil, bStartScreen = false, nAdvances = 0, nActivates = 0, nDeactivates = 0, nMissing = 0,
+		tTold = {}, sLast = "not asked", bInstalled = false }
+end
+local Gd = W.tGuard
+
+local GUARD_FRESH_MS = 1000    -- the heat map's last Advance counts this long (3.12; PZ2QoL's nTickFresh)
+local GUARD_MISSING_FRAMES = 60 -- frames in an open park with a guard function missing before it is told
+World.GUARD_FRESH_MS = GUARD_FRESH_MS
+World.GUARD_MISSING_FRAMES = GUARD_MISSING_FRAMES
+-- the game functions the guard stands on (also in BEAST.Pages.tHooks, for the update check)
+local GUARD_FUNCS = {
+	{ sModule = "Managers.HeatMapManager", sFunc = "Advance" },
+	{ sModule = "StartScreen.Shared.StartScreenHUD", sFunc = "Activate" },
+	{ sModule = "StartScreen.Shared.StartScreenHUD", sFunc = "Deactivate" },
+}
+World.GUARD_FUNCS = GUARD_FUNCS
 
 local Log = nil
 local function log(sLevel, sSource, sText)
@@ -156,6 +186,11 @@ end
 local sendToMods
 
 local function send(sEvent, tInfo)
+	if sEvent == "park-close" then
+		-- the stamp belongs to the park that closes: the next park's first frames
+		-- never count its last Advance, however short the switch (Old Man on #54)
+		Gd.nHeatAt = nil
+	end
 	W.tSent[#W.tSent + 1] = sEvent
 	if #W.tSent > 50 then
 		table.remove(W.tSent, 1)
@@ -378,6 +413,146 @@ end
 -- the quit's events have been sent
 World.ShutDown = function()
 	return W.bShutdown == true
+end
+
+-----------------------------------------------------------------------
+-- The park guard (phase 4 plan 3.12)
+-----------------------------------------------------------------------
+local function perfNow()
+	local bOk, t = pcall(function() return api.time.GetPerformanceTimer() end)
+	return (bOk and t ~= nil) and t or nil
+end
+
+local function msSince(tStart)
+	if tStart == nil then
+		return nil
+	end
+	local bOk, n = pcall(function()
+		return api.time.PerformanceTimeToMilliseconds(api.time.DiffPerformanceTimers(api.time.GetPerformanceTimer(), tStart))
+	end)
+	return (bOk and type(n) == "number") and n or nil
+end
+
+-- once per function: the log, and the pages' banner
+local function tellMissing(sFunc)
+	if Gd.tTold[sFunc] then
+		return
+	end
+	Gd.tTold[sFunc] = true
+	log("error", "BEAST", "park features are off: the game's " .. sFunc .. " isn't hooked or gives nothing (absent, renamed, or its "
+		.. "module never loaded), so BEAST's park guard keeps every park tick from running (phase 4 plan 3.12); the update check lists it")
+	local Swap = need("BEAST.Swap")
+	if Swap ~= nil and Swap.Notice ~= nil then
+		pcall(Swap.Notice, "BEAST", "park features are off: " .. sFunc .. " is missing")
+	end
+end
+
+-- before Managers.HeatMapManager.Advance: the park's own per-frame work ran.
+-- A timer that gives nothing leaves no stamp, so the guard stays closed: said
+-- once, as a missing function is (Old Man on #54)
+World.HeatMapAdvanced = function()
+	Gd.nAdvances = Gd.nAdvances + 1
+	Gd.nHeatAt = perfNow()
+	if Gd.nHeatAt == nil then
+		Gd.bNoTimer = true
+		tellMissing("api.time.GetPerformanceTimer")
+	end
+end
+
+-- before StartScreenHUD.Activate (bUp) and Deactivate: the start screen came
+-- up or went away. Coming up clears the stamp, so only an Advance after it
+-- counts (3.12)
+World.StartScreen = function(bUp)
+	if bUp then
+		Gd.nActivates = Gd.nActivates + 1
+		Gd.bStartScreen = true
+		Gd.nHeatAt = nil
+	else
+		Gd.nDeactivates = Gd.nDeactivates + 1
+		Gd.bStartScreen = false
+	end
+end
+
+-- BEAST's before-hooks on the guard's three game functions (BEAST.Core, at boot)
+World.InstallGuard = function(Dispatcher)
+	if Gd.bInstalled or Dispatcher == nil then
+		return
+	end
+	Gd.bInstalled = true
+	Dispatcher.Hook("BEAST", { module = GUARD_FUNCS[1].sModule, func = GUARD_FUNCS[1].sFunc,
+		before = function() World.HeatMapAdvanced() end })
+	Dispatcher.Hook("BEAST", { module = GUARD_FUNCS[2].sModule, func = GUARD_FUNCS[2].sFunc,
+		before = function() World.StartScreen(true) end })
+	Dispatcher.Hook("BEAST", { module = GUARD_FUNCS[3].sModule, func = GUARD_FUNCS[3].sFunc,
+		before = function() World.StartScreen(false) end })
+end
+
+-- the first guard function BEAST's hook isn't on, or nil when all three are.
+-- A hook the dispatcher switched off counts as missing: an Activate hook off
+-- would leave the 1 s window open (Lilith on #54)
+local function missingGuardFunc()
+	local Dispatcher = need("BEAST.Dispatcher")
+	if Dispatcher == nil or Dispatcher.InPlace == nil or Dispatcher.HookOn == nil then
+		return "BEAST.Dispatcher"
+	end
+	for _, f in ipairs(GUARD_FUNCS) do
+		if not Dispatcher.InPlace(f.sModule, f.sFunc) or not Dispatcher.HookOn("BEAST", f.sModule, f.sFunc) then
+			return f.sModule .. "." .. f.sFunc
+		end
+	end
+	return nil
+end
+
+local function guard(sWhere)
+	if sWhere ~= "park" or W.sPark == nil then
+		return false, "no open park"
+	end
+	if inWorldSwitch() then
+		return false, "world switch"
+	end
+	-- before the start screen's flag: with no Deactivate it would stay up and
+	-- hide what is missing
+	local sMissing = missingGuardFunc()
+	if sMissing ~= nil then
+		Gd.nMissing = Gd.nMissing + 1
+		if Gd.nMissing >= GUARD_MISSING_FRAMES then
+			tellMissing(sMissing)
+		end
+		return false, "no " .. sMissing
+	end
+	Gd.nMissing = 0
+	if Gd.bStartScreen then
+		return false, "start screen up"
+	end
+	local nAge = msSince(Gd.nHeatAt)
+	if nAge == nil then
+		return false, Gd.bNoTimer and "no performance timer" or "no heat-map frame since the start screen or the last park"
+	end
+	if nAge > GUARD_FRESH_MS then
+		return false, "heat map stale"
+	end
+	return true, "open"
+end
+
+-- whether a "park" tick may run this frame (3.12): true, or false and why.
+-- BEAST.Tick asks once a frame, only when a park tick is due
+World.ParkSafe = function(sWhere)
+	local bOk, bSafe, sWhy = pcall(guard, sWhere)
+	if not bOk then
+		-- fails closed
+		bSafe, sWhy = false, "guard failed: " .. tostring(bSafe)
+	end
+	Gd.sLast = bSafe and "open" or sWhy
+	return bSafe, sWhy
+end
+
+-- for BEAST Debug: the guard's last answer and what it stands on
+World.GuardText = function()
+	local nAge = msSince(Gd.nHeatAt)
+	return "park guard: " .. tostring(Gd.sLast) .. "; heat map " .. (nAge and string.format("%.0f ms ago", nAge)
+		or (Gd.bNoTimer and "unknown: the performance timer gives nothing" or "not since the start screen or the last park"))
+		.. " (" .. Gd.nAdvances .. " frames); start screen " .. (Gd.bStartScreen and "up" or "down") .. " (" .. Gd.nActivates .. " up, "
+		.. Gd.nDeactivates .. " down)"
 end
 
 -----------------------------------------------------------------------

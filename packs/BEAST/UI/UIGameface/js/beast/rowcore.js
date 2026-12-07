@@ -57,6 +57,8 @@ export const STATS_MS = 10000;      // timing reported this often (C14)
 // A pass or scan stops working rows out after this long; the rest wait for the next pass, PASS_MS later.
 // S18: Gene Lens building 15-20 badges at once took one pass to 5.7 ms, over spec 5.4b's 5 ms.
 export const PASS_BUDGET_MS = 2;
+// a pass or scan judges the next row by the slowest of the last ROW_WINDOW rows (phase 4 plan 5a c)
+export const ROW_WINDOW = 4;
 export const MAX_ERRORS = 3;        // a mod's badge is switched off after this many errors
 export const SAME_DEPTH = 8;        // levels compared when a rebuilt badge may equal the one on the row
 export const MISS_SCANS = 2;        // scans in a row with no row matching a complete data layer list before it is told
@@ -186,12 +188,27 @@ export function createRows(env) {
     let repaintQueue = [];                 // { due, box }: boxes to repaint (spec 2.78)
     let repaintTimer = null;
     let seen = null;                       // what the last lookRow saw of its row (lookTimed)
-    let lastLookMs = 0;                    // the last row's time: a pass or scan stops before a row that would pass
-                                           // PASS_BUDGET_MS, but looks at one row at least (plan 12.3 a; Old Man on #46)
+    // the last ROW_WINDOW rows' times: a pass or scan stops before a row that would pass PASS_BUDGET_MS, judged by
+    // the slowest of them (phase 4 plan 5a c: judged by the last row alone, a row slower than the one before it took
+    // passes to 2.9 ms, S23 4c), but looks at one row at least (plan 12.3 a; Old Man on #46)
+    const recentLooks = [];
+    let looking = 'pass';                  // what lookRow runs inside: 'pass' or 'scan' (its put-backs are counted apart)
+    let hubOpen = true;                    // Lua's hub-open / hub-close (phase 4 plan 5a a): closed, no pass or scan
     const fresh = () => ({ since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, queryMs: 0,
         queryMax: 0, rowMax: 0, rowMod: '-', calls: 0, callMs: 0, reattach: 0, reattachMs: 0, repaints: 0, repaintMs: 0,
-        refreshes: 0, refreshMod: '-', putBackMs: 0, putBackMax: 0 });
+        refreshes: 0, refreshMod: '-', putBackMs: 0, putBackMax: 0, scanPutBacks: 0, passPutBacks: 0 });
     const stats = fresh();
+
+    function noteLook(ms) {
+        recentLooks.push(ms);
+        if (recentLooks.length > ROW_WINDOW) recentLooks.shift();
+    }
+
+    function lookEstimate() {
+        let m = 0;
+        for (const v of recentLooks) if (v > m) m = v;
+        return m;
+    }
 
     function key(b) {
         return `${b.mod}/${b.id}`;
@@ -603,6 +620,14 @@ export function createRows(env) {
             }
             if (!b.anchor) continue;
             if (!inPlace(b)) {
+                // a box whose badges didn't change this time, out of its place: a put-back (a new or changed box is
+                // placed, not put back). Each queues a repaint pair; counted apart from the hook's put-backs (phase 4
+                // plan 5a g, Kitten on #48): a box that missed the hook would be put back every scan, a 50-60 ms
+                // frame each, and show here
+                if (!b.dirty) {
+                    if (looking === 'scan') stats.scanPutBacks += 1;
+                    else stats.passPutBacks += 1;
+                }
                 putBox(b);
                 b.dirty = true;
             }
@@ -619,7 +644,7 @@ export function createRows(env) {
         seen = null;
         lookRow(rowEl, slow);
         const ms = env.now() - t;
-        lastLookMs = ms;
+        noteLook(ms);
         if (ms > stats.rowMax) {
             stats.rowMax = ms;
             // the slowest badge's name when its time is at least half the row's; otherwise BEAST, whose own row work
@@ -661,7 +686,8 @@ export function createRows(env) {
             + ` reattach=${stats.reattach} reattachMs=${env.timeReattach ? stats.reattachMs.toFixed(3) : '-1'}`
             + ` repaints=${stats.repaints} repaintMs=${stats.repaintMs.toFixed(3)}`
             + ` refreshes=${stats.refreshes} refreshMod=${stats.refreshMod}`
-            + ` putBackMs=${stats.putBackMs.toFixed(3)} putBackMax=${stats.putBackMax.toFixed(3)}`);
+            + ` putBackMs=${stats.putBackMs.toFixed(3)} putBackMax=${stats.putBackMax.toFixed(3)}`
+            + ` scanPutBacks=${stats.scanPutBacks} passPutBacks=${stats.passPutBacks}`);
         Object.assign(stats, fresh());
     }
 
@@ -685,13 +711,15 @@ export function createRows(env) {
     function pass() {
         const t = env.now();
         lastPass = t;
+        looking = 'pass';
         const list = dirty;
         dirty = new Set();
         let failed = false;
         let looked = 0;
         for (const rowEl of list) {
-            // over the budget, the rest wait for the next pass (5.4b): judged before the row, by the last row's time
-            if (looked > 0 && env.now() - t + lastLookMs > PASS_BUDGET_MS) {
+            // over the budget, the rest wait for the next pass (5.4b): judged before the row, by the slowest of the
+            // last ROW_WINDOW rows' times (5a c)
+            if (looked > 0 && env.now() - t + lookEstimate() > PASS_BUDGET_MS) {
                 dirty.add(rowEl);
                 continue;
             }
@@ -716,6 +744,7 @@ export function createRows(env) {
         }
         lastScan = t;
         lastPass = t;
+        looking = 'scan';
         dirty = new Set();
         scanSoon = false;
         let failed = false;
@@ -739,7 +768,7 @@ export function createRows(env) {
             // over the budget, the rest wait for the next pass (5.4b). The budget is the rows', counted after the
             // page query: a slow query would otherwise leave every row to the passes, and the miss guard blind
             // on the big lists it is for (Lilith on #37)
-            if (i > 0 && env.now() - tRows + lastLookMs > PASS_BUDGET_MS) {
+            if (i > 0 && env.now() - tRows + lookEstimate() > PASS_BUDGET_MS) {
                 dirty.add(list[i]);
                 continue;
             }
@@ -774,7 +803,17 @@ export function createRows(env) {
         }
     }
 
+    // Lua's hub-open (true) and hub-close (false), through beast.js (phase 4 plan 5a a): the hub page stays loaded,
+    // rows and all, while the player is in a park, so its scans would go on there. Open again, a scan comes soon
+    function gate(open) {
+        const next = open !== false;
+        if (next === hubOpen) return;
+        hubOpen = next;
+        if (hubOpen) scanSoon = true;
+    }
+
     function maybePass() {
+        if (!hubOpen) return;
         const t = env.now();
         const since = t - lastScan;
         if (since >= SCAN_MS || (scanSoon && since >= SCAN_SOON_MS && t - lastPass >= PASS_MS)) scan();
@@ -907,6 +946,8 @@ export function createRows(env) {
             generation += 1;
         },
         rowSource: () => source,
+        gate,
+        hubOpen: () => hubOpen,
         stats: () => ({ ...stats }),
         identityFields: () => [...identity],
         places: () => Object.keys(PLACES),
