@@ -49,6 +49,7 @@ export const REREAD_MS = 10000;       // a list with rows is read again this oft
 export const CHECK_MS = 1000;         // how often a re-read is looked for
 export const MAX_ERRORS = 3;          // a subscriber is dropped after this many errors
 export const STATS_MS = 10000;        // its timing reported this often (C14; S21 runbook 2.3)
+export const ROW_WINDOW = 4;          // a slice judges the next row by the slowest of the last this many (phase 4 5a c)
 const GENE_FIELDS = ['genetics/size/value', 'genetics/longevity/value', 'genetics/fertility/value', 'genetics/immunity/value'];
 // the values a row's key is made of, per list (plan 9.8 a): the source has a different name on each
 export const KEY_FIELDS = {
@@ -82,7 +83,7 @@ function same(a, b) {
 export function createData(env) {
     const lists = new Map();          // screen -> its state, from the first time it is asked for
     const stats = { epochs: 0, reads: 0, rereads: 0, rows: 0, slices: 0, sliceMs: 0, sliceMax: 0, readMs: 0, errors: 0,
-        unreadable: 0, unkeyed: 0, subMs: 0 };
+        unreadable: 0, unkeyed: 0, subMs: 0, gates: 0 };
     let frameAsked = false;
     let checkTimer = null;
     let stopped = false;
@@ -94,11 +95,26 @@ export function createData(env) {
         rowReadMax: 0 });
     let win = fresh();
     let subInFrame = 0;                // subscriber time inside this frame's slices, taken out of the slice
-    // The slice stops before a row that would pass SLICE_MS, judged by the last row's read time (not a mean, so one
-    // slow row doesn't hold the budget down for the rest of the read); each slice reads at least one row, so a slow
-    // row can't stall the read. S21 saw slices of 3.0-3.8 ms against 3, because the check came only before each row
-    // (plan 12.3 a; Kitten on #43, #46)
-    let lastRowMs = 0;                 // the last row's read time
+    // The slice stops before a row that would pass SLICE_MS, judged by the slowest of the last ROW_WINDOW rows' read
+    // times (not a mean, so one slow row doesn't hold the budget down for the rest of the read, only for ROW_WINDOW
+    // rows); each slice reads at least one row, so a slow row can't stall the read. S21 saw slices of 3.0-3.8 ms
+    // against 3, because the check came only before each row (plan 12.3 a; Kitten on #43, #46); S23 saw 3.3-4.0 ms
+    // when a row was slower than the last one alone (phase 4 plan 5a c)
+    const recentRows = [];             // the last ROW_WINDOW rows' read times
+    // Lua's hub-open / hub-close (phase 4 plan 5a a): while the hub is closed every list idles. The hub page stays
+    // loaded in a park and keeps its rows (S23 4a, spec 2.88), so row presence alone kept Storage being re-read there
+    let hubOpen = true;
+
+    function noteRow(ms) {
+        recentRows.push(ms);
+        if (recentRows.length > ROW_WINDOW) recentRows.shift();
+    }
+
+    function rowEstimate() {
+        let m = 0;
+        for (const v of recentRows) if (v > m) m = v;
+        return m;
+    }
 
     function list(screen) {
         if (stopped) return null;
@@ -217,9 +233,33 @@ export function createData(env) {
         env.requestFrame(frame);
     }
 
+    // Lua's hub-open (true) and hub-close (false), through beast.js (phase 4 plan 5a a). Closed: no read or re-read
+    // runs, and a read under way is dropped (list events still keep the children and start epochs). Open again: each
+    // list with rows that is shown starts a new epoch and reads afresh, as shown() does, so subscribers never act on
+    // rows from before the park. hub-open also comes at the main menu, at start-up and on Exit to Main Menu over a
+    // kept park, where no list has rows: row presence still idles them inside the gate
+    function gate(open) {
+        if (stopped) return;
+        const next = open !== false;
+        if (next === hubOpen) return;
+        hubOpen = next;
+        stats.gates += 1;
+        if (!hubOpen) {
+            for (const st of lists.values()) st.reading = null;
+            return;
+        }
+        let any = false;
+        for (const st of lists.values()) {
+            if (st.shown === false || !st.children.length) continue;
+            newEpoch(st);
+            any = true;
+        }
+        if (any) askFrame();
+    }
+
     function frame() {
         frameAsked = false;
-        if (stopped) return;
+        if (stopped || !hubOpen) return;
         let more = false;
         subInFrame = 0;
         const t0 = env.now();
@@ -278,12 +318,13 @@ export function createData(env) {
         // still gets its row past the budget. Accepted: only the shown tab's list has rows (2.36; Kitten on #47)
         let sliceRows = 0;
         while (r.i < st.children.length) {
-            if (sliceRows > 0 && env.now() - frameStart + lastRowMs > SLICE_MS) break;
+            if (sliceRows > 0 && env.now() - frameStart + rowEstimate() > SLICE_MS) break;
             const ctx = st.children[r.i];
             const tRow = env.now();
             const row = readRow(st, r, ctx, r.i, plain, paths);
-            lastRowMs = env.now() - tRow;
-            if (lastRowMs > win.rowReadMax) win.rowReadMax = lastRowMs;
+            const rowMs = env.now() - tRow;
+            noteRow(rowMs);
+            if (rowMs > win.rowReadMax) win.rowReadMax = rowMs;
             sliceRows += 1;
             r.nRead += 1;
             r.i += 1;
@@ -414,7 +455,7 @@ export function createData(env) {
             win = fresh();
         }
         for (const st of lists.values()) {
-            if (st.shown === false) continue;
+            if (st.shown === false || !hubOpen) continue;
             if (st.pending || st.reading || !st.children.length || !(st.complete || st.retry)) continue;
             if (t - st.readAt < REREAD_MS) continue;
             startRead(st, st.complete);
@@ -525,8 +566,8 @@ export function createData(env) {
         if (!st) return null;
         return { epoch: st.epoch, pending: st.pending, reading: !!st.reading, complete: st.complete, children: st.children.length,
             rows: st.rows.length, fields: [...st.fields.keys()], subs: st.subs.size, listening: st.listener !== null, retry: st.retry,
-            problem: st.problem };
+            problem: st.problem, hubOpen };
     }
 
-    return { subscribe, rows, rowAt, shown, stop, stats: () => ({ ...stats }), state };
+    return { subscribe, rows, rowAt, shown, gate, hubOpen: () => hubOpen, stop, stats: () => ({ ...stats }), state };
 }

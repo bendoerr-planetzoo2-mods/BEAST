@@ -6,7 +6,7 @@
 //   subscribe('market', ['auctionPrice', 'genetics/longevity/value'], ({ epoch, complete, changed }) => { ... }, 'MyMod');
 //   const { rows: list, complete, epoch } = rows('market');   // list: [{ key, slot, context, values }]
 import * as DS from '/js/common/core/DataStore.js';
-import { report } from '/js/beast/beast.js';
+import { report, onHubGate } from '/js/beast/beast.js';
 import { createData } from '/js/beast/datacore.js';
 
 const perf = globalThis.performance;
@@ -23,6 +23,9 @@ const data = createData({
     clearInterval: id => globalThis.clearInterval(id),
     report,
 });
+
+// Lua's hub-open and hub-close gate the lists (phase 4 plan 5a a): the hub page stays loaded in a park
+onHubGate(open => data.gate(open));
 
 export const subscribe = (screen, fields, fn, mod) => data.subscribe(screen, fields, fn, mod);
 export const rows = screen => data.rows(screen);

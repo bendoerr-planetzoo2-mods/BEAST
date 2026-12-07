@@ -1,5 +1,5 @@
 -----------------------------------------------------------------------
---  Database.BEASTDebugLuaDatabase: BEAST Debug 0.2.0, BEAST's developer
+--  Database.BEASTDebugLuaDatabase: BEAST Debug 0.2.1, BEAST's developer
 --  pack (spec 4.8; phase 1 plan step 9; phase 2 step 8, the profiler).
 --  Installed only while developing.
 --
@@ -36,7 +36,7 @@ local math     = global.math
 
 local Database = module(...)
 
-local VERSION  = "0.2.0"
+local VERSION  = "0.2.1"
 local MAX_SEND = 200   -- log entries in one answer; the page asks again for the rest
 local MAX_ROWS = 40    -- profiler rows sent to the page (Copy has them all)
 
@@ -117,6 +117,16 @@ local function mods()
 	return tOut
 end
 
+-- BEAST's park guard (phase 4 plan 3.12): its last answer and what it stands on
+local function guardText()
+	local World = beast("BEAST.World")
+	if World == nil or World.GuardText == nil then
+		return ""
+	end
+	local bOk, s = pcall(World.GuardText)
+	return bOk and tostring(s) or ""
+end
+
 -- the log entries after nAfter (at most MAX_SEND, the newest kept)
 local function answer(nAfter)
 	local Log = beast("BEAST.Log")
@@ -143,6 +153,7 @@ local function answer(nAfter)
 		entries = tEntries,
 		packs = packs(),
 		mods = mods(),
+		guard = guardText(),
 	}
 end
 
@@ -154,6 +165,9 @@ local function copyText()
 	local tLines = { "BEAST " .. t.beast .. ", BEAST Debug " .. VERSION .. ": copied at "
 		.. ((bClock and type(nNow) == "number") and string.format("%.1f", nNow) or "?") .. " s" }
 	tLines[#tLines + 1] = "Packs (" .. #t.packs .. "): " .. table.concat(t.packs, ", ")
+	if t.guard ~= "" then
+		tLines[#tLines + 1] = "Park guard: " .. string.gsub(t.guard, "^park guard: ", "")
+	end
 	for _, m in ipairs(t.mods) do
 		tLines[#tLines + 1] = "Mod " .. m.name .. " " .. m.version .. ": " .. m.status
 			.. (m.why ~= "" and (" (" .. m.why .. ")") or "") .. (m.pages ~= "" and ("; pages: " .. m.pages) or "")

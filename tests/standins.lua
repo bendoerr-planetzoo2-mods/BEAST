@@ -273,9 +273,23 @@ function G.advance(n)
 	end
 end
 
--- one frame: time moves, overlays load, check pages answer when their overlay is mapped
+-- a park world: not the hub, the intro or a loading screen, and it has a script
+function G.inPark()
+	local s = string.lower(tostring(G.sWorld or ""))
+	return s ~= "" and s ~= "startscreenglobe" and s ~= "introsequence" and s ~= "loadingscreen" and not G.bNoWorldScript
+end
+
+-- one frame: time moves, the park's heat map advances (a park manager: only in
+-- a park, unless G.bHeatMapStopped), overlays load, check pages answer when
+-- their overlay is mapped
 function G.frame()
 	G.nTime = G.nTime + 1 / 60
+	if G.inPark() and not G.bHeatMapStopped then
+		local HM = package.loaded["managers.heatmapmanager"]
+		if type(HM) == "table" and type(HM.Advance) == "function" then
+			HM.Advance(G.oHeatMap)
+		end
+	end
 	for _, t in pairs(G.tOverlays) do
 		t.nFrames = t.nFrames + 1
 	end
@@ -390,6 +404,25 @@ function G.reset()
 			return sNew
 		end }
 	package.loaded["game.gamescript"] = G.GameScript
+	-- the park guard's game functions (phase 4 plan 3.12): the heat map's
+	-- Advance (G.frame calls it in a park) and the start screen's Activate and
+	-- Deactivate (tests call G.startScreen). A test removes a function before
+	-- G.start to see the guard fail closed
+	G.nHeatAdvances, G.bHeatMapStopped = 0, false
+	G.HeatMapManager = { Advance = function() G.nHeatAdvances = G.nHeatAdvances + 1 end }
+	G.oHeatMap = setmetatable({}, { __index = G.HeatMapManager })
+	package.loaded["managers.heatmapmanager"] = G.HeatMapManager
+	G.StartScreenHUD = { Activate = function() end, Deactivate = function() end }
+	package.loaded["startscreen.shared.startscreenhud"] = G.StartScreenHUD
+end
+
+-- the start screen comes up (true) or goes away (false), as the game calls it
+function G.startScreen(bUp)
+	local HUD = package.loaded["startscreen.shared.startscreenhud"]
+	local fn = HUD and (bUp and HUD.Activate or HUD.Deactivate)
+	if type(fn) == "function" then
+		fn(HUD)
+	end
 end
 
 -- a game start on the start-up coroutine: InitContentToCall (each pack's

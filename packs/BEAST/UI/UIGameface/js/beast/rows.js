@@ -23,7 +23,7 @@
 //        get(prop), getAt(path, prop) }
 import { options } from '/js/common/lib/preact.js';
 import { getValue } from '/js/common/core/DataStore.js';
-import { report } from '/js/beast/beast.js';
+import { report, onHubGate } from '/js/beast/beast.js';
 import { subscribe, rowAt, rows, shown } from '/js/beast/data.js';
 import { createRows, dataSource } from '/js/beast/rowcore.js';
 
@@ -42,6 +42,9 @@ const rowsHelper = createRows({
     report,
     timeReattach: TIME_REATTACH,
 });
+
+// Lua's hub-open and hub-close: no scans while the hub page sits hidden in a park (phase 4 plan 5a a)
+onHubGate(open => rowsHelper.gate(open));
 
 export const addRowBadge = spec => rowsHelper.addRowBadge(spec);
 // every row's badges worked out again soon (spec 4.7): for a badge that depends on more than its row

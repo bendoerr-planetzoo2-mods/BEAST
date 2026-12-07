@@ -569,6 +569,22 @@ Dispatcher.IsOriginal = function(sModule, sFunc, fn)
 	return target ~= nil and fn ~= nil and target.tOriginals[fn] == true
 end
 
+-- true when sMod has a hook on sModule.sFunc that isn't switched off (the
+-- park guard: a switched-off hook of BEAST's counts as missing; Lilith on #54)
+Dispatcher.HookOn = function(sMod, sModule, sFunc)
+	local tMod = D.tModules[string.lower(tostring(sModule))]
+	local target = tMod and tMod.tTargets[sFunc]
+	if target == nil then
+		return false
+	end
+	for _, h in ipairs(target.tList) do
+		if h.sMod == sMod and not h.bOff then
+			return true
+		end
+	end
+	return false
+end
+
 -- true when BEAST's dispatcher is on the loaded module's function (or under
 -- another mod's wrapper, which still calls it)
 Dispatcher.InPlace = function(sModule, sFunc)

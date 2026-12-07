@@ -31,6 +31,9 @@
 --    its open and close world events (BEAST.World), so never on a world
 --    its close has torn down, in the frames of the switch that follows.
 --    After shutdown no tick runs (Old Man on #27).
+--  - A "park" tick also needs BEAST's park guard (BEAST.World.ParkSafe,
+--    phase 4 plan 3.12): no world switch, the start screen not up, the
+--    park's heat map advanced within the last second; it fails closed.
 --  State lives in BEASTState.tTick (2.46).
 -----------------------------------------------------------------------
 local global   = _G
@@ -247,6 +250,9 @@ local function run(nDelta)
 	nDelta = type(nDelta) == "number" and nDelta or 0
 	local sWhere = whereNow()
 	local bPlaceOpen = World == nil or World.Open(sWhere)
+	-- the park guard (phase 4 plan 3.12): asked once a frame, only when a park
+	-- tick is due; with no world module it fails closed
+	local bParkAsked, bParkSafe = false, false
 	local nSpent = 0
 	local nFirstDeferred = nil
 	local nRan = 0
@@ -256,6 +262,13 @@ local function run(nDelta)
 		local t = tRec.tTick
 		local bRuns = not t.bOff and tRec.sStatus ~= "skipped"
 			and (t.sWhere == "any" or (t.sWhere == sWhere and bPlaceOpen))
+		if bRuns and t.sWhere == "park" then
+			if not bParkAsked then
+				bParkAsked = true
+				bParkSafe = World ~= nil and World.ParkSafe ~= nil and (World.ParkSafe(sWhere)) == true
+			end
+			bRuns = bParkSafe
+		end
 		if bRuns then
 			if nRan > 0 and nSpent >= TICK_FRAME_MS then
 				-- the frame's budget is spent: wait, and go first next frame

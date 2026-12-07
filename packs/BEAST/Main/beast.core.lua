@@ -623,6 +623,9 @@ Core.Boot = function()
 			before = function(oGame, sOld, sNew) World.BeforeTransition(oGame, sOld, sNew) end })
 		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnPrepareToShutdown", order = -1,
 			before = function() World.BeforeShutdown() end })
+		-- the park guard (phase 4 plan 3.12): the heat map's Advance and the
+		-- start screen's Activate and Deactivate
+		World.InstallGuard(Dispatcher)
 	end
 	-- the mods' ticks (4.11; phase 2 plan step 2), after the world check:
 	-- their own hook, so none of them can switch another off
@@ -640,6 +643,11 @@ Core.Boot = function()
 	end
 	if World ~= nil and Store ~= nil then
 		World.Listen("store", function(sEvent, tInfo) Store.OnWorld(sEvent, tInfo) end)
+	end
+	-- the hub page's lists are gated by hub-open and hub-close (phase 4 plan 5a a)
+	local SwapW = need("BEAST.Swap")
+	if World ~= nil and SwapW ~= nil then
+		World.Listen("pages", function(sEvent, tInfo) SwapW.OnWorld(sEvent, tInfo) end)
 	end
 	-- the launcher swap (4.3) on the base page loader. A page controller
 	-- created before this hook copied the game's Load (2.52), so each

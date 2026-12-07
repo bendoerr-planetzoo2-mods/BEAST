@@ -32,6 +32,10 @@ Pages.tHooks = {
 	{ sModule = "Game.GameScript", sFunc = "TransitionToNewWorld" },
 	{ sModule = "Environment.Environment", sFunc = "_LoadManagerModule" },
 	{ sModule = "GameHelpers.ModeHelper", sFunc = "SetModes" },
+	-- the park guard (phase 4 plan 3.12): missing, park ticks don't run
+	{ sModule = "Managers.HeatMapManager", sFunc = "Advance" },
+	{ sModule = "StartScreen.Shared.StartScreenHUD", sFunc = "Activate" },
+	{ sModule = "StartScreen.Shared.StartScreenHUD", sFunc = "Deactivate" },
 }
 
 -- game modules BEAST relies on without hooking them
