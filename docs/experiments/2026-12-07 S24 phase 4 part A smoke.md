@@ -83,7 +83,7 @@ B is S23's B with Gene Lens Master in Gene Lens's place. Nothing else is install
 |---|---|---|
 | 6.1 | **P1.** P1's packs (section 3). Launch; Continue. On the main menu, BEAST Debug's pack list: **zoom**. Only `GeneLensMaster` of the two names; its status | Q8 |
 | 6.2 | Open the zoo; 30 s in the park. BEAST Debug's guard line (Copy, or its view where the park shows it) | Q1 |
-| 6.3 | Trading & Storage, **Trading**: Gene Lens Master's dim chip to **below 60**; zoom on dimmed rows. Then BEAST Debug's profiler: **Start**; **Storage** tab, scroll down one screen three times (5 s each), 30 s idle; **Stop**, **Copy**, read and saved; **Reset** | Q8, Q4, Q5 |
+| 6.3 | Trading & Storage, **Trading**: zoom on Gene Lens Master's dim chip, which must read **off** (a new slot, nothing copied from the old `GeneLens` one: Lilith on #55). Then set it to **below 60**; zoom on dimmed rows. Then BEAST Debug's profiler: **Start**; **Storage** tab, scroll down one screen three times (5 s each), 30 s idle; **Stop**, **Copy**, read and saved; **Reset** | Q8, Q4, Q5 |
 | 6.4 | **Trading** tab: X21 (section 8), each method three times, 10 s between runs, a zoom 4 s after each run's start | Q6 |
 | 6.5 | Close Trading & Storage; read FrameWatch's clipboard and save it. **60 s in the park.** Trading & Storage again, 30 s; close; 30 s in the park. Esc menu: **Exit to Main Menu** (the park stays loaded under the menu). 30 s on the main menu | Q1 |
 | 6.6 | On the main menu: BEAST Debug's **Copy**, read and saved (the guard line, ParkTick's lines, the world events) | Q1 |
@@ -101,7 +101,7 @@ B is S23's B with Gene Lens Master in Gene Lens's place. Nothing else is install
 
 7.4. **The end, or an abort:**
 - remove every test pack (FrameWatch, ThirdTest, ParkTick, BEAST Console);
-- back up the BEAST set as it now is to `removed-mods\beast-set-after-S24` (BEAST, BEAST Debug, Gene Lens Master, sha256), so the next switch uses Gene Lens Master;
+- back up the BEAST set as it now is to `removed-mods\beast-set-after-S24` (BEAST, BEAST Debug, Gene Lens Master, sha256). From now on the BEAST set is restored from that folder: the notes' restart prompt names it, and `beast-set-before-play-2026-12-06`, which holds the old `GeneLens`, is retired (Lilith on #55). `beast_session_mods.py` moves only the owner's PZ2QoL and PZ2Guardian;
 - `beast_session_mods.py back`: the owner's PZ2QoL and PZ2Guardian back in (sha256);
 - the lock note to DONE with the reason.
 
@@ -120,41 +120,18 @@ A crash keeps its dump and is recorded (section 9).
 | class | A class added to the row and removed on the next animation frame |
 | opacity | The row's opacity set to 0.99 for 100 ms |
 
-8.2. **Snippets.** Plain DOM, typed into BEAST Console on the hub page. The selectors are those of BEAST's row helper (`rowcore.js` `ROW_SELECTOR`, `HOST_SELECTOR`):
+8.2. **Snippets.** Each is **one line**, typed into BEAST Console's box on the hub page, with no comment. The console runs each line on its own, inside its own function, and only its `S` carries from one line to the next (`consolecore.js` `compileLine`, `scope()`; Old Man, Kitten on #55). So the row and the test line are kept on `S`. The selectors are BEAST's row helper's (`rowcore.js` `ROW_SELECTOR`, `HOST_SELECTOR`).
 
-```js
-// add the test line to the first Trading row (step 1)
-var row = document.querySelector('.MarketAnimalListItem_root');
-var host = row.querySelector('.ListItem_labelContainer');
-var t = document.createElement('div');
-t.className = 'S24_x21';
-t.textContent = 'X21 ' + (Date.now() % 100000);
-t.style.cssText = 'position:absolute;right:0.5rem;top:0.2rem;font-size:0.8rem;color:#725B4A';
-host.appendChild(t);
-```
+| Step | Line |
+|---|---|
+| Add the test line | `S.row = document.querySelector('.MarketAnimalListItem_root'); S.t = document.createElement('div'); S.t.className = 'S24_x21'; S.t.textContent = 'X21 ' + (Date.now() % 100000); S.t.style.cssText = 'position:absolute;right:0.5rem;top:0.2rem;font-size:0.8rem;color:#725B4A'; S.row.querySelector('.ListItem_labelContainer').appendChild(S.t); document.querySelectorAll('.S24_x21').length` |
+| Check | The line's answer is **1**: the test line landed. Anything else: stop this run, record it, and don't score it |
+| overlay | `S.r = S.row.getBoundingClientRect(); S.o = document.createElement('div'); S.o.style.cssText = 'position:fixed;pointer-events:none;background:rgba(0,0,0,0.004);left:' + S.r.left + 'px;top:' + S.r.top + 'px;width:' + S.r.width + 'px;height:' + S.r.height + 'px'; document.body.appendChild(S.o); setTimeout(() => { S.o.remove() }, 100)` |
+| class | `S.row.classList.add('S24_x21_poke'); requestAnimationFrame(() => { S.row.classList.remove('S24_x21_poke') })` |
+| opacity | `S.row.style.opacity = '0.99'; setTimeout(() => { S.row.style.opacity = '' }, 100)` |
+| Clean-up | `S.t.remove(); document.querySelectorAll('.S24_x21').length`: the answer is **0** |
 
-```js
-// overlay (step 2)
-var r = row.getBoundingClientRect();
-var o = document.createElement('div');
-o.style.cssText = 'position:fixed;pointer-events:none;background:rgba(0,0,0,0.004);left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px';
-document.body.appendChild(o);
-setTimeout(function () { o.remove(); }, 100);
-```
-
-```js
-// class (step 2)
-row.classList.add('S24_x21_poke');
-requestAnimationFrame(function () { row.classList.remove('S24_x21_poke'); });
-```
-
-```js
-// opacity (step 2)
-row.style.opacity = '0.99';
-setTimeout(function () { row.style.opacity = ''; }, 100);
-```
-
-Remove the test line after each run (`t.remove()`), and before every Enter check that the text box has focus (agent's notes: Enter with no page element focused selects the focused Trading row).
+Before every Enter, a zoom checks that the console's box has focus. With no page element focused, Enter selects the focused Trading row (agent's notes).
 
 8.3. **A batched overlay** (one overlay a second covering every box due) changes how often the overlay's frame comes, not its cost. It is judged from the overlay's cost here and the repaint counts in B's timing lines, not run.
 
@@ -162,14 +139,14 @@ Remove the test line after each run (`t.remove()`), and before every Enter check
 
 | Q | Pass |
 |---|---|
-| Q1 | ParkTick's count grows only between a `park-open` and the next `hub-open` or `park-close`. It doesn't grow on Trading & Storage, or on the main menu with the park kept under it. In the second zoo (6.6a) it grows again and the guard line reads `open`. No `park features are off` notice. A clean quit after Exit to Main Menu |
+| Q1 | ParkTick's count grows only while a park is open and the hub isn't: from a `park-open`, or a `hub-close` back into the kept park, to the next `hub-open` or `park-close`. It is judged on the counts in ParkTick's world-event lines, not its 600-call lines (Lilith, Kitten on #55): the count at a `hub-open` equals the count at the next `hub-close`. It doesn't grow on Trading & Storage, or on the main menu with the park kept under it. In the second zoo (6.6a) it grows again and the guard line reads `open`. No `park features are off` notice. A clean quit after Exit to Main Menu |
 | Q2 | In B, no `datatiming` line and `scans=` flat while in the park (5.8); a read and a scan within about 1 s of Trading & Storage opening again |
 | Q3 | `scanPutBacks=` and `passPutBacks=` on B's timing lines; `passMax` at most 2 ms and `sliceMax` at most 3 ms in every window |
 | Q4 | Recorded: any slice over 3 ms, with its slowest row and mod |
 | Q5 | Recorded by mod. A scroll frame over 33 ms is put down to Gene Lens Master's badges or to BEAST's own work |
 | Q6 | Per method, three runs: drawn or not at 4 s, and the longest frame within 1 s of the method. Result: the cheapest method that draws |
 | Q7 | Per 1.2. An action whose A starts spread by more than 10% is recorded as unable to decide, not passed |
-| Q8 | Only `GeneLensMaster` registers; badges as before; the dim below 60 set in P1 is still set in P2 |
+| Q8 | Only `GeneLensMaster` registers; badges as before; the chip reads off before 6.3 sets it; the dim below 60 set in P1 is still set in P2 |
 | Q9 | Seven clean quits (A0–A3, B, P1, P2), no dump, the profile loads every start |
 
 ## 10. Results
