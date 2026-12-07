@@ -1,0 +1,177 @@
+# Session S24: phase 4 part A, smoke and timing (A0, A1)
+
+Status: **runbook, not run.** Phase 4 plan step A3. Builds (section 2): BEAST `main` with A0 (#54) and A1 (#53), Gene Lens Master `main` (GeneLensMaster#3), ParkTick 0.1.0, FrameWatch 0.1.0, ThirdTest 0.3, BEAST Debug 0.2.1, BEAST Console. Run by the agent with computer use (owner, 2026-12-07).
+
+## 1. Bottom line
+
+1.1. S24 checks A0 and A1 in game (plan section 5, 5a). It answers:
+
+| # | Question | Plan | Evidence |
+|---|---|---|---|
+| Q1 | Park ticks run only in an open park: not on Trading & Storage from a park, not on Exit to Main Menu over the kept park, not at the quit. They run again in another park loaded from the menu after Exit to Main Menu. No "park features are off" notice on build 27037565 | 3.12, A0 | ParkTick's log lines (2.1); BEAST Debug's guard line; BEAST's world events. ParkTick is the park tick in the same starts, so the guard is asked every park frame and a missing function would be told (Lilith on #54) |
+| Q2 | The hub page's lists idle while the hub is closed, and read afresh when it opens | 5a a | B's `datatiming` lines stop and its `scans=` stays flat in the park; a read and a scan after Trading & Storage opens again |
+| Q3 | Put-backs are counted, and no slice or pass runs a row past its budget | 5a c, g | B's timing lines: `scanPutBacks=`, `passPutBacks=`; `passMax` at most 2 ms, `sliceMax` at most 3 ms |
+| Q4 | The 6.739 ms slice with no slow row (S23 4b) | 5a b | P1's profiler page figures; a slice over 3 ms is recorded with its rows. A fix is built only if it repeats |
+| Q5 | The Storage scroll's frames over 33 ms, split by mod | 5a d | The scroll's frames (FrameWatch, A-B-A) and P1's profiler page figures per mod: Gene Lens Master's badges against BEAST's own work |
+| Q6 | X21: a cheaper way than the overlay to make the game draw a region | 5a e; spec X21, 2.78, 2.87 | P1, BEAST Console on Trading (6.4, section 8): each method's longest frame (FrameWatch) and whether it draws new text in the first row |
+| Q7 | The Market actions with a design that can decide | 5a i | Five instances of next page and of sort per timed start, scored on instances 2–5 (1.2) |
+| Q8 | Gene Lens Master: only it registers, its badges show as before, and the dim holds | A1 | BEAST Debug's pack list; the zooms (5.9); the dim set in P1 and still set in P2 |
+| Q9 | Clean quits, no crash, the profile intact | — | Steam log, crash folders, the Franchise lists the owner's zoos every start |
+
+1.2. **Method for Q5 and Q7:** S21 runbook 1.2 (A0 warm-up; A1, A2, A3 the no-mods baseline; B with mods; per action, the median of the instances' longest frames; pass at most 10% over the A mean; an action whose A starts spread by more than 10% can't decide). One change, for Q7: **five** instances of Market next page and of Market sort per start, scored on **instances 2–5**. The first is the cold one, which spread A by 12–15% in S23 (3.1).
+
+1.3. **No offline park.** S24 loads only the Franchise zoo, so the offline-park check (plan 6.4) waits for a session that loads one.
+
+1.4. **If a check fails,** record it in section 9 and finish the session; nothing in S24 is worth a broken quit.
+
+## 2. Built before S24
+
+| # | Build | For |
+|---|---|---|
+| 2.1 | **ParkTick 0.1.0** (`lab/p4/ParkTick`, `tests/test_parktick.lua`): one tick, `where = "park"`, that counts its calls. BEAST's log gets a line every 600 calls and one at each world event with the count so far | Q1 |
+| 2.2 | BEAST `main` after #54 (A0) and #53 (A1) | Q1–Q6 |
+| 2.3 | Gene Lens Master `main` after GeneLensMaster#3 | Q8 |
+
+## 3. What is installed
+
+| Pack | Source | A0–A3 | B | P1 | P2 |
+|---|---|---|---|---|---|
+| FrameWatch 0.1.0 | `lab/x16/FrameWatch` | yes | yes | yes | no |
+| BEAST | `main` (2.2) | no | yes | yes | yes |
+| Gene Lens Master | `bendoerr/GeneLensMaster` `main` (2.3) | no | yes | yes | yes |
+| ThirdTest 0.3 | `lab/p1/ThirdTest` | no | yes | no | no |
+| BEAST Debug 0.2.1 | `packs/BEASTDebug` | no | no | yes | yes |
+| BEAST Console | `packs/BEASTConsole` | no | no | yes | no |
+| ParkTick 0.1.0 | `lab/p4/ParkTick` (2.1) | no | no | yes | yes |
+
+B is S23's B with Gene Lens Master in Gene Lens's place. Nothing else is installed: the owner's PZ2QoL and PZ2Guardian, SearchFix and the old `GeneLens` stay out.
+
+## 4. Before the session (agent; game closed)
+
+| Step | Do | Check |
+|---|---|---|
+| 4.1 | A lock note in the notes folder (`GAME-IN-USE-beast-S24`) | No other session's note says IN USE |
+| 4.2 | Copy `Saves\player` to `saves-backup\player-S24` | sha256 equal |
+| 4.3 | `beast_session_mods.py out` (notes folder): PZ2QoL and PZ2Guardian out | sha256 equal, then removed |
+| 4.4 | **The old Gene Lens never goes back in** (A1; Kitten, Lilith, Old Man on #53 and GeneLensMaster#3). It has been out since 2026-12-06 (`removed-mods\beast-set-before-play-2026-12-06\GeneLens`) and stays there. It and `GeneLensMaster` share a pack ID | `ovldata` has no `GeneLens` folder |
+| 4.5 | Build every pack (`tools/build_pack.py`); BEAST's, Gene Lens Master's and the lab's tests pass. Install FrameWatch | `ovldata` holds only the game's own folders and FrameWatch; installed sha256 equal to the builds |
+
+## 5. The timed starts: A0, A1, A2, B, A3 (agent, computer use)
+
+5.1. **In every timed start:**
+- the same zoo, Halcyon Kalahari Cradle #2, reached the same way (Franchise, Halcyon, the zoo, Travel);
+- the game window in front from launch;
+- after each step, hands off for **5 s**, and **15 s** between action groups;
+- the same zooms at the same steps (5.9), in A as in B;
+- nothing copied before 5.7: FrameWatch copies its results when Trading & Storage closes.
+
+| Step | Do |
+|---|---|
+| 5.2 | Launch; Continue on the mods notice. On the main menu, wait 20 s |
+| 5.3 | Open the zoo. When it has loaded, wait 20 s |
+| 5.4 | Animal Trading & Storage, **Storage** tab (5 s). Sort by Species (5 s), by Maturity (5 s), by Species (5 s) |
+| 5.5 | Scroll down one screen, three times (5 s each) |
+| 5.6 | **Trading** tab (5 s). Next page **five** times (5 s each). Then sort by Maturity, Species, Maturity, Species, Maturity (5 s each) |
+| 5.7 | Close Trading & Storage; read the clipboard at once and save it (FrameWatch). In the A starts, quit from the park's menu |
+| 5.8 | **B only, after 5.7:** Trading & Storage again: 60 s idle on Trading; the Storage tab and 60 s idle; switch Trading ↔ Storage five times (5 s each). Close Trading & Storage; **60 s in the park** (Q2). Trading & Storage again, 30 s on Trading (Q2: the read and the scan); close it. ThirdTest's **Copy BEAST log**, read and saved. Quit from the park's menu |
+
+5.9. **The zooms, in every timed start:** before the first Storage sort, the first three rows, and after each sort the same names (Gene Lens Master's score on each in B, Q8); on Trading, one row after the first next page and after the last sort.
+
+## 6. P1 and P2 (agent, computer use)
+
+| Step | Do | For |
+|---|---|---|
+| 6.1 | **P1.** P1's packs (section 3). Launch; Continue. On the main menu, BEAST Debug's pack list: **zoom**. Only `GeneLensMaster` of the two names; its status | Q8 |
+| 6.2 | Open the zoo; 30 s in the park. BEAST Debug's guard line (Copy, or its view where the park shows it) | Q1 |
+| 6.3 | Trading & Storage, **Trading**: Gene Lens Master's dim chip to **below 60**; zoom on dimmed rows. Then BEAST Debug's profiler: **Start**; **Storage** tab, scroll down one screen three times (5 s each), 30 s idle; **Stop**, **Copy**, read and saved; **Reset** | Q8, Q4, Q5 |
+| 6.4 | **Trading** tab: X21 (section 8), each method three times, 10 s between runs, a zoom 4 s after each run's start | Q6 |
+| 6.5 | Close Trading & Storage; read FrameWatch's clipboard and save it. **60 s in the park.** Trading & Storage again, 30 s; close; 30 s in the park. Esc menu: **Exit to Main Menu** (the park stays loaded under the menu). 30 s on the main menu | Q1 |
+| 6.6 | On the main menu: BEAST Debug's **Copy**, read and saved (the guard line, ParkTick's lines, the world events) | Q1 |
+| 6.6a | From the menu, load **another zoo** (Halcyon Kalahari Cradle #3) with the first park kept until then: 30 s in the park, Trading & Storage, BEAST Debug's **Copy**, read and saved. The guard line reads `open` and ParkTick counts again: the start-screen flag didn't stick across the change (Kitten on #54). Close Trading & Storage | Q1 |
+| 6.6b | Esc menu: **Exit to Main Menu** again; 10 s. Then **quit from the main menu** with the park kept under it (A0's S24 line) | Q1, Q9 |
+| 6.7 | **P2.** P2's packs. Launch; Continue. Open the zoo; Trading & Storage, **Trading**: the chip reads **below 60** and rows are dimmed; zoom. Close; quit from the park's menu | Q8, Q9 |
+
+## 7. After each start, and the end (agent)
+
+7.1. After each quit: the Steam log's `game stopped`, both crash folders (`%LOCALAPPDATA%\CrashDumps`, `%LOCALAPPDATA%\Temp\Frontier`), and the profile's size against the last start's. At the next start the Franchise lists the owner's zoos.
+
+7.2. **Restore rule:** if the Franchise doesn't list the owner's zoos, quit, restore `player` from `saves-backup\player-S24` (sha256), and end the session (7.4).
+
+7.3. Between starts, swap the packs (section 3); installed sha256 equal to the builds.
+
+7.4. **The end, or an abort:**
+- remove every test pack (FrameWatch, ThirdTest, ParkTick, BEAST Console);
+- back up the BEAST set as it now is to `removed-mods\beast-set-after-S24` (BEAST, BEAST Debug, Gene Lens Master, sha256), so the next switch uses Gene Lens Master;
+- `beast_session_mods.py back`: the owner's PZ2QoL and PZ2Guardian back in (sha256);
+- the lock note to DONE with the reason.
+
+A crash keeps its dump and is recorded (section 9).
+
+## 8. X21 in BEAST Console (6.4)
+
+8.1. **The case** (spec 2.78): text added to the first Trading row isn't drawn until that region is repainted at least about 2 s later. A test line stands in for a new badge's text, so BEAST's own repaint queue never sees it. Each run:
+1. adds the line to the first row's name column and notes the time;
+2. after 3 s, applies one method;
+3. at 4 s, a zoom: is the line's text drawn?
+
+| Method | What it does to the first row's region |
+|---|---|
+| overlay | BEAST's way today: a near-transparent element laid over the row's rectangle for 100 ms |
+| class | A class added to the row and removed on the next animation frame |
+| opacity | The row's opacity set to 0.99 for 100 ms |
+
+8.2. **Snippets.** Plain DOM, typed into BEAST Console on the hub page. The selectors are those of BEAST's row helper (`rowcore.js` `ROW_SELECTOR`, `HOST_SELECTOR`):
+
+```js
+// add the test line to the first Trading row (step 1)
+var row = document.querySelector('.MarketAnimalListItem_root');
+var host = row.querySelector('.ListItem_labelContainer');
+var t = document.createElement('div');
+t.className = 'S24_x21';
+t.textContent = 'X21 ' + (Date.now() % 100000);
+t.style.cssText = 'position:absolute;right:0.5rem;top:0.2rem;font-size:0.8rem;color:#725B4A';
+host.appendChild(t);
+```
+
+```js
+// overlay (step 2)
+var r = row.getBoundingClientRect();
+var o = document.createElement('div');
+o.style.cssText = 'position:fixed;pointer-events:none;background:rgba(0,0,0,0.004);left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px';
+document.body.appendChild(o);
+setTimeout(function () { o.remove(); }, 100);
+```
+
+```js
+// class (step 2)
+row.classList.add('S24_x21_poke');
+requestAnimationFrame(function () { row.classList.remove('S24_x21_poke'); });
+```
+
+```js
+// opacity (step 2)
+row.style.opacity = '0.99';
+setTimeout(function () { row.style.opacity = ''; }, 100);
+```
+
+Remove the test line after each run (`t.remove()`), and before every Enter check that the text box has focus (agent's notes: Enter with no page element focused selects the focused Trading row).
+
+8.3. **A batched overlay** (one overlay a second covering every box due) changes how often the overlay's frame comes, not its cost. It is judged from the overlay's cost here and the repaint counts in B's timing lines, not run.
+
+## 9. Pass
+
+| Q | Pass |
+|---|---|
+| Q1 | ParkTick's count grows only between a `park-open` and the next `hub-open` or `park-close`. It doesn't grow on Trading & Storage, or on the main menu with the park kept under it. In the second zoo (6.6a) it grows again and the guard line reads `open`. No `park features are off` notice. A clean quit after Exit to Main Menu |
+| Q2 | In B, no `datatiming` line and `scans=` flat while in the park (5.8); a read and a scan within about 1 s of Trading & Storage opening again |
+| Q3 | `scanPutBacks=` and `passPutBacks=` on B's timing lines; `passMax` at most 2 ms and `sliceMax` at most 3 ms in every window |
+| Q4 | Recorded: any slice over 3 ms, with its slowest row and mod |
+| Q5 | Recorded by mod. A scroll frame over 33 ms is put down to Gene Lens Master's badges or to BEAST's own work |
+| Q6 | Per method, three runs: drawn or not at 4 s, and the longest frame within 1 s of the method. Result: the cheapest method that draws |
+| Q7 | Per 1.2. An action whose A starts spread by more than 10% is recorded as unable to decide, not passed |
+| Q8 | Only `GeneLensMaster` registers; badges as before; the dim below 60 set in P1 is still set in P2 |
+| Q9 | Seven clean quits (A0–A3, B, P1, P2), no dump, the profile loads every start |
+
+## 10. Results
+
+(After the run.)
