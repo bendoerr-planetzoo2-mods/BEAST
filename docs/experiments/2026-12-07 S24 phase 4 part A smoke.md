@@ -1,6 +1,6 @@
 # Session S24: phase 4 part A, smoke and timing (A0, A1)
 
-Status: **runbook, not run.** Phase 4 plan step A3. Builds (section 2): BEAST `main` with A0 (#54) and A1 (#53), Gene Lens Master `main` (GeneLensMaster#3), ParkTick 0.1.0, FrameWatch 0.1.0, ThirdTest 0.3, BEAST Debug 0.2.1, BEAST Console. Run by the agent with computer use (owner, 2026-12-07).
+Status: **runbook, not run.** Phase 4 plan step A3. Builds (section 2): BEAST `main` `490f42a` (A0 #54, A1 #53), Gene Lens Master `main` `233113a` (GeneLensMaster#3), ParkTick 0.1.0, FrameWatch 0.1.0, ThirdTest 0.3, BEAST Debug 0.2.1, BEAST Console. Run by the agent with computer use (owner, 2026-12-07).
 
 ## 1. Bottom line
 
@@ -29,8 +29,8 @@ Status: **runbook, not run.** Phase 4 plan step A3. Builds (section 2): BEAST `m
 | # | Build | For |
 |---|---|---|
 | 2.1 | **ParkTick 0.1.0** (`lab/p4/ParkTick`, `tests/test_parktick.lua`): one tick, `where = "park"`, that counts its calls. BEAST's log gets a line every 600 calls and one at each world event with the count so far | Q1 |
-| 2.2 | BEAST `main` after #54 (A0) and #53 (A1) | Q1–Q6 |
-| 2.3 | Gene Lens Master `main` after GeneLensMaster#3 | Q8 |
+| 2.2 | BEAST `main` `490f42a`: #54 (A0, `6a69a33`) and #53 (A1) | Q1–Q6 |
+| 2.3 | Gene Lens Master `main` `233113a` (GeneLensMaster#3) | Q8 |
 
 ## 3. What is installed
 
