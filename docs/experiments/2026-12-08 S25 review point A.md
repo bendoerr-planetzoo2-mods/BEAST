@@ -6,7 +6,7 @@ Status: run 2026-12-08, 00:52–02:07 UTC, by the agent with computer use. Eleve
 
 1.1. **Every S24 follow-up is closed, fixed or explained** (section 2).
 
-1.2. **f, the slower Market, was BEAST's and Gene Lens Master's stylesheets,** not the hook, the badges or the repaint. A rule keyed on `*` (`.BEAST_rowBadges *`, `.BEAST_chip *`, `.BEAST_banner *`, `.GeneLensMaster_badge *`) is tried on every element of the page at each restyle, and walks its ancestors. With those rules rewritten, next page and both sorts are within 10% of no mods (section 3).
+1.2. **f, the slower Market next page, was likely BEAST's and Gene Lens Master's stylesheets,** not the hook, the badges or the repaint. A descendant rule keyed on `*` (`.BEAST_rowBadges *`, `.BEAST_chip *`, `.BEAST_banner *`, `.GeneLensMaster_badge *`) is tried on every element of the page at each restyle, and walks its ancestors. With those rules rewritten, next page fell from 275–294 ms in every earlier B start to 254, under the no-mods start's 270 (section 3). **The sorts show no effect either way:** they were within 10% of no mods before and after, inside the run's spread. With one A start, f closes fully only after an A-B with three A starts: the first timed session of part B.
 
 1.3. **e, the repaint overlay, stays.** Without a repaint the first row's badge text stays undrawn (spec 2.78 still happens). A class toggle on the row didn't draw it; opacity had no case to prove it.
 
@@ -16,10 +16,10 @@ Status: run 2026-12-08, 00:52–02:07 UTC, by the agent with computer use. Eleve
 |---|---|---|---|
 | a | Scans in the park | **Fixed and seen:** no page-work line in the park for 60 s | #58 |
 | b | An 18.8 ms slice with no slow row | **Split in place; didn't repeat.** Slowest slice 2.7 ms in S25 (12 rows read in 1.8 ms). Likely the page's memory clean-up, as c | #58 |
-| c | Slow rows | **Not the mods' code.** The slow row is Gene Lens Master's call, 3.5–4.7 ms, after sorts. In game, its badge builds in 0.07–0.12 ms (4,000 builds, none over 1 ms), and its nine value reads take at most 0.18 ms (221 rows, all from BEAST's record). BEAST's one slow row was a 16 ms identity read at the first pass. Both fit pauses of the page's memory clean-up after the game's own redraw. Nothing to fix in the mods | 3.3 |
+| c | Slow rows | **Not the mods' code; the cause isn't known.** The slow row is Gene Lens Master's call, 3.5–4.7 ms, after sorts. In game, its badge builds in 0.07–0.12 ms (4,000 builds, none over 1 ms), and its nine value reads take at most 0.18 ms (221 rows, all from BEAST's record). BEAST's one slow row was a 16 ms identity read at the first pass. **Hypothesis:** pauses of the page's memory clean-up after the game's own redraw. S25 observed none. It is disproved if slow rows don't line up with the engine's garbage-collection markers, or come with no game redraw before them | 3.3 |
 | d | Put-back counts cut off | **Fixed:** own line. S25's starts had no put-backs: S24's came with ThirdTest | #58 |
-| e | The repaint overlay's 55 ms frame | **Overlay stays.** `off`: first-row text undrawn in 3 of about 30 changes. `class`: a reproduced case stayed undrawn through both pokes, so class is dropped. `opacity`: no case reproduced in 12 tries. The overlay's frames come 2.5 s and 5 s after a change, not in the action's frame | #58, 3.2 |
-| f | Market next page +11% | **Fixed: the stylesheets** (1.2) | this PR; GeneLensMaster#6 |
+| e | The repaint overlay's 55 ms frame | **Overlay stays.** `off`: first-row text undrawn in 3 of about 30 changes. `class`: a reproduced case stayed undrawn through both pokes, so class was taken out of `setRepaint` (#58). `opacity`: no case reproduced in 12 tries. The overlay's frames come 2.5 s and 5 s after a change, not in the action's frame | #58, 3.2 |
+| f | Market next page +11% | **Next page likely fixed: the stylesheets** (1.2). Sorts: no effect shown. Closes after an A-B with three A starts (part B's first timed session) | this PR; GeneLensMaster#6 |
 | g | Market sort undecided | **Done:** Species and Maturity scored apart (section 3) | 3.1 |
 | h | Dim chip over the park | **Fixed and seen:** gone after Trading & Storage closes | #58, GeneLensMaster#4 |
 | i | Guard line `open` while shut | **Fixed and seen:** `shut: no open park` on the menu | #58 |
@@ -42,7 +42,8 @@ Status: run 2026-12-08, 00:52–02:07 UTC, by the agent with computer use. Eleve
 | B4 | BEAST alone: no badge, so no hook installed | 293.5 | 204 | 291 |
 | **B5** | B3's BEAST and Gene Lens Master without `innerHTML`, **both stylesheets fixed** | **254 (−5.9%)** | **211 (+7.7%)** | **278 (+6.5%)** |
 
-- B4 is as slow as B1 with no hook and no badge: the cost was BEAST being on the page. B5 drops it.
+- B4 is as slow as B1 with no hook and no badge: the cost was BEAST being on the page. B5's next page drops it. B5 changed both stylesheets at once, so the two aren't apart.
+- The sorts: Maturity in B5 (211) sits inside B1–B4 (203–216); Species (278) is the lowest B, but same-pack starts spread about 15% (B1 311, P1 330, P2 286). No effect shown either way.
 - #59 and GeneLensMaster#5 changed no frame (B3 against B1) and are closed. B5 ran with #59; B4 shows the hook adds no frame time.
 - One A start. S24's A spread was 4.3–10.1%, so one start a side decides only gaps this size.
 
@@ -59,6 +60,6 @@ Status: run 2026-12-08, 00:52–02:07 UTC, by the agent with computer use. Eleve
 |---|---|
 | #58 (merged `825f37b`) | a, b's split, c's row split, d, e's repaint switch, i, j |
 | GeneLensMaster#4 (merged `cb2a81b`) | h |
-| this PR | f: `fieldkit.css` rules keyed on `> *`, never ` *`; a test keeps them out; this report |
+| this PR | f: `fieldkit.css` rules keyed on `> *` or a class, never ` *`; a test keeps any other universal key out; the rule for badge mods in `rows.js`; this report |
 | GeneLensMaster#6 | f: the badge's own classes instead of `.GeneLensMaster_badge *` |
 | #59, GeneLensMaster#5 | Closed: no frame changed |
