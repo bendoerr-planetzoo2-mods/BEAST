@@ -163,5 +163,43 @@ G.tFranchise = nil
 G.serverError({ { nError = 8, nRequestType = 3 } })
 G.tFranchise = tSaved
 check(heard() == "ModA:8:nil:3,ModB:8:nil:3,ModC:8:nil:3", "no franchise API: the code, without a name")
+G.tFranchise = nil
+G.serverError({ { nError = 0, nRequestType = 3 } })
+G.tFranchise = tSaved
+check(heard() == "ModA:0:nil:3,ModB:0:nil:3,ModC:0:nil:3", "no franchise API: even Ok's code has no name and is passed on, as PZ2QoL did")
+
+-----------------------------------------------------------------------
+-- 6. A dropped mod hears nothing; one function is one listener; removing it
+-----------------------------------------------------------------------
+local tLate = {}
+G.reset()
+tHeard, tHandles, nFails = {}, {}, 0
+G.addPack("ModA", listener("ModA", false))
+G.addPack("Late", G.modPack(function(fnAdd)
+	local h = fnAdd({ name = "Late", version = "0.1.0", needsBEAST = "0.1" })
+	tLate.handle = h
+	h:AddServerErrorListener(function() tHeard[#tHeard + 1] = "Late" end)
+	error("this pack's AddBEASTMod throws after registering")
+end))
+G.start({ "BEAST", "ModA", "Late" })
+Errors = require("BEAST.Errors")
+G.serverError({ { nError = 8, nRequestType = 3 } })
+check(heard() == "ModA:8:NotEnoughCC:3", "a mod BEAST dropped hears nothing; the others do")
+check(tLate.handle:AddServerErrorListener(function() end) == false, "and it can't add another")
+check(count("AddServerErrorListener refused: BEAST dropped this mod") == 1, "logged")
+
+local n = 0
+local fnOnce = function() n = n + 1 end
+local fnStop = tHandles.ModA:AddServerErrorListener(fnOnce)
+local fnStop2 = tHandles.ModA.AddServerErrorListener(fnOnce)
+check(type(fnStop) == "function" and type(fnStop2) == "function", "adding returns the function that removes it")
+local nListeners = #Errors.State().tListeners
+G.serverError({ { nError = 6, nRequestType = 1 } })
+check(n == 1, "the same function added twice is one listener")
+fnStop()
+G.serverError({ { nError = 6, nRequestType = 1 } })
+check(n == 1, "removed, it hears no more")
+check(#Errors.State().tListeners == nListeners and Errors.State().tListeners[nListeners].bRemoved == true, "shown as removed")
+check(heard() == "ModA:6:NotAllowed:1,ModA:6:NotAllowed:1", "the other listener still hears both")
 
 G.done("errors")

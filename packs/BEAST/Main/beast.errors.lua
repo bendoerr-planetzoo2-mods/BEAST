@@ -11,16 +11,27 @@
 --  PZ2QoL's receiver is the reference for this route (proven in play);
 --  this module is written new.
 --
---  A mod listens on its handle (the table AddBEASTMod's fnAdd returns):
---      handle:AddServerErrorListener(function(nError, sName, nRequestType) end)
+--  A mod listens on its handle (the table AddBEASTMod's fnAdd returns),
+--  once, best when it registers:
+--      local fnStop = handle:AddServerErrorListener(function(nError, sName, nRequestType) end)
+--  It returns a function that removes the listener (false when refused).
+--  The same function added again is one listener. A mod BEAST drops
+--  (its pack's AddBEASTMod threw after registering it) hears nothing.
 --  sName is the DatabaseError_* name without its prefix ("NotEnoughCC"),
 --  read from the franchise API's own values, or nil when none matches.
+--  Without the franchise API no code has a name, not even Ok's, so every
+--  code is passed on, as PZ2QoL did.
 --  Listeners hear an error before anything else, each in its own pcall,
---  in the order they were added. A listener that throws MAX_ERRORS times
---  is off for the run, logged. While BEAST's mods are off (the fail-safe,
---  spec 4.18) no listener runs.
---  Then a banner line on the open pages: "Server error: <name or code>"
---  (BEAST.Swap.Flash; the page shows each line once).
+--  in the order they were added: a failing banner can't hide an error
+--  from a mod waiting for an answer. A listener that throws MAX_ERRORS
+--  times is off for the run, logged. While BEAST's mods are off (the
+--  fail-safe, spec 4.18) no listener runs.
+--  Then a log line and a banner line on BEAST's open pages, "Server error:
+--  <name or code>" (BEAST.Swap.Flash). In the trade centre the hub page
+--  is open, so the line shows there; with no page open the error is only
+--  logged: unlike PZ2QoL, BEAST shows no game dialog for it. The page
+--  shows each line once, so a refusal that recurs is silent there after
+--  the first; the mod that acted hears every one and shows its own.
 -----------------------------------------------------------------------
 local global   = _G
 local api      = global.api
@@ -98,7 +109,7 @@ local function modsOff()
 end
 
 local function pass(t, nError, sName, nRequestType)
-	if t.bOff then
+	if t.bOff or t.bRemoved or (t.tRec ~= nil and t.tRec.bDropped) then
 		return
 	end
 	local bOk, sErr = pcall(t.fn, nError, sName, nRequestType)
@@ -165,21 +176,39 @@ Errors.Install = function()
 	return true
 end
 
--- the mod's listener (from its handle); a value that isn't a function is refused
-Errors.AddListener = function(sMod, fn)
+-- the mod's listener (from its handle, tRec the mod's record). Returns the
+-- function that removes it, or false: a value that isn't a function, or a
+-- mod BEAST dropped. The same function added again is the same listener
+Errors.AddListener = function(tRec, fn)
+	local sMod = tostring(tRec.sName)
+	if tRec.bDropped then
+		log("warn", sMod, "AddServerErrorListener refused: BEAST dropped this mod")
+		return false
+	end
 	if type(fn) ~= "function" then
 		log("warn", sMod, "AddServerErrorListener needs a function, not a " .. type(fn))
 		return false
 	end
-	E.tListeners[#E.tListeners + 1] = { sMod = sMod, fn = fn, nErrors = 0, bOff = false }
-	return true
+	local t = nil
+	for _, tOld in ipairs(E.tListeners) do
+		if tOld.tRec == tRec and tOld.fn == fn and not tOld.bRemoved then
+			t = tOld
+		end
+	end
+	if t == nil then
+		t = { tRec = tRec, sMod = sMod, fn = fn, nErrors = 0, bOff = false, bRemoved = false }
+		E.tListeners[#E.tListeners + 1] = t
+	end
+	return function()
+		t.bRemoved = true
+	end
 end
 
 -- for BEAST Debug and tests
 Errors.State = function()
 	local tList = {}
 	for i, t in ipairs(E.tListeners) do
-		tList[i] = { sMod = t.sMod, nErrors = t.nErrors, bOff = t.bOff }
+		tList[i] = { sMod = t.sMod, nErrors = t.nErrors, bOff = t.bOff, bRemoved = t.bRemoved }
 	end
 	return { bInstalled = E.bInstalled, nHeard = E.nHeard, nPassed = E.nPassed, tListeners = tList }
 end

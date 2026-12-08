@@ -156,7 +156,10 @@ end
 
 -- a banner line on the pages open now, not kept for later pages and not
 -- counted against MAX_NOTICES: an event the player may meet again, such as
--- a server error (BEAST.Errors). The page shows each line once (beast.js)
+-- a server error (BEAST.Errors), mustn't use up the notices. The page shows
+-- each line once for its life (beast.js notice), so a repeat is silent there;
+-- the mod that acted hears every one. Each line counts in the page's notices
+-- readout
 Swap.Flash = function(sMod, sText)
 	sMod, sText = tostring(sMod), tostring(sText)
 	for oView in global.pairs(W.tViews) do

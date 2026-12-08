@@ -339,15 +339,19 @@ local function addModRaw(tMod)
 		tHandle.store = Store.Handle(tRec)
 		Store.Added(tRec)
 	end
-	-- the franchise server's errors (phase 4 plan 5d E7):
-	-- handle:AddServerErrorListener(function(nError, sName, nRequestType) end); a dot call works too
+	-- the franchise server's errors (phase 4 plan 5d E7): once, best at registration,
+	-- local fnStop = handle:AddServerErrorListener(function(nError, sName, nRequestType) end);
+	-- a dot call works too. Returns the function that removes it, or false (BEAST.Errors)
 	tHandle.AddServerErrorListener = function(a, b)
 		local fn = a
 		if a == tHandle then
 			fn = b
 		end
 		local Errors = need("BEAST.Errors")
-		return Errors ~= nil and Errors.AddListener(tRec.sName, fn) == true
+		if Errors == nil then
+			return false
+		end
+		return Errors.AddListener(tRec, fn)
 	end
 	tRec.tHandle = tHandle
 	return tHandle
