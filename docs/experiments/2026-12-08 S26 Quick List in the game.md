@@ -58,13 +58,25 @@ Also:
 
 | # | Item | Where |
 |---|---|---|
-| a0 | First in the next session: select A, then B with a lower maximum, then A and click at once; A lists at its rule price, held only to its own limits. The case that would have caught TradeCenterMaster#17's too-cheap price (Lilith, Kitten) | The next session with Trade Center Master |
+| a0 | Select A, then B with a lower maximum, then A and click at once; A lists at its rule price, held only to its own limits. The case that would have caught TradeCenterMaster#17's too-cheap price (Lilith, Kitten) | **Done in S26d (6): passed** |
 | a | Not run: a server refusal, the pause, the guards' waits, the hello after each world change, quits on every path, the A-B timing on Storage and Trading, and spec 11.4's items | Trade Center Master release 1 plan, S26 row |
-| b | A wrong state: the button keeps "Listed" after the game's Cancel Trade, until another animal is selected, as the run is bound to the key, not to the animal's listed state. Cheap fix: drop a done run when its animal is back in the storage view (Lilith, Old Man, Kitten) | Trade Center Master |
+| b | A wrong state: the button keeps "Listed" after the game's Cancel Trade, until another animal is selected, as the run is bound to the key, not to the animal's listed state. Cheap fix: drop a done run when its animal is back in the storage view (Lilith, Old Man, Kitten) | **Fixed in TradeCenterMaster#19; seen working in S26d (6)** |
 | c | A gamepad can't reach the copies (not `Focusable`) | Owner's call (Lilith on TradeCenterMaster#17) |
 | d | S26c follow-up c (a refresh right after another; the restore on other columns) was not run | The next session with Trade Center Master |
 | e | BEAST Console's paste stopped working; long lines had to be typed in pieces | BEAST Console |
 
-## 6. Reviews
+## 6. S26d: follow-ups a0 and b (2026-12-08)
+
+6.1. Run 23:32–23:37 UTC at the owner's word ("Just test it now"), one start on Halcyon Kalahari Cradle #2, ended by Exit to Main Menu and Quit: clean, no crash files. Packs: BEAST main `48c6e51`, BEAST Debug, BEAST Console; Trade Center Master main `cac3c97` with the same session defaults (Fixed 1,000,000). The owner's mods out and back (sha256 equal).
+
+| Check | Result |
+|---|---|
+| a0: Cheetah (6.8 yrs, maximum 10,000), then Grey Wolf (maximum 4,100), then the Cheetah and Quick List at once | The badges read 10,000 and 4,100 in turn. The click came as the panel redrew; within 1 s the game's listed view showed Trade Price **10,000**, 11:59:59: the Cheetah, at its own maximum, not the wolf's |
+| The listed view | Quick List read "Listing" under Cancel Trade for a moment, then the row hid |
+| b: Cancel Trade | The storage view back; the button read **Quick List**, CC 10,000 (TradeCenterMaster#19) |
+
+6.2. Both pass. Follow-up a (the rest of the plan's S26 list) stays open.
+
+## 7. Reviews
 
 All three approved at `e6d03ad`. Their notes are taken here: 1.1's error count scoped to its one reading (Lilith, Old Man, Kitten); 1.2's halves marked seen and read (Old Man, Kitten); follow-up b a wrong state with its fix, and a0 first (Lilith, Old Man, Kitten); `hookcore.js`'s header covers an element rendered with the game's preact (Kitten).
