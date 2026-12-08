@@ -2,6 +2,8 @@
 
 Run from the repo root with any Python 3:  python tests/test_check_game_update.py
 """
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -29,6 +31,13 @@ def write(root, rel, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
+
+
+def write_bytes(root, rel, data):
+    path = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
 
 
 def lua(build, body):
@@ -93,6 +102,36 @@ class CheckGameUpdate(unittest.TestCase):
         self.assertEqual(r["Managers.TestManager"], "changed")
         self.assertEqual(list(r).count("UI2.ViewWrapper"), 1)
         self.assertEqual(cgu.main(["--old", self.old, "--new", self.old, "--pages", self.pages, "--module", "Managers.TestManager"]), 0)
+
+    # issue #61: a Lua module is judged by its bytecode (<path>.bin) when both packs have it, because the
+    # decompiled text both changes without a bytecode change (decompiler noise) and can stay the same across one.
+    def basis(self):
+        return {name: (result, how) for name, _, result, how in cgu.compare_detailed(self.old, self.new, self.pages)}
+
+    def test_same_text_different_bytecode_is_changed(self):
+        # the miss: luadec can print two different bytecodes as the same text (e.g. a line-info-only change)
+        for root, code in ((self.old, b"\x1bLua\x53 v1"), (self.new, b"\x1bLua\x53 v2")):
+            write_bytes(root, "lua/GameMain/ui2.viewwrapper.lua.bin", code)
+        self.assertEqual(self.results()["UI2.ViewWrapper"], "changed")
+        self.assertEqual(self.basis()["UI2.ViewWrapper"], ("changed", "bytecode"))
+
+    def test_different_text_same_bytecode_is_same(self):
+        # the noise: the same bytecode decompiled differently by a re-export
+        for root in (self.old, self.new):
+            write_bytes(root, "lua/Content0/ui.controllers.frontendui.lua.bin", b"\x1bLua\x53 same")
+        self.assertEqual(self.results()["UI.Controllers.FrontEndUI"], "same")
+        self.assertEqual(self.basis()["UI.Controllers.FrontEndUI"], ("same", "bytecode"))
+        self.assertEqual(cgu.main(["--old", self.old, "--new", self.old, "--pages", self.pages]), 0)
+
+    def test_a_bin_missing_from_one_pack_falls_back_to_text_and_says_so(self):
+        write_bytes(self.old, "lua/Content0/ui.controllers.frontendui.lua.bin", b"\x1bLua\x53 old only")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cgu.main(["--old", self.old, "--new", self.new, "--pages", self.pages])
+        self.assertIn("text: no .bin in new", out.getvalue())
+        self.assertIn("by decompiled text", out.getvalue())
+        self.assertEqual(self.basis()["UI.Controllers.FrontEndUI"], ("changed", "text: no .bin in new"))
+        self.assertEqual(self.basis()["UI2.ViewWrapper"], ("same", "text: no .bin in either"))
 
     def test_beast_pages_lists_every_hook(self):
         # the real data module: every hooked module and the page files are in the list
