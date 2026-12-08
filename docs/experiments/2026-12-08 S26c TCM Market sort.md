@@ -8,7 +8,7 @@ Status: run 2026-12-08, 20:50–21:14 UTC, by the agent with computer use, at th
 
 1.2. **`MarketUISetSortCategory(id, b)` applies `b` only to the column already sorted:** the header then shows `isUp` `not b`. On a column newly sorted, it ignores `b` and sorts lowest first. So a sort takes two calls.
 
-1.3. **The Market's saved settings don't hold the sort.** `MarketUISetSortFilterSettings` put back the filters, not the player's sort. Trade Center Master now puts the player's sort back itself, also with two calls.
+1.3. **Inferred, not measured: the Market's saved settings don't hold the sort.** No run had the player sorted before a refresh that relied on `MarketUISetSortFilterSettings` alone, and the settings' contents were never read (BEAST Console can't call Lua). What was seen: after row 1's refresh, which restored only the settings, the Trading tab opened sorted by the medal column; but there was no sort before, which the game can't restore either way (Lilith, Old Man). Trade Center Master puts the player's sort back itself, also with two calls; if the settings do hold it, that is redundant, not wrong.
 
 1.4. **The game leaves the old column marked selected** when another is sorted: after the player's price sort was put back, both price and the medal column read `isSelected` true, with the rows in price order.
 
@@ -30,10 +30,10 @@ Status: run 2026-12-08, 20:50–21:14 UTC, by the agent with computer use, at th
 | 3 | Game event on the medal column already sorted, `isUp` false sent (Lua passes `b` true) | medal, `isUp` false | CC rows: none first |
 | 4 | Game event, `isUp` true sent (Lua passes `b` false) | medal, `isUp` true | all gold |
 | 5 | Game event: price, then medal with `isUp` true twice | after the first medal event `isUp` false (none first); after the second `isUp` true (gold) | |
-| 6 | TCM refresh, two calls of `b` false, the Trading tab sorted by price highest first before | medal `isUp` true during; after: price and medal both selected | all 120 gold; complete, truncated, 117 kept after the key. The Trading tab after: rows in price order, 10,000 CC first |
+| 6 | TCM refresh, two calls of `b` false, the Trading tab sorted by price highest first before; the medal column not selected (a new start, no refresh before it; the page's read found price) | medal `isUp` true during; after: price and medal both selected | all 120 gold; complete, truncated, 117 kept after the key. The Trading tab after: rows in price order, 10,000 CC first |
 
 Also:
-- The game didn't keep the Trading tab's sort across a restart: each start opened unsorted (no column selected).
+- The game didn't keep the Trading tab's sort across a restart: each start opened unsorted (no column selected). Within one run it keeps it across visits (S26b section 5).
 - The page can't write the game's DataStore: `DS.setValue` asserts "Is not running in Coherent Player". So the medal column's stale `isSelected` can't be cleared from a mod page.
 - BEAST Console runs page JS only, so Lua calls (`MarketUIHasPendingDataRequests`, `MarketUIGetSortFilterSettings`) can't be read from it; the game's own events can be sent with `engine.trigger`.
 
@@ -49,3 +49,8 @@ Also:
 |---|---|---|
 | a | A first-row check (page 0's first row holds the highest medal read), which would catch a later build sorting otherwise | Owner's call (Lilith on TCM#16) |
 | b | Re-measure 1.1–1.3 after a game update | With BEAST's game-update check (S26b follow-up d) |
+| c | Not measured: a refresh right after another, the medal column left selected from the first (1.4), with the player's sort changed between, rows read with their medals (Kitten); the restore on other columns and directions, since 1.2 was measured on the medal column and the restore only on price, highest first (Lilith); and 1.3 itself | The next session with Trade Center Master (S26) |
+
+## 6. Reviews
+
+All three approved at `fab742d`. Their notes are taken here: 1.3 marked inferred (Lilith, Old Man); row 6's starting state, and follow-up c (Kitten, Lilith); the restart line set beside S26b's (Lilith).
