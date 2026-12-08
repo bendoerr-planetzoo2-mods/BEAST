@@ -13,8 +13,12 @@ The list of files comes from BEAST's own data module, packs/BEAST/Main/beast.pag
 it can't drift from what BEAST's code hooks:
   - sModule / sController values: game Lua modules, found as lua/*/<module in lower case>.lua;
   - sFile / sGameFile / sEntryScript values: paths in the pack (the launchers, entry scripts, page files).
-Decompiled Lua starts with two header lines that name the pack's own folder (and so the build); they are
-left out of the comparison, so every Lua file doesn't show as changed.
+A Lua module is compared by its bytecode, <path>.bin, which the pack ships beside the decompiled text (issue #61):
+the decompiled text changes when only the decompiler's output moved (26547737 -> 27123509: about 1,089 .lua
+texts changed, 133 bytecodes), and two different bytecodes can decompile to the same text (a line-info-only
+change, a DECOMPILER ERROR block). When either pack has no .bin for a module, it falls back to the decompiled
+text and says so on that row. That text starts with two header lines that name the pack's own folder (and so
+the build); they are left out of the comparison, so every Lua file doesn't show as changed.
 
 Exit code: 0 when every file is the same, 1 when any changed or is missing, 2 on a usage error.
 """
@@ -72,9 +76,19 @@ def build_of(pack):
         return "?"
 
 
-def compare(old, new, pages_path, extra_modules=()):
-    """[(name, path, result)], result: 'same' | 'changed' | 'missing in old' | 'missing in new' | 'missing in both'.
-    extra_modules: more game modules to compare (--module): the ones a mod hooks, which BEAST.Pages can't list."""
+def same_lua(old, new, rel):
+    """(same?, basis) for a Lua module at rel in both packs: by bytecode when both have <rel>.bin, else by text."""
+    has = [os.path.isfile(os.path.join(pack, rel + ".bin")) for pack in (old, new)]
+    if all(has):
+        with open(os.path.join(old, rel + ".bin"), "rb") as a, open(os.path.join(new, rel + ".bin"), "rb") as b:
+            return a.read() == b.read(), "bytecode"
+    where = "either" if not any(has) else ("old" if not has[0] else "new")
+    return content(old, rel) == content(new, rel), "text: no .bin in " + where
+
+
+def compare_detailed(old, new, pages_path, extra_modules=()):
+    """[(name, path, result, basis)]: compare()'s rows plus how a 'same'/'changed' was decided:
+    'bytecode', 'text: no .bin in old|new|either' (a Lua module), 'bytes' (any other file), '' (missing/moved)."""
     modules, files = dependencies(pages_path)
     modules = modules + [m for m in extra_modules if m not in modules]
     rows = []
@@ -82,16 +96,25 @@ def compare(old, new, pages_path, extra_modules=()):
     items += [(f, f if os.path.isfile(os.path.join(old, f)) else None, f if os.path.isfile(os.path.join(new, f)) else None) for f in files]
     for name, p_old, p_new in items:
         if p_old is None and p_new is None:
-            rows.append((name, "", "missing in both"))
+            rows.append((name, "", "missing in both", ""))
         elif p_old is None:
-            rows.append((name, p_new, "missing in old"))
+            rows.append((name, p_new, "missing in old", ""))
         elif p_new is None:
-            rows.append((name, p_old, "missing in new"))
+            rows.append((name, p_old, "missing in new", ""))
         elif p_old != p_new:
-            rows.append((name, p_new, "changed (moved from " + p_old + ")"))
+            rows.append((name, p_new, "changed (moved from " + p_old + ")", ""))
+        elif p_new.startswith("lua/") and p_new.endswith(".lua"):
+            same, basis = same_lua(old, new, p_new)
+            rows.append((name, p_new, "same" if same else "changed", basis))
         else:
-            rows.append((name, p_new, "same" if content(old, p_old) == content(new, p_new) else "changed"))
+            rows.append((name, p_new, "same" if content(old, p_old) == content(new, p_new) else "changed", "bytes"))
     return rows
+
+
+def compare(old, new, pages_path, extra_modules=()):
+    """[(name, path, result)], result: 'same' | 'changed' | 'missing in old' | 'missing in new' | 'missing in both'.
+    extra_modules: more game modules to compare (--module): the ones a mod hooks, which BEAST.Pages can't list."""
+    return [row[:3] for row in compare_detailed(old, new, pages_path, extra_modules)]
 
 
 def main(argv=None):
@@ -106,13 +129,18 @@ def main(argv=None):
         if not os.path.isdir(d):
             print(f"not a folder: {d}", file=sys.stderr)
             return 2
-    rows = compare(args.old, args.new, args.pages, args.module)
+    rows = compare_detailed(args.old, args.new, args.pages, args.module)
     print(f"BEAST's dependencies: build {build_of(args.old)} -> build {build_of(args.new)}")
     width = max(len(r[0]) for r in rows) if rows else 0
-    for name, path, result in rows:
-        print(f"  {result:<16} {name:<{width}}  {path if path != name else ''}".rstrip())
+    for name, path, result, basis in rows:
+        note = f"  [{basis}]" if basis.startswith("text") else ""
+        print(f"  {result:<16} {name:<{width}}  {path if path != name else ''}{note}".rstrip())
     changed = [r for r in rows if r[2] != "same"]
     print(f"{len(rows) - len(changed)} same, {len(changed)} changed or missing")
+    lua = [r for r in rows if r[3] == "bytecode" or r[3].startswith("text")]
+    by_text = [r for r in lua if r[3].startswith("text")]
+    print(f"Lua modules: {len(lua) - len(by_text)} compared by bytecode, {len(by_text)} by decompiled text"
+          + (" (no .bin in a pack: a decompiler can print two different bytecodes the same, so 'same' there is weaker)" if by_text else ""))
     if changed:
         print("Re-test BEAST on the new build before players update (spec 4.19).")
     return 1 if changed else 0
