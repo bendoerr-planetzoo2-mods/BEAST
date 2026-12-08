@@ -154,6 +154,16 @@ Swap.Notice = function(sMod, sText)
 	end
 end
 
+-- a banner line on the pages open now, not kept for later pages and not
+-- counted against MAX_NOTICES: an event the player may meet again, such as
+-- a server error (BEAST.Errors). The page shows each line once (beast.js)
+Swap.Flash = function(sMod, sText)
+	sMod, sText = tostring(sMod), tostring(sText)
+	for oView in global.pairs(W.tViews) do
+		pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_Notice", { mod = sMod, text = sText })
+	end
+end
+
 -- BEAST's world listener (BEAST.World.Listen "pages"): the hub page's lists are
 -- gated by hub-open and hub-close (phase 4 plan 5a a). The hidden hub page keeps
 -- its rows in a park (S23 4a, spec 2.88), so row presence alone can't idle them
