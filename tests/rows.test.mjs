@@ -20,7 +20,11 @@ class El {
         this.listeners = {};
         this.style = {};
         this._rect = null;
-        this.classList = { contains: c => this.className.split(' ').includes(c) };
+        this.classList = {
+            contains: c => this.className.split(' ').includes(c),
+            add: c => { if (!this.classList.contains(c)) this.className = `${this.className} ${c}`.trim(); },
+            remove: c => { this.className = this.className.split(' ').filter(x => x !== c).join(' '); },
+        };
     }
     getBoundingClientRect() {
         const r = this._rect || { x: 0, y: 0, w: 0, h: 0 };
@@ -472,6 +476,38 @@ test('a box whose badges changed is repainted REPAINT_MS later: one overlay over
     t.run();
     assert.equal(overlays().length, 1, 'and again at the second REPAINT_MS');
     assert.equal(p.helper.stats().repaints, 2);
+});
+
+test('the repaint method (S24 10.8 e): off makes none; opacity for REPAINT_HOLD_MS, the row\'s own value put back; no overlay', () => {
+    const p = fakePage();
+    const t = timers(p);
+    const overlays = () => p.root.childNodes.filter(c => c.className === REPAINT_CLASS);
+    assert.equal(p.helper.setRepaint('bogus'), 'overlay', 'an unknown method is refused');
+    assert.equal(p.helper.setRepaint('class'), 'overlay', 'class is gone: S25 showed it did not draw the missing text');
+    assert.equal(p.helper.setRepaint('off'), 'off');
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
+    p.frame();
+    [0, 1, 2].forEach(i => { p.box(i)._rect = { x: 10, y: 10 + 90 * i, w: 100, h: 80 }; });
+    p.advance(REPAINT_MS[1]);
+    t.run();
+    assert.equal(overlays().length, 0, 'off: no overlay');
+    assert.equal(p.helper.stats().repaints, 0, 'off: no repaint');
+    assert.equal(p.helper._repaintsQueued(), 0, 'off: the queue is spent');
+
+    p.helper.setRepaint('opacity');
+    p.rowEls[1].style.opacity = '0.5';             // the row's own inline value (Kitten on #58)
+    p.setAnimal(1, 'Third');
+    p.update(1);
+    p.frame();
+    p.advance(REPAINT_MS[0]);
+    t.run();
+    assert.equal(p.rowEls[1].style.opacity, '0.99', 'opacity: on the changed row');
+    assert.equal(p.rowEls[0].style.opacity, undefined, 'opacity: not on an unchanged row');
+    p.advance(REPAINT_HOLD_MS);
+    t.run();
+    assert.equal(p.rowEls[1].style.opacity, '0.5', "opacity: the row's own value back after REPAINT_HOLD_MS");
+    assert.equal(overlays().length, 0, 'opacity: no overlay');
+    assert.ok(p.helper.stats().repaints >= 1, 'opacity counts as a repaint');
 });
 
 test('no change, no repaint; a box gone from the page or without a size is skipped', () => {

@@ -262,6 +262,10 @@ test('the timing line has the scan\'s page query apart and the slowest row with 
     assert.ok(line, p.reports.join('\n'));
     assert.match(line, / queryMs=[\d.]+ queryMax=[\d.]+ rowMax=0\.4\d* rowMod=Slow /);
     assert.match(line, / refreshes=0 refreshMod=- putBackMs=0\.000 putBackMax=0\.000 scanPutBacks=0 passPutBacks=0$/);
+    // S24 10.8 c: the slowest row split, on a line of its own
+    const parts = p.reports.find(r => r.startsWith('BEAST rowtiming'));
+    assert.match(parts || '', /^BEAST rowtiming slowest row ms=0\.4\d* screen=market identMs=[\d.]+ workMs=0\.4\d* modMs=0\.4\d* mod=Slow placeMs=[\d.]+ looking=(scan|pass)$/,
+        p.reports.join(' | '));
     // refreshes are counted with the last mod that asked (Kitten on #42)
     p.helper.refresh('Slow');
     p.helper.refresh('Slow');
@@ -421,6 +425,25 @@ test('the hub gate: no scan or pass while the hub is closed; open again, a scan 
     p.helper.gate(true);
     p.frame(SCAN_SOON_MS);
     assert.equal(p.helper.stats().scans, scans + 1, 'a scan within SCAN_SOON_MS of hub-open');
+});
+
+test('the hub gate closes the stalled-frame interval too: no scan from it while the hub is closed (S24 10.8 a)', () => {
+    const intervals = [];
+    const p = fakePage(2, MARKET, { setInterval: fn => { intervals.push(fn); return intervals.length; } });
+    p.helper.addRowBadge({ mod: 'G', id: 'g', screens: ['market'], render: () => chip('G') });
+    p.frame(SCAN_MS);
+    assert.equal(intervals.length, 1, 'one interval, set at install');
+    const scans = p.helper.stats().scans;
+    p.helper.gate(false);
+    for (let i = 0; i < 5; i++) {
+        p.advance(SCAN_MS);
+        intervals[0]();
+    }
+    assert.equal(p.helper.stats().scans, scans, 'no scan from the interval while closed');
+    p.helper.gate(true);
+    p.advance(SCAN_MS);
+    intervals[0]();
+    assert.equal(p.helper.stats().scans, scans + 1, 'open again, the interval scans');
 });
 
 test('scan and pass put-backs are counted on the timing line; a new or changed box is placed, not counted (phase 4 plan 5a g)', () => {

@@ -364,7 +364,7 @@ check(G.logHas("10 passes and 4 scans and 0 repaints (0.0 ms); 3 refreshes (last
 G.advance(100)
 fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=1100 reattachMs=-1 repaints=0 repaintMs=0.000 refreshes=0 refreshMod=- putBackMs=0.200 putBackMax=0.010")
 T = require("BEAST.Swap").State().tTiming.hub
-check(G.logHas("; put-backs 0.2 ms, slowest 0.01 ms") and math.abs(T.nPerFrame - 0.010) < 1e-6,
+check(G.logHas("put-backs on the hub page: 0.2 ms, slowest 0.01 ms in 2000 ms") and math.abs(T.nPerFrame - 0.010) < 1e-6,
 	"put-backs logged and counted as page work: " .. tostring(T.nPerFrame))
 G.advance(100)
 fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=1100 reattachMs=0.400 repaints=0 repaintMs=0.000 refreshes=0 refreshMod=- putBackMs=0.200 putBackMax=0.010")
@@ -374,6 +374,17 @@ check(math.abs(T.nPerFrame - 0.012) < 1e-6, "with reattachMs timed, put-backs ar
 check(not G.logHas(" pass put-backs"), "none counted: no words for them")
 G.advance(100)
 fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=0 reattachMs=-1 repaints=2 repaintMs=0.100 refreshes=0 refreshMod=- putBackMs=0.000 putBackMax=0.000 scanPutBacks=4 passPutBacks=1")
-check(G.logHas("; 4 scan and 1 pass put-backs"), "scan and pass put-backs logged")
+check(G.logHas("put-backs on the hub page: 0.0 ms, slowest 0.0 ms; 4 scan and 1 pass put-backs in 2000 ms"), "scan and pass put-backs logged")
+-- S24 10.8 d: a full line, as S24's, keeps every figure: the put-backs have their own line under the log's cut
+G.advance(100)
+fnReport("BEAST\ttiming\twindow=10002 passes=540 passMs=23.456 passMax=5.350 scans=14 scanMs=12.345 scanMax=3.456 queryMs=1.234 queryMax=0.567 rowMax=4.860 rowMod=GeneLensMaster calls=1234 callMs=12.345 reattach=6600 reattachMs=-1 repaints=12 repaintMs=1.234 refreshes=3 refreshMod=GeneLensMaster putBackMs=21.600 putBackMax=4.093 scanPutBacks=123 passPutBacks=456")
+check(G.logHas("3 refreshes (last GeneLensMaster) in 10002 ms"), "the page work line is whole: " .. (G.logText():match("page work[^\n]*") or "none"))
+check(G.logHas("put-backs on the hub page: 21.6 ms, slowest 4.093 ms; 123 scan and 456 pass put-backs in 10002 ms"),
+	"the put-back line is whole: " .. (G.logText():match("put%-backs on[^\n]*") or "none"))
 
+-- S24 10.8 b: the slowest slice split, its rows and their reads' time
+G.advance(10)
+fnReport("BEAST\tdatatiming\twindow=10000 reads=1 rereads=0 rows=300 sliceMs=40.000 sliceMax=18.778 subMs=0.000 subMax=0.000 subMod=- rowReadMax=0.768 sliceMaxRows=3 sliceMaxReadMs=1.200")
+check(G.logHas("slowest 18.778 ms (3 rows read in 1.2 ms); slowest row read 0.768 ms"),
+	"the slowest slice's split: " .. (G.logText():match("data layer on[^\n]*sliceMax[^\n]*") or G.logText():match("[^\n]*18%.778[^\n]*") or "none"))
 G.done("test_swap")
