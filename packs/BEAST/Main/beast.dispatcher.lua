@@ -44,6 +44,7 @@ local type         = global.type
 local tostring     = global.tostring
 local tonumber     = global.tonumber
 local pairs        = global.pairs
+local next         = global.next
 local ipairs       = global.ipairs
 local error        = global.error
 local rawequal     = global.rawequal
@@ -63,6 +64,11 @@ if type(S) ~= "table" then
 end
 if type(S.tDispatch) ~= "table" then
 	S.tDispatch = { tModules = {}, nSeq = 0, bRequireHooked = false }
+end
+-- functions hooks wait for, told as an error only if still missing WAIT_FRAMES
+-- game frames on (S24 10.8 j); nFrames counts CheckWaits' calls, one a game frame
+if type(S.tDispatch.tWaits) ~= "table" then
+	S.tDispatch.tWaits, S.tDispatch.nFrames = {}, 0
 end
 local D = S.tDispatch
 
@@ -379,8 +385,12 @@ local function ensure(tMod, tModule, sRoute)
 					log("info", target.sName .. ": dispatcher in place (" .. sRoute .. "); " .. #target.tList .. " hooks")
 				end
 			elseif rec == nil then
-				tTab.tFn[sFunc] = { sState = "absent" }
-				log("error", target.sName .. " is a " .. type(fnNow) .. ", not a function (" .. sRoute .. "); hooks wait for it")
+				-- often it appears in the same frame (a manager's module loads before its functions are set,
+				-- every park load in S24): an info line now, an error only if it is still missing later
+				rec = { sState = "absent", sName = target.sName, sRoute = sRoute, nAbsentAt = D.nFrames }
+				tTab.tFn[sFunc] = rec
+				D.tWaits[rec] = true
+				log("info", target.sName .. " is a " .. type(fnNow) .. ", not a function (" .. sRoute .. "); hooks wait for it")
 			end
 		elseif rec.sState == "ours" and fnNow ~= rec.fnOurs then
 			if fnNow == rec.fnOriginal then
@@ -404,6 +414,24 @@ local function ensure(tMod, tModule, sRoute)
 	end
 	if nWrapped > 0 then
 		tTab.tSnap = snapshot(tModule, tMod)
+	end
+end
+
+-- once a game frame (BEAST.World): a function hooks still wait for WAIT_FRAMES
+-- frames after it was first missing is told as an error, once
+local WAIT_FRAMES = 60
+Dispatcher.CheckWaits = function()
+	D.nFrames = D.nFrames + 1
+	if next(D.tWaits) == nil then
+		return
+	end
+	for rec in pairs(D.tWaits) do
+		if rec.sState ~= "absent" then
+			D.tWaits[rec] = nil
+		elseif D.nFrames - rec.nAbsentAt >= WAIT_FRAMES then
+			D.tWaits[rec] = nil
+			log("error", rec.sName .. " is still not a function " .. WAIT_FRAMES .. " frames on (" .. rec.sRoute .. "); hooks wait for it")
+		end
 	end
 end
 

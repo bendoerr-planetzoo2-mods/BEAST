@@ -400,7 +400,7 @@ test('its timing goes to Lua every STATS_MS under its own status; a quiet window
     g.advance(STATS_MS + 1000);
     const lines = () => g.reports.filter(r => r.startsWith('BEAST datatiming '));
     assert.equal(lines().length, 1, lines().join(' | '));
-    const m = lines()[0].match(/^BEAST datatiming window=(\d+) reads=(\d+) rereads=(\d+) rows=(\d+) sliceMs=([\d.]+) sliceMax=([\d.]+) subMs=([\d.]+) subMax=([\d.]+) subMod=(\S+) rowReadMax=([\d.]+)$/);
+    const m = lines()[0].match(/^BEAST datatiming window=(\d+) reads=(\d+) rereads=(\d+) rows=(\d+) sliceMs=([\d.]+) sliceMax=([\d.]+) subMs=([\d.]+) subMax=([\d.]+) subMod=(\S+) rowReadMax=([\d.]+) sliceMaxRows=(\d+) sliceMaxReadMs=([\d.]+)$/);
     assert.ok(m, lines()[0]);
     assert.ok(Number(m[1]) >= STATS_MS);
     assert.equal(Number(m[2]), 1, 'one read');
@@ -435,7 +435,7 @@ test('a subscriber\'s time is the mod\'s, not the slice\'s: subMs, subMax and th
     const num = k => Number(line.match(new RegExp(` ${k}=([0-9.]+)`))[1]);
     assert.ok(num('sliceMax') < 3, `the 3 ms subscriber isn't in the slice: ${line}`);
     assert.ok(num('subMs') >= 3 && num('subMax') >= 3, line);
-    assert.match(line, / subMod=Slow_Mod rowReadMax=[\d.]+$/);
+    assert.match(line, / subMod=Slow_Mod rowReadMax=[\d.]+ sliceMaxRows=\d+ sliceMaxReadMs=[\d.]+$/);
     assert.ok(tBurn > 0);
 });
 
@@ -459,6 +459,12 @@ test('a slice stops before a row that would pass SLICE_MS, judged by the last ro
     assert.ok(notices.some(n => n.complete), 'the read finished');
     const worst = Math.max(...g.frameMs);
     assert.ok(worst < SLICE_MS, `every frame within SLICE_MS: worst ${worst.toFixed(3)} ms`);
+    // S24 10.8 b: the slowest slice's rows and their reads' time are on the line
+    g.advance(STATS_MS);
+    const line = g.reports.find(r => r.startsWith('BEAST datatiming '));
+    const num = k => Number(line.match(new RegExp(` ${k}=([0-9.]+)`))[1]);
+    assert.equal(num('sliceMaxRows'), 2, line);
+    assert.ok(num('sliceMaxReadMs') >= 2.4 && num('sliceMaxReadMs') <= num('sliceMax'), line);
 });
 
 test('one slow row doesn\'t stall the read: each slice reads at least one row; rowReadMax names it (Kitten on #46)', () => {

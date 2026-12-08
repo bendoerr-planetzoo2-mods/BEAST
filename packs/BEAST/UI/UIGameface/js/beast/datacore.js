@@ -92,9 +92,11 @@ export function createData(env) {
     // Subscribers (mods' code) are timed apart from the slices: a slice is the data layer's own work and its 3 ms
     // budget (Kitten on #39)
     const fresh = () => ({ since: env.now(), reads: 0, rereads: 0, rows: 0, sliceMs: 0, sliceMax: 0, subMs: 0, subMax: 0, subMod: '',
-        rowReadMax: 0 });
+        rowReadMax: 0, sliceMaxRows: 0, sliceMaxReadMs: 0 });
     let win = fresh();
     let subInFrame = 0;                // subscriber time inside this frame's slices, taken out of the slice
+    let frameRows = 0;                 // rows read in this frame's slices, and their reads' time (S24 10.8 b)
+    let frameReadMs = 0;
     // The slice stops before a row that would pass SLICE_MS, judged by the slowest of the last ROW_WINDOW rows' read
     // times (not a mean, so one slow row doesn't hold the budget down for the rest of the read, only for ROW_WINDOW
     // rows); each slice reads at least one row, so a slow row can't stall the read. S21 saw slices of 3.0-3.8 ms
@@ -262,6 +264,8 @@ export function createData(env) {
         if (stopped || !hubOpen) return;
         let more = false;
         subInFrame = 0;
+        frameRows = 0;
+        frameReadMs = 0;
         const t0 = env.now();
         for (const st of lists.values()) {
             if (st.pending) {
@@ -290,7 +294,12 @@ export function createData(env) {
             stats.sliceMs += ms;
             if (ms > stats.sliceMax) stats.sliceMax = ms;
             win.sliceMs += ms;
-            if (ms > win.sliceMax) win.sliceMax = ms;
+            if (ms > win.sliceMax) {
+                // the slowest slice split: its rows and their reads; the rest is the slice's own work (S24 10.8 b)
+                win.sliceMax = ms;
+                win.sliceMaxRows = frameRows;
+                win.sliceMaxReadMs = frameReadMs;
+            }
         }
         if (more) askFrame();
     }
@@ -325,6 +334,8 @@ export function createData(env) {
             const rowMs = env.now() - tRow;
             noteRow(rowMs);
             if (rowMs > win.rowReadMax) win.rowReadMax = rowMs;
+            frameRows += 1;
+            frameReadMs += rowMs;
             sliceRows += 1;
             r.nRead += 1;
             r.i += 1;
@@ -451,7 +462,8 @@ export function createData(env) {
             env.report('BEAST', 'datatiming', `window=${(t - win.since).toFixed(0)} reads=${win.reads} rereads=${win.rereads}`
                 + ` rows=${win.rows} sliceMs=${win.sliceMs.toFixed(3)} sliceMax=${win.sliceMax.toFixed(3)}`
                 + ` subMs=${win.subMs.toFixed(3)} subMax=${win.subMax.toFixed(3)} subMod=${win.subMod || '-'}`
-                + ` rowReadMax=${win.rowReadMax.toFixed(3)}`);
+                + ` rowReadMax=${win.rowReadMax.toFixed(3)}`
+                + ` sliceMaxRows=${win.sliceMaxRows} sliceMaxReadMs=${win.sliceMaxReadMs.toFixed(3)}`);
             win = fresh();
         }
         for (const st of lists.values()) {

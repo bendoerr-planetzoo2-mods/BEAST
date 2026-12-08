@@ -267,6 +267,10 @@ local function frame()
 	local sWhere, sWorld, sRaw = placeOf(w)
 	local FailSafe = need("BEAST.FailSafe")
 	W.nWhereAt = FailSafe and FailSafe.Frames() or nil
+	local Dispatcher = need("BEAST.Dispatcher")
+	if Dispatcher ~= nil and Dispatcher.CheckWaits ~= nil then
+		Dispatcher.CheckWaits()
+	end
 	if sWorld ~= W.sWorld or sWhere ~= W.sWhere then
 		-- the game's own spelling, which S20 checks (Kitten on #23)
 		log("info", "BEAST", "world " .. sRaw .. " (ticks see \"" .. sWhere .. "\")")
@@ -503,7 +507,8 @@ local function missingGuardFunc()
 	return nil
 end
 
-local function guard(sWhere)
+-- bLook: only look (BEAST Debug's line), so nothing is counted or told
+local function guard(sWhere, bLook)
 	if sWhere ~= "park" or W.sPark == nil then
 		return false, "no open park"
 	end
@@ -514,13 +519,17 @@ local function guard(sWhere)
 	-- hide what is missing
 	local sMissing = missingGuardFunc()
 	if sMissing ~= nil then
-		Gd.nMissing = Gd.nMissing + 1
-		if Gd.nMissing >= GUARD_MISSING_FRAMES then
-			tellMissing(sMissing)
+		if not bLook then
+			Gd.nMissing = Gd.nMissing + 1
+			if Gd.nMissing >= GUARD_MISSING_FRAMES then
+				tellMissing(sMissing)
+			end
 		end
 		return false, "no " .. sMissing
 	end
-	Gd.nMissing = 0
+	if not bLook then
+		Gd.nMissing = 0
+	end
 	if Gd.bStartScreen then
 		return false, "start screen up"
 	end
@@ -546,10 +555,13 @@ World.ParkSafe = function(sWhere)
 	return bSafe, sWhy
 end
 
--- for BEAST Debug: the guard's last answer and what it stands on
+-- for BEAST Debug: the guard's answer now and what it stands on. Not the last
+-- park tick's answer: off the park no tick asks, so that one went stale (S24 10.8 i)
 World.GuardText = function()
+	local bOk, bSafe, sWhy = pcall(guard, W.sWhere, true)
+	local sNow = not bOk and ("shut: guard failed: " .. tostring(bSafe)) or (bSafe and "open" or ("shut: " .. tostring(sWhy)))
 	local nAge = msSince(Gd.nHeatAt)
-	return "park guard: " .. tostring(Gd.sLast) .. "; heat map " .. (nAge and string.format("%.0f ms ago", nAge)
+	return "park guard: " .. sNow .. "; heat map " .. (nAge and string.format("%.0f ms ago", nAge)
 		or (Gd.bNoTimer and "unknown: the performance timer gives nothing" or "not since the start screen or the last park"))
 		.. " (" .. Gd.nAdvances .. " frames); start screen " .. (Gd.bStartScreen and "up" or "down") .. " (" .. Gd.nActivates .. " up, "
 		.. Gd.nDeactivates .. " down)"
