@@ -207,6 +207,7 @@ check(skipped({ { key = "a", type = "number", default = 5, min = 9, max = 1 } })
 check(skipped({ pause = { key = "pause", type = "number", default = 2, min = 1, max = 5 } }):find("not keyed by name (pause)", 1, true) ~= nil, "keyed by name")
 check(skipped({}):find("an empty list", 1, true) ~= nil, "an empty list")
 check(skipped({ { key = "a", type = "boolean", default = true }, extra = { key = "b", type = "boolean", default = true } }):find("not keyed by name (extra)", 1, true) ~= nil, "a list with a named field too")
-check(skipped({ [1] = { key = "a", type = "boolean", default = true }, [3] = { key = "b", type = "boolean", default = true } }):find("not keyed by name", 1, true) ~= nil, "a list with a gap")
+-- the reason depends on which border # picks for a table with a hole; skipped is what matters (Lilith on #67)
+check(skipped({ [1] = { key = "a", type = "boolean", default = true }, [3] = { key = "b", type = "boolean", default = true } }) ~= "", "a list with a gap is skipped")
 
 G.done("settings")
