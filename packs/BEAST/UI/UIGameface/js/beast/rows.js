@@ -19,6 +19,10 @@
 //       },
 //   });
 //
+// Styling: BEAST's field kit gives the badge box and its direct children (each mod's badge) display: flex, and
+// nothing deeper. Gameface needs display set on every element, so a badge with elements inside it sets display on
+// them in the mod's own stylesheet, by class, never with ` *` (S25: such rules slowed every redraw of the page).
+//
 // row: { screen: 'market' | 'storage', key (the animal's, from the data layer), slot, context, values,
 //        get(prop), getAt(path, prop) }
 import { options } from '/js/common/lib/preact.js';
