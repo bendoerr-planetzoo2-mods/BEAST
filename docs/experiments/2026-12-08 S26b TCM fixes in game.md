@@ -10,7 +10,7 @@ Status: run 2026-12-08, 19:58–20:14 UTC, by the agent with computer use, at th
 - every listing's owner is decided, none unknown;
 - no refresh leaves the storage list "Loading…": 12 refreshes, each ending with the Market on page 0.
 
-1.2. **The Market leaves out the player's own listings** (3.3). A cheetah listed at 9,000 CC appeared in neither of TCM's two refreshes nor in the game's own Trading tab. So the own-listing rule (spec 3.8) only guards, and its `true` case can't come up in Market data.
+1.2. **The Market seems to leave out the player's own listings** (3.3). A cheetah listed at 9,000 CC appeared in neither of TCM's two refreshes nor in the game's own Trading tab. That is one listing (n = 1): a second, at a mid-range price, makes it a finding before the spec changes around it (Old Man). Until then the own-listing rule (spec 3.8) stays as a guard; it costs nothing either way.
 
 1.3. **The Market caps at 10 pages, not 20** (4.1): five species stopped at exactly 10 pages and 120 listings.
 
@@ -43,7 +43,7 @@ Status: run 2026-12-08, 19:58–20:14 UTC, by the agent with computer use, at th
 - `isOwnProfile` read `null` on every seller profile: 466 and 502 reads in two refreshes.
 - The player's own name (`['player']` `name`) has the same `name#digits` form as the sellers' names (Lilith on TCM#15).
 - The name comparison decided every listing: `ownUnknown` 0 in all 12 refreshes.
-- **Own listings aren't in the Market.** Zeinab, listed at 9,000 CC, was in neither of two Cheetah refreshes (34 s and 2 min after the listing, by BEAST's log; 119 listings each, none hers). The game's own Trading tab, Cheetah, sorted by price highest first, doesn't list her either: its 9,000 CC group runs from the end of page 2 to the top of page 3, without her. Other players list at up to 10,000 CC, so her price doesn't hide her.
+- **Own listings seem not to be in the Market** (one listing). Zeinab, listed at 9,000 CC, was in neither of two Cheetah refreshes (34 s and 2 min after the listing, by BEAST's log; 119 listings each, none hers). The game's own Trading tab, Cheetah, sorted by price highest first, doesn't list her either: its 9,000 CC group runs from the end of page 2 to the top of page 3, without her. Other players list at up to 10,000 CC, so her price doesn't hide her.
 
 3.4. **The end of a refresh (S26a 4.4).**
 
@@ -59,21 +59,26 @@ Status: run 2026-12-08, 19:58–20:14 UTC, by the agent with computer use, at th
 
 | Fact | Detail |
 |---|---|
-| 4.1 The Market's page cap | Cheetah, Grey Wolf, Red Deer, African Leopard and Reticulated Giraffe each stopped at exactly 10 pages and 120 listings. Under the cap: Thomson's Gazelle 10 pages, 111–112 listings; Plains Zebra 8, 91; Masai Giraffe 4, 39; Blunthead Cichlid 1, 1. A species with more than 120 listings shows 10 pages, the same as one with 120, so a full 10 pages may be truncated. TCM's `MAX_PAGES` is 20 (deviation 16), so it never marks one `truncated` |
+| 4.1 The Market's page cap | Cheetah, Grey Wolf, Red Deer, African Leopard and Reticulated Giraffe each stopped at exactly 10 pages and 120 listings. Under the cap: Thomson's Gazelle 10 pages, 111–112 listings; Plains Zebra 8, 91; Masai Giraffe 4, 39; Blunthead Cichlid 1, 1. A species with more than 120 listings shows 10 full pages, the same as one with exactly 120, so 10 full pages (120 rows) may be truncated; 10 pages with fewer rows, as the Gazelle's, are the whole Market (Old Man). TCM's `MAX_PAGES` is 20 (deviation 16), so it never marks one `truncated` |
 | 4.2 Pending requests | The Cichlid's one-page refresh went from Lua's request to its end in 0.96 s (BEAST's log). Without `MarketUIHasPendingDataRequests` a page counts as loaded only 3 s after its request, so the call answers. Not read directly: BEAST Console runs page JS only |
 | 4.3 Frontier Zoo's own listings | Not seen: no CC listing without a seller in 12 species. Thomson's Gazelle's 111 rows were all kept |
-| 4.4 Own listings | Left out of the Market (3.3) |
+| 4.4 Own listings | Seemingly left out of the Market (3.3; one listing) |
 
 ## 5. Side effects
 
-- The game's Trading tab keeps its sort and filters across visits. Its search was cleared, but its sort was left on price, highest first.
+- The game's Trading tab keeps its sort and filters across visits. Its search was cleared, but its sort was left on price, highest first. Restoring the owner's state covered the mods, not the game's UI (Old Man).
 - Price-book contents are in memory only and were lost at the quit (spec 6.8).
 
 ## 6. Follow-ups
 
 | # | Item | Where |
 |---|---|---|
-| a | The 10-page cap: TCM's `MAX_PAGES` to 10, and a species that fills 10 pages marked `truncated` (it may have more); deviation 16 | A Trade Center Master PR before T7 |
-| b | Own listings are never in Market data: spec 3.8 and 6.5's "left out" happens in the game. The Trades Desk's own listings (spec 4) come from Animal Storage, not the Market | Trade Center Master spec, with (a) |
+| a | The 10-page cap: TCM's `MAX_PAGES` to 10, and `truncated` only when a refresh read 10 pages **and** 120 rows (Old Man); deviation 16 | A Trade Center Master PR before T7 |
+| b | Own listings in Market data: a second own listing, at a mid-range price, before spec 3.8, 6.5 and the Trades Desk's source of own listings (spec 4) change around it | S26 |
 | c | Still open: a stable listing ID (S26a 6b; Buy, T12); a Frontier Zoo listing without a seller; `MarketUIHasPendingDataRequests` read directly from Lua | S26 |
 | d | BEAST's game-update check for build 1.0.14.1067620 | BEAST |
+| e | Each session notes the Trading and Storage tabs' sort and filters before it, and puts them back after | Every session's checklist |
+
+## 7. Reviews
+
+Old Man approved at `b43c13c` with four notes, taken here: 1.2 and 3.3 (n = 1), 4.1 and follow-up a (10 full pages), 5 and follow-up e (the UI state). 4.2 stays an inference, with its direct reading in c.
