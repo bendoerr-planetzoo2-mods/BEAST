@@ -30,7 +30,7 @@ local Core = module(...)
 local VERSION  = "0.1.0"
 local NAME_MAX = 40
 -- the AddBEASTMod fields BEAST knows (5a); others are logged and ignored
-local FIELDS   = { name = true, version = true, needsBEAST = true, overlay = true, hub = true, park = true, onPage = true, tick = true, onWorld = true, store = true }
+local FIELDS   = { name = true, version = true, needsBEAST = true, overlay = true, hub = true, park = true, onPage = true, tick = true, onWorld = true, store = true, settings = true }
 local PAGE_FIELDS = { css = true, scripts = true }
 
 Core.VERSION = VERSION
@@ -292,6 +292,19 @@ local function checkMod(tMod)
 			return nil, sWhyStore
 		end
 	end
+	-- declared settings (phase 4 plan 5d E4): checked by BEAST.Settings
+	local tSettings = nil
+	if tMod.settings ~= nil then
+		local Settings = need("BEAST.Settings")
+		if Settings == nil then
+			return nil, "it has settings, and BEAST's settings module didn't load"
+		end
+		local sWhySettings
+		tSettings, sWhySettings = Settings.Check(tMod.settings)
+		if tSettings == nil then
+			return nil, sWhySettings
+		end
+	end
 	local tUnknown = {}
 	for k in pairs(tMod) do
 		if not FIELDS[k] then
@@ -310,6 +323,7 @@ local function checkMod(tMod)
 		tTick = tTick,
 		tOnWorld = tOnWorld,
 		tStore = tStore,
+		tSettings = tSettings,
 		sStatus = "registered",
 	}, nil, tUnknown
 end
@@ -352,6 +366,13 @@ local function addModRaw(tMod)
 			return false
 		end
 		return Errors.AddListener(tRec, fn)
+	end
+	-- settings (phase 4 plan 5d E4): handle.beastSettings for every mod,
+	-- handle.settings for a mod that declared some
+	local Settings = need("BEAST.Settings")
+	if Settings ~= nil then
+		Settings.Added(tRec)
+		Settings.Handle(tRec, tHandle)
 	end
 	tRec.tHandle = tHandle
 	return tHandle

@@ -105,7 +105,7 @@ Swap.ListFor = function(sWhere, sVia)
 		local tSpec = (sWhere == "hub" and tRec.tHub) or (sWhere == "park" and tRec.tPark) or nil
 		if tRec.sStatus == "ready" and tSpec ~= nil then
 			tMods[#tMods + 1] = { name = tRec.sName, version = tRec.sVersion, css = copy(tSpec.tCss), scripts = copy(tSpec.tScripts),
-				store = tRec.tStore ~= nil }
+				store = tRec.tStore ~= nil, settings = tRec.tSettings ~= nil }
 		end
 	end
 	-- skipped mods too, for the loaded-mods line (4.6): registration skips and overlay skips
@@ -131,8 +131,15 @@ Swap.ListFor = function(sWhere, sVia)
 	for i, t in ipairs(W.tNotices) do
 		tNotices[i] = { mod = t.mod, text = t.text }
 	end
+	-- every owner's settings and their values (BEAST.Settings, phase 4 plan 5d E4)
+	local Settings = need("BEAST.Settings")
+	local tSettings = {}
+	if Settings ~= nil then
+		local bOk, t = pcall(Settings.ListFor)
+		tSettings = bOk and t or {}
+	end
 	return { where = sWhere, via = sVia, beast = Core and Core.VERSION or "?", mods = tMods, skipped = tSkipped, hubOpen = bHubOpen,
-		notices = tNotices }
+		notices = tNotices, settings = tSettings }
 end
 
 -- a line for every page's banner (BEAST's own problems, e.g. the park guard
@@ -161,9 +168,13 @@ end
 -- the mod that acted hears every one. Each line counts in the page's notices
 -- readout
 Swap.Flash = function(sMod, sText)
-	sMod, sText = tostring(sMod), tostring(sText)
+	Swap.Broadcast("BEAST_Notice", { mod = tostring(sMod), text = tostring(sText) })
+end
+
+-- an event to every page open now (BEAST's own: BEAST.Settings' changes)
+Swap.Broadcast = function(sEvent, tData)
 	for oView in global.pairs(W.tViews) do
-		pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_Notice", { mod = sMod, text = sText })
+		pcall(oView.TriggerEventAtNextAdvance, oView, sEvent, tData)
 	end
 end
 
