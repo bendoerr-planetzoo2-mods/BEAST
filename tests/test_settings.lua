@@ -148,6 +148,12 @@ fnStop()
 Settings.Set("Tcm", "bargainPct", 50)
 check(#tHeard == 4, "removed, it hears no more")
 check(tHandles.Tcm.settings.OnChange("not a function") == false, "OnChange needs a function")
+local nTwice = 0
+local fnTwice = function() nTwice = nTwice + 1 end
+tHandles.Tcm.settings.OnChange(fnTwice)
+tHandles.Tcm.settings:OnChange(fnTwice)
+Settings.Set("Tcm", "bargainPct", 33)
+check(nTwice == 1, "the same function added twice is one listener")
 
 Settings = game({ { "Tcm", mod("Tcm", FIELDS, function(hh)
 	hh.settings.OnChange(function(k) tHeard[#tHeard + 1] = k end)
@@ -166,6 +172,15 @@ end) } })
 Settings.Set("Late", "bargainPct", 70)
 check(#tHeard == 0, "a dropped mod hears nothing")
 check(tLate.h.settings.OnChange(function() end) == false, "and can't listen again")
+local bLate, sLate = Settings.Set("Late", "bargainPct", 80)
+check(bLate == nil and sLate == "Late was dropped or skipped", "its settings take no writes")
+local bListed = false
+for _, t in ipairs(Settings.ListFor()) do
+	if t.owner == "Late" then
+		bListed = true
+	end
+end
+check(not bListed, "and aren't on the page's list")
 
 -----------------------------------------------------------------------
 -- 5. A settings field BEAST can't read skips the mod, saying why
@@ -189,5 +204,9 @@ check(skipped({ { key = "a", type = "choice", options = {}, default = "x" } }):f
 check(skipped({ { key = "a", type = "choice", options = { "x" }, default = "y" } }):find("its default is wrong", 1, true) ~= nil, "a choice whose default isn't an option")
 check(skipped({ { key = "a", type = "boolean", default = true, colour = "red" } }):find("part BEAST doesn't know: colour", 1, true) ~= nil, "an unknown part")
 check(skipped({ { key = "a", type = "number", default = 5, min = 9, max = 1 } }):find("min is over max", 1, true) ~= nil, "min over max")
+check(skipped({ pause = { key = "pause", type = "number", default = 2, min = 1, max = 5 } }):find("not keyed by name (pause)", 1, true) ~= nil, "keyed by name")
+check(skipped({}):find("an empty list", 1, true) ~= nil, "an empty list")
+check(skipped({ { key = "a", type = "boolean", default = true }, extra = { key = "b", type = "boolean", default = true } }):find("not keyed by name (extra)", 1, true) ~= nil, "a list with a named field too")
+check(skipped({ [1] = { key = "a", type = "boolean", default = true }, [3] = { key = "b", type = "boolean", default = true } }):find("not keyed by name", 1, true) ~= nil, "a list with a gap")
 
 G.done("settings")

@@ -6,9 +6,11 @@
 // - A mod that declared settings gets them on its page handle: mod.settings = { get(key), onChange(fn), fields() }.
 // - Every mod's page code reads BEAST's own (the global action pause, actionPause, in seconds) through
 //   beastSettings: import { beastSettings } from '/js/beast/settings.js'; beastSettings.get('actionPause').
-// get(key) is undefined until the page's list has come. onChange(fn) calls fn(key, value) for each value the
-// list brings and for each change after; it returns the function that removes fn. A listener that throws is
-// reported and the others still run. Writes come with BEAST's settings page (step B5).
+// get(key) is undefined until the page's list has come; the list comes before any mod's start(mod), so a mod
+// reads its starting values with get. onChange(fn) calls fn(key, value) on each change after it is added (and,
+// for BEAST's own code added before the list, on each value the list brings); it returns the function that
+// removes fn. A listener that throws is reported and the others still run. Writes come with BEAST's settings
+// page (step B5).
 
 export const BEAST_OWNER = 'BEAST';
 

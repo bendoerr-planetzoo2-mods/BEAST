@@ -18,7 +18,8 @@
 --  Reading, on the mod's handle (Lua):
 --    handle.settings.Get(key), handle.settings.OnChange(fn(key, value))
 --    handle.beastSettings.Get(key), handle.beastSettings.OnChange(fn(key, value))
---  OnChange returns the function that removes the listener. Listeners run
+--  OnChange returns the function that removes the listener; the same
+--  function added again is one listener. Listeners run
 --  in their own pcall, off after MAX_ERRORS errors; none while BEAST's
 --  mods are off. The page reads the same (js/beast/settings.js): each
 --  page's list carries every owner's fields and values, and a change is
@@ -169,13 +170,25 @@ local function checkField(v, tSeen)
 	return tField
 end
 
--- a mod's settings field (AddBEASTMod), checked: the fields, or nil and why
+-- a mod's settings field (AddBEASTMod), checked: the fields, or nil and why.
+-- A list only, of at least one field: a key that isn't 1 to #v (settings
+-- keyed by name, or a gap) is refused, not skipped over (Lilith on #67)
 Settings.Check = function(v)
 	if type(v) ~= "table" then
 		return nil, "settings is a " .. type(v) .. ", not a list"
 	end
+	local n = #v
+	for k in pairs(v) do
+		if type(k) ~= "number" or k ~= math.floor(k) or k < 1 or k > n then
+			return nil, "settings must be a list of fields, { { key = ... }, ... }, not keyed by name (" .. tostring(k) .. ")"
+		end
+	end
+	if n == 0 then
+		return nil, "settings is an empty list; leave it out when there are none"
+	end
 	local tFields, tSeen = {}, {}
-	for i, f in ipairs(v) do
+	for i = 1, n do
+		local f = v[i]
 		local tField, sWhy = checkField(f, tSeen)
 		if tField == nil then
 			return nil, sWhy
@@ -185,7 +198,7 @@ Settings.Check = function(v)
 	return tFields
 end
 
-local function addOwner(sOwner, tFields)
+local function addOwner(sOwner, tFields, tRec)
 	local tValues = {}
 	for _, f in ipairs(tFields) do
 		tValues[f.key] = f.default
@@ -193,7 +206,13 @@ local function addOwner(sOwner, tFields)
 	if St.tOwners[sOwner] == nil then
 		St.tOrder[#St.tOrder + 1] = sOwner
 	end
-	St.tOwners[sOwner] = { tFields = tFields, tValues = tValues }
+	St.tOwners[sOwner] = { tFields = tFields, tValues = tValues, tRec = tRec }
+end
+
+-- an owner whose mod BEAST dropped or skipped: it shows nothing and takes no writes
+local function gone(tOwner)
+	local tRec = tOwner.tRec
+	return tRec ~= nil and (tRec.bDropped == true or tRec.sStatus == "skipped")
 end
 
 -- BEAST's own, once a run
@@ -208,7 +227,7 @@ end
 -- a registered mod's settings (BEAST.Core), the defaults to start
 Settings.Added = function(tRec)
 	if tRec.tSettings ~= nil then
-		addOwner(tRec.sName, tRec.tSettings)
+		addOwner(tRec.sName, tRec.tSettings, tRec)
 	end
 end
 
@@ -268,6 +287,9 @@ Settings.Set = function(sOwner, sKey, v)
 	if f == nil then
 		return nil, tOwner == nil and ("no settings for " .. tostring(sOwner)) or ("no setting " .. tostring(sKey))
 	end
+	if gone(tOwner) then
+		return nil, tostring(sOwner) .. " was dropped or skipped"
+	end
 	local vFit, sWhy = fit(f, v)
 	if vFit == nil then
 		return nil, sWhy
@@ -290,15 +312,23 @@ local function listen(tRec, sOwner, fn)
 		log("warn", tRec.sName, "OnChange needs a function, not a " .. type(fn))
 		return false
 	end
+	-- removed listeners leave the list here; the same function on the same
+	-- owner is one listener (as BEAST.Errors, Lilith on #67)
 	local tKept = {}
-	for _, t in ipairs(St.tListeners) do
-		if not t.bRemoved then
-			tKept[#tKept + 1] = t
+	local t = nil
+	for _, tOld in ipairs(St.tListeners) do
+		if not tOld.bRemoved then
+			tKept[#tKept + 1] = tOld
+			if tOld.tRec == tRec and tOld.sOwner == sOwner and tOld.fn == fn then
+				t = tOld
+			end
 		end
 	end
 	St.tListeners = tKept
-	local t = { tRec = tRec, sMod = tRec.sName, sOwner = sOwner, fn = fn, nErrors = 0, bOff = false, bRemoved = false }
-	St.tListeners[#St.tListeners + 1] = t
+	if t == nil then
+		t = { tRec = tRec, sMod = tRec.sName, sOwner = sOwner, fn = fn, nErrors = 0, bOff = false, bRemoved = false }
+		St.tListeners[#St.tListeners + 1] = t
+	end
 	return function()
 		t.bRemoved = true
 	end
@@ -330,21 +360,26 @@ Settings.Handle = function(tRec, tHandle)
 	end
 end
 
--- what a page's list carries: every owner's fields and values, BEAST first
+-- what a page's list carries: every owner's fields and values, BEAST first;
+-- not a mod BEAST dropped or skipped (Kitten on #67), the mods line's own
+-- population. A mod whose overlay is still mapping is listed, so the
+-- settings page (step B5) shows every mod that can start
 Settings.ListFor = function()
 	local tOut = {}
 	for _, sOwner in ipairs(St.tOrder) do
 		local tOwner = St.tOwners[sOwner]
-		local tFields, tValues = {}, {}
-		for i, f in ipairs(tOwner.tFields) do
-			local tCopy = {}
-			for k, v in pairs(f) do
-				tCopy[k] = v
+		if not gone(tOwner) then
+			local tFields, tValues = {}, {}
+			for i, f in ipairs(tOwner.tFields) do
+				local tCopy = {}
+				for k, v in pairs(f) do
+					tCopy[k] = v
+				end
+				tFields[i] = tCopy
+				tValues[f.key] = tOwner.tValues[f.key]
 			end
-			tFields[i] = tCopy
-			tValues[f.key] = tOwner.tValues[f.key]
+			tOut[#tOut + 1] = { owner = sOwner, fields = tFields, values = tValues }
 		end
-		tOut[#tOut + 1] = { owner = sOwner, fields = tFields, values = tValues }
 	end
 	return tOut
 end
