@@ -189,12 +189,19 @@ Errors.AddListener = function(tRec, fn)
 		log("warn", sMod, "AddServerErrorListener needs a function, not a " .. type(fn))
 		return false
 	end
+	-- removed listeners leave the list here, so it doesn't grow with each
+	-- remove and add (a new table: an error being passed keeps its own)
+	local tKept = {}
 	local t = nil
 	for _, tOld in ipairs(E.tListeners) do
-		if tOld.tRec == tRec and tOld.fn == fn and not tOld.bRemoved then
-			t = tOld
+		if not tOld.bRemoved then
+			tKept[#tKept + 1] = tOld
+			if tOld.tRec == tRec and tOld.fn == fn then
+				t = tOld
+			end
 		end
 	end
+	E.tListeners = tKept
 	if t == nil then
 		t = { tRec = tRec, sMod = sMod, fn = fn, nErrors = 0, bOff = false, bRemoved = false }
 		E.tListeners[#E.tListeners + 1] = t

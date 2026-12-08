@@ -201,5 +201,7 @@ G.serverError({ { nError = 6, nRequestType = 1 } })
 check(n == 1, "removed, it hears no more")
 check(#Errors.State().tListeners == nListeners and Errors.State().tListeners[nListeners].bRemoved == true, "shown as removed")
 check(heard() == "ModA:6:NotAllowed:1,ModA:6:NotAllowed:1", "the other listener still hears both")
+tHandles.ModA:AddServerErrorListener(function() end)
+check(#Errors.State().tListeners == nListeners, "the next add clears the removed one out: the list doesn't grow")
 
 G.done("errors")
