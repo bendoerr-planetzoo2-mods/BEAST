@@ -38,6 +38,9 @@ const rowsHelper = createRows({
     requestFrame: fn => globalThis.requestAnimationFrame(fn),
     setInterval: (fn, n) => globalThis.setInterval(fn, n),
     setTimeout: (fn, n) => globalThis.setTimeout(fn, n),
+    // the hook's row checks run once a render, after it (S25)
+    queueMicrotask: typeof globalThis.queueMicrotask === 'function' ? fn => globalThis.queueMicrotask(fn)
+        : fn => Promise.resolve().then(fn),
     document: globalThis.document,
     report,
     timeReattach: TIME_REATTACH,

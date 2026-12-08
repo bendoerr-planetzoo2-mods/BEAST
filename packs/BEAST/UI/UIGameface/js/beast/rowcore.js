@@ -401,6 +401,14 @@ export function createRows(env) {
         for (const c of e.classes) if (!rowEl.classList.contains(c)) rowEl.classList.add(c);
     }
 
+    // S25: the hook cost 76-127 ms per 10 s on Trading, inside the game's own redraws (a click's frame): a row has
+    // many components, and each one's update checked every box and class of the row through the page engine. Now an
+    // update only notes its row, and each noted row is checked once, in a microtask after the game's render and
+    // before the frame is drawn, so a dropped box is still back in the same frame. Without queueMicrotask (Node
+    // tests), each update checks at once, as before
+    const pendingRows = new Set();
+    let flushQueued = false;
+
     function reattach(component) {
         if (!component) return;
         const rowEl = rowOf(component);
@@ -410,6 +418,33 @@ export function createRows(env) {
             return;
         }
         dirty.add(rowEl);
+        if (!rows.has(rowEl)) return;
+        if (typeof env.queueMicrotask !== 'function') {
+            checkRow(rowEl);
+            return;
+        }
+        pendingRows.add(rowEl);
+        if (flushQueued) return;
+        flushQueued = true;
+        env.queueMicrotask(flushRows);
+    }
+
+    function flushRows() {
+        flushQueued = false;
+        const t = env.timeReattach ? env.now() : 0;
+        for (const rowEl of pendingRows) {
+            try {
+                checkRow(rowEl);
+            } catch (e) {
+                // the scan puts boxes back too
+            }
+        }
+        pendingRows.clear();
+        if (env.timeReattach) stats.reattachMs += env.now() - t;
+    }
+
+    // a row's boxes back in place and its classes kept
+    function checkRow(rowEl) {
         const e = rows.get(rowEl);
         if (e === undefined) return;
         for (const b of e.boxes.values()) {

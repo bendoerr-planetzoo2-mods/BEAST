@@ -195,6 +195,26 @@ test('a re-render that drops the box gets it back in the same update, with no da
     assert.equal(p.helper.stats().reattach, 1);
 });
 
+test('with a microtask queue, updates only note their rows; each row is checked once, after the render (S25)', () => {
+    const p = fakePage();
+    const tasks = [];
+    p.env.queueMicrotask = fn => tasks.push(fn);
+    const a = { n: 0 };
+    p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
+    p.frame();
+    const box = p.box(1);
+    p.host(1).removeChild(box);                    // preact re-renders the row and drops foreign children
+    for (let k = 0; k < 50; k++) p.options.afterUpdate({ base: p.host(k % 3) });
+    assert.equal(tasks.length, 1, 'one microtask for the whole render');
+    assert.equal(p.box(1), null, 'not yet: the rows are checked when the render ends');
+    tasks.shift()();
+    assert.equal(p.box(1), box, 'back after the render, before the frame is drawn');
+    assert.equal(p.helper.stats().reattach, 1);
+    assert.equal(a.n, 3, 'no mod code');
+    p.options.afterUpdate({ base: p.host(0) });
+    assert.equal(tasks.length, 1, 'the next render queues again');
+});
+
 test('a pass reads only the rows that updated, one id each; mod code only when the animal changes', () => {
     const p = fakePage();
     const a = { n: 0 };
