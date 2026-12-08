@@ -20,8 +20,9 @@
 //
 // What after() keeps: the game's differ never touches an element it didn't create. It reuses or removes only children
 // carrying preact's own mark, and places new ones before its own (preact.js:286-297, :330-337, :347-350, build
-// 27123509). So a mod's element appended at the end of a container stays there through the game's redraws; only the
-// container itself being replaced drops it. after() looks for its element and puts it back when missing, nothing more.
+// 27123509). So append a mod's element at the end of a container: there it stays through the game's redraws, and only
+// the container itself being replaced drops it. In the middle, the differ's reordering can remove it (:333). after()
+// looks for its element and puts it back when missing, nothing more.
 //
 // Each hook runs in its own try/catch: one that throws MAX_ERRORS times in a row is off for the page's life, reported to
 // BEAST's log, and the other hooks go on; a call that succeeds starts the count again. Nothing a hook does can throw
