@@ -4,9 +4,9 @@ Status: run 2026-12-08, 22:09–22:49 UTC, by the agent with computer use, at th
 
 ## 1. Bottom line
 
-1.1. **E8 works in the game.** The hook ran on the storage panel's updates; the row showed within 1 s of a selection; no hook error (`hookStats`: 68 calls, 0 errors at the first check).
+1.1. **E8 works in the game.** The hook ran on the storage panel's updates; the row showed within 1 s of a selection. `hookStats` was read once, in start 1: 68 calls, 0 errors. It wasn't read in later starts, so no error count covers the whole session (Lilith, Old Man, Kitten).
 
-1.2. **A mod's element does not survive the panel closing.** On unmount the game's preact removes an element without its mark from its parent and takes its children apart too (`preact.js:436-457`, build 27123509). A row kept and re-appended came back empty and invisible. Build the element again; `hookcore.js`'s header now says so.
+1.2. **A mod's element does not survive the panel closing.** Seen in start 1: the row, kept and re-appended after the panel opened again, was empty and invisible (469×43, no children). Read in the game's code, not measured: on unmount preact removes an element without its mark from its parent and takes its children apart too (`preact.js:436-457`, build 27123509), which explains it (Old Man, Kitten). Build the element again; `hookcore.js`'s header now says so.
 
 1.3. **Gameface draws no `title` tooltip.** A `title` set on the game's own Send to Trading showed nothing after 3 s of hover. A mod draws its own tooltip.
 
@@ -58,12 +58,13 @@ Also:
 
 | # | Item | Where |
 |---|---|---|
+| a0 | First in the next session: select A, then B with a lower maximum, then A and click at once; A lists at its rule price, held only to its own limits. The case that would have caught TradeCenterMaster#17's too-cheap price (Lilith, Kitten) | The next session with Trade Center Master |
 | a | Not run: a server refusal, the pause, the guards' waits, the hello after each world change, quits on every path, the A-B timing on Storage and Trading, and spec 11.4's items | Trade Center Master release 1 plan, S26 row |
-| b | The button keeps "Listed" after the game's Cancel Trade, until another animal is selected | Owner's call |
+| b | A wrong state: the button keeps "Listed" after the game's Cancel Trade, until another animal is selected, as the run is bound to the key, not to the animal's listed state. Cheap fix: drop a done run when its animal is back in the storage view (Lilith, Old Man, Kitten) | Trade Center Master |
 | c | A gamepad can't reach the copies (not `Focusable`) | Owner's call (Lilith on TradeCenterMaster#17) |
 | d | S26c follow-up c (a refresh right after another; the restore on other columns) was not run | The next session with Trade Center Master |
 | e | BEAST Console's paste stopped working; long lines had to be typed in pieces | BEAST Console |
 
 ## 6. Reviews
 
-None yet.
+All three approved at `e6d03ad`. Their notes are taken here: 1.1's error count scoped to its one reading (Lilith, Old Man, Kitten); 1.2's halves marked seen and read (Old Man, Kitten); follow-up b a wrong state with its fix, and a0 first (Lilith, Old Man, Kitten); `hookcore.js`'s header covers an element rendered with the game's preact (Kitten).

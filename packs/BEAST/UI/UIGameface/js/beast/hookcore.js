@@ -22,9 +22,11 @@
 // carrying preact's own mark, and places new ones before its own (preact.js:286-297, :330-337, :347-350, build
 // 27123509). So append a mod's element at the end of a container: there it stays through the game's redraws, and only
 // the container itself being replaced drops it. In the middle, the differ's reordering can remove it (:333). When the
-// component unmounts (a panel closed, or redrawn as another), preact removes a mod's element from its parent and takes
-// its children apart too (:436-457, S26): an element kept for the next mount comes back empty, so after() builds its
-// element again when it is missing or emptied, nothing more.
+// component unmounts (a panel closed, or redrawn as another), preact removes an element built with DOM calls from its
+// parent and takes its children apart too (:436-457; the emptied element seen in S26): one kept for the next mount
+// comes back empty. One rendered with the game's preact carries the mark, leaves whole with the panel, and may come back
+// inside a recycled one (:710-720; read, not measured). Either way after() checks its element and builds it again when
+// it is missing or emptied, nothing more.
 //
 // Each hook runs in its own try/catch: one that throws MAX_ERRORS times in a row is off for the page's life, reported to
 // BEAST's log, and the other hooks go on; a call that succeeds starts the count again. Nothing a hook does can throw
