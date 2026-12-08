@@ -339,6 +339,20 @@ local function addModRaw(tMod)
 		tHandle.store = Store.Handle(tRec)
 		Store.Added(tRec)
 	end
+	-- the franchise server's errors (phase 4 plan 5d E7): once, best at registration,
+	-- local fnStop = handle:AddServerErrorListener(function(nError, sName, nRequestType) end);
+	-- a dot call works too. Returns the function that removes it, or false (BEAST.Errors)
+	tHandle.AddServerErrorListener = function(a, b)
+		local fn = a
+		if a == tHandle then
+			fn = b
+		end
+		local Errors = need("BEAST.Errors")
+		if Errors == nil then
+			return false
+		end
+		return Errors.AddListener(tRec, fn)
+	end
 	tRec.tHandle = tHandle
 	return tHandle
 end
@@ -674,6 +688,11 @@ Core.Boot = function()
 				wrapOnly = function(fn) return Dispatcher.IsOriginal("UI2.ViewWrapper", "Load", fn) end,
 				wrapOnlyWhy = "its Load isn't the ViewWrapper.Load BEAST first found (it was created after BEAST's hook, or another mod wrapped it)" })
 		end
+	end
+	-- the franchise server's errors, for mods (phase 4 plan 5d E7): one receiver a run
+	local Errors = need("BEAST.Errors")
+	if Errors ~= nil then
+		pcall(Errors.Install)
 	end
 	log("info", "BEAST", "BEAST " .. VERSION .. " booted")
 end

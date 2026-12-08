@@ -151,8 +151,21 @@ api = {
 	-- G.bInWorldSwitch: the game is between worlds (BaseGame's bInWorldSwitch)
 	game = { IsInWorldSwitch = function() return G.bInWorldSwitch == true end },
 	debug = { IsDebugAllowed = function() return false end, Trace = function() end, Warning = function() end },
+	-- the game's global message receivers (BEAST.Errors): RegisterGlobalReceiver
+	-- keeps each for the run; G.serverError delivers a database error message to them
+	messaging = {
+		MsgType_DatabaseErrorMessage = 41,
+		RegisterGlobalReceiver = function(nType, fn)
+			if G.bNoMessaging then
+				error("no messaging")
+			end
+			G.tReceivers[#G.tReceivers + 1] = { nType = nType, fn = fn }
+		end,
+	},
 	-- the world and its dialog stack (the fail-safe notice, 3.13)
 	world = {
+		-- the world's APIs: the franchise API's DatabaseError_* values (BEAST.Errors)
+		GetWorldAPIs = function() return { franchise = G.tFranchise } end,
 		GetActive = function() return G.sWorld end,
 		GetCurrent = function() return G.sWorld end,
 		GetScript = function()
@@ -204,6 +217,26 @@ api = {
 		end,
 	},
 }
+
+-- the franchise API's error codes, as the game numbers them (stand-ins)
+G.tFranchise = {
+	DatabaseError_Ok = 0, DatabaseError_Unknown = 1, DatabaseError_DidNotGetResponse = 2,
+	DatabaseError_CouldNotParseResponse = 3, DatabaseError_InternalServerError = 4,
+	DatabaseError_MaintainanceMode = 5, DatabaseError_NotAllowed = 6, DatabaseError_NotAuthorised = 7,
+	DatabaseError_NotEnoughCC = 8, DatabaseError_NotImplemented = 9, DatabaseError_PlayerBanned = 10,
+	DatabaseError_ProfanityFilter = 11, DatabaseError_UnprocessableContent = 12,
+}
+G.tReceivers = {}
+
+-- the server answers with errors: { { nError, nRequestType }, ... } to every
+-- receiver registered for database error messages
+function G.serverError(tMessages)
+	for _, t in ipairs(G.tReceivers) do
+		if t.nType == api.messaging.MsgType_DatabaseErrorMessage then
+			t.fn(tMessages)
+		end
+	end
+end
 
 -- the game's class rule (common.object _object_class, 2.52): a subclass
 -- copies its parent's functions when it is created
@@ -391,6 +424,7 @@ function G.reset()
 	G.bCheckSilent = false
 	G.bNoDialogStack = false
 	G.tDialogs = {}
+	G.tReceivers, G.bNoMessaging = {}, false
 	package.preload["Interfaces.IDialogStack"] = function() return { Priority_Gameplay = 4 } end
 	tContentToCall = {}
 	-- game modules: loaded before mods (2.45) or later, through require
