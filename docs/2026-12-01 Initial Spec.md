@@ -449,7 +449,7 @@ Phase 2's carried-over follow-ups (phase 2 plan 9.15; S23 results section 4; pla
 | Player profile store, game clock, patch hook | infrastructure | BEAST (4B) | — |
 | Debug log, script profiler, checkpoint trace | infrastructure | BEAST Debug (4.8) | — |
 
-8.1. Shared genetics maths (gene scores, strands, the chance of a 100% young) is used by Gene Lens Master, Zoo Breeding Master and Market picks. Proposed: Gene Lens Master owns it and provides it to the others (4.15).
+8.1. Shared genetics maths (gene scores, strands, the chance of a 100% young) is used by Gene Lens Master, Zoo Breeding Master and Market picks. Proposed: Gene Lens Master owns it and provides it to the others (4.15). Trade Center Master: no, it stands alone and copies the gene score (owner, TCM spec 11.1 z, 2026-12-08).
 
 ## 9. How other games load many mods
 
