@@ -17,7 +17,10 @@
    edge of the list can cut it. S18: astride the row's top edge (PZ2QoL's place), the list's top
    edge cut the first row's badge through its text. Never style the game's own elements: the
    game's Repeater places rows (PZ2QoL badges.js). */
-.BEAST_rowBadges, .BEAST_rowBadges * {
+/* `> *`, never ` *`: a rule keyed on `*` is tried on every element of the page at each restyle, and a descendant
+   one walks all its ancestors. S25: BEAST alone, with no badges, made the Market's next page and sort frames
+   slower. A mod sets display on its own elements below its badge (Gene Lens Master names its classes) */
+.BEAST_rowBadges, .BEAST_rowBadges > * {
   display: flex;
 }
 .BEAST_rowBadges {
@@ -67,7 +70,7 @@
 }
 
 /* a small rounded label, the shape of PZ2QoL's score badge */
-.BEAST_chip, .BEAST_chip * {
+.BEAST_chip, .BEAST_chip > * {
   display: flex;
 }
 .BEAST_chip {
@@ -85,7 +88,7 @@
 }
 
 /* the error banner (banner.js): mods' errors, top centre, click to close */
-.BEAST_banner, .BEAST_banner * {
+.BEAST_banner, .BEAST_banner > * {
   display: flex;
 }
 .BEAST_banner {
