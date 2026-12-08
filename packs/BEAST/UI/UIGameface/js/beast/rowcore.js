@@ -68,10 +68,10 @@ export const REPAINT_HOLD_MS = 100;
 export const REPAINT_SLACK_MS = 50;   // repaints due this close together go in one overlay
 export const REPAINT_MAX = 400;       // queued repaints kept at most (the newest)
 export const REPAINT_CLASS = 'BEAST_repaint';
-// how the repaint is made (S24 10.8 e; X21): the overlay (today's), a class on the row for one frame, the row's
-// opacity at 0.99 for REPAINT_HOLD_MS, or none. Set from BEAST Console for S25: (await game('beast/rows.js')).setRepaint('off')
-export const REPAINT_METHODS = ['overlay', 'class', 'opacity', 'off'];
-export const REPAINT_POKE_CLASS = 'BEAST_repaintPoke';
+// how the repaint is made (S24 10.8 e; X21): the overlay (today's), the row's opacity at 0.99 for REPAINT_HOLD_MS, or
+// none. Set from BEAST Console: (await game('beast/rows.js')).setRepaint('off'). S25: a class on the row didn't draw a
+// first row's missing text through two pokes, so it was dropped; opacity is not yet shown to draw it
+export const REPAINT_METHODS = ['overlay', 'opacity', 'off'];
 export const REPAINT_STYLE = 'display:flex;position:absolute;z-index:9000;pointer-events:none;'
     + 'background-color:rgba(0,0,0,0.02);';
 // a row's identity: its animal's id (the game's selection events use it), else these values
@@ -284,7 +284,9 @@ export function createRows(env) {
         return box.parentNode;
     }
 
-    // X21's class and opacity methods on each due box's row (S24 10.6: neither cost a frame of 50 ms or more)
+    // X21's opacity method on each due box's row (S24 10.6: no frame of 50 ms or more). The row's own inline opacity
+    // is put back after the last poke still holding it, so overlapping pokes keep the first value (Kitten on #58)
+    const poked = new Map();               // row -> { was: its inline opacity before the first poke, n: pokes held }
     function pokeRows(boxes) {
         const rowsDue = new Set();
         for (const box of boxes) {
@@ -293,19 +295,20 @@ export function createRows(env) {
             if (r) rowsDue.add(r);
         }
         if (!rowsDue.size) return;
-        const byClass = repaintMethod === 'class';
         for (const r of rowsDue) {
-            if (byClass) r.classList.add(REPAINT_POKE_CLASS);
-            else r.style.opacity = '0.99';
+            const p = poked.get(r) || { was: r.style.opacity, n: 0 };
+            p.n += 1;
+            poked.set(r, p);
+            r.style.opacity = '0.99';
         }
-        const undo = () => {
+        env.setTimeout(() => {
             for (const r of rowsDue) {
-                if (byClass) r.classList.remove(REPAINT_POKE_CLASS);
-                else r.style.opacity = '';
+                const p = poked.get(r);
+                if (!p || --p.n > 0) continue;
+                poked.delete(r);
+                r.style.opacity = p.was;
             }
-        };
-        if (byClass) env.requestFrame(undo);
-        else env.setTimeout(undo, REPAINT_HOLD_MS);
+        }, REPAINT_HOLD_MS);
         stats.repaints += 1;
     }
 

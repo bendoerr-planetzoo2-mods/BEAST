@@ -52,5 +52,5 @@ export const refreshRowBadges = mod => rowsHelper.refresh(mod);
 export const setRowSource = source => rowsHelper.setRowSource(source);
 export const rowStats = () => rowsHelper.stats();
 export const rowPlaces = () => rowsHelper.places();
-// S25 (S24 10.8 e): the late repaint's method, from BEAST Console: overlay, class, opacity or off
+// S25 (S24 10.8 e): the late repaint's method, from BEAST Console: overlay, opacity or off
 export const setRepaint = m => rowsHelper.setRepaint(m);

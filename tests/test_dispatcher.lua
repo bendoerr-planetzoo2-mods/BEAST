@@ -164,6 +164,15 @@ check(not G.logHas("Game.Thing.NeverThere is still not a function"), "no error b
 G.advance(2)
 check(G.logHas("error dispatcher: Game.Thing.NeverThere is still not a function 60 frames on (already loaded); hooks wait for it"),
 	"still missing 60 frames on: an error")
+-- absent, then it appears and wrapOnly declines it: the dispatcher replaces the record, and the wait asks the
+-- module's table, so no false error (Kitten, Old Man, Lilith on #58)
+Dispatcher.Hook("Late", { module = "Game.Thing", func = "Declined", before = function() end,
+	wrapOnly = function() return false end, wrapOnlyWhy = "test: never wrapped" })
+Thing.Declined = function() end
+require("Game.Thing")
+check(G.logHas("Game.Thing.Declined: not wrapped (require): test: never wrapped"), "it appeared and was declined")
+G.advance(70)
+check(not G.logHas("Game.Thing.Declined is still not a function"), "declined, not missing: no error 60 frames on")
 bOk, e = pcall(require, "Game.NotThere")
 check(not bOk and string.find(tostring(e), "Game.NotThere", 1, true), "require of a missing module still raises its own error")
 check(tryrequire("Game.NotThere") == nil, "tryrequire of a missing module still returns nil")

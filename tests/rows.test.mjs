@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRows, screenSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PASS_MS, SCAN_MS, REWORK_MS, STATS_MS, MAX_ERRORS,
-    REPAINT_MS, REPAINT_HOLD_MS, REPAINT_CLASS, REPAINT_POKE_CLASS }
+    REPAINT_MS, REPAINT_HOLD_MS, REPAINT_CLASS }
     from '../packs/BEAST/UI/UIGameface/js/beast/rowcore.js';
 import { createBanner, MAX_LINES } from '../packs/BEAST/UI/UIGameface/js/beast/banner.js';
 
@@ -478,11 +478,12 @@ test('a box whose badges changed is repainted REPAINT_MS later: one overlay over
     assert.equal(p.helper.stats().repaints, 2);
 });
 
-test('the repaint method (S24 10.8 e): off makes none; class pokes each row for a frame; opacity for REPAINT_HOLD_MS; no overlay', () => {
+test('the repaint method (S24 10.8 e): off makes none; opacity for REPAINT_HOLD_MS, the row\'s own value put back; no overlay', () => {
     const p = fakePage();
     const t = timers(p);
     const overlays = () => p.root.childNodes.filter(c => c.className === REPAINT_CLASS);
     assert.equal(p.helper.setRepaint('bogus'), 'overlay', 'an unknown method is refused');
+    assert.equal(p.helper.setRepaint('class'), 'overlay', 'class is gone: S25 showed it did not draw the missing text');
     assert.equal(p.helper.setRepaint('off'), 'off');
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
     p.frame();
@@ -493,30 +494,20 @@ test('the repaint method (S24 10.8 e): off makes none; class pokes each row for 
     assert.equal(p.helper.stats().repaints, 0, 'off: no repaint');
     assert.equal(p.helper._repaintsQueued(), 0, 'off: the queue is spent');
 
-    p.helper.setRepaint('class');
-    p.setAnimal(0, 'Other');
-    p.update(0);
-    p.frame();
-    p.advance(REPAINT_MS[0]);
-    t.run();
-    assert.ok(p.rowEls[0].classList.contains(REPAINT_POKE_CLASS), 'class: on the changed row');
-    assert.ok(!p.rowEls[1].classList.contains(REPAINT_POKE_CLASS), 'class: not on an unchanged row');
-    p.frame();
-    assert.ok(!p.rowEls[0].classList.contains(REPAINT_POKE_CLASS), 'class: gone the next frame');
-    assert.equal(overlays().length, 0, 'class: no overlay');
-
     p.helper.setRepaint('opacity');
+    p.rowEls[1].style.opacity = '0.5';             // the row's own inline value (Kitten on #58)
     p.setAnimal(1, 'Third');
     p.update(1);
     p.frame();
-    p.advance(REPAINT_MS[1]);
+    p.advance(REPAINT_MS[0]);
     t.run();
     assert.equal(p.rowEls[1].style.opacity, '0.99', 'opacity: on the changed row');
+    assert.equal(p.rowEls[0].style.opacity, undefined, 'opacity: not on an unchanged row');
     p.advance(REPAINT_HOLD_MS);
     t.run();
-    assert.equal(p.rowEls[1].style.opacity, '', 'opacity: back after REPAINT_HOLD_MS');
+    assert.equal(p.rowEls[1].style.opacity, '0.5', "opacity: the row's own value back after REPAINT_HOLD_MS");
     assert.equal(overlays().length, 0, 'opacity: no overlay');
-    assert.ok(p.helper.stats().repaints >= 2, 'class and opacity count as repaints');
+    assert.ok(p.helper.stats().repaints >= 1, 'opacity counts as a repaint');
 });
 
 test('no change, no repaint; a box gone from the page or without a size is skipped', () => {

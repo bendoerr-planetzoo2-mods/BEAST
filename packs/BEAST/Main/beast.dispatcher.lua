@@ -387,7 +387,7 @@ local function ensure(tMod, tModule, sRoute)
 			elseif rec == nil then
 				-- often it appears in the same frame (a manager's module loads before its functions are set,
 				-- every park load in S24): an info line now, an error only if it is still missing later
-				rec = { sState = "absent", sName = target.sName, sRoute = sRoute, nAbsentAt = D.nFrames }
+				rec = { sState = "absent", sName = target.sName, sRoute = sRoute, nAbsentAt = D.nFrames, tMod = tMod, sFunc = sFunc }
 				tTab.tFn[sFunc] = rec
 				D.tWaits[rec] = true
 				log("info", target.sName .. " is a " .. type(fnNow) .. ", not a function (" .. sRoute .. "); hooks wait for it")
@@ -418,7 +418,13 @@ local function ensure(tMod, tModule, sRoute)
 end
 
 -- once a game frame (BEAST.World): a function hooks still wait for WAIT_FRAMES
--- frames after it was first missing is told as an error, once
+-- frames after it was first missing is told as an error, once. Whether it is
+-- still missing is asked of the module's current table, not of the record: the
+-- dispatcher replaces a record when the module gets a new table, or when the
+-- function arrives and is declined (Lilith, Kitten, Old Man on #58).
+-- The clock is World's frame(), BEAST's hook on GameScript.OnAdvance: a missing
+-- OnAdvance never ages, so it gets only the info line. The update check still
+-- lists it (beast.pages.lua) (Lilith on #58)
 local WAIT_FRAMES = 60
 Dispatcher.CheckWaits = function()
 	D.nFrames = D.nFrames + 1
@@ -426,7 +432,8 @@ Dispatcher.CheckWaits = function()
 		return
 	end
 	for rec in pairs(D.tWaits) do
-		if rec.sState ~= "absent" then
+		local tModule = loadedModule(rec.tMod)
+		if rec.sState ~= "absent" or (type(tModule) == "table" and type(tModule[rec.sFunc]) == "function") then
 			D.tWaits[rec] = nil
 		elseif D.nFrames - rec.nAbsentAt >= WAIT_FRAMES then
 			D.tWaits[rec] = nil
