@@ -58,7 +58,7 @@ Also:
 
 | # | Item | Where |
 |---|---|---|
-| a0 | Select A, then B with a lower maximum, then A and click at once; A lists at its rule price, held only to its own limits. The case that would have caught TradeCenterMaster#17's too-cheap price (Lilith, Kitten) | **Done in S26d (6): passed** |
+| a0 | Select A, then B with a lower maximum, then A and click at once; A lists at its rule price, held only to its own limits. The case that would have caught TradeCenterMaster#17's too-cheap price (Lilith, Kitten) | Run in S26d (6): no too-cheap price seen; the stale window was not confirmed open. A real test needs the badge read at the click (a per-click log of `m.price` beside `m.ask`, or BEAST Console) or a control run of `d78ca56`: owner's call |
 | a | Not run: a server refusal, the pause, the guards' waits, the hello after each world change, quits on every path, the A-B timing on Storage and Trading, and spec 11.4's items | Trade Center Master release 1 plan, S26 row |
 | b | A wrong state: the button keeps "Listed" after the game's Cancel Trade, until another animal is selected, as the run is bound to the key, not to the animal's listed state. Cheap fix: drop a done run when its animal is back in the storage view (Lilith, Old Man, Kitten) | **Fixed in TradeCenterMaster#19; seen working in S26d (6)** |
 | c | A gamepad can't reach the copies (not `Focusable`) | Owner's call (Lilith on TradeCenterMaster#17) |
@@ -71,12 +71,12 @@ Also:
 
 | Check | Result |
 |---|---|
-| a0: Cheetah (6.8 yrs, maximum 10,000), then Grey Wolf (maximum 4,100), then the Cheetah and Quick List at once | The badges read 10,000 and 4,100 in turn. The click came as the panel redrew; within 1 s the game's listed view showed Trade Price **10,000**, 11:59:59: the Cheetah, at its own maximum, not the wolf's |
+| a0: Cheetah (6.8 yrs, maximum 10,000), then Grey Wolf (maximum 4,100), then the Cheetah and Quick List at once | The badges read 10,000 and 4,100 in turn. The click came as the panel redrew; within 1 s the game's listed view showed Trade Price **10,000**, 11:59:59: the Cheetah, at its own maximum. The badge at the click wasn't read, so whether the page still held the wolf's limits then isn't shown: #17's build would also list 10,000 had the Cheetah's limits landed first (Old Man, Lilith, Kitten) |
 | The listed view | Quick List read "Listing" under Cancel Trade for a moment, then the row hid |
 | b: Cancel Trade | The storage view back; the button read **Quick List**, CC 10,000 (TradeCenterMaster#19) |
 
-6.2. Both pass. Follow-up a (the rest of the plan's S26 list) stays open.
+6.2. b passes. a0: no too-cheap price seen; the stale window was not confirmed open (5, a0). The fix rests on the code: the job sends the unheld price (TradeCenterMaster#17). Follow-up a (the rest of the plan's S26 list) stays open.
 
 ## 7. Reviews
 
-All three approved at `e6d03ad`. Their notes are taken here: 1.1's error count scoped to its one reading (Lilith, Old Man, Kitten); 1.2's halves marked seen and read (Old Man, Kitten); follow-up b a wrong state with its fix, and a0 first (Lilith, Old Man, Kitten); `hookcore.js`'s header covers an element rendered with the game's preact (Kitten).
+All three approved at `e6d03ad`. Their notes are taken here: 1.1's error count scoped to its one reading (Lilith, Old Man, Kitten); 1.2's halves marked seen and read (Old Man, Kitten); follow-up b a wrong state with its fix, and a0 first (Lilith, Old Man, Kitten); `hookcore.js`'s header covers an element rendered with the game's preact (Kitten). S26d (section 6, #73): all three approved at `9ac5a02`; a0 reworded as not confirming the stale window (Old Man, Lilith, Kitten).
