@@ -149,11 +149,30 @@ Dispatcher.Hook("Late", { module = "Game.Thing", func = "Advance", before = func
 Thing:Advance(1)
 check(calls() == "Late,game1" and G.logHas("Game.Thing.Advance: dispatcher in place (already loaded)"), "a hook on a loaded module goes in at once")
 Dispatcher.Hook("Late", { module = "Game.Thing", func = "Missing", before = function() rec("Missing") end })
-check(G.logHas("Game.Thing.Missing is a nil, not a function (already loaded); hooks wait for it"), "a missing function is logged")
+check(G.logHas("info dispatcher: Game.Thing.Missing is a nil, not a function (already loaded); hooks wait for it"), "a missing function is logged")
+-- S24 10.8 j: only an info line while it may still appear; an error once it is still missing 60 frames on
+check(not G.logHas("error dispatcher: Game.Thing.Missing"), "no error at once")
 Thing.Missing = function() rec("missing-orig") end
 require("Game.Thing")
 Thing:Missing()
 check(calls() == "Missing,missing-orig" and G.logHas("Game.Thing.Missing: dispatcher in place; the function appeared"), "a function that appears later is hooked")
+G.advance(70)
+check(not G.logHas("Game.Thing.Missing is still not a function"), "it appeared: no error later either")
+Dispatcher.Hook("Late", { module = "Game.Thing", func = "NeverThere", before = function() end })
+G.advance(59)
+check(not G.logHas("Game.Thing.NeverThere is still not a function"), "no error before 60 frames")
+G.advance(2)
+check(G.logHas("error dispatcher: Game.Thing.NeverThere is still not a function 60 frames on (already loaded); hooks wait for it"),
+	"still missing 60 frames on: an error")
+-- absent, then it appears and wrapOnly declines it: the dispatcher replaces the record, and the wait asks the
+-- module's table, so no false error (Kitten, Old Man, Lilith on #58)
+Dispatcher.Hook("Late", { module = "Game.Thing", func = "Declined", before = function() end,
+	wrapOnly = function() return false end, wrapOnlyWhy = "test: never wrapped" })
+Thing.Declined = function() end
+require("Game.Thing")
+check(G.logHas("Game.Thing.Declined: not wrapped (require): test: never wrapped"), "it appeared and was declined")
+G.advance(70)
+check(not G.logHas("Game.Thing.Declined is still not a function"), "declined, not missing: no error 60 frames on")
 bOk, e = pcall(require, "Game.NotThere")
 check(not bOk and string.find(tostring(e), "Game.NotThere", 1, true), "require of a missing module still raises its own error")
 check(tryrequire("Game.NotThere") == nil, "tryrequire of a missing module still returns nil")

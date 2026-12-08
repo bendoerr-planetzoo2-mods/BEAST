@@ -68,6 +68,10 @@ export const REPAINT_HOLD_MS = 100;
 export const REPAINT_SLACK_MS = 50;   // repaints due this close together go in one overlay
 export const REPAINT_MAX = 400;       // queued repaints kept at most (the newest)
 export const REPAINT_CLASS = 'BEAST_repaint';
+// how the repaint is made (S24 10.8 e; X21): the overlay (today's), the row's opacity at 0.99 for REPAINT_HOLD_MS, or
+// none. Set from BEAST Console: (await game('beast/rows.js')).setRepaint('off'). S25: a class on the row didn't draw a
+// first row's missing text through two pokes, so it was dropped; opacity is not yet shown to draw it
+export const REPAINT_METHODS = ['overlay', 'opacity', 'off'];
 export const REPAINT_STYLE = 'display:flex;position:absolute;z-index:9000;pointer-events:none;'
     + 'background-color:rgba(0,0,0,0.02);';
 // a row's identity: its animal's id (the game's selection events use it), else these values
@@ -193,10 +197,11 @@ export function createRows(env) {
     // passes to 2.9 ms, S23 4c), but looks at one row at least (plan 12.3 a; Old Man on #46)
     const recentLooks = [];
     let looking = 'pass';                  // what lookRow runs inside: 'pass' or 'scan' (its put-backs are counted apart)
+    let repaintMethod = 'overlay';         // REPAINT_METHODS (S24 10.8 e)
     let hubOpen = true;                    // Lua's hub-open / hub-close (phase 4 plan 5a a): closed, no pass or scan
     const fresh = () => ({ since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, queryMs: 0,
         queryMax: 0, rowMax: 0, rowMod: '-', calls: 0, callMs: 0, reattach: 0, reattachMs: 0, repaints: 0, repaintMs: 0,
-        refreshes: 0, refreshMod: '-', putBackMs: 0, putBackMax: 0, scanPutBacks: 0, passPutBacks: 0 });
+        refreshes: 0, refreshMod: '-', putBackMs: 0, putBackMax: 0, scanPutBacks: 0, passPutBacks: 0, rowParts: '' });
     const stats = fresh();
 
     function noteLook(ms) {
@@ -270,6 +275,43 @@ export function createRows(env) {
         return false;
     }
 
+    // the box's row: the list item around it, else the box's parent
+    function rowAround(box) {
+        const cls = ROW_SELECTOR.slice(1);
+        for (let n = box.parentNode, i = 0; n && i < HOST_STEPS + 4; n = n.parentNode, i++) {
+            if (n.classList && n.classList.contains(cls)) return n;
+        }
+        return box.parentNode;
+    }
+
+    // X21's opacity method on each due box's row (S24 10.6: no frame of 50 ms or more). The row's own inline opacity
+    // is put back after the last poke still holding it, so overlapping pokes keep the first value (Kitten on #58)
+    const poked = new Map();               // row -> { was: its inline opacity before the first poke, n: pokes held }
+    function pokeRows(boxes) {
+        const rowsDue = new Set();
+        for (const box of boxes) {
+            if (!box.childNodes.length || !inPage(box)) continue;
+            const r = rowAround(box);
+            if (r) rowsDue.add(r);
+        }
+        if (!rowsDue.size) return;
+        for (const r of rowsDue) {
+            const p = poked.get(r) || { was: r.style.opacity, n: 0 };
+            p.n += 1;
+            poked.set(r, p);
+            r.style.opacity = '0.99';
+        }
+        env.setTimeout(() => {
+            for (const r of rowsDue) {
+                const p = poked.get(r);
+                if (!p || --p.n > 0) continue;
+                poked.delete(r);
+                r.style.opacity = p.was;
+            }
+        }, REPAINT_HOLD_MS);
+        stats.repaints += 1;
+    }
+
     function repaint() {
         repaintTimer = null;
         const t = env.now();
@@ -280,6 +322,16 @@ export function createRows(env) {
             else keep.push(q);
         }
         repaintQueue = keep;
+        if (repaintMethod !== 'overlay') {
+            try {
+                if (repaintMethod !== 'off') pokeRows(boxes);
+            } catch (err) {
+                env.report('BEAST', 'fail', `row badges repaint (${repaintMethod}): ${String((err && err.message) || err)}`);
+            }
+            stats.repaintMs += env.now() - t;
+            armRepaint();
+            return;
+        }
         try {
             let x0 = Infinity;
             let y0 = Infinity;
@@ -584,7 +636,9 @@ export function createRows(env) {
             e = { boxes: new Map(), classes: new Set(), ctx: null, ctxKey: '', screen: null, ident: null, gen: -1 };
             rows.set(rowEl, e);
         }
+        const tIdent = env.now();
         const ident = typeof source.identity === 'function' ? source.identity(ctx, ctxKey, screen, extraIdentity) : identityOf(ctx);
+        slow.identMs = env.now() - tIdent;
         // the element's slot is stored before the unread-slot return below: an element moved to another slot
         // while that slot is unread would otherwise keep the old slot's key, and show that slot's animal once
         // it is read (Old Man on #37)
@@ -609,8 +663,11 @@ export function createRows(env) {
         if (moved || e.ident !== ident || e.gen !== generation) {
             e.ident = ident;
             e.gen = generation;
+            const tWork = env.now();
             work(rowEl, e, slow);
+            slow.workMs = env.now() - tWork;
         }
+        const tPlace = env.now();
         findAnchors(rowEl, e);
         for (const b of e.boxes.values()) {
             if (!b.box.childNodes.length) {
@@ -634,13 +691,14 @@ export function createRows(env) {
             if (b.dirty) queueRepaint(b.box);
             b.dirty = false;
         }
+        slow.placeMs = env.now() - tPlace;
     }
 
     // one row, timed: the slowest row of the window and the mod slowest in it go into the timing line (S18 9.10 b).
     // Returns what lookRow saw of it ({ screen, ctxKey, hit }), or null
     function lookTimed(rowEl) {
         const t = env.now();
-        const slow = { ms: 0, mod: '-' };
+        const slow = { ms: 0, mod: '-', identMs: 0, workMs: 0, placeMs: 0 };
         seen = null;
         lookRow(rowEl, slow);
         const ms = env.now() - t;
@@ -650,6 +708,11 @@ export function createRows(env) {
             // the slowest badge's name when its time is at least half the row's; otherwise BEAST, whose own row work
             // (or a stall: GC, a layout flush) took the time. S21's 16 ms row read `-` (plan 12.3 c; Kitten on #43)
             stats.rowMod = slow.mod !== '-' && slow.ms * 2 >= ms ? slow.mod : 'BEAST';
+            // the slowest row split (S24 10.8 c): the data layer's identity, the mods' work with the slowest mod's
+            // call, finding the anchors and placing the boxes; the rest is lookRow's own
+            stats.rowParts = `ms=${ms.toFixed(3)} screen=${seen ? seen.screen : '-'} identMs=${slow.identMs.toFixed(3)}`
+                + ` workMs=${slow.workMs.toFixed(3)} modMs=${slow.ms.toFixed(3)} mod=${slow.mod} placeMs=${slow.placeMs.toFixed(3)}`
+                + ` looking=${looking}`;
         }
         return seen;
     }
@@ -688,6 +751,8 @@ export function createRows(env) {
             + ` refreshes=${stats.refreshes} refreshMod=${stats.refreshMod}`
             + ` putBackMs=${stats.putBackMs.toFixed(3)} putBackMax=${stats.putBackMax.toFixed(3)}`
             + ` scanPutBacks=${stats.scanPutBacks} passPutBacks=${stats.passPutBacks}`);
+        // on a line of its own: the timing line is near the 400-character field limit (S24 10.8 c, d)
+        if (stats.rowParts) env.report('BEAST', 'rowtiming', `slowest row ${stats.rowParts}`);
         Object.assign(stats, fresh());
     }
 
@@ -840,9 +905,9 @@ export function createRows(env) {
             }
         };
         env.requestFrame(frame);
-        // in case animation frames stall (a hidden page)
+        // in case animation frames stall (a hidden page); closed by the hub gate too (S24 10.8 a)
         env.setInterval(() => {
-            if (env.now() - lastScan >= SCAN_MS) scan();
+            if (hubOpen && env.now() - lastScan >= SCAN_MS) scan();
         }, SCAN_MS);
     }
 
@@ -957,5 +1022,10 @@ export function createRows(env) {
         _maybePass: maybePass,
         _afterUpdate: c => env.options.afterUpdate(c),
         _repaintsQueued: () => repaintQueue.length,
+        // S25 (S24 10.8 e): the repaint's method; an unknown one is refused. Returns the method now
+        setRepaint(m) {
+            if (REPAINT_METHODS.includes(m)) repaintMethod = m;
+            return repaintMethod;
+        },
     };
 }

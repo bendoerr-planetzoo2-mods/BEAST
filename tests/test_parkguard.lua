@@ -160,6 +160,8 @@ check(runs(1) == 1, "an Advance after it: it runs")
 G.startScreen(true)
 G.sWorld = "startscreenglobe"
 check(runs(2) == 0, "Trading & Storage from the park: no park tick")
+-- S24 10.8 i: the line gives the guard's answer now, not the last park tick's "open"
+check(string.find(World.GuardText(), "park guard: shut: ", 1, true) == 1, "BEAST Debug's text off the park: " .. World.GuardText())
 tWorld = sent(oHub, "BEAST_World")
 check(#tWorld == 3 and tWorld[3].event == "hub-open", "the hub page hears hub-open over the kept park")
 oHub.tListeners.BEAST_Hello[1]("hello")
