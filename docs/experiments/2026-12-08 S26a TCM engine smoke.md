@@ -65,7 +65,7 @@ Status: run 2026-12-08, 19:16–19:32 UTC, by the agent with computer use, at th
 
 | Fact | Detail |
 |---|---|
-| Frontier Zoo's source text | Player listings on the first Market page all had `auctionSource` `[AnimalExchange_Source_Description:Value=|Frontier Zoo|]`, with a seller attached (`auctionSourcePlayerContext` `["playerProfiles", "<id>"]`). The source alone can't tell Frontier Zoo's own listings; TCM's rule also needs no seller, which holds |
+| Frontier Zoo's source text | Player listings on the first Market page all had `auctionSource` `[AnimalExchange_Source_Description:Value=\|Frontier Zoo\|]`, with a seller attached (`auctionSourcePlayerContext` `["playerProfiles", "<id>"]`). The source alone can't tell Frontier Zoo's own listings; TCM's rule also needs no seller, which holds |
 | The listing ID | A Market row's `id` is its slot on the page (`"0"`–`"11"`), not a stable listing ID. Spec 6.8's listing-ID field and Buy (T12) need another source |
 | Page counts | 120 Cheetah and 60 centipede listings: whole pages of 12, 10 and 5 pages. Whether the Market caps at 10 pages (not 20) is open |
 | Pending requests | A page settled in about 1.3–1.4 s, too fast for the 3 s fallback: `MarketUIHasPendingDataRequests` answers in this build, though no game Lua calls it (plan deviation 18) |
