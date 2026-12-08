@@ -16,8 +16,9 @@
 // same module instance as the launcher's.
 //
 // A mod script may export start(mod) (phase 2 plan step 4): once the script has imported, beast.js calls
-// it with the mod's page handle { name, version, where, store }, once per script and page. store is the
-// mod's slot on the page (storecore.js) when the mod registered a store in Lua, else null. A start that
+// it with the mod's page handle { name, version, where, store, settings }, once per script and page. store is the
+// mod's slot on the page (storecore.js) when the mod registered a store in Lua, else null; settings is its
+// declared settings (settings.js: get, onChange, fields) when it declared some, else null. A start that
 // throws fails the mod like a script that doesn't import.
 //
 // Phase 4 A0: the hub page hears Lua's hub-open and hub-close (BEAST_World { event, hubOpen }; the list
@@ -32,6 +33,7 @@ export const GIVE_UP_MS = 30000;  // stop asking after this long (the list may s
 export const LOAD_MS = 10000;     // one script's import may take this long; then the next one loads
 import { createModsLine, LINE_MS } from './modsline.js';
 import { createStores } from './storecore.js';
+import { createSettings, setActive as setActiveSettings } from './settings.js';
 import { bannerLine } from './banner.js';
 
 export { LINE_MS };               // the loaded-mods line's fallback time (modsline.js)
@@ -113,11 +115,14 @@ export function createPage(env) {
         report,
     });
     const handles = new Map();   // mod name -> the page handle start(mod) gets
+    // the settings on this page (settings.js; phase 4 plan 5d E4): the list's, then Lua's pushes
+    const settings = createSettings({ report });
 
     function handleFor(mod, where) {
         const name = String(mod && mod.name);
         if (!handles.has(name)) {
-            handles.set(name, { name, version: mod.version, where, store: mod.store === true ? stores.handle(name) : null });
+            handles.set(name, { name, version: mod.version, where, store: mod.store === true ? stores.handle(name) : null,
+                settings: mod.settings === true ? settings.handle(name) : null });
         }
         return handles.get(name);
     }
@@ -213,7 +218,7 @@ export function createPage(env) {
         // Lua's empty table may arrive as an object, not an array
         const list = v => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []));
         return { where: l.where, via: l.via, beast: l.beast, mods: list(l.mods), skipped: list(l.skipped),
-            hubOpen: typeof l.hubOpen === 'boolean' ? l.hubOpen : null, notices: list(l.notices) };
+            hubOpen: typeof l.hubOpen === 'boolean' ? l.hubOpen : null, notices: list(l.notices), settings: list(l.settings) };
     }
 
     // the hub's gate (5a a): each listener told on a change, and at once when it registers
@@ -292,6 +297,8 @@ export function createPage(env) {
         // the gate and the notices now, in event order: a BEAST_World after this list is newer than it
         if (l.hubOpen !== null) setHub(l.hubOpen);
         for (const n of l.notices) if (n && n.text != null) notice(n.mod == null ? 'BEAST' : n.mod, n.text);
+        // the settings before any mod starts, so start(mod) reads them
+        settings.onList(l.settings);
         pending = l;
     }
 
@@ -324,6 +331,7 @@ export function createPage(env) {
         env.engine.on('BEAST_Store', p => stores.onPush(p));
         env.engine.on('BEAST_World', onWorld);
         env.engine.on('BEAST_Notice', onNotice);
+        env.engine.on('BEAST_Settings', p => settings.onPush(p));
         timer = env.setInterval(tick, ASK_MS);
     }
 
@@ -331,6 +339,7 @@ export function createPage(env) {
         start,
         report,
         stores,
+        settings,
         onHubGate,
         hubOpen: () => hubOpen,
         page: () => ({ version: VERSION, where: list ? list.where : null, status: new Map(status), extraLists, hubOpen, worldEvents,
@@ -391,5 +400,6 @@ export function onHubGate(fn) {
 
 if (globalThis.engine && typeof globalThis.engine.on === 'function' && typeof globalThis.engine.trigger === 'function') {
     current = createPage(gameEnv());
+    setActiveSettings(current.settings);
     current.start();
 }
