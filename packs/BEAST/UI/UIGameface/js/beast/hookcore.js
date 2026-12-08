@@ -10,15 +10,23 @@
 //   });
 //
 // The game's components are anonymous classes (Focusable.decorate(class extends preact.Component ...)), so a hook names
-// its component by a class on the component's root element. The game's preact calls options.afterUpdate after every
-// component update, and nothing on mount, so a hook first runs at the component's first update. On the Market that is
-// about 250 calls a game frame (spec 2.75): each component's hooks are worked out once and kept with it (a WeakMap, done
-// again only when its root element changes), so an update of any other component costs one lookup. Several components
-// can share one root element (a decorator and the component it wraps), so after() runs on each of their updates: it
-// must be cheap and idempotent, putting its element back if the game's redraw dropped it, and nothing more.
+// its component by a class on the component's root element: a static class, as a component's rootClassName is. The
+// hooks are matched once per root element, so a class added to an element later isn't seen. The game's preact calls
+// options.afterUpdate after every component update, and nothing on mount (preact.js:642-656), so a hook first runs at
+// the component's first update. On the Market that is about 250 calls a game frame (spec 2.75): each component's hooks
+// are worked out once and kept with it (a WeakMap, done again only when its root element changes or a hook is added), so
+// an update of any other component costs one lookup. Several components can share one root element (a decorator and the
+// component it wraps), so after() runs on each of their updates: it must be cheap and idempotent.
 //
-// Each hook runs in its own try/catch: one that throws MAX_ERRORS times is off for the page's life, reported to BEAST's
-// log, and the other hooks go on. Nothing a hook does can throw into the game's render.
+// What after() keeps: the game's differ never touches an element it didn't create. It reuses or removes only children
+// carrying preact's own mark, and places new ones before its own (preact.js:286-297, :330-337, :347-350, build
+// 27123509). So a mod's element appended at the end of a container stays there through the game's redraws; only the
+// container itself being replaced drops it. after() looks for its element and puts it back when missing, nothing more.
+//
+// Each hook runs in its own try/catch: one that throws MAX_ERRORS times in a row is off for the page's life, reported to
+// BEAST's log, and the other hooks go on; a call that succeeds starts the count again. Nothing a hook does can throw
+// into the game's render. The game's debug Render Visualiser assigns options.afterUpdate outright
+// (RenderVisualiser.js:32), which drops BEAST's wrapper, and the row helper's, until a reload: debug only.
 export const MAX_ERRORS = 3;
 
 const NAME = /^[A-Za-z]\w*$/;
@@ -47,13 +55,22 @@ export function createHooks(env) {
         return list;
     }
 
+    // a report that throws mustn't stop the other hooks of this update
+    function tell(mod, text) {
+        try {
+            env.report(mod, 'fail', text);
+        } catch (e) {
+            // nowhere to tell it
+        }
+    }
+
     function fail(h, e) {
         h.errors += 1;
         stats.errors += 1;
-        if (h.errors === 1) env.report(h.mod, 'fail', `component hook ${h.id}: ${message(e)}`);
+        if (h.errors === 1) tell(h.mod, `component hook ${h.id}: ${message(e)}`);
         if (h.errors >= MAX_ERRORS) {
             h.off = true;
-            env.report(h.mod, 'fail', `component hook ${h.id} switched off after ${MAX_ERRORS} errors; last: ${message(e)}`);
+            tell(h.mod, `component hook ${h.id} switched off after ${MAX_ERRORS} errors in a row; last: ${message(e)}`);
         }
     }
 
@@ -65,6 +82,7 @@ export function createHooks(env) {
             const t = env.now();
             try {
                 h.after(component.base, component);
+                h.errors = 0;
             } catch (e) {
                 fail(h, e);
             }

@@ -74,11 +74,33 @@ test('a failing hook is reported once, switched off after MAX_ERRORS, and the ot
     assert.equal(good, MAX_ERRORS + 2);
     assert.deepEqual(f.reports, [
         'PanelHookTest fail component hook bad: boom',
-        'PanelHookTest fail component hook bad switched off after 3 errors; last: boom',
+        'PanelHookTest fail component hook bad switched off after 3 errors in a row; last: boom',
     ]);
     const s = f.h.stats();
     assert.equal(s.errors, 3);
     assert.deepEqual(s.hooks, ['PanelHookTest:bad (off)', 'PanelHookTest:good']);
+});
+
+test('errors count in a row: a hook that fails now and then is never switched off (Old Man on #71)', () => {
+    const f = fake();
+    let n = 0;
+    f.h.addComponentHook({ mod: 'TCM', id: 'flaky', root: 'Panel_root', after: () => { n += 1; if (n % 3 !== 0) throw new Error('now and then'); } });
+    const panel = { base: el('Panel_root') };
+    for (let i = 0; i < 30; i++) f.update(panel);
+    assert.equal(n, 30, 'two failures, then a success, ten times: never three in a row');
+    assert.deepEqual(f.h.stats().hooks, ['TCM:flaky']);
+});
+
+test('a report that throws doesn\'t stop the next hook of that update (Old Man on #71)', () => {
+    const options = {};
+    let after = 0;
+    const h = createHooks({ options, report: () => { throw new Error('no log'); }, now: () => 0 });
+    h.addComponentHook({ mod: 'A', id: 'bad', root: 'Panel_root', order: 1, after: () => { throw new Error('boom'); } });
+    h.addComponentHook({ mod: 'B', id: 'good', root: 'Panel_root', order: 2, after: () => { after += 1; } });
+    const panel = { base: el('Panel_root') };
+    for (let i = 0; i < 4; i++) options.afterUpdate(panel);
+    assert.equal(after, 4);
+    assert.deepEqual(h.stats().hooks, ['A:bad (off)', 'B:good']);
 });
 
 test('a hook never throws into the game\'s render, even when its report fails', () => {
