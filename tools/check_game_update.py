@@ -14,9 +14,8 @@ it can't drift from what BEAST's code hooks:
   - sModule / sController values: game Lua modules, found as lua/*/<module in lower case>.lua;
   - sFile / sGameFile / sEntryScript values: paths in the pack (the launchers, entry scripts, page files).
 A Lua module is compared by its bytecode, <path>.bin, which the pack ships beside the decompiled text (issue #61):
-the decompiled text changes when only the decompiler's output moved (26547737 -> 27123509: about 1,089 .lua
-texts changed, 133 bytecodes), and two different bytecodes can decompile to the same text (a line-info-only
-change, a DECOMPILER ERROR block). When either pack has no .bin for a module, it falls back to the decompiled
+two different bytecodes can decompile to the same text, and from 26547737 to 27123509 one did
+(editors.select.multiselectmode: bytecode changed, decompiled text the same once the headers are left out). When either pack has no .bin for a module, it falls back to the decompiled
 text and says so on that row. That text starts with two header lines that name the pack's own folder (and so
 the build); they are left out of the comparison, so every Lua file doesn't show as changed.
 
