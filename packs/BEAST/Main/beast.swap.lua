@@ -275,6 +275,8 @@ Swap.OnDataTiming = function(oView, sWhere, sText)
 	log("info", "BEAST", "data layer on the " .. sWhere .. " page: " .. sPer .. " (" .. tostring(t.reads or 0) .. " reads, "
 		.. tostring(t.rereads or 0) .. " re-reads, " .. tostring(t.rows or 0) .. " rows; slices " .. tostring(t.sliceMs or 0)
 		.. " ms, slowest " .. tostring(t.sliceMax or 0) .. " ms"
+		-- the slowest slice split: its rows' reads; the rest is the slice's own work (S24 10.8 b)
+		.. (t.sliceMaxRows and (" (" .. tostring(t.sliceMaxRows) .. " rows read in " .. tostring(t.sliceMaxReadMs) .. " ms)") or "")
 		.. (t.rowReadMax and ("; slowest row read " .. tostring(t.rowReadMax) .. " ms") or "")
 		.. ((t.subMs or 0) > 0 and ("; subscribers " .. tostring(t.subMs) .. " ms, slowest " .. tostring(t.subMax) .. " ms ("
 			.. (string.match(sText, "subMod=(%S+)") or "?") .. ")") or "")

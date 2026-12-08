@@ -329,11 +329,6 @@ check(G.logHas("data layer on the hub page: 0.010 ms a game frame over 1300 game
 	"the data layer's line counts the game frames since the page opened: " .. (G.logText():match("data layer on[^\n]*") or "none"))
 local D = require("BEAST.Swap").State().tDataTiming.hub
 check(D and D.nFrames == 1300 and math.abs(D.nPerFrame - 0.01) < 1e-6 and D.nWorst == 2.5, "the data layer's timing is kept apart")
--- S24 10.8 b: the slowest slice split, its rows and their reads' time
-G.advance(10)
-fnReport("BEAST\tdatatiming\twindow=10000 reads=1 rereads=0 rows=300 sliceMs=40.000 sliceMax=18.778 subMs=0.000 subMax=0.000 subMod=- rowReadMax=0.768 sliceMaxRows=3 sliceMaxReadMs=1.200")
-check(G.logHas("slowest 18.778 ms (3 rows read in 1.2 ms); slowest row read 0.768 ms"),
-	"the slowest slice's split: " .. (G.logText():match("data layer on[^\n]*sliceMax[^\n]*") or G.logText():match("[^\n]*18%.778[^\n]*") or "none"))
 T = require("BEAST.Swap").State().tTiming.hub
 check(T.nFrames == 100, "the row helper's figure is untouched")
 G.advance(100)
@@ -387,4 +382,9 @@ check(G.logHas("3 refreshes (last GeneLensMaster) in 10002 ms"), "the page work 
 check(G.logHas("put-backs on the hub page: 21.6 ms, slowest 4.093 ms; 123 scan and 456 pass put-backs in 10002 ms"),
 	"the put-back line is whole: " .. (G.logText():match("put%-backs on[^\n]*") or "none"))
 
+-- S24 10.8 b: the slowest slice split, its rows and their reads' time
+G.advance(10)
+fnReport("BEAST\tdatatiming\twindow=10000 reads=1 rereads=0 rows=300 sliceMs=40.000 sliceMax=18.778 subMs=0.000 subMax=0.000 subMod=- rowReadMax=0.768 sliceMaxRows=3 sliceMaxReadMs=1.200")
+check(G.logHas("slowest 18.778 ms (3 rows read in 1.2 ms); slowest row read 0.768 ms"),
+	"the slowest slice's split: " .. (G.logText():match("data layer on[^\n]*sliceMax[^\n]*") or G.logText():match("[^\n]*18%.778[^\n]*") or "none"))
 G.done("test_swap")
