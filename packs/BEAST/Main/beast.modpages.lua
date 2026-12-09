@@ -19,7 +19,10 @@
 --  On the mod's handle: handle.page(name) -> { Show(tData), Hide(),
 --  Send(sEvent, vData), OnEvent(fn(sEvent, sText)) }, dot or colon calls;
 --  nil, logged, for a page the mod didn't declare. Show, Hide and Send go
---  to the hub pages open now (event BEAST_Page). The page's
+--  to the hub pages open now (event BEAST_Page); each returns true when
+--  its message went, not when the page shows: the page shows only while
+--  Animal Trading & Storage is open, and otherwise logs that it didn't
+--  (Old Man on #76). The page's
 --  send(event, text) comes back as BEAST_PageEvent
 --  "mod<TAB>page<TAB>event<TAB>text" to the page's OnEvent listeners,
 --  each in its own pcall, off after MAX_ERRORS; OnEvent returns the

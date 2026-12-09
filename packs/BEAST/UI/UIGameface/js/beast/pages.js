@@ -21,6 +21,9 @@
 // - Lua's side: handle.page(name):Show(tData), Hide(), Send(event, data) arrive here (BEAST_Page); the page's
 //   send(event, text) goes to its Lua OnEvent listeners (BEAST_PageEvent "mod\tpage\tevent\ttext").
 // Listeners run in their own try/catch; one that throws is reported and the others still run.
+// - When BEAST's fail-safe switches the mods off, Lua stops pushing to pages and stops passing their events on; a page
+//   already open stays until its X or Esc closes it, and its send() goes nowhere (Old Man on #76).
+// - onList runs once a page: beast.js loads only the page's first list, so the declared pages don't change after it.
 
 export const OPEN_CHECK_MS = 250;                        // while a page shows, how often the trade centre is checked
 export const TRADE_ROOT = 'AnimalMarketModule_root';     // the trade centre's root (AnimalMarketModule.js), 'hidden' when closed
@@ -50,7 +53,9 @@ export function createPages(env) {
         }
     }
 
-    // the trade centre is open: its root is on the page and not hidden
+    // the trade centre is open: its root is on the page and not hidden. The first root: S27a saw one on the hub page,
+    // with the trade centre opened from a park; a game update that keeps a second, hidden copy would make this wrong
+    // (Old Man on #76; AnimalMarketModule.js is in BEAST.Pages' update check)
     function tradeOpen() {
         const root = env.document.querySelector(`.${TRADE_ROOT}`);
         return !!root && !root.classList.contains('hidden');
