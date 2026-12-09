@@ -21,6 +21,8 @@
 //   events, which that signal doesn't carry.
 // - onHide(why): 'x', 'esc', 'mod' (hide()), 'lua' (Lua's Hide), 'another' (another page showed), 'closed' (the trade
 //   centre closed), 'world' (Lua's hub-close).
+// - BEAST's own page (the settings page, TCM plan B5) shows over a mod's page, from the gear in that page's header: Esc
+//   and its X close it first, then the mod's page; the mod's page closing closes it too. Showing a mod's page closes it.
 // - Lua's side: handle.page(name):Show(tData), Hide(), Send(event, data) arrive here (BEAST_Page); the page's
 //   send(event, text) goes to its Lua OnEvent listeners (BEAST_PageEvent "mod\tpage\tevent\ttext").
 // Listeners run in their own try/catch; one that throws is reported as an error and the others still run. After
@@ -39,12 +41,15 @@ const listOf = v => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object
 const clean = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ');
 const message = e => String((e && e.message) || e);
 
-// env: { document, report(mod, status, text), trigger(name, value), setInterval, clearInterval, loadInput() }
-// loadInput: the game's Input.js (a promise of the module), for its onShouldBlockInput
+// env: { document, report(mod, status, text), trigger(name, value), setInterval, clearInterval, loadInput(),
+//        openSettings(mod) }
+// loadInput: the game's Input.js (a promise of the module), for its onShouldBlockInput. openSettings: the gear in a
+// page's header (BEAST's settings page, settingspage.js; TCM plan B5, its 3.4)
 export function createPages(env) {
     const declared = new Map();   // mod -> Map(name -> title), from the list
     const pages = new Map();      // "mod\tname" -> page
-    let shown = null;             // the page showing now
+    let shown = null;             // the mod's page showing now
+    let top = null;               // BEAST's own page over it (the settings page), or alone
     let timer = null;
     let inputHooked = false;
     let inputAsked = false;
@@ -75,10 +80,17 @@ export function createPages(env) {
         return !!root && !root.classList.contains('hidden');
     }
 
-    function watch(on) {
+    // BEAST's own page first: it is over the mod's
+    function closeAll(why) {
+        if (top) top.close(why);
+        if (shown) shown.close(why);
+    }
+
+    function watch() {
+        const on = !!(shown || top);
         if (on && timer === null) {
             timer = env.setInterval(() => {
-                if (shown && !tradeOpen()) shown.close('closed');
+                if ((shown || top) && !tradeOpen()) closeAll('closed');
             }, OPEN_CHECK_MS);
         } else if (!on && timer !== null) {
             env.clearInterval(timer);
@@ -103,13 +115,26 @@ export function createPages(env) {
         }
     }
 
-    function build(mod, name, title) {
-        const scrim = element('div', 'BEAST_pageScrim BEAST_pageOff');
-        const root = element('div', 'BEAST_page BEAST_pageOff');
+    // over: BEAST's own page, shown over a mod's page. A mod's page has the gear for the settings page
+    function build(mod, name, title, over = false) {
+        const layer = over ? ' BEAST_pageOver' : '';
+        const scrim = element('div', `BEAST_pageScrim${layer} BEAST_pageOff`);
+        const root = element('div', `BEAST_page${layer} BEAST_pageOff`);
         const head = element('div', 'BEAST_pageHead');
         const close = element('div', 'BEAST_pageClose', 'X');
         const body = element('div', 'BEAST_pageBody');
         head.appendChild(element('div', 'BEAST_pageTitle', title));
+        if (!over && typeof env.openSettings === 'function') {
+            const gear = element('div', 'BEAST_pageGear');
+            gear.addEventListener('click', () => {
+                try {
+                    env.openSettings(mod);
+                } catch (e) {
+                    env.report('BEAST', 'fail', `the settings page: ${message(e)}`);
+                }
+            });
+            head.appendChild(gear);
+        }
         head.appendChild(close);
         root.appendChild(head);
         root.appendChild(body);
@@ -118,19 +143,25 @@ export function createPages(env) {
         const fns = { show: new Set(), hide: new Set(), event: new Set() };
         const page = {
             mod, name, title, body, element: root,
-            isShown: () => shown === page,
+            isShown: () => (over ? top : shown) === page,
             // true when it shows; false while the trade centre is closed
             show(data) {
                 if (!tradeOpen()) {
                     env.report(mod, 'info', `page ${name}: not shown, Animal Trading & Storage is closed`);
                     return false;
                 }
-                if (shown && shown !== page) shown.close('another');
-                if (shown !== page) {
+                if (over) {
+                    if (top && top !== page) top.close('another');
+                } else {
+                    if (top) top.close('another');
+                    if (shown && shown !== page) shown.close('another');
+                }
+                if (!page.isShown()) {
                     scrim.classList.remove('BEAST_pageOff');
                     root.classList.remove('BEAST_pageOff');
-                    shown = page;
-                    watch(true);
+                    if (over) top = page;
+                    else shown = page;
+                    watch();
                 }
                 call(mod, fns.show, [data], 'show');
                 return true;
@@ -138,12 +169,15 @@ export function createPages(env) {
             hide() {
                 return page.close('mod');
             },
+            // a mod's page closing closes BEAST's page over it first, for the same reason
             close(why) {
-                if (shown !== page) return false;
+                if (!page.isShown()) return false;
+                if (!over && top) top.close(why);
                 scrim.classList.add('BEAST_pageOff');
                 root.classList.add('BEAST_pageOff');
-                shown = null;
-                watch(false);
+                if (over) top = null;
+                else shown = null;
+                watch();
                 call(mod, fns.hide, [why], 'hide');
                 return true;
             },
@@ -231,21 +265,32 @@ export function createPages(env) {
 
     // Lua's hub-close: the hub page stays loaded in a park, its pages closed
     function onHub(open) {
-        if (!open && shown) shown.close('world');
+        if (!open) closeAll('world');
     }
 
     // the game's onShouldBlockInput (Input.js): while a page shows, no game input goes further; the Cancel press
-    // closes the page
+    // closes the top one (BEAST's own over a mod's)
     function blockInput(e) {
-        if (!shown || !e) return false;
+        const active = top || shown;
+        if (!active || !e) return false;
         if (e.inputName === CANCEL) {
             try {
-                if (e.button && e.button.isPressed()) shown.close('esc');
+                if (e.button && e.button.isPressed()) active.close('esc');
             } catch (err) {
                 env.report('BEAST', 'fail', `a page's Esc: ${message(err)}`);
             }
         }
         return true;
+    }
+
+    // BEAST's own page, shown over a mod's page (the settings page): built once
+    const own = new Map();
+    function beastPage(name, title) {
+        if (!own.has(name)) {
+            own.set(name, build('BEAST', name, title, true));
+            hookInput();
+        }
+        return own.get(name);
     }
 
     function useInput(signal) {
@@ -262,5 +307,5 @@ export function createPages(env) {
         };
     }
 
-    return { onList, onPush, onHub, blockInput, useInput, handle, shown: () => shown, tradeOpen };
+    return { onList, onPush, onHub, blockInput, useInput, handle, beastPage, shown: () => shown, top: () => top, tradeOpen };
 }

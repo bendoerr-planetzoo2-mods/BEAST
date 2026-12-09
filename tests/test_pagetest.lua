@@ -37,5 +37,8 @@ for _, e in ipairs(o.tSent) do
 end
 check(tPong ~= nil and tPong.page == "Two" and tPong.op == "send" and tPong.event == "pong" and tPong.data == "Two-1", "the pong, to page Two")
 check(PageTestState.nPings == 1, "one ping counted")
+check(tList.mods[1].settings == true and require("BEAST.Settings").Get("PageTest", "count") == 3, "its settings registered, at their defaults")
+require("BEAST.Settings").Set("PageTest", "count", 5)
+check(G.logHas("PageTest: setting count is now 5"), "a change is logged")
 
 G.done("pagetest")

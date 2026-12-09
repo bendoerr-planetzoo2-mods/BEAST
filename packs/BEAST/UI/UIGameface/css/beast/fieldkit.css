@@ -171,7 +171,94 @@
   cursor: pointer;
 }
 .BEAST_pageBody {
-  flex-grow: 1;
+  /* flex: 1 (a basis of 0), not flex-grow: Gameface doesn't shrink a flex box below its content, so the body was the
+     card's whole height and ran 58 px past its bottom (S27c, measured) */
+  flex: 1;
+  min-height: 0;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* BEAST's own page over a mod's (the settings page, settingspage.js; TCM plan B5): one layer up, narrower */
+.BEAST_pageScrim.BEAST_pageOver {
+  z-index: 56;
+}
+.BEAST_page.BEAST_pageOver {
+  z-index: 57;
+  left: 22vw;
+  top: 12vh;
+  width: 56vw;
+  height: 76vh;
+}
+/* the gear in a mod's page header: the game's settings icon */
+.BEAST_pageGear {
+  display: flex;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  margin-right: 0.6rem;
+  border-radius: 1rem;
+  background-color: var(--beast-ink);
+  background-image: url(/img/icons/IconSettings.svg);
+  background-size: 1.3rem 1.3rem;
+  background-position: center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+/* the settings page's sections, rows and controls */
+.BEAST_setSection, .BEAST_setRow, .BEAST_setOwner, .BEAST_setLabel, .BEAST_setChip, .BEAST_setRange, .BEAST_setResult {
+  display: flex;
+}
+.BEAST_setSection {
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 0.6rem 1.2rem;
+  border-bottom: 0.08rem solid var(--beast-line);
+}
+.BEAST_setOwner {
+  font-size: 1rem;
+  font-weight: bold;
+  margin-bottom: 0.4rem;
+}
+.BEAST_setRow {
+  flex-direction: row;
+  align-items: center;
+  min-height: 2.2rem;
+}
+.BEAST_setLabel {
+  width: 14rem;
+  flex-shrink: 0;
+}
+.BEAST_setChip {
+  align-items: center;
+  height: 1.6rem;
+  padding: 0 0.7rem;
+  margin-right: 0.4rem;
+  border-radius: 0.8rem;
+  border: 0.08rem solid var(--beast-line);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.BEAST_setChip.BEAST_setOn {
+  background-color: var(--beast-ink);
+  color: var(--beast-card);
+}
+.BEAST_setNumber, .BEAST_setPaste {
+  height: 1.6rem;
+  padding: 0 0.5rem;
+  margin-right: 0.6rem;
+  border-radius: 0.4rem;
+  border: 0.08rem solid var(--beast-line);
+  background-color: #ffffff;
+  color: var(--beast-ink);
+}
+.BEAST_setNumber {
+  width: 7rem;
+}
+.BEAST_setPaste {
+  width: 18rem;
+}
+.BEAST_setRange, .BEAST_setResult {
+  color: var(--beast-line);
+  margin-left: 0.4rem;
 }

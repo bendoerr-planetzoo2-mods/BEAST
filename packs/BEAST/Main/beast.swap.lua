@@ -384,6 +384,21 @@ Swap.OnReady = function(oView, sWhere)
 			end
 		end, oView)
 	end)
+	-- the settings page's writes (TCM plan B5): BEAST.Settings.PageEvent
+	for _, sEvent in ipairs({ "BEAST_SettingsSet", "BEAST_SettingsCopy", "BEAST_SettingsPaste", "BEAST_SettingsForget" }) do
+		pcall(function()
+			oView:AddEventListener(sEvent, 1, function(a, b)
+				local v = b
+				if v == nil and type(a) ~= "table" then
+					v = a
+				end
+				local Settings = need("BEAST.Settings")
+				if Settings ~= nil and Settings.PageEvent ~= nil then
+					Settings.PageEvent(sEvent, v)
+				end
+			end, oView)
+		end)
+	end
 	pcall(function()
 		oView:AddEventListener("BEAST_Hello", 1, function()
 			W.nAnswers = W.nAnswers + 1
