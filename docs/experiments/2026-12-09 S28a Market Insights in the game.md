@@ -1,0 +1,55 @@
+# S28a: Trade Center Master's Market Insights in the game (2026-12-09)
+
+Status: run 2026-12-09, 16:03:43–16:10:06 UTC (the session marker's stamps: mods out before the launch, mods back after the quit), by the agent with computer use over the owner's remote desktop session. One start on Halcyon Kalahari Cradle #2, Trading & Storage opened from the park. Trade Center Master release 1 plan step T11's check (`bendoerr/TradeCenterMaster` branch `t11/market-insights` at `c925d02`), before its PR.
+
+## 1. Bottom line
+
+1.1. **Market Insights works in the game.** Its button sits first of TCM's three at the end of the Storage tab's filters (Market Insights, Sales Desk, Trades Desk: spec 2.1's order). With a Grey Wolf selected in storage, the page opened on it: its species, the Animal pane on it, the Storage tab. Refresh prices from the Market pane read 120 Grey Wolf listings; then the chart (120 dots, the gold median line "Gold +63 CC/pt", the ring on the selected wolf), the stats table, the premiums, the ladder, the Animal pane's price steps, every price with its place in line ("Recommended 1,250, 9 of 9") and the confidence (Medium, 8 comparables) all drew. A click on a dot put that listing in the Animal pane ("vs curve +495%"); the Vitality axis and the Market tab (120 rows) worked; Quick List's magnifier opened the page on the selected animal.
+
+1.2. **Six display defects, fixed in TradeCenterMaster#28's second commit and not seen in the game since:**
+- one listing at 9,052 among a median of 900 flattened the chart;
+- a long list in the bottom tabs grew over the panes;
+- colour morphs showed as the game's raw tokens;
+- what the quick actions pay read "–" until Check storage ran, though the game shows it for the selected animal;
+- the price steps showed no step for the game's limits, which held Recommended at 1,250 against a fitted 1,480;
+- with no comparables the steps and the confidence showed scaled and guessed rows that mean nothing.
+
+## 2. Set-up
+
+| Item | Value |
+|---|---|
+| Packs | BEAST `c431da7`'s build (BEAST main `e78ad35` differs in docs only), BEAST Debug 0.2.1, BEAST Console 0.1.0, Trade Center Master `t11/market-insights` `c925d02` |
+| Game | Build 1.0.14.1067620 |
+| Display | The owner's remote desktop session; click frame 1383 × 868 |
+| Owner's mods | PZ2QoL `d9e56bf`-profiler and PZ2Guardian 1.2.2 out for the session, back after it (sha256 equal) |
+| Owner's UI | Storage had no sort or filter before and none after; the Market's sort is the refresh's until a restart (TCM plan deviation 16) |
+
+## 3. Results
+
+| # | Check | Result |
+|---|---|---|
+| 1 | The button's place | Pass: first of three, before the Sales Desk's |
+| 2 | Open on the selected animal | Pass: Grey Wolf, the Animal pane on 9693 Xiaofan, the Storage tab |
+| 3 | Not refreshed | Pass: "Not refreshed", no chart, the steps' count 0 |
+| 4 | Refresh prices | Pass: "120 listings · just now", the species column "120 · 900" |
+| 5 | Chart, stats, premiums, ladder | Pass, with 1.2's first three defects |
+| 6 | Animal pane | Pass, with 1.2's last three defects; the game's price (`tradePriceDefault`) read 56 CC for this Gold wolf, whose Quick release pays 48 CC |
+| 7 | A dot to the Animal pane | Pass: Birdine, Asking 4,638, vs curve +495% |
+| 8 | The Vitality axis; the Market tab | Pass: nearly every gold wolf has Vitality 100, so the dots stand at the right edge; 120 rows with vs curve |
+| 9 | Quick List's magnifier | Pass on the second click (the right edge loses clicks, S27 4.6) |
+| 10 | Quit | Clean, no crash files |
+
+## 4. Facts
+
+| # | Fact | Grade |
+|---|---|---|
+| 4.1 | The game's limits for the selected animal (`tradePriceMax`) can hold Recommended well under the market's fit: 1,250 against 1,480 for a Gold Grey Wolf | proven |
+| 4.2 | The game's own figures for the selected animal (`animalTradeListingData`: `quickTradePrice`, `quickReleasePrice`, `tradePriceDefault`) are there with no dialog open | proven |
+| 4.3 | Colour morph labels in the Market's rows are text tokens (`[Wolf_Grey_Variation_ColourMorph0_Value000]`) the game translates | proven |
+
+## 5. Follow-ups
+
+| # | Item | Owner of the next step |
+|---|---|---|
+| a | TradeCenterMaster#28's fixes in the game (S28) | Agent |
+| b | Your past sales (spec 6.2): read the History tab's rows (`hubAnimalsData.animalHistoryData.list`), which field marks sold or bought, and when the list is filled (TCM plan deviation 29) | Agent, S28 |
