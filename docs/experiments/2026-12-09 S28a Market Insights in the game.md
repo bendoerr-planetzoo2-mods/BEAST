@@ -11,7 +11,7 @@ Status: run 2026-12-09, 16:03:43–16:10:06 UTC (the session marker's stamps: mo
 - a long list in the bottom tabs grew over the panes;
 - colour morphs showed as the game's raw tokens;
 - what the quick actions pay read "–" until Check storage ran, though the game shows it for the selected animal;
-- the price steps showed no step for the game's limits, which held Recommended at 1,250 against a fitted 1,480;
+- the price steps showed no step for the game's limits, and step 3's label (within 0.75 × the cheapest and 1.25 × the dearest) was cut, hiding the bound that held Recommended at 1,250 against a fitted 1,480 (4.1);
 - with no comparables the steps and the confidence showed scaled and guessed rows that mean nothing.
 
 ## 2. Set-up
@@ -43,7 +43,7 @@ Status: run 2026-12-09, 16:03:43–16:10:06 UTC (the session marker's stamps: mo
 
 | # | Fact | Grade |
 |---|---|---|
-| 4.1 | The game's limits for the selected animal (`tradePriceMax`) can hold Recommended well under the market's fit: 1,250 against 1,480 for a Gold Grey Wolf | proven |
+| 4.1 | Recommended for a Gold Grey Wolf was 1,250 against a fitted 1,480: step 3's bound, 1.25 × the dearest of its 8 comparables. Not the game's limits: the Storage tab, which passes no limits, showed the same 1,250, and S27 listed another Gold Grey Wolf at the game's maximum of 10,000 (Old Man on #80) | proven (read from the panes) |
 | 4.2 | The game's own figures for the selected animal (`animalTradeListingData`: `quickTradePrice`, `quickReleasePrice`, `tradePriceDefault`) are there with no dialog open | proven |
 | 4.3 | Colour morph labels in the Market's rows are text tokens (`[Wolf_Grey_Variation_ColourMorph0_Value000]`) the game translates | proven |
 
