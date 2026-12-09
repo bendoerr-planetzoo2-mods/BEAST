@@ -9,7 +9,7 @@ Status: run 2026-12-09, 17:01:45–17:34:44 UTC (the session marker's stamps), b
 - the engine's run took 2.3 s;
 - the CC fell by exactly 30;
 - the animal reached storage at once;
-- Quick List listed it again at once, at 295 CC (the game's maximum for it), and the game's Cancel Trade took it back.
+- Quick List listed it again at once, at 295 CC, and the game's Cancel Trade took it back.
 
 The button asked for a second click first ("Confirm: Buy 30"), and read "Bought 30" after.
 
@@ -19,7 +19,7 @@ The button asked for a second click first ("Confirm: Buy 30"), and read "Bought 
 - a long Market tab squeezed the Market and Animal panes to a strip, and an empty Animal pane gave its width to the chart. A fixed share for each (list 40% of the height, Animal pane 32% of the width) was tried live in BEAST Console first;
 - one redraw of the Market tab on 88 listings took 108 ms. Its bargains are now worked out again only when the refresh, the default rule or the Bargains setting changes.
 
-1.4. **Bargains and the margin show as specified.** One fact bears on the margin, which the owner should decide on (5 a): the game's maximum listing price bound the bought gazelle at 295 against a default of 500. Its margin read +470 where +265 was the most.
+1.4. **Bargains and the margin show as specified.** The margin was the owner's call (5 a), answered: its price is held to 10,000, the cap the owner knows across animals. *Corrected after the merge:* this report first said the game's maximum held the bought gazelle at 295. Quick List's badge read 295, but the gazelle's limits weren't read, so that 295 may be TCM's own default price for the animal in storage (3.8, 4.5).
 
 ## 2. Set-up
 
@@ -43,7 +43,7 @@ The button asked for a second click first ("Confirm: Buy 30"), and read "Bought 
 | 3.5 | Buy, first start (`58d4dbe`) | **Fail**, nothing sent. BEAST log, seconds since start: 269.25 "prices: … asked for species 20, sorted by ratingsCategory, highest first"; 276.29 "start refused: the Market isn't shown"; 277.13 "prices: … done"; then "Market Insights: Buy [Animal_Gazelle_Thomsons] at 30: refused: the Market isn't shown". CC unchanged. Cause 1.2 |
 | 3.6 | Buy, second start (`2dafe19`) | **Pass.** BEAST log: 312.62 "prices: … asked for species 20, sorted by ratingsCategory, highest first"; 319.51 "run 1 started: buy, 1 animals"; 321.83 "run 1 done"; 322.60 "prices: … done"; then "Market Insights: Buy [Animal_Gazelle_Thomsons] at 30: bought". Button "Bought 30", greyed. CC 845,411 → 845,381 |
 | 3.7 | The bought animal | Pass: storage 69 → 70 of 250. Aswad at the top, Bronze, 2.1 years, "In trade center". The game's panel offered Quick trade +$229.00, Quick release +16 CC, Send to Trading |
-| 3.8 | Listing it again at once (spec 11.4) | Pass: Quick List's badge read 295, the default 500 held to the game's maximum. Quick List listed it: Trade Price 295, 11:59:54 left. The game's Cancel Trade (on its second click) took it back |
+| 3.8 | Listing it again at once (spec 11.4) | Pass: Quick List's badge read 295. That is its default price as worked out for the animal in storage, held to the limits as read; the limits themselves weren't read (first reported as the game's maximum: corrected). Quick List listed it: Trade Price 295, 11:59:54 left. The game's Cancel Trade (on its second click) took it back |
 | 3.9 | A chart dot hovered 15 s (S28a d) | Pass: the tooltip "1,674 CC" stayed the whole 15 s; no redraw took it |
 | 3.10 | The game's limits on two Gold Grey Wolves (S28a c) | 9693 Xiaofan (96 genes, 7.4 years, white): the game's price 56, limits 1 – 4,100, Recommended 2,990. 8882 Cristiana (88 genes, 2.0 years, melanistic): the game's price 245, limits 1 – 10,000, Recommended 1,000. Read from the price steps' "Game's limits" row. This doesn't contradict S28a's 1,250 for the same wolf: that was step 3's bound (1.25 × the dearest comparable), not the game's maximum, re-graded on BEAST#80 (S28a 4.1; Old Man, Lilith, Kitten on #81) |
 | 3.11 | The History tab (S28a b) | Partly read. The tab lists Greater Flamingos released at +20 CC each, dated 07/12/2026. The console read the first rows' `auctionPrice` 20, `auctionIsConservationCredits` true, `auctionDate` `[0,9,47,1,7,12,2026]`. Over 3,000 row keys: no negative price, no other player's seller context, 12 with the player's own. That count includes keys past the list's end (4.8), so the list's length is unknown. The History tab wasn't read after the buy (5 b) |
@@ -58,7 +58,7 @@ The button asked for a second click first ("Confirm: Buy 30"), and read "Bought 
 | 4.2 | The game's `selectedAnimalID` after a select is the Market row's key: the engine takes the gate's data only when they are equal, and the buy went through | proven |
 | 4.3 | A buy costs exactly the asking price: 30 CC taken for a listing at 30 | seen (one buy, read from the HUD) |
 | 4.4 | A bought animal is in storage at once ("In trade center") and can be listed again at once | proven (one animal) |
-| 4.5 | The game's maximum listing price differs within a species and medal: two Gold Grey Wolves at 4,100 and 10,000; a Bronze Thomson's Gazelle at 295 | seen |
+| 4.5 | The game's maximum listing price, read from `animalTradeListingData` for the selected animal: two Gold Grey Wolves at 4,100 and 10,000. The owner knows 10,000 as the cap across animals; the 4,100 is checked next in the game's own dialog (5 a). The gazelle's 295 isn't a read of its limits (corrected) | seen |
 | 4.6 | In the game `package.loaded["TCM.MarketPeek"]` held nothing for TCM's engine; `require("TCM.MarketPeek")` returned the live module (the engine saw the refresh holding the page: a fresh copy has no run, and the buy would have been refused again). The other direction, Refresh prices' `require("TCM.Engine")` (`engineRunning`: the 8 s end and a Release wait for a buy), wasn't needed by a 2.3 s buy, so it is unexercised in the game (Kitten on #81). One change between the two starts | proven |
 | 4.6a | Why: the game keeps a module in `package.loaded` under its name lower-cased (BEAST's lab: S6 logged `ui.controllers.frontendui`; `tests/standins.lua`, `beast.core.lua`) | from BEAST's lab, not checked for TCM's modules (Lilith on TradeCenterMaster#29) |
 | 4.7 | A History row's `auctionPrice` is signed: the game draws ≥ 0 as a gain, < 0 as a spend, in CC or cash by `auctionIsConservationCredits` (`MarketAnimalListItem.js:373-381`, build 27123509). `auctionDate` is an array, `[0,9,47,1,7,12,2026]` for a row dated 07/12/2026 | offline for the sign; seen for the date |
@@ -69,7 +69,7 @@ The button asked for a second click first ("Confirm: Buy 30"), and read "Bought 
 
 | # | Item | Owner of the next step |
 |---|---|---|
-| a | **The margin before the game's limits:** a market animal's limits can't be read (the game gives them only for the storage panel's selection), and 4.5 shows the maximum can bind. Keep the margin as it is, mark it, or hide it? | Owner |
+| a | **Answered (owner, 2026-12-09):** the margin's price is held to 10,000, the listing cap the owner knows across animals (TradeCenterMaster `t12/margin-cap`). Next session: open the game's own Send to Trading on 9693 Xiaofan and read its maximum, to settle 4.5's 4,100 | Agent |
 | b | Read the History tab after a buy, for the negative row and the list's real length (bounded by its own count, 4.8); then your past sales (spec 6.2) | Agent |
 | c | `fdae96b`'s layout and cache in a build | Agent |
 | d | Not run here: every job from every screen; S27 f (a Stop during a reprice's unlist); a sale fee (needs a sale); an Adopt the game wouldn't send (an expired listing) | Agent |
