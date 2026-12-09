@@ -82,6 +82,6 @@ Status: run 2026-12-09, about 15:14–15:38 UTC, by the agent with computer use 
 
 ## 6. S27e: follow-up b in the game
 
-6.1. Run 2026-12-09, about 15:44–15:53 UTC, one start, the same set-up with TradeCenterMaster#27 at `b437127`; clean quit, no crash files, the owner's mods back (sha256 equal).
+6.1. Run 2026-12-09, 15:44:11–15:48:57 UTC (the session marker's stamps: mods out, then mods back after the quit), one start, the same set-up with TradeCenterMaster#27 at `b437127`; clean quit, no crash files, the owner's mods back (sha256 equal).
 
 6.2. **The Trades Desk's 17 column headers show**, New price well inside the table (about 12rem to spare). BEAST Console measured each header cell (`scrollWidth`/`clientWidth`, px): all fit but "vs Recommended" (98/97) and "Colour morph" (80/78), which TradeCenterMaster#27 then widened (8.5rem, 6.5rem); those two widths weren't seen again in the game. Follow-up b is closed by #27; follow-up a is covered by its Node tests, as S27e made no listing.
