@@ -9,7 +9,9 @@
 --  "pong" with the same text through handle.page(name):Send, and logs
 --  both. A session checks: Esc and the X close the page only, the trade
 --  centre's own back closes both, one page at a time, and the round trip
---  in BEAST's log. No tick, no store.
+--  in BEAST's log. Three settings, one of each type, for BEAST's settings
+--  page (TCM plan B5), opened from a page's gear; each change is logged.
+--  No tick, no store.
 --  State lives in the global PageTestState (BEAST spec 2.46).
 --  Uninstall: delete Win64\ovldata\PageTest while the game is closed.
 -----------------------------------------------------------------------
@@ -68,12 +70,24 @@ local Entry = {
 				{ name = "One", title = "PageTest - One" },
 				{ name = "Two", title = "PageTest - Two" },
 			},
+			-- for BEAST's settings page (TCM plan B5): one of each type
+			settings = {
+				{ key = "colour", type = "choice", options = { "red", "blue", "green" }, default = "red", help = "Colour" },
+				{ key = "count", type = "number", default = 3, min = 1, max = 9, help = "Count" },
+				{ key = "flag", type = "boolean", default = false, help = "Flag" },
+			},
 		})
 		if type(handle) ~= "table" or type(handle.page) ~= "function" then
 			return
 		end
 		answer(handle, "One")
 		answer(handle, "Two")
+		-- each change of its settings, logged: the session reads them in BEAST's log
+		if type(handle.settings) == "table" then
+			handle.settings.OnChange(function(sKey, v)
+				log("setting " .. tostring(sKey) .. " is now " .. tostring(v))
+			end)
+		end
 	end,
 }
 

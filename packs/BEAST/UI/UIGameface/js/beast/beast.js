@@ -34,9 +34,10 @@ export const GIVE_UP_MS = 30000;  // stop asking after this long (the list may s
 export const LOAD_MS = 10000;     // one script's import may take this long; then the next one loads
 import { createModsLine, LINE_MS } from './modsline.js';
 import { createStores } from './storecore.js';
-import { createSettings, setActive as setActiveSettings } from './settings.js';
+import { createSettings, setActive as setActiveSettings, setOpener as setSettingsOpener } from './settings.js';
 import { bannerLine } from './banner.js';
 import { createPages } from './pages.js';
+import { createSettingsPage } from './settingspage.js';
 
 export { LINE_MS };               // the loaded-mods line's fallback time (modsline.js)
 let modsLineCtl = null;
@@ -127,6 +128,15 @@ export function createPage(env) {
         setInterval: (fn, n) => env.setInterval(fn, n),
         clearInterval: id => env.clearInterval(id),
         loadInput: env.loadInput,
+        openSettings: mod => settingsPage.open(mod),
+    });
+    // BEAST's settings page (settingspage.js; TCM plan B5), over a mod's page
+    const settingsPage = createSettingsPage({
+        document: env.document,
+        pages,
+        settings,
+        trigger: (name, value) => env.engine.trigger(name, value),
+        report,
     });
 
     function handleFor(mod, where) {
@@ -347,6 +357,7 @@ export function createPage(env) {
         env.engine.on('BEAST_Notice', onNotice);
         env.engine.on('BEAST_Settings', p => settings.onPush(p));
         env.engine.on('BEAST_Page', p => pages.onPush(p));
+        env.engine.on('BEAST_SettingsDone', d => settingsPage.onDone(d));
         timer = env.setInterval(tick, ASK_MS);
     }
 
@@ -356,6 +367,7 @@ export function createPage(env) {
         stores,
         settings,
         pages,
+        settingsPage,
         onHubGate,
         hubOpen: () => hubOpen,
         page: () => ({ version: VERSION, where: list ? list.where : null, status: new Map(status), extraLists, hubOpen, worldEvents,
@@ -419,5 +431,6 @@ export function onHubGate(fn) {
 if (globalThis.engine && typeof globalThis.engine.on === 'function' && typeof globalThis.engine.trigger === 'function') {
     current = createPage(gameEnv());
     setActiveSettings(current.settings);
+    setSettingsOpener(mod => current.settingsPage.open(mod));
     current.start();
 }

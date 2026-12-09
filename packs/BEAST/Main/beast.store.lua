@@ -290,12 +290,21 @@ local function changed()
 	St.nLastChange = nNow
 end
 
+-- BEAST's settings (BEAST.Settings, TCM plan B5): saved values changed since the last save
+local function settingsDirty()
+	local Settings = need("BEAST.Settings")
+	return Settings ~= nil and Settings.Dirty ~= nil and Settings.Dirty() == true
+end
+
 local function waiting()
 	local n = 0
 	for _, tRec in ipairs(storeMods()) do
 		if tRec.tStore.bDirty then
 			n = n + 1
 		end
+	end
+	if settingsDirty() then
+		n = n + 1
 	end
 	return n
 end
@@ -307,6 +316,9 @@ local function waitingNames()
 		if tRec.tStore.bDirty then
 			t[#t + 1] = tRec.sName
 		end
+	end
+	if settingsDirty() then
+		t[#t + 1] = "settings"
 	end
 	return #t > 0 and table.concat(t, ", ") or "none marked"
 end
@@ -360,8 +372,32 @@ local function copyIn()
 			nCopied = nCopied + 1
 		end
 	end
+	-- BEAST's settings, into their own key (BEAST.Settings.SaveInto)
+	if settingsDirty() then
+		local tArea = area(true)
+		local Settings = need("BEAST.Settings")
+		if tArea ~= nil and Settings ~= nil then
+			local bOk, sErr = pcall(Settings.SaveInto, tArea)
+			if bOk then
+				nCopied = nCopied + 1
+			else
+				log("error", "BEAST", "store: the settings weren't copied in: " .. tostring(sErr))
+			end
+		end
+	end
 	St.nCopied = St.nCopied + nCopied
 	return nCopied
+end
+
+-- a change outside the slots (BEAST's settings): saved on the same pace (4.12d)
+Store.Changed = function()
+	if St.bLoaded then
+		changed()
+	end
+end
+
+Store.Loaded = function()
+	return St.bLoaded == true
 end
 
 -----------------------------------------------------------------------
@@ -798,6 +834,14 @@ Store.LoadPlayer = function(tPlayer, loader)
 	end
 	for _, tRec in ipairs(tMods) do
 		readyNow(tRec)
+	end
+	-- BEAST's settings, from their own key (BEAST.Settings, TCM plan B5)
+	local Settings = need("BEAST.Settings")
+	if Settings ~= nil and Settings.Load ~= nil then
+		local bSet, sErr = pcall(Settings.Load, tData.BEAST)
+		if not bSet then
+			log("error", "BEAST", "store: the saved settings weren't read: " .. tostring(sErr))
+		end
 	end
 end
 

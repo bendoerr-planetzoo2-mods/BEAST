@@ -9,8 +9,9 @@
 // get(key) is undefined until the page's list has come; the list comes before any mod's start(mod), so a mod
 // reads its starting values with get. onChange(fn) calls fn(key, value) on each change after it is added (and,
 // for BEAST's own code added before the list, on each value the list brings); it returns the function that
-// removes fn. A listener that throws is reported and the others still run. Writes come with BEAST's settings
-// page (step B5).
+// removes fn. A listener that throws is reported and the others still run. Writes come from BEAST's settings
+// page (settingspage.js, step B5): a mod's page code opens it with openSettings(modName), as the gear in its page's
+// header does.
 
 export const BEAST_OWNER = 'BEAST';
 
@@ -99,6 +100,15 @@ export function createSettings(env = {}) {
 let active = null;
 export function setActive(settings) {
     active = settings;
+}
+
+// BEAST's settings page (beast.js sets the opener): BEAST's settings, then mod's; true when it shows
+let opener = null;
+export function setOpener(fn) {
+    opener = fn;
+}
+export function openSettings(mod) {
+    return opener ? opener(mod) : false;
 }
 
 // BEAST's own settings, for every mod's page code
