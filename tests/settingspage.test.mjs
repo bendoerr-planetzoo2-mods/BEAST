@@ -153,6 +153,10 @@ test('a write Lua held to the value it already had: the box shows Lua\'s value w
     pause.fire('keydown', { key: 'Enter' });
     s.sp.onDone({ owner: 'BEAST', op: 'Set', ok: false, why: 'x' });
     assert.equal(pause.value, '10', 'a refused write too');
+    const result = sections(s)[0].querySelector('.BEAST_setResult');
+    assert.equal(result.textContent, 'x', 'and it says why');
+    s.sp.onDone({ owner: 'BEAST', op: 'Set', ok: true });
+    assert.equal(result.textContent, '', 'a write that took clears it');
 });
 
 test('Copy, Paste and Forget go to Lua for their owner; the answers show in the section', () => {

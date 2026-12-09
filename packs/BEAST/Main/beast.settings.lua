@@ -15,6 +15,10 @@
 --  between actions that reach the game's servers (3.10): default 1.5,
 --  never under 1 (the lister engine's floor), at most 10.
 --
+--  At a profile load every value goes back to its default first, then the
+--  saved text is applied: a listener hears each saved key twice, the
+--  default and then the saved value (Old Man on #77).
+--
 --  Reading, on the mod's handle (Lua):
 --    handle.settings.Get(key), handle.settings.OnChange(fn(key, value))
 --    handle.beastSettings.Get(key), handle.beastSettings.OnChange(fn(key, value))

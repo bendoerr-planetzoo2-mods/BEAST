@@ -159,6 +159,8 @@ export function createSettingsPage(env) {
         // (Old Man, Kitten on #77)
         if (d.op === 'Set') {
             for (const [key, update] of view.updates) update(env.settings.get(d.owner, key));
+            // a refused write says why, so it isn't taken for a value held to its limit (the reviewers on #77)
+            view.result.textContent = d.ok ? '' : String(d.why || '');
             return;
         }
         if (d.ok) {
