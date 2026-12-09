@@ -13,7 +13,7 @@ Status: run 2026-12-09, 17:01:45–17:34:44 UTC (the session marker's stamps), b
 
 The button asked for a second click first ("Confirm: Buy 30"), and read "Bought 30" after.
 
-1.2. **One blocking defect, fixed in `2dafe19` before the second start.** The first start's buy was refused "the Market isn't shown" while the Market was shown. The game's `module(...)` doesn't fill `package.loaded`, so the engine never found Refresh prices' module. The same blind spot hid the older checks that keep a run and a refresh apart, both ways, since T6. Both modules now reach each other through `require`, as the registration does.
+1.2. **One blocking defect, fixed in `2dafe19` before the second start.** The first start's buy was refused "the Market isn't shown" while the Market was shown. The engine looked Refresh prices' module up in `package.loaded` by its name as written, `TCM.MarketPeek`, and found nothing: the game keeps a module there under its name lower-cased (4.6). The same blind spot hid the older checks that keep a run and a refresh apart, both ways, since T6. Both modules now reach each other through `require`, as the registration does, and TCM's Lua tests keep modules as the game does, so the old look-up fails them (TradeCenterMaster#29).
 
 1.3. **Two display defects, fixed in `fdae96b` and not yet seen in a build:**
 - a long Market tab squeezed the Market and Animal panes to a strip, and an empty Animal pane gave its width to the chart. A fixed share for each (list 40% of the height, Animal pane 32% of the width) was tried live in BEAST Console first;
@@ -59,7 +59,8 @@ The button asked for a second click first ("Confirm: Buy 30"), and read "Bought 
 | 4.3 | A buy costs exactly the asking price: 30 CC taken for a listing at 30 | seen (one buy, read from the HUD) |
 | 4.4 | A bought animal is in storage at once ("In trade center") and can be listed again at once | proven (one animal) |
 | 4.5 | The game's maximum listing price differs within a species and medal: two Gold Grey Wolves at 4,100 and 10,000; a Bronze Thomson's Gazelle at 295 | seen |
-| 4.6 | The game's `module(...)` doesn't fill `package.loaded`: through it TCM's engine didn't find `TCM.MarketPeek`; through `require` it did. One change between the two starts | proven |
+| 4.6 | In the game `package.loaded["TCM.MarketPeek"]` held nothing for TCM's engine; `require("TCM.MarketPeek")` returned the live module (the engine saw the refresh holding the page). One change between the two starts | proven |
+| 4.6a | Why: the game keeps a module in `package.loaded` under its name lower-cased (BEAST's lab: S6 logged `ui.controllers.frontendui`; `tests/standins.lua`, `beast.core.lua`) | from BEAST's lab, not checked for TCM's modules (Lilith on TradeCenterMaster#29) |
 | 4.7 | A History row's `auctionPrice` is signed: the game draws ≥ 0 as a gain, < 0 as a spend, in CC or cash by `auctionIsConservationCredits` (`MarketAnimalListItem.js:373-381`, build 27123509). `auctionDate` is an array, `[0,9,47,1,7,12,2026]` for a row dated 07/12/2026 | offline for the sign; seen for the date |
 | 4.8 | `DataStore.getValue` on a History row key past the list's end doesn't return `undefined`: a console loop that stopped only after 500 `undefined` reads in a row never ended | inferred |
 | 4.9 | A Gameface flex box grows to its content even with `overflow: hidden` and a basis of 0, squeezing its siblings. A fixed share (height 40%, width 32%) held | seen (live) |
