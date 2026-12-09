@@ -53,4 +53,4 @@ Status: run 2026-12-09, 12:48–13:04 UTC, by the agent with computer use, at th
 | # | Item | Owner of the next step |
 |---|---|---|
 | a | The X by hand: the owner may click it once in S27 to confirm 1.3 by hand | Owner (optional) |
-| b | After this session, #76 blocks every game input while a page shows, not only Cancel (Kitten on #76: Quick Buy, rename and Select act on the trade centre's focus behind the card). S27 checks it: a page's own clicks and typing still work, Esc still closes it, and keys such as the trade centre's Reset All Filters (C) do nothing behind it | Agent, S27 |
+| b | After this session, #76 blocks every game input while a page shows, not only Cancel (Kitten on #76: Quick Buy, rename and Select act on the trade centre's focus behind the card). Met in S27b (`docs/experiments/2026-12-09 S27b settings page in the game.md`, BEAST#77): typing in a page's boxes works, Esc closes it, and F11 does nothing behind it while opening the Zoopedia without a page. The pad's A and `UI_TabNext` are still unmeasured (no pad) | Done; the pad in S27 |

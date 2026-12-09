@@ -252,6 +252,11 @@ ModPages.PageEvent = function(sWhere, vLine)
 		log("warn", "BEAST", "a page event that isn't text (" .. type(vLine) .. ") from the " .. tostring(sWhere) .. " page")
 		return
 	end
+	-- pages are hub pages only (TCM plan 3.3): an event from another page is a mod's bug (Lilith on #76)
+	if sWhere ~= "hub" then
+		log("warn", "BEAST", "a page event from the " .. tostring(sWhere) .. " page, not the hub page; dropped: " .. string.sub(vLine, 1, 80))
+		return
+	end
 	local sMod, sPage, sEvent, sText = string.match(vLine, "^([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$")
 	if sMod == nil then
 		log("warn", "BEAST", "a page event BEAST can't read: " .. string.sub(vLine, 1, 80))
