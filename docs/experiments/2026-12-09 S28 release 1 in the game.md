@@ -69,7 +69,7 @@ The button asked for a second click first ("Confirm: Buy 30"), and read "Bought 
 
 | # | Item | Owner of the next step |
 |---|---|---|
-| a | **Answered (owner, 2026-12-09):** the margin's price is held to 10,000, the listing cap the owner knows across animals (TradeCenterMaster `t12/margin-cap`). Next session: open the game's own Send to Trading on 9693 Xiaofan and read its maximum, to settle 4.5's 4,100 | Agent |
+| a | **Answered (owner, 2026-12-09):** the margin's price is held to 10,000, the listing cap the owner knows across animals (TradeCenterMaster `t12/margin-cap`). Next session: select another wolf, then 9693 Xiaofan, and read its maximum both from the data store and in the game's own Send to Trading, so a limit carried over from the last selection would show (Old Man on #82); that settles 4.5's 4,100 | Agent |
 | b | Read the History tab after a buy, for the negative row and the list's real length (bounded by its own count, 4.8); then your past sales (spec 6.2) | Agent |
 | c | `fdae96b`'s layout and cache in a build | Agent |
 | d | Not run here: every job from every screen; S27 f (a Stop during a reprice's unlist); a sale fee (needs a sale); an Adopt the game wouldn't send (an expired listing) | Agent |
