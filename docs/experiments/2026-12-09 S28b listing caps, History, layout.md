@@ -4,7 +4,7 @@ Status: run 2026-12-09, 19:54:29–21:16:37 UTC (the session marker's stamps), b
 
 ## 1. Bottom line
 
-1.1. **The game's listing cap is not 10,000 for every animal.** For 9693 Xiaofan, a Gold Grey Wolf, the game's own Send to Trading dialog clamped a typed 99,999 to **4,100**. The game's data (`animalTradeListingData.tradePriceMax`) said 4,100 too, read straight after selecting another wolf (8882 Cristiana, whose maximum S28 read as 10,000), so it wasn't carried over from the last selection. Trade Center Master's margin now holds to the owner's 10,000 (TradeCenterMaster#30). For an animal whose own cap is lower, the margin can still promise more than the game allows (5 a).
+1.1. **The game's listing cap is not 10,000 for every animal.** For 9693 Xiaofan, a Gold Grey Wolf, the game's own Send to Trading dialog clamped a typed 99,999 to **4,100**. The game's data (`animalTradeListingData.tradePriceMax`) said 4,100 too, read straight after selecting another wolf (8882 Cristiana, whose maximum S28 read as 10,000), so it wasn't carried over from the last selection. Caps already differed between species (S27 4.2: 10,000 for a Gold Grey Wolf, 9,100 for a Gold Red Deer); new here is a lower cap within one species and medal (Old Man on #83). Trade Center Master's margin now holds to the owner's 10,000 (TradeCenterMaster#30). For an animal whose own cap is lower, the margin can still promise more than the game allows (5 a).
 
 1.2. **A buy shows in the History tab as a negative row.** The newest row was the S28 gazelle: Transaction −30 in red, `auctionPrice` −30, CC, dated 17:30:41 on 9 December.
 
@@ -34,7 +34,7 @@ Status: run 2026-12-09, 19:54:29–21:16:37 UTC (the session marker's stamps), b
 | # | Fact | Grade |
 |---|---|---|
 | 3.1 | The game's maximum listing price for 9693 Xiaofan is 4,100: its Send to Trading dialog clamps a typed 99,999 to it, and `tradePriceMax` agrees after another wolf's selection | proven |
-| 3.2 | So the maximum differs between animals: 4,100 and 10,000 for two Gold Grey Wolves | proven |
+| 3.2 | So the maximum differs within one species and medal. Against Xiaofan's 4,100: 8882 Cristiana's 10,000 is a data read (S28 3.10), not confirmed by a dialog or a listing; S27 4.2 listed a Gold Grey Wolf through the game's panel at 10,000 but doesn't name it. The two wolves differ in age (7.4 and 2.0 years) and genes (96 and 88): candidate drivers, not findings (Old Man on #83) | proven for 4,100; the 10,000s as cited |
 | 3.3 | A History row's `auctionPrice` is negative for a buy (−30) and positive for a release (+20); the game draws it red and green | proven |
 | 3.4 | `auctionDate` is `[?, seconds, minutes, hours, day, month, year]`: `[0,41,30,17,9,12,2026]` read as 17:30:41 UTC on 9 December, consistent with S28's buy (its second start began 17:24:43 UTC; the buy came about 5.3 minutes of BEAST's clock later) | seen |
 | 3.5 | `auctionSource` was "Frontier Zoo" for both a buy from a player's listing and a release, so it doesn't name the other party | seen |
@@ -45,7 +45,7 @@ Status: run 2026-12-09, 19:54:29–21:16:37 UTC (the session marker's stamps), b
 
 | # | Item | Owner of the next step |
 |---|---|---|
-| a | The margin is held to 10,000, but caps below that exist (3.1). Keep the 10,000, or mark the margin, or hide it? | Owner |
+| a | The margin is held to 10,000, but caps below that exist (3.1). Keep the 10,000, mark the margin, or hide it? A fourth option (Old Man on #83): use the animal's own `tradePriceMax` where the game gives it, else 10,000. The game gives it only for the storage panel's selection, so a market listing's margin would still use 10,000 until bought | Owner |
 | b | Your past sales (spec 6.2): a sale row is positive, as a release is (3.3, 3.5). What tells them apart needs a sale row to read | Agent, after a sale |
-| c | The bought gazelle's cap (2.8), and S27 f (a Stop during a reprice's unlist): not run | Agent |
+| c | The bought gazelle's cap (2.8), and S27 f (a Stop during a reprice's unlist): not run. Two stored gazelles share the name Aswad: find the bought one by more than its name (Bronze, 58 58 67 100; Old Man on #83) | Agent |
 | d | The agent's bring-to-front call on a game that had already ended launched a new one (2.2). Check that the process is alive before calling it | Record only |
