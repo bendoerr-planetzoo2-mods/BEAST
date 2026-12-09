@@ -33,7 +33,7 @@ Status: run 2026-12-09, 16:03:43–16:10:06 UTC (the session marker's stamps: mo
 | 3 | Not refreshed | Pass: "Not refreshed", no chart, the steps' count 0 |
 | 4 | Refresh prices | Pass: "120 listings · just now", the species column "120 · 900" |
 | 5 | Chart, stats, premiums, ladder | Pass, with 1.2's first three defects |
-| 6 | Animal pane | Pass, with 1.2's last three defects; the game's price (`tradePriceDefault`) read 56 CC for this Gold wolf, whose Quick release pays 48 CC |
+| 6 | Animal pane | Pass, with 1.2's last three defects. Xiaofan: Recommended 1,250, "9 of 9" in line, so above all 8 comparables; Medium confidence, 8 comparables; step 3's row cut at "161 – 124…". The game's price (`tradePriceDefault`) read 56 CC. The game's own panel showed Quick trade +$739.44 and Quick release +48 CC for it; the Animal pane read "–" for both (1.2) |
 | 7 | A dot to the Animal pane | Pass: Birdine, Asking 4,638, vs curve +495% |
 | 8 | The Vitality axis; the Market tab | Pass: nearly every gold wolf has Vitality 100, so the dots stand at the right edge; 120 rows with vs curve |
 | 9 | Quick List's magnifier | Pass on the second click (the right edge loses clicks, S27 4.6) |
@@ -43,8 +43,8 @@ Status: run 2026-12-09, 16:03:43–16:10:06 UTC (the session marker's stamps: mo
 
 | # | Fact | Grade |
 |---|---|---|
-| 4.1 | Recommended for a Gold Grey Wolf was 1,250 against a fitted 1,480: step 3's bound, 1.25 × the dearest of its 8 comparables. Not the game's limits: the Storage tab, which passes no limits, showed the same 1,250, and S27 listed another Gold Grey Wolf at the game's maximum of 10,000 (Old Man on #80) | proven (read from the panes) |
-| 4.2 | The game's own figures for the selected animal (`animalTradeListingData`: `quickTradePrice`, `quickReleasePrice`, `tradePriceDefault`) are there with no dialog open | proven |
+| 4.1 | Recommended for a Gold Grey Wolf was 1,250 against a fitted 1,480: step 3's bound, 1.25 × the dearest of its 8 comparables. The fit already topped every comparable ("9 of 9"), and the bound cut it back. Not the game's limits: the Storage tab, which passes no limits, showed the same 1,250, and S27 listed another Gold Grey Wolf at the game's maximum of 10,000 (Old Man, Lilith on #80). The wolf's `tradePriceMin` and `tradePriceMax` weren't recorded (follow-up c) | seen (read from the panes) |
+| 4.2 | The game's default listing price for the selected animal (`animalTradeListingData.tradePriceDefault`) is there with no dialog open: TCM read 56 CC. Its quick prices showed on the game's own panel; TCM's read of `quickTradePrice` and `quickReleasePrice` came in #28's second commit and wasn't run here (Lilith on #80) | proven for the default; seen for the quick prices |
 | 4.3 | Colour morph labels in the Market's rows are text tokens (`[Wolf_Grey_Variation_ColourMorph0_Value000]`) the game translates | proven |
 
 ## 5. Follow-ups
@@ -53,3 +53,5 @@ Status: run 2026-12-09, 16:03:43–16:10:06 UTC (the session marker's stamps: mo
 |---|---|---|
 | a | TradeCenterMaster#28's fixes in the game (S28) | Agent |
 | b | Your past sales (spec 6.2): read the History tab's rows (`hubAnimalsData.animalHistoryData.list`), which field marks sold or bought, and when the list is filled (TCM plan deviation 29) | Agent, S28 |
+| c | Read `tradePriceMin` and `tradePriceMax` for two Gold Grey Wolves, and S27's if it is still in storage, to see how far the game's maximum varies within one species and medal (Lilith on #80) | Agent, S28 |
+| d | Hover a chart dot for 15 s with a listing up: the tooltip stays (Kitten on #28 and #80; #28 now redraws nothing for a countdown) | Agent, S28 |
