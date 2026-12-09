@@ -1,0 +1,244 @@
+// BEAST's mod pages on the hub page: js/beast/pages.js (phase 4 plan 5d E1; Trade Center Master release 1 plan B4).
+//
+// A mod declares its pages in AddBEASTMod (pages = { { name, title } }, BEAST.ModPages) and its hub script draws them.
+// A page is a panel in the hub page (plan 3.2): BEAST draws the frame, a dim layer over the game and a card with a
+// header (the title and an X), and the mod fills the card's body. The page handle carries them:
+//
+//   export function start(mod) {
+//       const desk = mod.pages.get('SalesDesk');     // null for a page the mod didn't declare
+//       desk.body.appendChild(...);                  // the mod's own elements and styles
+//       desk.onShow(data => ...); desk.onHide(why => ...); desk.onEvent((event, data) => ...);
+//       button.addEventListener('click', () => desk.show());
+//   }
+//
+// - A hub page belongs to Animal Trading & Storage (owner, 2026-12-09): show() does nothing while it is closed, and
+//   the page closes with it. One page shows at a time: showing one closes another.
+// - The X and Esc close the page only. Esc reaches the game as its Cancel input (UI_Cancel), which closes the trade
+//   centre: while a page shows, BEAST blocks that input through the game's own onShouldBlockInput and closes the page
+//   instead. The game's buttons act on the press, so the press is the one that closes.
+// - onHide(why): 'x', 'esc', 'mod' (hide()), 'lua' (Lua's Hide), 'another' (another page showed), 'closed' (the trade
+//   centre closed), 'world' (Lua's hub-close).
+// - Lua's side: handle.page(name):Show(tData), Hide(), Send(event, data) arrive here (BEAST_Page); the page's
+//   send(event, text) goes to its Lua OnEvent listeners (BEAST_PageEvent "mod\tpage\tevent\ttext").
+// Listeners run in their own try/catch; one that throws is reported and the others still run.
+
+export const OPEN_CHECK_MS = 250;                        // while a page shows, how often the trade centre is checked
+export const TRADE_ROOT = 'AnimalMarketModule_root';     // the trade centre's root (AnimalMarketModule.js), 'hidden' when closed
+export const CANCEL = 'UI_Cancel';                       // InputName.Cancel (InputTypes.js): Esc and the pad's B
+
+const listOf = v => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []));
+const clean = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ');
+const message = e => String((e && e.message) || e);
+
+// env: { document, report(mod, status, text), trigger(name, value), setInterval, clearInterval, loadInput() }
+// loadInput: the game's Input.js (a promise of the module), for its onShouldBlockInput
+export function createPages(env) {
+    const declared = new Map();   // mod -> Map(name -> title), from the list
+    const pages = new Map();      // "mod\tname" -> page
+    let shown = null;             // the page showing now
+    let timer = null;
+    let inputHooked = false;
+    let inputAsked = false;
+
+    function call(mod, fns, args, what) {
+        for (const fn of [...fns]) {
+            try {
+                fn(...args);
+            } catch (e) {
+                env.report(mod, 'fail', `page ${what} listener: ${message(e)}`);
+            }
+        }
+    }
+
+    // the trade centre is open: its root is on the page and not hidden
+    function tradeOpen() {
+        const root = env.document.querySelector(`.${TRADE_ROOT}`);
+        return !!root && !root.classList.contains('hidden');
+    }
+
+    function watch(on) {
+        if (on && timer === null) {
+            timer = env.setInterval(() => {
+                if (shown && !tradeOpen()) shown.close('closed');
+            }, OPEN_CHECK_MS);
+        } else if (!on && timer !== null) {
+            env.clearInterval(timer);
+            timer = null;
+        }
+    }
+
+    function element(tag, className, text) {
+        const el = env.document.createElement(tag);
+        el.className = className;
+        if (text != null) el.textContent = text;
+        return el;
+    }
+
+    // mouse input on BEAST's layers stays there, so the game under them doesn't react
+    function keep(el, prevent) {
+        for (const ev of ['mousedown', 'click', 'wheel']) {
+            el.addEventListener(ev, e => {
+                if (prevent) e.preventDefault();
+                e.stopPropagation();
+            });
+        }
+    }
+
+    function build(mod, name, title) {
+        const scrim = element('div', 'BEAST_pageScrim BEAST_pageOff');
+        const root = element('div', 'BEAST_page BEAST_pageOff');
+        const head = element('div', 'BEAST_pageHead');
+        const close = element('div', 'BEAST_pageClose', 'X');
+        const body = element('div', 'BEAST_pageBody');
+        head.appendChild(element('div', 'BEAST_pageTitle', title));
+        head.appendChild(close);
+        root.appendChild(head);
+        root.appendChild(body);
+        keep(scrim, true);
+        keep(root, false);
+        const fns = { show: new Set(), hide: new Set(), event: new Set() };
+        const page = {
+            mod, name, title, body, element: root,
+            isShown: () => shown === page,
+            // true when it shows; false while the trade centre is closed
+            show(data) {
+                if (!tradeOpen()) {
+                    env.report(mod, 'info', `page ${name}: not shown, Animal Trading & Storage is closed`);
+                    return false;
+                }
+                if (shown && shown !== page) shown.close('another');
+                if (shown !== page) {
+                    scrim.classList.remove('BEAST_pageOff');
+                    root.classList.remove('BEAST_pageOff');
+                    shown = page;
+                    watch(true);
+                }
+                call(mod, fns.show, [data], 'show');
+                return true;
+            },
+            hide() {
+                return page.close('mod');
+            },
+            close(why) {
+                if (shown !== page) return false;
+                scrim.classList.add('BEAST_pageOff');
+                root.classList.add('BEAST_pageOff');
+                shown = null;
+                watch(false);
+                call(mod, fns.hide, [why], 'hide');
+                return true;
+            },
+            onShow: fn => add(fns.show, fn),
+            onHide: fn => add(fns.hide, fn),
+            onEvent: fn => add(fns.event, fn),
+            // to the page's Lua OnEvent listeners; the text as a string
+            send(event, text) {
+                try {
+                    env.trigger('BEAST_PageEvent', [mod, name, event].map(clean).join('\t') + '\t' + String(text == null ? '' : text));
+                    return true;
+                } catch (e) {
+                    env.report(mod, 'fail', `page ${name}: send ${clean(event)}: ${message(e)}`);
+                    return false;
+                }
+            },
+            fire: (event, data) => call(mod, fns.event, [event, data], 'event'),
+        };
+        close.addEventListener('click', () => page.close('x'));
+        env.document.body.appendChild(scrim);
+        env.document.body.appendChild(root);
+        return page;
+    }
+
+    function add(set, fn) {
+        if (typeof fn !== 'function') return () => {};
+        set.add(fn);
+        return () => set.delete(fn);
+    }
+
+    // the page, built the first time a mod asks for it; null when the mod didn't declare it
+    function get(mod, name) {
+        const titles = declared.get(mod);
+        if (!titles || !titles.has(name)) return null;
+        const key = `${mod}\t${name}`;
+        if (!pages.has(key)) {
+            pages.set(key, build(mod, name, titles.get(name)));
+            hookInput();
+        }
+        return pages.get(key);
+    }
+
+    // the game's Input.js, once, when the first page is built
+    function hookInput() {
+        if (inputHooked || inputAsked || typeof env.loadInput !== 'function') return;
+        inputAsked = true;
+        Promise.resolve()
+            .then(() => env.loadInput())
+            .then(m => {
+                if (!useInput(m && m.onShouldBlockInput)) {
+                    env.report('BEAST', 'fail', 'pages: the game\'s onShouldBlockInput is missing; Esc closes the trade centre');
+                }
+            })
+            .catch(e => env.report('BEAST', 'fail', `pages: the game's Input.js: ${message(e)}`));
+    }
+
+    // the list's mods: each one's declared pages
+    function onList(mods) {
+        for (const m of listOf(mods)) {
+            const list = listOf(m && m.pages);
+            if (!list.length) continue;
+            const titles = new Map();
+            for (const p of list) if (p && typeof p.name === 'string') titles.set(p.name, String(p.title == null ? p.name : p.title));
+            declared.set(String(m.name), titles);
+        }
+    }
+
+    // Lua's Show, Hide and Send (BEAST_Page { mod, page, op, event, data })
+    function onPush(arg) {
+        let p = arg;
+        if (typeof p === 'string') {
+            try {
+                p = JSON.parse(p);
+            } catch (e) {
+                return;
+            }
+        }
+        if (!p || typeof p.mod !== 'string' || typeof p.page !== 'string') return;
+        const page = get(p.mod, p.page);
+        if (!page) return;
+        if (p.op === 'show') page.show(p.data);
+        else if (p.op === 'hide') page.close('lua');
+        else if (p.op === 'send') page.fire(p.event, p.data);
+    }
+
+    // Lua's hub-close: the hub page stays loaded in a park, its pages closed
+    function onHub(open) {
+        if (!open && shown) shown.close('world');
+    }
+
+    // the game's onShouldBlockInput (Input.js): while a page shows, the Cancel input closes it and goes no further
+    function blockInput(e) {
+        if (!shown || !e || e.inputName !== CANCEL) return false;
+        try {
+            if (e.button && e.button.isPressed()) shown.close('esc');
+        } catch (err) {
+            env.report('BEAST', 'fail', `a page's Esc: ${message(err)}`);
+        }
+        return true;
+    }
+
+    function useInput(signal) {
+        if (inputHooked || !signal || typeof signal.add !== 'function') return false;
+        signal.add(blockInput);
+        inputHooked = true;
+        return true;
+    }
+
+    function handle(mod) {
+        return {
+            get: name => get(mod, name),
+            names: () => [...(declared.get(mod) || new Map()).keys()],
+        };
+    }
+
+    return { onList, onPush, onHub, blockInput, useInput, handle, shown: () => shown, tradeOpen };
+}

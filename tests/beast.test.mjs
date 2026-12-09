@@ -343,3 +343,31 @@ test('a list with no hubOpen leaves the gate unsaid; Lua\'s empty notices table 
     f.deliver('BEAST_List', { ...LIST, notices: {} });
     assert.equal(f.p.hubOpen(), null);
 });
+
+// ----- B4: mods' own pages -----
+test('start(mod): mod.pages on the hub page for a mod that declared pages (Lua\'s empty-table forms too), null otherwise', async () => {
+    const calls = [];
+    const f = fakePage({
+        'js/mods/tcm/hub.js': { ms: 5, module: { start: mod => { calls.push(mod); } } },
+        'js/mods/plain/hub.js': { ms: 5, module: { start: mod => { calls.push(mod); } } },
+    });
+    f.p.start();
+    f.deliver('BEAST_List', {
+        where: 'hub', via: 'push', beast: '0.1.0',
+        mods: [
+            { name: 'Tcm', version: '0.1.0', css: [], scripts: ['js/mods/tcm/hub.js'], pages: { 1: { name: 'SalesDesk', title: 'Sales' } } },
+            { name: 'Plain', version: '0.1.0', css: [], scripts: ['js/mods/plain/hub.js'] },
+        ],
+    });
+    await f.advance(ASK_MS + 50);
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[0].pages.names(), ['SalesDesk']);
+    assert.equal(calls[1].pages, null);
+    assert.equal(f.p.page().shownPage, null);
+    const park = fakePage({ 'js/mods/tcm/park.js': { ms: 5, module: { start: mod => { calls.push(mod); } } } });
+    park.p.start();
+    park.deliver('BEAST_List', { where: 'park', via: 'push', beast: '0.1.0',
+        mods: [{ name: 'Tcm', version: '0.1.0', css: [], scripts: ['js/mods/tcm/park.js'], pages: [{ name: 'SalesDesk', title: 'Sales' }] }] });
+    await park.advance(ASK_MS + 50);
+    assert.equal(calls[2].pages, null, 'no pages on the park page');
+});

@@ -62,4 +62,10 @@ Pages.tPageFiles = {
 	{ sFile = "ui/js/project/modules/ListItems/ListItem.js", sWhy = "ListItem_labelContainer: the row helper's host, the row's name column (4.7)" },
 	{ sFile = "ui/css/project/components/ListItems/ListItem.css", sWhy = "ListItem_labelContainer is position: relative, so BEAST's badge box sits in it (4.7)" },
 	{ sFile = "ui/js/project/modules/Frontend/FrontendModule.js", sWhy = "the Build label the loaded-mods line sits above (4.6)" },
+	{ sFile = "ui/js/project/modules/AnimalMarket/AnimalMarketModule.js", sWhy = "mods' pages close with the trade centre: its root, AnimalMarketModule_root, takes 'hidden' when it closes (E1, pages.js)" },
+	{ sFile = "ui/js/project/modules/HUB/Components/HUBSubMenu.js", sWhy = "puts the trade centre's rootClassName and modifiers on its root element (E1, pages.js)" },
+	{ sFile = "ui/js/common/core/Input.js", sWhy = "onShouldBlockInput: a listener returning true stops an input; a page's Esc (E1, pages.js)" },
+	{ sFile = "ui/js/common/core/Signal.js", sWhy = "dispatch returns true when any listener does: how onShouldBlockInput blocks (E1, pages.js)" },
+	{ sFile = "ui/js/common/core/InputTypes.js", sWhy = "InputName.Cancel is UI_Cancel, Esc's input (E1, pages.js)" },
+	{ sFile = "ui/js/common/components/ButtonBehaviour.js", sWhy = "buttons act on their input's press, so blocking the press is enough (E1, pages.js)" },
 }
