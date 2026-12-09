@@ -171,7 +171,10 @@
   cursor: pointer;
 }
 .BEAST_pageBody {
-  flex-grow: 1;
+  /* flex: 1 (a basis of 0), not flex-grow: Gameface doesn't shrink a flex box below its content, so the body was the
+     card's whole height and ran 58 px past its bottom (S27c, measured) */
+  flex: 1;
+  min-height: 0;
   flex-direction: column;
   overflow: hidden;
 }
