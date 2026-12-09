@@ -5,7 +5,7 @@
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPages, CANCEL, OPEN_CHECK_MS, TRADE_ROOT } from '../packs/BEAST/UI/UIGameface/js/beast/pages.js';
+import { createPages, CANCEL, MAX_ERRORS, OPEN_CHECK_MS, TRADE_ROOT } from '../packs/BEAST/UI/UIGameface/js/beast/pages.js';
 
 // elements with classes, children, text and listeners; querySelector by one class
 function node(tag = 'div') {
@@ -142,7 +142,7 @@ test('one page at a time: showing one closes the other ("another"); hide() and t
     assert.equal(w.stopped && w.prevented, true);
 });
 
-test('Esc: while a page shows, the Cancel input closes it and is blocked; otherwise the game has it', () => {
+test('Esc: while a page shows, the Cancel input closes it and every game input is blocked; otherwise the game has them', () => {
     const s = setup();
     s.d.open();
     const p = s.pages.handle('Tcm').get('SalesDesk');
@@ -150,7 +150,9 @@ test('Esc: while a page shows, the Cancel input closes it and is blocked; otherw
     p.onHide(w => why.push(w));
     assert.equal(s.pages.blockInput(cancel()), false, 'no page shown: the game closes the trade centre');
     p.show();
-    assert.equal(s.pages.blockInput({ inputName: 'UI_Select', button: { isPressed: () => true } }), false, 'other inputs pass');
+    assert.equal(s.pages.blockInput({ inputName: 'UI_Select', button: { isPressed: () => true } }), true, 'other game inputs are blocked too (Kitten on #76)');
+    assert.equal(s.pages.blockInput({ inputName: 'UI_Tab_Next', axis: {} }), true);
+    assert.equal(p.isShown(), true, 'and close nothing');
     assert.equal(s.pages.blockInput(cancel(false)), true, 'a Cancel that isn\'t the press is blocked too');
     assert.equal(p.isShown(), true, 'and closes nothing');
     assert.equal(s.pages.blockInput(cancel(true)), true, 'the press is blocked');
@@ -212,9 +214,24 @@ test('Lua\'s hub-close closes the page ("world"); a listener that throws is repo
     s.pages.onHub(false);
     assert.equal(p.isShown(), false);
     assert.deepEqual(why, ['world']);
-    assert.ok(s.reports.some(r => r === 'Tcm fail page hide listener: boom'));
+    assert.ok(s.reports.some(r => r === 'Tcm error page hide listener: boom'), 'an error, not a fail: the mod still runs');
     stop();
     p.show();
     p.hide();
     assert.deepEqual(why, ['world'], 'a removed listener hears nothing');
+});
+
+test('a listener that throws is switched off after MAX_ERRORS errors, reported twice; the others keep running', () => {
+    const s = setup();
+    s.d.open();
+    const p = s.pages.handle('Tcm').get('SalesDesk');
+    let calls = 0;
+    const heard = [];
+    p.onEvent(() => { calls += 1; throw new Error('bad'); });
+    p.onEvent(ev => heard.push(ev));
+    for (let i = 0; i < 5; i++) s.pages.onPush({ mod: 'Tcm', page: 'SalesDesk', op: 'send', event: `e${i}` });
+    assert.equal(calls, MAX_ERRORS);
+    assert.equal(heard.length, 5);
+    assert.deepEqual(s.reports, ['Tcm error page event listener: bad',
+        `Tcm error page event listener switched off after ${MAX_ERRORS} errors; last: bad`]);
 });

@@ -15,12 +15,17 @@
 //   the page closes with it. One page shows at a time: showing one closes another.
 // - The X and Esc close the page only. Esc reaches the game as its Cancel input (UI_Cancel), which closes the trade
 //   centre: while a page shows, BEAST blocks that input through the game's own onShouldBlockInput and closes the page
-//   instead. The game's buttons act on the press, so the press is the one that closes.
+//   instead. The game's buttons act on the press, so the press is the one that closes. Every other game input is
+//   blocked too while a page shows (keys and the pad: the trade centre's Quick Buy, rename, Select, its tabs and Reset
+//   All Filters act on what it has focused under the card; Kitten on #76). The page's own clicks and typing are DOM
+//   events, which that signal doesn't carry.
 // - onHide(why): 'x', 'esc', 'mod' (hide()), 'lua' (Lua's Hide), 'another' (another page showed), 'closed' (the trade
 //   centre closed), 'world' (Lua's hub-close).
 // - Lua's side: handle.page(name):Show(tData), Hide(), Send(event, data) arrive here (BEAST_Page); the page's
 //   send(event, text) goes to its Lua OnEvent listeners (BEAST_PageEvent "mod\tpage\tevent\ttext").
-// Listeners run in their own try/catch; one that throws is reported and the others still run.
+// Listeners run in their own try/catch; one that throws is reported as an error and the others still run. After
+// MAX_ERRORS errors it is switched off, as on the Lua side (Kitten on #76). An error doesn't mark the mod failed: it
+// loaded and still runs.
 // - When BEAST's fail-safe switches the mods off, Lua stops pushing to pages and stops passing their events on; a page
 //   already open stays until its X or Esc closes it, and its send() goes nowhere (Old Man on #76).
 // - onList runs once a page: beast.js loads only the page's first list, so the declared pages don't change after it.
@@ -28,6 +33,7 @@
 export const OPEN_CHECK_MS = 250;                        // while a page shows, how often the trade centre is checked
 export const TRADE_ROOT = 'AnimalMarketModule_root';     // the trade centre's root (AnimalMarketModule.js), 'hidden' when closed
 export const CANCEL = 'UI_Cancel';                       // InputName.Cancel (InputTypes.js): Esc and the pad's B
+export const MAX_ERRORS = 3;                             // a listener's errors before it is switched off
 
 const listOf = v => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []));
 const clean = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ');
@@ -43,12 +49,20 @@ export function createPages(env) {
     let inputHooked = false;
     let inputAsked = false;
 
+    const errors = new Map();     // listener -> its errors so far
+
     function call(mod, fns, args, what) {
         for (const fn of [...fns]) {
             try {
                 fn(...args);
             } catch (e) {
-                env.report(mod, 'fail', `page ${what} listener: ${message(e)}`);
+                const n = (errors.get(fn) || 0) + 1;
+                errors.set(fn, n);
+                if (n === 1) env.report(mod, 'error', `page ${what} listener: ${message(e)}`);
+                if (n >= MAX_ERRORS) {
+                    fns.delete(fn);
+                    env.report(mod, 'error', `page ${what} listener switched off after ${MAX_ERRORS} errors; last: ${message(e)}`);
+                }
             }
         }
     }
@@ -220,13 +234,16 @@ export function createPages(env) {
         if (!open && shown) shown.close('world');
     }
 
-    // the game's onShouldBlockInput (Input.js): while a page shows, the Cancel input closes it and goes no further
+    // the game's onShouldBlockInput (Input.js): while a page shows, no game input goes further; the Cancel press
+    // closes the page
     function blockInput(e) {
-        if (!shown || !e || e.inputName !== CANCEL) return false;
-        try {
-            if (e.button && e.button.isPressed()) shown.close('esc');
-        } catch (err) {
-            env.report('BEAST', 'fail', `a page's Esc: ${message(err)}`);
+        if (!shown || !e) return false;
+        if (e.inputName === CANCEL) {
+            try {
+                if (e.button && e.button.isPressed()) shown.close('esc');
+            } catch (err) {
+                env.report('BEAST', 'fail', `a page's Esc: ${message(err)}`);
+            }
         }
         return true;
     }
