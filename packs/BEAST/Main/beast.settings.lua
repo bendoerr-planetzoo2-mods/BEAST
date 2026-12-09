@@ -495,6 +495,21 @@ end
 -- back
 Settings.Load = function(tArea)
 	St.tSaved = {}
+	-- every live owner back to its defaults first: an owner or a key the profile has no text for is at its
+	-- default, not at the last profile's value (Old Man, Kitten on #77). Paste differs: it changes only the keys
+	-- its text names
+	for _, sOwner in ipairs(St.tOrder) do
+		local tOwner = St.tOwners[sOwner]
+		if not gone(tOwner) then
+			for _, f in ipairs(tOwner.tFields) do
+				if tOwner.tValues[f.key] ~= f.default then
+					tOwner.tValues[f.key] = f.default
+					tell(sOwner, f.key, f.default)
+				end
+			end
+		end
+	end
+	St.bDirty = false
 	local tSaved = type(tArea) == "table" and tArea[SAVED_KEY] or nil
 	if tSaved == nil then
 		return
@@ -525,8 +540,11 @@ end
 -- owners not registered now are kept
 Settings.SaveInto = function(tArea)
 	local tOut = {}
+	-- an owner not registered now, or dropped or skipped since (an overlay that failed after a game update), keeps
+	-- its text (Old Man, Kitten, Lilith on #77)
 	for sOwner, sText in pairs(St.tSaved or {}) do
-		if St.tOwners[sOwner] == nil then
+		local tOwner = St.tOwners[sOwner]
+		if tOwner == nil or gone(tOwner) then
 			tOut[sOwner] = sText
 		end
 	end
@@ -616,8 +634,10 @@ Settings.PageEvent = function(sEvent, v)
 		if vValue == nil then
 			bOk, sWhy = nil, "setting " .. tostring(sKey) .. " can't take " .. tostring(sValue)
 		else
+			local vBefore = Settings.Get(sOwner, sKey)
 			bOk, sWhy = Settings.Set(sOwner, sKey, vValue)
-			if bOk then
+			-- a save only when it changed something (Old Man on #77)
+			if bOk and Settings.Get(sOwner, sKey) ~= vBefore then
 				dirty()
 			end
 		end

@@ -22,7 +22,8 @@ export function valueText(field, v) {
     return String(v).replace(/[%;\r\n]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
 }
 
-// a number typed in a box: digits with an optional sign, a decimal point or comma, thousands separators; or null
+// a number typed in a box: digits with an optional sign and a decimal point; commas only as thousands separators
+// ("1,500"; "1,5" is refused); or null
 export function parseNumber(s) {
     const t = String(s == null ? '' : s).trim().replace(/[\s_]/g, '');
     if (!/^[+-]?(\d{1,3}(,\d{3})+|\d+)?([.]\d+)?$/.test(t) || !/\d/.test(t)) return null;
@@ -154,6 +155,12 @@ export function createSettingsPage(env) {
         if (!d || typeof d.owner !== 'string') return;
         const view = views.get(d.owner);
         if (!view) return;
+        // a write: the boxes show what Lua holds, even when its fitted value was the one it held, so no push came
+        // (Old Man, Kitten on #77)
+        if (d.op === 'Set') {
+            for (const [key, update] of view.updates) update(env.settings.get(d.owner, key));
+            return;
+        }
         if (d.ok) {
             view.result.textContent = DONE_WORDS[d.op] || '';
             if (d.op === 'Paste') view.paste.value = '';

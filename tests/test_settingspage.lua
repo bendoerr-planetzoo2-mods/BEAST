@@ -142,4 +142,74 @@ check(done(oHub).ok == false and done(oHub).why == "no setting of Tcm's in the t
 fire(oHub, "BEAST_SettingsCopy", "Nobody")
 check(done(oHub).ok == false, "Copy for an owner with no settings: refused")
 
+-----------------------------------------------------------------------
+-- 5. An owner dropped, or skipped after registering (its overlay failed),
+--    keeps its saved text (Old Man, Kitten, Lilith on #77)
+-----------------------------------------------------------------------
+local tKeep = { BEAST = { _settings = { Tcm = "priceRule=fixed; recommendedPct=12; quiet=true" } } }
+for _, sHow in ipairs({ "dropped", "overlay skipped" }) do
+	Settings = game({ { "Tcm", mod("Tcm") } })
+	local tRec = require("BEAST.Core").Mod("Tcm")
+	if sHow == "dropped" then
+		tRec.bDropped = true
+	else
+		tRec.sStatus = "skipped"
+	end
+	G.loadPlayer(G.deepCopy(tKeep))
+	oHub = hubPage()
+	fire(oHub, "BEAST_SettingsSet", "BEAST\tactionPause\t3")
+	G.advance(QUIET_FRAMES + 2)
+	tDisk = G.savePlayer()
+	check(tDisk.BEAST._settings.Tcm == "priceRule=fixed; recommendedPct=12; quiet=true" and tDisk.BEAST._settings.BEAST == "actionPause=3",
+		"an owner " .. sHow .. " after registering keeps its text")
+end
+
+-----------------------------------------------------------------------
+-- 6. A second profile starts from the defaults, not the first's values
+-----------------------------------------------------------------------
+Settings = game({ { "Tcm", mod("Tcm") } })
+G.loadPlayer(G.deepCopy(tKeep))
+check(Settings.Get("Tcm", "recommendedPct") == 12, "the first profile's value")
+G.removePlayer()
+tHeard = {}
+G.loadPlayer({})
+check(Settings.Get("Tcm", "recommendedPct") == -3 and Settings.Get("Tcm", "priceRule") == "recommended" and Settings.Get("Tcm", "quiet") == false,
+	"a profile with no text: every value at its default")
+check(table.concat(tHeard, ",") == "priceRule=recommended,recommendedPct=-3,quiet=false", "the mod hears the defaults come back")
+oHub = hubPage()
+fire(oHub, "BEAST_SettingsSet", "BEAST\tactionPause\t4")
+G.advance(QUIET_FRAMES + 2)
+tDisk = G.savePlayer()
+check(tDisk.BEAST._settings.Tcm == nil, "and the second profile gets none of the first's")
+G.removePlayer()
+G.loadPlayer({ BEAST = { _settings = { Tcm = "quiet=true" } } })
+check(Settings.Get("Tcm", "quiet") == true and Settings.Get("Tcm", "recommendedPct") == -3, "a key the text doesn't name: its default")
+check(Settings.Get("BEAST", "actionPause") == 1.5, "BEAST's own too")
+
+-----------------------------------------------------------------------
+-- 7. The last off-default owner forgotten: no _settings key at all; a
+--    write that changes nothing asks for no save
+-----------------------------------------------------------------------
+Settings = game({ { "Tcm", mod("Tcm") } })
+G.loadPlayer({ BEAST = { _settings = { Tcm = "quiet=true" } } })
+oHub = hubPage()
+fire(oHub, "BEAST_SettingsForget", "Tcm")
+G.advance(QUIET_FRAMES + 2)
+tDisk = G.savePlayer()
+check(tDisk.BEAST == nil or tDisk.BEAST._settings == nil, "nothing off its default: the key is gone, not an empty table")
+fire(oHub, "BEAST_SettingsSet", "Tcm\tquiet\tfalse")
+check(Settings.Dirty() == false and done(oHub).ok == true, "a write to the value already held: done, nothing to save")
+
+-----------------------------------------------------------------------
+-- 8. Only settings waiting: a save that doesn't come is asked for again
+-----------------------------------------------------------------------
+Settings = game({ { "Tcm", mod("Tcm") } })
+G.loadPlayer({})
+oHub = hubPage()
+fire(oHub, "BEAST_SettingsSet", "Tcm\tquiet\ttrue")
+G.advance(QUIET_FRAMES + 2)
+check(G.nSaveRequests == 1, "asked for once the change stops")
+G.advance(31 * 60)
+check(G.nSaveRequests == 2, "no save came: asked for again (the store's retry counts waiting settings)")
+
 G.done("settingspage")

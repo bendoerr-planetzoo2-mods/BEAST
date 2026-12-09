@@ -137,6 +137,24 @@ test('each control writes as Lua reads it; Lua\'s push is what shows', () => {
     assert.equal(toggle.textContent, 'On');
 });
 
+test('a write Lua held to the value it already had: the box shows Lua\'s value when the answer comes (Old Man, Kitten on #77)', () => {
+    const s = setup();
+    s.settings.onPush({ owner: 'BEAST', key: 'actionPause', value: 10 });
+    s.desk.show();
+    s.sp.open('Tcm');
+    const pause = sections(s)[0].querySelector('.BEAST_setNumber');
+    assert.equal(pause.value, '10');
+    pause.value = '12';
+    pause.fire('blur');
+    assert.deepEqual(s.sent.at(-1), ['BEAST_SettingsSet', 'BEAST\tactionPause\t12']);
+    s.sp.onDone({ owner: 'BEAST', op: 'Set', ok: true });
+    assert.equal(pause.value, '10', 'no push came; the answer puts Lua\'s value back');
+    pause.value = '11';
+    pause.fire('keydown', { key: 'Enter' });
+    s.sp.onDone({ owner: 'BEAST', op: 'Set', ok: false, why: 'x' });
+    assert.equal(pause.value, '10', 'a refused write too');
+});
+
 test('Copy, Paste and Forget go to Lua for their owner; the answers show in the section', () => {
     const s = setup();
     s.desk.show();
