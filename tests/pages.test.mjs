@@ -1,0 +1,237 @@
+// BEAST's mod pages on the hub page (js/beast/pages.js; phase 4 plan 5d E1; Trade Center Master release 1 plan B4), on a
+// small fake DOM: a page is built when its mod asks for it; it shows only while the trade centre is open and closes
+// with it; one at a time; the X and Esc (the game's Cancel input, blocked) close it only; Lua's Show, Hide and Send;
+// the page's send to Lua; Lua's hub-close.
+// Run from the repo root:  node --test "tests/**/*.test.mjs"
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createPages, CANCEL, MAX_ERRORS, OPEN_CHECK_MS, TRADE_ROOT } from '../packs/BEAST/UI/UIGameface/js/beast/pages.js';
+
+// elements with classes, children, text and listeners; querySelector by one class
+function node(tag = 'div') {
+    const classes = new Set();
+    const listeners = {};
+    const n = {
+        tag, children: [], textContent: '',
+        get className() { return [...classes].join(' '); },
+        set className(v) { classes.clear(); for (const c of String(v).split(/\s+/).filter(Boolean)) classes.add(c); },
+        classList: { contains: c => classes.has(c), add: c => classes.add(c), remove: c => classes.delete(c) },
+        appendChild(c) { n.children.push(c); c.parentNode = n; return c; },
+        addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
+        dispatch(ev) {
+            const e = { stopped: false, prevented: false, stopPropagation() { e.stopped = true; }, preventDefault() { e.prevented = true; } };
+            for (const fn of listeners[ev] || []) fn(e);
+            return e;
+        },
+        querySelector(sel) {
+            const cls = sel.replace(/^\./, '');
+            for (const c of n.children) {
+                if (c.classList.contains(cls)) return c;
+                const deep = c.querySelector(sel);
+                if (deep) return deep;
+            }
+            return null;
+        },
+    };
+    return n;
+}
+
+function fakeDoc() {
+    const body = node('body');
+    const doc = { body, createElement: tag => node(tag), querySelector: sel => body.querySelector(sel) };
+    const market = node();
+    market.className = `HUBSubMenu_root ${TRADE_ROOT} hidden`;
+    body.appendChild(market);
+    return { doc, market, open: () => market.classList.remove('hidden'), close: () => market.classList.add('hidden') };
+}
+
+const MODS = [
+    { name: 'Tcm', pages: [{ name: 'SalesDesk', title: 'Trade Center Master - Sales Desk' }, { name: 'TradesDesk', title: 'Trade Center Master - Trades Desk' }] },
+    { name: 'Plain' },
+];
+
+function setup(extra = {}) {
+    const d = fakeDoc();
+    const reports = [];
+    const sent = [];
+    const timers = new Map();
+    let nextId = 1;
+    const env = {
+        document: d.doc,
+        report: (m, s, t) => reports.push(`${m} ${s} ${t}`),
+        trigger: (name, value) => sent.push([name, value]),
+        setInterval: (fn, n) => { const id = nextId++; timers.set(id, { fn, n }); return id; },
+        clearInterval: id => timers.delete(id),
+        ...extra,
+    };
+    const pages = createPages(env);
+    pages.onList(MODS);
+    const tick = () => { for (const t of [...timers.values()]) t.fn(); };
+    return { d, pages, reports, sent, timers, tick };
+}
+
+// a Cancel input as the game's Input.js dispatches it
+const cancel = (pressed = true) => ({ inputName: CANCEL, button: { isPressed: () => pressed } });
+
+test('a page is built when its mod asks for it: the frame in the page, hidden; null for a page not declared', () => {
+    const s = setup();
+    assert.equal(s.d.doc.body.children.length, 1, 'nothing built before a mod asks');
+    const h = s.pages.handle('Tcm');
+    assert.deepEqual(h.names(), ['SalesDesk', 'TradesDesk']);
+    const p = h.get('SalesDesk');
+    assert.equal(h.get('SalesDesk'), p, 'the same page each time');
+    assert.equal(s.d.doc.body.children.length, 3, 'a dim layer and the card');
+    const [scrim, root] = s.d.doc.body.children.slice(1);
+    assert.ok(scrim.classList.contains('BEAST_pageScrim') && scrim.classList.contains('BEAST_pageOff'));
+    assert.ok(root.classList.contains('BEAST_page') && root.classList.contains('BEAST_pageOff'));
+    assert.equal(root.querySelector('.BEAST_pageTitle').textContent, 'Trade Center Master - Sales Desk');
+    assert.equal(root.querySelector('.BEAST_pageClose').textContent, 'X');
+    assert.equal(root.querySelector('.BEAST_pageBody'), p.body, 'the mod fills the body');
+    assert.equal(h.get('Nope'), null);
+    assert.deepEqual(s.pages.handle('Plain').names(), []);
+    assert.equal(s.pages.handle('Plain').get('SalesDesk'), null, 'another mod\'s page is not this mod\'s');
+});
+
+test('show only while the trade centre is open; the page closes with it ("closed")', () => {
+    const s = setup();
+    const p = s.pages.handle('Tcm').get('SalesDesk');
+    const seen = [];
+    p.onShow(data => seen.push(['show', data]));
+    p.onHide(why => seen.push(['hide', why]));
+    assert.equal(p.show(), false, 'closed: not shown');
+    assert.ok(s.reports.some(r => r.includes('not shown, Animal Trading & Storage is closed')));
+    assert.equal(p.isShown(), false);
+    s.d.open();
+    assert.equal(p.show({ species: 'Cheetah' }), true);
+    assert.equal(p.isShown(), true);
+    assert.equal(p.element.classList.contains('BEAST_pageOff'), false);
+    assert.equal(s.timers.size, 1, 'the trade centre is watched while it shows');
+    assert.equal([...s.timers.values()][0].n, OPEN_CHECK_MS);
+    s.tick();
+    assert.equal(p.isShown(), true, 'still open: still shown');
+    s.d.close();
+    s.tick();
+    assert.equal(p.isShown(), false);
+    assert.equal(p.element.classList.contains('BEAST_pageOff'), true);
+    assert.equal(s.timers.size, 0, 'not watched once closed');
+    assert.deepEqual(seen, [['show', { species: 'Cheetah' }], ['hide', 'closed']]);
+});
+
+test('one page at a time: showing one closes the other ("another"); hide() and the X close it', () => {
+    const s = setup();
+    s.d.open();
+    const a = s.pages.handle('Tcm').get('SalesDesk');
+    const b = s.pages.handle('Tcm').get('TradesDesk');
+    const why = [];
+    a.onHide(w => why.push(`a:${w}`));
+    b.onHide(w => why.push(`b:${w}`));
+    a.show();
+    b.show();
+    assert.equal(a.isShown(), false);
+    assert.equal(b.isShown(), true);
+    assert.equal(s.pages.shown(), b);
+    assert.equal(b.hide(), true);
+    assert.equal(b.hide(), false, 'already hidden');
+    a.show();
+    a.element.querySelector('.BEAST_pageClose').dispatch('click');
+    assert.equal(a.isShown(), false);
+    assert.deepEqual(why, ['a:another', 'b:mod', 'a:x']);
+    // the card keeps its clicks, and the dim layer its clicks and wheel, from the game under them
+    assert.equal(a.element.dispatch('click').stopped, true);
+    const w = s.d.doc.body.children[1].dispatch('wheel');
+    assert.equal(w.stopped && w.prevented, true);
+});
+
+test('Esc: while a page shows, the Cancel input closes it and every game input is blocked; otherwise the game has them', () => {
+    const s = setup();
+    s.d.open();
+    const p = s.pages.handle('Tcm').get('SalesDesk');
+    const why = [];
+    p.onHide(w => why.push(w));
+    assert.equal(s.pages.blockInput(cancel()), false, 'no page shown: the game closes the trade centre');
+    p.show();
+    assert.equal(s.pages.blockInput({ inputName: 'UI_Select', button: { isPressed: () => true } }), true, 'other game inputs are blocked too (Kitten on #76)');
+    assert.equal(s.pages.blockInput({ inputName: 'UI_Tab_Next', axis: {} }), true);
+    assert.equal(p.isShown(), true, 'and close nothing');
+    assert.equal(s.pages.blockInput(cancel(false)), true, 'a Cancel that isn\'t the press is blocked too');
+    assert.equal(p.isShown(), true, 'and closes nothing');
+    assert.equal(s.pages.blockInput(cancel(true)), true, 'the press is blocked');
+    assert.equal(p.isShown(), false, 'and closes the page');
+    assert.deepEqual(why, ['esc']);
+    assert.equal(s.pages.blockInput(cancel(true)), false, 'the next Esc is the game\'s: it closes the trade centre');
+    assert.equal(s.pages.blockInput(null), false);
+});
+
+test('the game\'s onShouldBlockInput is hooked once, when the first page is built', async () => {
+    const added = [];
+    let loads = 0;
+    const s = setup({ loadInput: async () => { loads += 1; return { onShouldBlockInput: { add: fn => added.push(fn) } }; } });
+    await new Promise(r => setImmediate(r));
+    assert.equal(loads, 0, 'no page, no import');
+    s.pages.handle('Tcm').get('SalesDesk');
+    s.pages.handle('Tcm').get('TradesDesk');
+    await new Promise(r => setImmediate(r));
+    assert.equal(loads, 1);
+    assert.equal(added.length, 1);
+    assert.equal(added[0], s.pages.blockInput);
+    assert.equal(s.pages.useInput({ add: fn => added.push(fn) }), false, 'once');
+    // Input.js without the signal: reported
+    const t = setup({ loadInput: async () => ({}) });
+    t.pages.handle('Tcm').get('SalesDesk');
+    await new Promise(r => setImmediate(r));
+    assert.ok(t.reports.some(r => r.includes('onShouldBlockInput is missing')));
+});
+
+test('Lua\'s Show, Hide and Send (BEAST_Page); the page\'s send to Lua (BEAST_PageEvent)', () => {
+    const s = setup();
+    s.d.open();
+    const p = s.pages.handle('Tcm').get('SalesDesk');
+    const seen = [];
+    p.onShow(d => seen.push(`show:${JSON.stringify(d)}`));
+    p.onHide(w => seen.push(`hide:${w}`));
+    p.onEvent((ev, d) => seen.push(`event:${ev}:${JSON.stringify(d)}`));
+    s.pages.onPush({ mod: 'Tcm', page: 'SalesDesk', op: 'show', data: { n: 1 } });
+    s.pages.onPush(JSON.stringify({ mod: 'Tcm', page: 'SalesDesk', op: 'send', event: 'prices', data: [1, 2] }));
+    s.pages.onPush({ mod: 'Tcm', page: 'SalesDesk', op: 'hide' });
+    s.pages.onPush({ mod: 'Tcm', page: 'Nope', op: 'show' });
+    s.pages.onPush('not json');
+    assert.deepEqual(seen, ['show:{"n":1}', 'event:prices:[1,2]', 'hide:lua']);
+    assert.equal(p.send('list', 12), true);
+    p.send('a\tb', 'text\twith a tab');
+    assert.deepEqual(s.sent, [['BEAST_PageEvent', 'Tcm\tSalesDesk\tlist\t12'], ['BEAST_PageEvent', 'Tcm\tSalesDesk\ta b\ttext\twith a tab']]);
+});
+
+test('Lua\'s hub-close closes the page ("world"); a listener that throws is reported and the others run', () => {
+    const s = setup();
+    s.d.open();
+    const p = s.pages.handle('Tcm').get('SalesDesk');
+    const why = [];
+    p.onHide(() => { throw new Error('boom'); });
+    const stop = p.onHide(w => why.push(w));
+    p.show();
+    s.pages.onHub(true);
+    assert.equal(p.isShown(), true, 'hub-open changes nothing');
+    s.pages.onHub(false);
+    assert.equal(p.isShown(), false);
+    assert.deepEqual(why, ['world']);
+    assert.ok(s.reports.some(r => r === 'Tcm error page hide listener: boom'), 'an error, not a fail: the mod still runs');
+    stop();
+    p.show();
+    p.hide();
+    assert.deepEqual(why, ['world'], 'a removed listener hears nothing');
+});
+
+test('a listener that throws is switched off after MAX_ERRORS errors, reported twice; the others keep running', () => {
+    const s = setup();
+    s.d.open();
+    const p = s.pages.handle('Tcm').get('SalesDesk');
+    let calls = 0;
+    const heard = [];
+    p.onEvent(() => { calls += 1; throw new Error('bad'); });
+    p.onEvent(ev => heard.push(ev));
+    for (let i = 0; i < 5; i++) s.pages.onPush({ mod: 'Tcm', page: 'SalesDesk', op: 'send', event: `e${i}` });
+    assert.equal(calls, MAX_ERRORS);
+    assert.equal(heard.length, 5);
+    assert.deepEqual(s.reports, ['Tcm error page event listener: bad',
+        `Tcm error page event listener switched off after ${MAX_ERRORS} errors; last: bad`]);
+});

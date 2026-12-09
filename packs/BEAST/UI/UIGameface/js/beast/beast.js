@@ -18,8 +18,9 @@
 // A mod script may export start(mod) (phase 2 plan step 4): once the script has imported, beast.js calls
 // it with the mod's page handle { name, version, where, store, settings }, once per script and page. store is the
 // mod's slot on the page (storecore.js) when the mod registered a store in Lua, else null; settings is its
-// declared settings (settings.js: get, onChange, fields) when it declared some, else null. A start that
-// throws fails the mod like a script that doesn't import.
+// declared settings (settings.js: get, onChange, fields) when it declared some, else null; pages is its own pages
+// on the hub page (pages.js: get(name), names()) when it declared some, else null. A start that throws fails the mod
+// like a script that doesn't import.
 //
 // Phase 4 A0: the hub page hears Lua's hub-open and hub-close (BEAST_World { event, hubOpen }; the list
 // carries hubOpen too), and BEAST's data layer and row helper idle while the hub is closed (onHubGate; plan
@@ -35,6 +36,7 @@ import { createModsLine, LINE_MS } from './modsline.js';
 import { createStores } from './storecore.js';
 import { createSettings, setActive as setActiveSettings } from './settings.js';
 import { bannerLine } from './banner.js';
+import { createPages } from './pages.js';
 
 export { LINE_MS };               // the loaded-mods line's fallback time (modsline.js)
 let modsLineCtl = null;
@@ -117,12 +119,22 @@ export function createPage(env) {
     const handles = new Map();   // mod name -> the page handle start(mod) gets
     // the settings on this page (settings.js; phase 4 plan 5d E4): the list's, then Lua's pushes
     const settings = createSettings({ report });
+    // the mods' own pages on the hub page (pages.js; phase 4 plan 5d E1), each built when its mod asks for it
+    const pages = createPages({
+        document: env.document,
+        report,
+        trigger: (name, value) => env.engine.trigger(name, value),
+        setInterval: (fn, n) => env.setInterval(fn, n),
+        clearInterval: id => env.clearInterval(id),
+        loadInput: env.loadInput,
+    });
 
     function handleFor(mod, where) {
         const name = String(mod && mod.name);
         if (!handles.has(name)) {
+            const hasPages = where === 'hub' && pages.handle(name).names().length > 0;
             handles.set(name, { name, version: mod.version, where, store: mod.store === true ? stores.handle(name) : null,
-                settings: mod.settings === true ? settings.handle(name) : null });
+                settings: mod.settings === true ? settings.handle(name) : null, pages: hasPages ? pages.handle(name) : null });
         }
         return handles.get(name);
     }
@@ -225,6 +237,7 @@ export function createPage(env) {
     function setHub(open) {
         if (hubOpen === open) return;
         hubOpen = open;
+        pages.onHub(open);
         for (const fn of [...hubFns]) {
             try {
                 fn(open);
@@ -297,8 +310,9 @@ export function createPage(env) {
         // the gate and the notices now, in event order: a BEAST_World after this list is newer than it
         if (l.hubOpen !== null) setHub(l.hubOpen);
         for (const n of l.notices) if (n && n.text != null) notice(n.mod == null ? 'BEAST' : n.mod, n.text);
-        // the settings before any mod starts, so start(mod) reads them
+        // the settings and the hub's pages before any mod starts, so start(mod) has them
         settings.onList(l.settings);
+        if (l.where === 'hub') pages.onList(l.mods);
         pending = l;
     }
 
@@ -332,6 +346,7 @@ export function createPage(env) {
         env.engine.on('BEAST_World', onWorld);
         env.engine.on('BEAST_Notice', onNotice);
         env.engine.on('BEAST_Settings', p => settings.onPush(p));
+        env.engine.on('BEAST_Page', p => pages.onPush(p));
         timer = env.setInterval(tick, ASK_MS);
     }
 
@@ -340,10 +355,11 @@ export function createPage(env) {
         report,
         stores,
         settings,
+        pages,
         onHubGate,
         hubOpen: () => hubOpen,
         page: () => ({ version: VERSION, where: list ? list.where : null, status: new Map(status), extraLists, hubOpen, worldEvents,
-            notices: noticed.size }),
+            notices: noticed.size, shownPage: pages.shown() ? `${pages.shown().mod}:${pages.shown().name}` : null }),
     };
 }
 
@@ -351,6 +367,8 @@ function gameEnv() {
     const perf = globalThis.performance;
     return {
         engine: globalThis.engine,
+        document: globalThis.document,
+        loadInput: () => import('/js/common/core/Input.js'),
         now: perf && typeof perf.now === 'function' ? () => perf.now() : () => Date.now(),
         setInterval: (fn, n) => globalThis.setInterval(fn, n),
         clearInterval: id => globalThis.clearInterval(id),

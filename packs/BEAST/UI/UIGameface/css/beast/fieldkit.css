@@ -109,3 +109,69 @@
 .BEAST_bannerLine {
   flex-direction: row;
 }
+
+/* mods' pages (pages.js; phase 4 plan 5d E1): a dim layer over the trade centre and a card with a header (the title
+   and an X); the mod fills .BEAST_pageBody with its own elements and styles. Fixed layers over the game's page,
+   as PZ2QoL's Market desk sat (z-index 54 and 55), under BEAST's banner */
+.BEAST_pageScrim, .BEAST_page, .BEAST_pageHead, .BEAST_pageTitle, .BEAST_pageClose, .BEAST_pageBody {
+  display: flex;
+}
+.BEAST_pageScrim {
+  position: fixed;
+  z-index: 54;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(28, 22, 16, 0.62);
+}
+.BEAST_page {
+  position: fixed;
+  z-index: 55;
+  left: 4vw;
+  top: 8vh;
+  width: 92vw;
+  height: 84vh;
+  flex-direction: column;
+  border-radius: 1rem;
+  background-color: var(--beast-card);
+  border: 0.08rem solid var(--beast-line);
+  box-shadow: 0 1rem 3rem var(--beast-shadow);
+  color: var(--beast-ink);
+  overflow: hidden;
+}
+.BEAST_pageScrim.BEAST_pageOff, .BEAST_page.BEAST_pageOff {
+  display: none;
+}
+.BEAST_pageHead {
+  flex-shrink: 0;
+  flex-direction: row;
+  align-items: center;
+  height: 3rem;
+  padding: 0 0.7rem 0 1.2rem;
+  border-bottom: 0.08rem solid var(--beast-line);
+}
+.BEAST_pageTitle {
+  flex-grow: 1;
+  font-size: 1.15rem;
+  font-weight: bold;
+  white-space: nowrap;
+}
+.BEAST_pageClose {
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 1rem;
+  background-color: var(--beast-ink);
+  color: var(--beast-card);
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+}
+.BEAST_pageBody {
+  flex-grow: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
