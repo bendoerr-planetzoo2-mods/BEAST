@@ -7,16 +7,16 @@ Status: run 2026-12-09, about 15:14–15:38 UTC, by the agent with computer use 
 1.1. **Every desk action works in the game.**
 - The Sales Desk listed a Grey Wolf at a Fixed 999,999 CC; the engine held it to the game's maximum, 10,000 CC, and the desk read "1 listed".
 - The Trades Desk repriced that listing to 9,950 CC in two phases. The progress read "Taking off", "Waiting", "Listing", then "1 listed", in about 10 s.
-- A Stop during a reprice listed nothing again ("1 off the market").
+- A Stop in a reprice's wait, after the unlist, listed nothing again ("1 off the market"). A Stop during the unlist itself (the engine's `stop()`) wasn't reached: follow-up f.
 - Unlist took two listings off ("2 unlisted").
 
-1.2. **The fixes made in review hold.**
-- A job's print built from the row's values matched the engine's every time: no `changed` skip in the 9 engine runs.
+1.2. **The fixes made in review hold, as far as this session could reach them.**
+- The row's print and the engine's agree: no `changed` skip in the 9 engine runs. No slot moved in this session, so this is the in-game half of `engine.test.mjs`'s equality, not the stale-slot path, nor results matched by place for an animal found at another slot; those stay covered offline (Old Man, Lilith on #78).
 - Confirm stays armed only for the same animals: it read "Confirm: Quick release 1", and ticking a second animal brought back "Quick release 2", disarmed. Armed again, it lapsed after 4 s, and nothing was released.
-- Progress counts only finished animals ("Checking 3 of 50", not 50 of 50).
+- Progress counts only finished animals (row 6: "Checking 3 of 50" 3 s in, not 50 of 50).
 - Text typed in a desk box survived 17 s with listings on the market.
 
-1.3. **The game's default listing is 6 h (measured).** A reprice at Duration "Game default" showed 05:59:55 on the game's timer. The Trades Desk takes every listing as 12 h (TCM plan deviation 28), so a fresh 6 h listing reads "6h up" and its staleness is too high (75 for a listing seconds old). Follow-up a.
+1.3. **The game's default listing is 6 h (measured).** A reprice at Duration "Game default" showed 05:59:55 on the game's timer. The Trades Desk takes every listing as 12 h (TCM plan deviation 28), so a fresh 6 h listing reads "6h up" and its staleness is too high: 75 for a listing seconds old, where the right clock gives 50. That listing is Stale either way, as its premium alone puts it there; follow-up a changes the score, not this verdict (Lilith on #78).
 
 1.4. **One layout defect:** the Trades Desk's 17 columns are wider than its table, so New price is cut off at the right and "vs Recommended" runs into Asking. Follow-up b.
 
@@ -44,10 +44,10 @@ Status: run 2026-12-09, about 15:14–15:38 UTC, by the agent with computer use 
 | 3 | A quick tab's Confirm lapses (T9 c) | Pass: "Confirm: Quick release 2", back to "Quick release 2" after 4 s |
 | 4 | Arm on one, tick a second (T9 d) | Pass: "Confirm: Quick release 1" became "Quick release 2" |
 | 5 | Type in Name, listings on the market, 17 s (T9 e) | Pass: "Nab" kept, focus kept |
-| 6 | Stop during Check storage (T9 f) | Pass: Stop at 20 of 50; "Check storage ended (stopped), 24 verdicts kept" |
-| 7 | Trades Desk: only the listings; Asking (T10 a) | Pass: one row, Asking 10,000, as the game's panel. Its button sits after the Sales Desk's |
+| 6 | Stop during Check storage (T9 f) | Pass: "Checking 3 of 50" 3 s in; Stop at 20 of 50; "Check storage ended (stopped), 24 verdicts kept". The display redraws at most every 250 ms, and the engine finished the animals in hand before the Stop reached it, so the kept count runs ahead of the last progress read (Old Man on #78) |
+| 7 | Trades Desk: only the listings; Asking (T10 a) | Pass: one row, Asking 10,000, as the game's panel. Its button sits after the Sales Desk's. Later, a List 2 from the Sales Desk (the wolf and a Gold Red Deer, Fixed 999,999) read "2 listed", and the Trades Desk showed them at 10,000 and 9,100 |
 | 8 | Reprice (T10 b) | Pass: 10,000 → 9,950; "Taking off", "Waiting", "Listing", "1 listed"; the game's panel showed 9,950 and a new 11:59:52 |
-| 9 | Stop during a reprice (T10 c) | Pass: Stop came in the wait after the unlist; "Trades Desk: stopped before listing again", "1 off the market"; the wolf back in storage, nothing listed |
+| 9 | Stop during a reprice (T10 c) | Pass, for a Stop in the wait after the unlist (not during the unlist itself, follow-up f); "Trades Desk: stopped before listing again", "1 off the market"; the wolf back in storage, nothing listed |
 | 10 | Unlist two (T10 d) | Pass: "2 unlisted"; no listing left |
 | 11 | Refresh prices over two species (T10 e) | Pass: "Refreshing 1 of 2", "2 of 2", about 40 s; then vs Recommended +183% and +1024%, Confidence High, In line "10 of 10" and "7 of 7"; tooltip "Red Deer: just now · Grey Wolf: just now" |
 | 12 | Duration: Game default (T10 f) | The game's default is 6 h (1.3) |
@@ -65,7 +65,7 @@ Status: run 2026-12-09, about 15:14–15:38 UTC, by the agent with computer use 
 | 4.1 | The game's default listing length is 6 h; the longest 12 h (S26a) | proven (measured) |
 | 4.2 | The game's maximum listing price is per animal: 10,000 CC for a Gold Grey Wolf, 9,100 CC for a Gold Red Deer | proven |
 | 4.3 | A listing taken off and listed again starts a fresh timer at the new length | proven |
-| 4.4 | After a relist, the Trades Desk showed the listing again only after BEAST's next re-read (about 10 s): the timer changes in place, which the data layer reads every `REREAD_MS` | proven (seen once) |
+| 4.4 | A listing's timer changes **in place**: after a relist the Trades Desk showed the listing again only at BEAST's next re-read (about 10 s, `REREAD_MS`). This settles the open branch on TradeCenterMaster#26: a fixed 5 s wait would have read the listing taken off as still listed and counted it "off the market"; row 8's "Waiting" is `waitBack` doing the work it was added for (Lilith on #78) | proven (seen once) |
 | 4.5 | A page that opens over the trade centre after a restart opens on the settings as kept in the profile | proven |
 | 4.6 | Over remote desktop, clicks near the screen's top right (the desks' right panels, the X and the gear) were often lost on the first try, as S27a saw locally; never the game's or the mods' fault | seen |
 
@@ -78,3 +78,4 @@ Status: run 2026-12-09, about 15:14–15:38 UTC, by the agent with computer use 
 | c | A-B timing (S25 f, TCM plan 6.9) on a local display | Owner's call |
 | d | What Rehome pays (spec 11.4): a rehome-only animal, if the owner accepts losing it | Owner's call |
 | e | After a relist the listing leaves the Trades Desk for up to 10 s (4.4); the desk could ask the data layer to re-read at a run's end | Agent, later |
+| f | A Stop during a reprice's unlist (the engine's `stop()`, a partial unlist relisting nothing) | Agent, next session |
