@@ -30,7 +30,7 @@ local Core = module(...)
 local VERSION  = "0.1.0"
 local NAME_MAX = 40
 -- the AddBEASTMod fields BEAST knows (5a); others are logged and ignored
-local FIELDS   = { name = true, version = true, needsBEAST = true, overlay = true, hub = true, park = true, onPage = true, tick = true, onWorld = true, store = true, settings = true }
+local FIELDS   = { name = true, version = true, needsBEAST = true, overlay = true, hub = true, park = true, onPage = true, tick = true, onWorld = true, store = true, settings = true, pages = true }
 local PAGE_FIELDS = { css = true, scripts = true }
 
 Core.VERSION = VERSION
@@ -253,6 +253,19 @@ local function checkMod(tMod)
 	if sWhyPark ~= nil then
 		return nil, sWhyPark
 	end
+	-- the mod's own pages (phase 4 plan 5d E1; TCM plan B4): checked by BEAST.ModPages
+	local tModPages = nil
+	if tMod.pages ~= nil then
+		local ModPages = need("BEAST.ModPages")
+		if ModPages == nil then
+			return nil, "it has pages, and BEAST's pages module didn't load"
+		end
+		local sWhyPages
+		tModPages, sWhyPages = ModPages.Check(tMod.pages, tHub ~= nil and #tHub.tScripts > 0)
+		if tModPages == nil then
+			return nil, sWhyPages
+		end
+	end
 	-- a tick (4.11; phase 2 plan step 2): checked by BEAST.Tick
 	local tTick = nil
 	if tMod.tick ~= nil then
@@ -324,6 +337,7 @@ local function checkMod(tMod)
 		tOnWorld = tOnWorld,
 		tStore = tStore,
 		tSettings = tSettings,
+		tModPages = tModPages,
 		sStatus = "registered",
 	}, nil, tUnknown
 end
@@ -373,6 +387,13 @@ local function addModRaw(tMod)
 	if Settings ~= nil then
 		Settings.Added(tRec)
 		Settings.Handle(tRec, tHandle)
+	end
+	-- its pages (phase 4 plan 5d E1): handle.page(name), for a mod that declared some
+	if tRec.tModPages ~= nil then
+		local ModPages = need("BEAST.ModPages")
+		if ModPages ~= nil then
+			ModPages.Handle(tRec, tHandle)
+		end
 	end
 	tRec.tHandle = tHandle
 	return tHandle

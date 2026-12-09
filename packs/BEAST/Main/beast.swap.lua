@@ -104,8 +104,14 @@ Swap.ListFor = function(sWhere, sVia)
 	for _, tRec in ipairs(Core and Core.Mods() or {}) do
 		local tSpec = (sWhere == "hub" and tRec.tHub) or (sWhere == "park" and tRec.tPark) or nil
 		if tRec.sStatus == "ready" and tSpec ~= nil then
+			-- its own pages (E1) only on the hub page, where they live (TCM plan 3.3)
+			local tModPages = nil
+			if sWhere == "hub" and tRec.tModPages ~= nil then
+				local ModPages = need("BEAST.ModPages")
+				tModPages = ModPages and ModPages.ListFor(tRec) or nil
+			end
 			tMods[#tMods + 1] = { name = tRec.sName, version = tRec.sVersion, css = copy(tSpec.tCss), scripts = copy(tSpec.tScripts),
-				store = tRec.tStore ~= nil, settings = tRec.tSettings ~= nil }
+				store = tRec.tStore ~= nil, settings = tRec.tSettings ~= nil, pages = tModPages }
 		end
 	end
 	-- skipped mods too, for the loaded-mods line (4.6): registration skips and overlay skips
@@ -175,6 +181,15 @@ end
 Swap.Broadcast = function(sEvent, tData)
 	for oView in global.pairs(W.tViews) do
 		pcall(oView.TriggerEventAtNextAdvance, oView, sEvent, tData)
+	end
+end
+
+-- an event to the pages of one place open now (BEAST.ModPages: the hub's)
+Swap.BroadcastTo = function(sWhere, sEvent, tData)
+	for oView, sAt in global.pairs(W.tViews) do
+		if sAt == sWhere then
+			pcall(oView.TriggerEventAtNextAdvance, oView, sEvent, tData)
+		end
 	end
 end
 
@@ -353,6 +368,19 @@ Swap.OnReady = function(oView, sWhere)
 			end
 			if Store ~= nil then
 				Store.PageSet(oView, v)
+			end
+		end, oView)
+	end)
+	-- a mod page's event to its Lua (phase 4 plan 5d E1): "mod	page	event	text"
+	pcall(function()
+		oView:AddEventListener("BEAST_PageEvent", 1, function(a, b)
+			local v = b
+			if v == nil and type(a) ~= "table" then
+				v = a
+			end
+			local ModPages = need("BEAST.ModPages")
+			if ModPages ~= nil then
+				ModPages.PageEvent(sWhere, v)
 			end
 		end, oView)
 	end)
