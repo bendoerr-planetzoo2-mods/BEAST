@@ -63,7 +63,7 @@ Status: run 2026-12-09, about 15:14–15:38 UTC, by the agent with computer use 
 | # | Fact | Grade |
 |---|---|---|
 | 4.1 | The game's default listing length is 6 h; the longest 12 h (S26a) | proven (measured) |
-| 4.2 | The game's maximum listing price is per animal: 10,000 CC for a Gold Grey Wolf, 9,100 CC for a Gold Red Deer | proven |
+| 4.2 | The game's maximum listing price isn't 10,000 for every animal: 9,100 CC for a Gold Red Deer. *Corrected after the merge:* this first set 10,000 for a Gold Grey Wolf against it; a 10,000 isn't evidence of an animal's own cap (S28b 3.2) | proven for 9,100 |
 | 4.3 | A listing taken off and listed again starts a fresh timer at the new length | proven |
 | 4.4 | A listing's timer changes **in place**: after a relist the Trades Desk showed the listing again only at BEAST's next re-read (about 10 s, `REREAD_MS`). This settles the open branch on TradeCenterMaster#26: a fixed 5 s wait would have read the listing taken off as still listed and counted it "off the market"; row 8's "Waiting" is `waitBack` doing the work it was added for (Lilith on #78) | proven (seen once) |
 | 4.5 | A page that opens over the trade centre after a restart opens on the settings as kept in the profile | proven |
