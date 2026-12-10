@@ -139,7 +139,7 @@ The game's own palette: warm cream paper, brown ink, a rose pink for selection, 
 - **Paper Shades** (`--whiteBrown10`, `--whiteBrown20`, `--whiteBrown30`): one step darker for a group box, a pane, a header row, a bottom bar. Depth is these steps, nothing else.
 - **Paper Disabled** (`--whiteDisabled`): a surface that can't be used now.
 - **Ink Brown** (`--brown`): all text and line work. Its quieter forms are the same ink with alpha: Ink Soft (72%) for secondary facts, Ink Faint (45%) for hints and units, Ink Line (14%) for dividers.
-- **Outline Dark** (`--outlineDark`) and **Outline Light** (`--outlineLight`): the darker bottom edge, on light and on coloured fills.
+- **Outline Dark** (`--outlineDark`) and **Outline Light** (`--outlineLight`): the game's button outline, the darker bottom edge; Outline Light only on round coloured buttons.
 - **Pebble Grey** (`--grey`): unavailable states the game greys out.
 
 ### State, medals and sexes
@@ -205,7 +205,7 @@ The hub shows the game's windows, such as Animal Trading & Storage; there too, s
 Flat. Surfaces are tones of paper, one step darker for each level of grouping (`--whiteBrown10` to `--whiteBrown30`). Rows and buttons carry the game's darker bottom edge, the one sense of height in the system. No drop shadows inside a page; the page itself may keep the shadow the game gives its windows.
 
 ### Named Rules
-**The Bottom Edge Rule.** Height is a darker bottom edge on a row or button, never a shadow: a 0.1111111111rem bottom border in Outline Dark, or Outline Light on a coloured fill, as the game's buttons draw it.
+**The Bottom Edge Rule.** Height is the game's button outline, never a shadow: 0.1111111111rem on the top and sides and 0.2222222222rem at the bottom, in Outline Dark at 90% opacity, as `ButtonOutline.css` draws it. Round 24 buttons keep a 0.1111111111rem bottom; round coloured buttons use Outline Light.
 
 ## Shapes
 
