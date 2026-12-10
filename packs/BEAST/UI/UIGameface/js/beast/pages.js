@@ -1,8 +1,8 @@
 // BEAST's mod pages on the hub page: js/beast/pages.js (phase 4 plan 5d E1; Trade Center Master release 1 plan B4).
 //
-// A mod declares its pages in AddBEASTMod (pages = { { name, title } }, BEAST.ModPages) and its hub script draws them.
+// A mod declares its pages in AddBEASTMod (pages = { { name, title, icon } }, BEAST.ModPages) and its hub script draws them.
 // A page is a panel in the hub page (plan 3.2): BEAST draws the frame, a dim layer over the game and a card with a
-// header (the title and an X), and the mod fills the card's body. The page handle carries them:
+// header (the page's icon, its title and an X), and the mod fills the card's body. The page handle carries them:
 //
 //   export function start(mod) {
 //       const desk = mod.pages.get('SalesDesk');     // null for a page the mod didn't declare
@@ -46,7 +46,7 @@ const message = e => String((e && e.message) || e);
 // loadInput: the game's Input.js (a promise of the module), for its onShouldBlockInput. openSettings: the gear in a
 // page's header (BEAST's settings page, settingspage.js; TCM plan B5, its 3.4)
 export function createPages(env) {
-    const declared = new Map();   // mod -> Map(name -> title), from the list
+    const declared = new Map();   // mod -> Map(name -> { title, icon }), from the list
     const pages = new Map();      // "mod\tname" -> page
     let shown = null;             // the mod's page showing now
     let top = null;               // BEAST's own page over it (the settings page), or alone
@@ -127,7 +127,9 @@ export function createPages(env) {
     }
 
     // over: BEAST's own page, shown over a mod's page. A mod's page has the gear for the settings page
-    function build(mod, name, title, over = false) {
+    // icon: one of the game's icons ("img/icons/<name>.svg", checked by BEAST.ModPages), drawn before the title as the
+    // game's card header draws its icon (Container.css .Container_headerIcon), or none
+    function build(mod, name, title, over = false, icon = null) {
         const layer = over ? ' BEAST_pageOver' : '';
         const scrim = element('div', `BEAST_pageScrim${layer} BEAST_pageOff`);
         const root = element('div', `BEAST_page${layer} BEAST_pageOff`);
@@ -135,6 +137,11 @@ export function createPages(env) {
         const close = roundButton('BEAST_pageClose', 'BEAST_iconClose');
         const body = element('div', 'BEAST_pageBody');
         head.appendChild(element('div', 'BEAST_pageSplatter'));
+        if (icon) {
+            const img = element('div', 'BEAST_pageIcon');
+            if (img.style) img.style.backgroundImage = `url(/${icon})`;
+            head.appendChild(img);
+        }
         head.appendChild(element('div', 'BEAST_pageTitle', title));
         if (!over && typeof env.openSettings === 'function') {
             const gear = roundButton('BEAST_pageGear', 'BEAST_iconSettings');
@@ -226,7 +233,7 @@ export function createPages(env) {
         if (!titles || !titles.has(name)) return null;
         const key = `${mod}\t${name}`;
         if (!pages.has(key)) {
-            pages.set(key, build(mod, name, titles.get(name)));
+            pages.set(key, build(mod, name, titles.get(name).title, false, titles.get(name).icon));
             hookInput();
         }
         return pages.get(key);
@@ -252,7 +259,11 @@ export function createPages(env) {
             const list = listOf(m && m.pages);
             if (!list.length) continue;
             const titles = new Map();
-            for (const p of list) if (p && typeof p.name === 'string') titles.set(p.name, String(p.title == null ? p.name : p.title));
+            for (const p of list) {
+                if (!p || typeof p.name !== 'string') continue;
+                const icon = typeof p.icon === 'string' && /^img\/icons\/[\w-]+\.svg$/.test(p.icon) ? p.icon : null;
+                titles.set(p.name, { title: String(p.title == null ? p.name : p.title), icon });
+            }
             declared.set(String(m.name), titles);
         }
     }

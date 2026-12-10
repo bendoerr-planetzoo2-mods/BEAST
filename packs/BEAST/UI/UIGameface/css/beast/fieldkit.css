@@ -193,6 +193,20 @@
   filter: var(--brown20-filter);
   pointer-events: none;
 }
+/* the page's icon before its title, as the game's card header draws one (Container.css .Container_headerIcon: its size,
+   its white filter, its gap); the mod names the icon (BEAST.ModPages), set as the background image */
+.BEAST_pageIcon {
+  display: flex;
+  position: relative;
+  flex-shrink: 0;
+  height: 1.7777777778rem;
+  width: 1.7777777778rem;
+  margin-right: 0.5555555556rem;
+  background-repeat: no-repeat;
+  background-size: contain;
+  background-position: center;
+  filter: var(--white-filter);
+}
 .BEAST_pageTitle {
   position: relative;
   flex: 1;
