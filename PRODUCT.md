@@ -49,7 +49,7 @@ The mods live inside the game's own Animal Trading & Storage screen and act thro
 
 - **Engine:** Coherent Gameface for screens (see Runtime), plus the game's Lua for game calls.
 - **Packaging:** each mod is a folder in the game's `ovldata`, built from source; installs only with the game closed.
-- **Safety:** one server action at a time; spending actions (Buy) need a second click to confirm; a mod leaves the game's own UI as it found it; if BEAST can't start, the game's own pages stay.
+- **Safety:** one server action at a time; a mod leaves the game's own UI as it found it; if BEAST can't start, the game's own pages stay.
 - **Game facts:** every listing is held to the animal's own maximum price (at most 10,000 CC); a Market animal's maximum is unknown until it is bought.
 - **Terms:** the game's own words: Vitality, Longevity, Fertility, Immunity; Genetic Rating and medals (None, Bronze, Silver, Gold); Quick trade, Quick release, Rehome; trade centre; CC.
 - **Undecided:** Zoo Breeding Master's scope and screens; whether the mods are published, and where.
@@ -70,6 +70,6 @@ The mods live inside the game's own Animal Trading & Storage screen and act thro
 ## Product Principles
 
 1. **Belong in the game.** A mod screen should read as part of Planet Zoo 2: its look, its words, its icons.
-2. **Never harm the zoo.** One action at a time, spends confirmed, the game's UI left as found, failures safe.
+2. **Never harm the zoo.** One action at a time, the game's UI left as found, failures safe.
 3. **One click for a chore.** A mod earns its place by turning a repeated multi-click task into one action.
 4. **The game is the source of truth.** Prices, limits and rules come from the game's data, checked in the game, never guessed.
