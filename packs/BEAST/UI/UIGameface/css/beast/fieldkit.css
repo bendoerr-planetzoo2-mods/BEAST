@@ -80,7 +80,18 @@
   padding: 0 0.45rem;
   border-radius: 0.65rem;
   background-color: var(--beast-card);
-  border: 0.08rem solid var(--beast-line);
+  border-top-width: 0.08rem;
+  border-top-style: solid;
+  border-top-color: var(--beast-line);
+  border-right-width: 0.08rem;
+  border-right-style: solid;
+  border-right-color: var(--beast-line);
+  border-bottom-width: 0.08rem;
+  border-bottom-style: solid;
+  border-bottom-color: var(--beast-line);
+  border-left-width: 0.08rem;
+  border-left-style: solid;
+  border-left-color: var(--beast-line);
   box-shadow: 0 0.1rem 0.35rem var(--beast-shadow);
   color: var(--beast-ink);
   font-size: 0.74rem;
@@ -101,7 +112,18 @@
   padding: 0.5rem 0.8rem;
   border-radius: 0.4rem;
   background-color: var(--beast-card);
-  border: 0.12rem solid var(--beast-error);
+  border-top-width: 0.12rem;
+  border-top-style: solid;
+  border-top-color: var(--beast-error);
+  border-right-width: 0.12rem;
+  border-right-style: solid;
+  border-right-color: var(--beast-error);
+  border-bottom-width: 0.12rem;
+  border-bottom-style: solid;
+  border-bottom-color: var(--beast-error);
+  border-left-width: 0.12rem;
+  border-left-style: solid;
+  border-left-color: var(--beast-error);
   box-shadow: 0 0.2rem 0.6rem var(--beast-shadow);
   color: var(--beast-ink);
   font-size: 0.9rem;
@@ -204,7 +226,8 @@
 
 /* The Keeper's Ledger (DESIGN.md): shared classes for mods' pages, on the game's colour variables and sizes, so each
    mod doesn't re-invent them. Text sizes are em, set on the element that holds the text, under a parent still at the
-   body's size (em compounds); boxes are rem. */
+   body's size (em compounds); boxes are rem. A colour from a variable goes in a per-side longhand (border-top-color),
+   never in the border-color or border shorthand, as the game writes it: Gameface doesn't support a variable there */
 
 /* text: page title, title, body, label; quieter ink by alpha */
 .BEAST_title {
@@ -228,16 +251,16 @@
   color: rgba(var(--brown-triplet), 0.45);
 }
 
-/* the traffic light: the player's own good, borderline and bad colours (game options), with the game's first choices
-   as fallbacks until the options load */
+/* the traffic light: the player's own good, borderline and bad colours (game options; the body's positiveColorN
+   classes, Shared.css). Plain var(), as the game writes it: Gameface doesn't support var() fallbacks */
 .BEAST_good {
-  color: var(--positive, #589690);
+  color: var(--positive);
 }
 .BEAST_warn {
-  color: var(--warning, #F09000);
+  color: var(--warning);
 }
 .BEAST_bad {
-  color: var(--negative, #E55454);
+  color: var(--negative);
 }
 
 /* an icon: the game's svg, recoloured by the game's filter (brown; white on a filled button or a selected row) */
@@ -272,7 +295,10 @@
   border-radius: 5.5rem;
   border-style: solid;
   border-width: 0.1111111111rem 0.1111111111rem 0.2222222222rem 0.1111111111rem;
-  border-color: rgba(var(--outlineDark-triplet), 0.9);
+  border-top-color: rgba(var(--outlineDark-triplet), 0.9);
+  border-right-color: rgba(var(--outlineDark-triplet), 0.9);
+  border-bottom-color: rgba(var(--outlineDark-triplet), 0.9);
+  border-left-color: rgba(var(--outlineDark-triplet), 0.9);
   background-color: var(--green);
   color: var(--white);
   font-size: 0.86em;
@@ -286,30 +312,39 @@
 }
 .BEAST_button.BEAST_secondary {
   background-color: var(--white);
-  border-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-top-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-right-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-bottom-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-left-color: rgba(var(--outlineLight-triplet), 0.9);
   color: var(--brown);
 }
 .BEAST_button.BEAST_secondary > .BEAST_icon {
   filter: var(--brown-filter);
 }
 .BEAST_button.BEAST_blue, .BEAST_button.BEAST_negative, .BEAST_button.BEAST_positive, .BEAST_button.BEAST_workshop {
-  border-color: rgba(var(--black-triplet), 0.2);
+  border-top-color: rgba(var(--black-triplet), 0.2);
+  border-right-color: rgba(var(--black-triplet), 0.2);
+  border-bottom-color: rgba(var(--black-triplet), 0.2);
+  border-left-color: rgba(var(--black-triplet), 0.2);
 }
 .BEAST_button.BEAST_blue {
   background-color: var(--blue);
 }
 .BEAST_button.BEAST_negative {
-  background-color: var(--negative, #E55454);
+  background-color: var(--negative);
 }
 .BEAST_button.BEAST_positive {
-  background-color: var(--positive, #589690);
+  background-color: var(--positive);
 }
 .BEAST_button.BEAST_workshop {
   background-color: var(--workshop);
 }
 .BEAST_button:hover {
   background-color: var(--pinkLight);
-  border-color: var(--pink);
+  border-top-color: var(--pink);
+  border-right-color: var(--pink);
+  border-bottom-color: var(--pink);
+  border-left-color: var(--pink);
   color: var(--brown);
 }
 .BEAST_button:hover > .BEAST_icon {
@@ -335,13 +370,19 @@
   border-radius: 5.5rem;
   border-style: solid;
   border-width: 0.1111111111rem 0.1111111111rem 0.2222222222rem 0.1111111111rem;
-  border-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-top-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-right-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-bottom-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-left-color: rgba(var(--outlineLight-triplet), 0.9);
   background-color: var(--white);
   cursor: pointer;
 }
 .BEAST_round:hover {
   background-color: var(--pinkLight);
-  border-color: var(--pink);
+  border-top-color: var(--pink);
+  border-right-color: var(--pink);
+  border-bottom-color: var(--pink);
+  border-left-color: var(--pink);
 }
 .BEAST_round.BEAST_on {
   background-color: var(--pink);
@@ -426,7 +467,10 @@
   border-radius: 5.5rem;
   border-style: solid;
   border-width: 0.1111111111rem 0.1111111111rem 0.2222222222rem 0.1111111111rem;
-  border-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-top-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-right-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-bottom-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-left-color: rgba(var(--outlineLight-triplet), 0.9);
   background-color: var(--white);
   overflow: hidden;
 }
@@ -434,7 +478,10 @@
   margin-top: 0.1111111111rem;
 }
 .BEAST_row:hover {
-  border-color: var(--pink);
+  border-top-color: var(--pink);
+  border-right-color: var(--pink);
+  border-bottom-color: var(--pink);
+  border-left-color: var(--pink);
 }
 .BEAST_row.BEAST_on {
   background-color: var(--pink);
@@ -473,7 +520,9 @@
   padding: 0.5555555556rem 1.1111111111rem;
 }
 .BEAST_setSection + .BEAST_setSection {
-  border-top: 0.1111111111rem solid rgba(var(--brown-triplet), 0.14);
+  border-top-width: 0.1111111111rem;
+  border-top-style: solid;
+  border-top-color: rgba(var(--brown-triplet), 0.14);
 }
 .BEAST_setOwner {
   font-size: 0.86em;
@@ -515,7 +564,18 @@
   padding: 0 0.5555555556rem;
   margin-right: 0.5555555556rem;
   border-radius: 0.2777777778rem;
-  border: 0.1111111111rem solid rgba(var(--brown-triplet), 0.2);
+  border-top-width: 0.1111111111rem;
+  border-top-style: solid;
+  border-top-color: rgba(var(--brown-triplet), 0.2);
+  border-right-width: 0.1111111111rem;
+  border-right-style: solid;
+  border-right-color: rgba(var(--brown-triplet), 0.2);
+  border-bottom-width: 0.1111111111rem;
+  border-bottom-style: solid;
+  border-bottom-color: rgba(var(--brown-triplet), 0.2);
+  border-left-width: 0.1111111111rem;
+  border-left-style: solid;
+  border-left-color: rgba(var(--brown-triplet), 0.2);
   background-color: var(--white);
   color: var(--brown);
   font-size: 0.76em;

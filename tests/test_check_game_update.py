@@ -26,6 +26,34 @@ Pages.tPageFiles = { { sFile = "ui/js/common/lib/preact.js", sWhy = "x" } }
 '''
 
 
+# the game variables BEAST's fieldkit.css reads, all defined in Shared.css at build 27123509 (checked with
+# missing_variables against that pack); a new one is added here once checked the same way
+GAME_VARIABLES = frozenset({
+    "black-triplet",
+    "blue",
+    "brown",
+    "brown-filter",
+    "brown-triplet",
+    "brown20-filter",
+    "green",
+    "negative",
+    "outlineDark-triplet",
+    "outlineLight-triplet",
+    "pink",
+    "pink-triplet",
+    "pinkDark",
+    "pinkLight",
+    "positive",
+    "warning",
+    "white",
+    "white-filter",
+    "white-triplet",
+    "whiteBrown10",
+    "whiteBrown20",
+    "whiteDisabled",
+    "workshop",
+})
+
 def write(root, rel, text):
     path = os.path.join(root, rel)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -88,6 +116,29 @@ class CheckGameUpdate(unittest.TestCase):
         os.remove(os.path.join(self.new, "lua/GameMain/database.main.lua"))
         write(self.new, "lua/Content1/database.main.lua", lua("2", "Main.CallOnContent = function() end\n"))
         self.assertTrue(self.results()["Database.Main"].startswith("changed (moved from lua/GameMain/"))
+
+    def test_field_kit_variables_must_exist_in_shared_css(self):
+        css = os.path.join(self.tmp.name, "fieldkit.css")
+        write(self.tmp.name, "fieldkit.css",
+              ":root { --beast-ink: #000; }\n/* var(--in-a-comment) */\n"
+              ".a { color: var(--brown); background-color: rgba(var(--pink-triplet), 0.2); }\n"
+              ".b { color: var(--beast-ink); filter: var(--brown-filter); }\n")
+        self.assertIsNone(cgu.missing_variables(self.new, css), "no Shared.css in the pack: not checked here")
+        write(self.new, cgu.SHARED_CSS, ":root {\n  --brown: #725B4A;\n  --brown-filter: x;\n  --pink-triplet: 231, 124, 152;\n}\n")
+        self.assertEqual(cgu.missing_variables(self.new, css), [], "BEAST's own and commented ones aside")
+        write(self.new, cgu.SHARED_CSS, ":root {\n  --brown: #725B4A;\n  --brown-filter: x;\n}\n")
+        self.assertEqual(cgu.missing_variables(self.new, css), ["pink-triplet"])
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cgu.main(["--old", self.new, "--new", self.new, "--pages", self.pages, "--fieldkit", css]), 1,
+                             "a missing variable fails the check, every file the same")
+        self.assertIn("--pink-triplet", out.getvalue())
+
+    def test_beast_field_kit_reads_only_game_variables(self):
+        """Every var() in BEAST's own fieldkit.css is defined by fieldkit.css or the game, checked against the game's
+        variable names recorded here; run the check against a real pack for the full list."""
+        with open(cgu.DEFAULT_FIELDKIT, encoding="utf-8") as f:
+            css = cgu.COMMENT.sub("", f.read())
+        self.assertEqual(sorted(set(cgu.VAR_USE.findall(css)) - set(cgu.VAR_DEF.findall(css)) - GAME_VARIABLES), [])
 
     def test_exit_codes(self):
         self.assertEqual(cgu.main(["--old", self.old, "--new", self.new, "--pages", self.pages]), 1)

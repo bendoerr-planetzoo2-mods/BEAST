@@ -33,3 +33,17 @@ test('no field kit selector is keyed on a universal `*`, except `> *` (S25)', ()
     assert.ok(selectors.length > 5, `selectors read: ${selectors.join(' | ')}`);
     assert.deepEqual(selectors.filter(universalKeyed), [], 'use `> *` or a class');
 });
+
+// Gameface supports neither a var() fallback nor a variable inside a shorthand such as border-color or border
+// (Coherent's supported-features tables; the game writes neither once in its 724 stylesheets): it drops the
+// declaration without a word. The field kit writes plain var() and per-side longhands, as the game does (Kitten on #87)
+const declarations = css.replace(/\/\*[\s\S]*?\*\//g, '').split(/[;{}]/).map(d => d.trim()).filter(d => d.includes(':'));
+
+test('no var() fallback in the field kit (Kitten on #87)', () => {
+    assert.deepEqual(declarations.filter(d => /var\(\s*--[\w-]+\s*,/.test(d)), []);
+});
+
+test('no variable inside a shorthand: border-color, border, border-<side> (Kitten on #87)', () => {
+    const shorthand = /^(border|border-color|border-(top|right|bottom|left)|background|font|margin|padding|outline)\s*:/;
+    assert.deepEqual(declarations.filter(d => shorthand.test(d) && d.includes('var(')), []);
+});

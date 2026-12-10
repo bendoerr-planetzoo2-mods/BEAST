@@ -152,7 +152,7 @@ The game's colour-blind modes change only its heatmap colours (`--heatmap-positi
 ### Named Rules
 **The Game's Variables Rule.** Colours come from the game's CSS variables, never from copied hex values; the hex values above are reference only. Variables carry the player's chosen positive, warning and negative colours; hex does not. A colour with alpha uses the variable's triplet, as the game does: `rgba(var(--brown-triplet), 0.72)`. An icon is recoloured with the variable's filter, as the game does: `filter: var(--positive-filter)`.
 
-**The Traffic Light Rule.** Good, borderline and bad are shown only with `--positive`, `--warning` and `--negative`, at the thresholds the game uses for the same value. The three variables are unset until the game loads the player's options, so each use carries a fallback: `var(--positive, #589690)`.
+**The Traffic Light Rule.** Good, borderline and bad are shown only with `--positive`, `--warning` and `--negative`, at the thresholds the game uses for the same value: for genes, below 0.33 is negative and from 0.66 positive (the game's Animal database, `editors.park.animaldatabasetab.lua`). The game sets the three through classes on the page's body from the player's options (`.positiveColor0` and on, `Shared.css`); write plain `var(--positive)`, as the game does.
 
 **The One Pink Rule.** Pink means selected or sorted. It is not a highlight, an alert or a decoration.
 
@@ -183,6 +183,8 @@ The game scales its whole interface by the smaller of width รท 1920 and height ร
 - **Spacing** steps are the game's: 0.2777777778rem, 0.5555555556rem, 1.1111111111rem. Dense screens use the two smaller steps.
 - **Toolbars:** mod buttons in a game toolbar sit at its right end, before the game's own right-side controls.
 - **Gameface:** flex items never shrink below their content and `min-width: 0` does nothing; give flexible areas `flex: 1`.
+- **Gameface CSS:** no `var()` fallbacks, and no variable inside a shorthand such as `border-color` or `border`: write the per-side longhands (`border-top-color`), as the game does (Coherent's supported-features tables; the game uses neither form once in its 724 stylesheets).
+- **Scrolling:** a mod page cancels the wheel's default, as the game cancels it on the whole document (`Input.js`), so a scroll area on a mod page scrolls by script, as the game's `ScrollPane` does; a plain `overflow: auto` box doesn't scroll there.
 
 ### Where mods sit
 
@@ -249,7 +251,8 @@ The game's own tooltip. A tooltip names or adds a number; it never explains.
 - **Do** follow the game wherever this file names no departure.
 
 ### Don't:
-- **Don't** copy hex values into a mod's CSS, except as a variable's fallback.
+- **Don't** copy hex values into a mod's CSS.
+- **Don't** write a `var()` fallback or a variable inside a CSS shorthand: Gameface drops the declaration.
 - **Don't** use `px` sizes.
 - **Don't** add drop shadows inside a page, or float cards over each other.
 - **Don't** put explanations or narration on screen.
