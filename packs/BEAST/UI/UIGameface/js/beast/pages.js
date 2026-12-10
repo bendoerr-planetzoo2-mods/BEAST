@@ -105,14 +105,25 @@ export function createPages(env) {
         return el;
     }
 
-    // mouse input on BEAST's layers stays there, so the game under them doesn't react
+    // mouse input on BEAST's layers stays there, so the game under them doesn't react. The wheel's default is cancelled
+    // on both layers, as the game's Input.js cancels it on the whole document: stopped here, the wheel never reached
+    // that, and Gameface scrolled the hub page behind the card (TCM UI list item 5). A page's lists scroll by script,
+    // as the game's ScrollPane does, so cancelling the default leaves them working
     function keep(el, prevent) {
         for (const ev of ['mousedown', 'click', 'wheel']) {
             el.addEventListener(ev, e => {
-                if (prevent) e.preventDefault();
+                if (prevent || ev === 'wheel') e.preventDefault();
                 e.stopPropagation();
             });
         }
+    }
+
+    // the game's round button (Button.css round32, white): a circle, its icon (fieldkit.css) inside it, recoloured by
+    // the game's filter
+    function roundButton(className, icon) {
+        const button = element('div', `BEAST_round ${className}`);
+        button.appendChild(element('div', `BEAST_icon ${icon}`));
+        return button;
     }
 
     // over: BEAST's own page, shown over a mod's page. A mod's page has the gear for the settings page
@@ -121,11 +132,12 @@ export function createPages(env) {
         const scrim = element('div', `BEAST_pageScrim${layer} BEAST_pageOff`);
         const root = element('div', `BEAST_page${layer} BEAST_pageOff`);
         const head = element('div', 'BEAST_pageHead');
-        const close = element('div', 'BEAST_pageClose', 'X');
+        const close = roundButton('BEAST_pageClose', 'BEAST_iconClose');
         const body = element('div', 'BEAST_pageBody');
+        head.appendChild(element('div', 'BEAST_pageSplatter'));
         head.appendChild(element('div', 'BEAST_pageTitle', title));
         if (!over && typeof env.openSettings === 'function') {
-            const gear = element('div', 'BEAST_pageGear');
+            const gear = roundButton('BEAST_pageGear', 'BEAST_iconSettings');
             gear.addEventListener('click', () => {
                 try {
                     env.openSettings(mod);

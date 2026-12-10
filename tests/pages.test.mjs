@@ -85,7 +85,10 @@ test('a page is built when its mod asks for it: the frame in the page, hidden; n
     assert.ok(scrim.classList.contains('BEAST_pageScrim') && scrim.classList.contains('BEAST_pageOff'));
     assert.ok(root.classList.contains('BEAST_page') && root.classList.contains('BEAST_pageOff'));
     assert.equal(root.querySelector('.BEAST_pageTitle').textContent, 'Trade Center Master - Sales Desk');
-    assert.equal(root.querySelector('.BEAST_pageClose').textContent, 'X');
+    const x = root.querySelector('.BEAST_pageClose');
+    assert.ok(x.classList.contains('BEAST_round'), 'the X is the game\'s round button');
+    assert.ok(x.querySelector('.BEAST_iconClose'), 'with the game\'s close icon');
+    assert.ok(root.querySelector('.BEAST_pageHead').querySelector('.BEAST_pageSplatter'), 'the game\'s header splatter');
     assert.equal(root.querySelector('.BEAST_pageBody'), p.body, 'the mod fills the body');
     assert.equal(h.get('Nope'), null);
     assert.deepEqual(s.pages.handle('Plain').names(), []);
@@ -140,6 +143,13 @@ test('one page at a time: showing one closes the other ("another"); hide() and t
     assert.equal(a.element.dispatch('click').stopped, true);
     const w = s.d.doc.body.children[1].dispatch('wheel');
     assert.equal(w.stopped && w.prevented, true);
+    // the card's wheel: kept, and its default cancelled, as the game's Input.js cancels it on the document, so the hub
+    // page behind doesn't scroll (TCM UI list item 5); its clicks and presses keep their default (its text boxes)
+    const cw = a.element.dispatch('wheel');
+    assert.equal(cw.stopped && cw.prevented, true, 'the card\'s wheel scrolls nothing behind it');
+    const cc = a.element.dispatch('click');
+    const cd = a.element.dispatch('mousedown');
+    assert.equal(cc.prevented || cd.prevented, false, 'the card\'s clicks and presses keep their default');
 });
 
 test('Esc: while a page shows, the Cancel input closes it and every game input is blocked; otherwise the game has them', () => {
