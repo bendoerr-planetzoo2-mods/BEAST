@@ -18,8 +18,8 @@ web
 
 ## Users
 
-- **Now:** the owner, a Planet Zoo 2 Franchise player with several zoos in one hub. They breed for genetics (Vitality, Longevity, Fertility, Immunity) while avoiding inbreeding, and trade surplus animals on the online Animal Market for conservation credits (CC). Medals follow good genes; young animals with all four genes at 100% sell for far more.
-- **Later:** other Planet Zoo 2 players, if the mods are published. Screens are built for the owner's workflow first and must still make sense to a player who knows the game but not the owner's habits.
+- **Planet Zoo 2 Franchise players** who breed for genetics and trade on the Animal Market. The mods are built to be released and supported for them, as the rewrite of PZ2QoL was.
+- **The owner** is the first player and tester: several zoos in one hub. They breed for genetics (Vitality, Longevity, Fertility, Immunity) while avoiding inbreeding, and trade surplus animals on the online Animal Market for conservation credits (CC). Medals follow good genes; young animals with all four genes at 100% sell for far more.
 
 ## Product Purpose
 
@@ -32,7 +32,7 @@ BEAST (Bendo's Extension And Script Toolkit) lets several Planet Zoo 2 mods shar
 | Gene Lens Master | Gene score badges on the game's Trading and Storage rows | 0.2 in development |
 | SearchFix | The game's search boxes stay usable while a list reloads | 0.1 |
 
-Success: the owner's daily play runs on BEAST and its mods, and PZ2QoL and PZ2Guardian are retired.
+Success: the mods are released and supported for other players, and the owner's daily play runs on them, with PZ2QoL and PZ2Guardian retired.
 
 ## Positioning
 
@@ -52,7 +52,7 @@ The mods live inside the game's own Animal Trading & Storage screen and act thro
 - **Safety:** one server action at a time; a mod leaves the game's own UI as it found it; if BEAST can't start, the game's own pages stay.
 - **Game facts:** every listing is held to the animal's own maximum price (at most 10,000 CC); a Market animal's maximum is unknown until it is bought.
 - **Terms:** the game's own words: Vitality, Longevity, Fertility, Immunity; Genetic Rating and medals (None, Bronze, Silver, Gold); Quick trade, Quick release, Rehome; trade centre; CC.
-- **Undecided:** Zoo Breeding Master's scope and screens; whether the mods are published, and where.
+- **Undecided:** Zoo Breeding Master's scope and screens; where and how the mods are released.
 
 ## Brand Commitments
 
