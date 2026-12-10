@@ -10,12 +10,19 @@ colors:
   meadow: "#899751"
   slate-blue: "#546A8C"
   slate-blue-dark: "#3A4C68"
+  workshop-plum: "#6D5168"
+  workshop-plum-dark: "#584254"
   cream-paper: "#FFF2DD"
   paper-shade-1: "#F1E3CE"
   paper-shade-2: "#E3D4C0"
   paper-shade-3: "#D5C5B1"
   paper-disabled: "#F7E9D4"
   ink-brown: "#725B4A"
+  ink-soft: "rgba(114, 91, 74, 0.72)"
+  ink-faint: "rgba(114, 91, 74, 0.45)"
+  ink-line: "rgba(114, 91, 74, 0.14)"
+  outline-dark: "#4E5B3C"
+  outline-light: "#C7B5A3"
   pebble-grey: "#878D7E"
   state-positive: "#589690"
   state-warning: "#F09000"
@@ -28,32 +35,35 @@ colors:
 typography:
   page-title:
     fontFamily: "StandardFont"
-    fontSize: "1.1111rem"
+    fontSize: "1.1111111111em"
     fontWeight: 700
   title:
     fontFamily: "StandardFont"
-    fontSize: "0.86rem"
+    fontSize: "0.86em"
     fontWeight: 700
   body:
     fontFamily: "StandardFont"
-    fontSize: "0.76rem"
+    fontSize: "0.76em"
     fontWeight: 400
   body-strong:
     fontFamily: "StandardFont"
-    fontSize: "0.76rem"
+    fontSize: "0.76em"
     fontWeight: 700
   label:
     fontFamily: "StandardFont"
-    fontSize: "0.68rem"
+    fontSize: "0.68em"
     fontWeight: 700
 rounded:
-  sm: "0.2778rem"
+  sm: "0.2777777778rem"
   pill: "5.5rem"
 spacing:
-  xs: "0.2778rem"
-  sm: "0.5556rem"
-  md: "1.1111rem"
+  xs: "0.2777777778rem"
+  sm: "0.5555555556rem"
+  md: "1.1111111111rem"
 components:
+  page-header:
+    backgroundColor: "{colors.workshop-plum}"
+    textColor: "{colors.cream-paper}"
   row:
     backgroundColor: "{colors.cream-paper}"
     textColor: "{colors.ink-brown}"
@@ -63,30 +73,20 @@ components:
     backgroundColor: "{colors.rose-pink}"
     textColor: "{colors.cream-paper}"
     rounded: "{rounded.pill}"
-  chip:
-    textColor: "{colors.ink-brown}"
-    rounded: "{rounded.pill}"
-    padding: "0 0.55rem"
-  chip-selected:
-    backgroundColor: "{colors.fern-green}"
+  toggle-selected:
+    backgroundColor: "{colors.rose-pink}"
     textColor: "{colors.cream-paper}"
     rounded: "{rounded.pill}"
-    padding: "0 0.55rem"
   button-action:
     backgroundColor: "{colors.fern-green}"
     textColor: "{colors.cream-paper}"
     rounded: "{rounded.pill}"
-    height: "2.2222rem"
-  button-disabled:
-    backgroundColor: "{colors.paper-disabled}"
-    textColor: "{colors.ink-brown}"
-    rounded: "{rounded.pill}"
-    height: "2.2222rem"
+    height: "2.2222222222rem"
   button-round:
     backgroundColor: "{colors.cream-paper}"
     textColor: "{colors.ink-brown}"
     rounded: "{rounded.pill}"
-    size: "1.7778rem"
+    size: "1.7777777778rem"
 ---
 
 # Design System: BEAST mods
@@ -99,7 +99,13 @@ A zoo keeper's working record, kept inside Planet Zoo 2. It is written on the ga
 
 The ledger is flat. Panels are tones of paper, not cards floating over each other. The only sense of height is the one the game itself uses: a slightly darker bottom edge on rows and buttons, like a thick paper tab. Every size is measured in the game's own units, so a mod screen grows and shrinks with the player's screen, UI scale and font size exactly as the game's screens do.
 
-A mod screen should be recognisable as Planet Zoo 2 at a glance and recognisable as a mod on a second look: denser, sharper, more numbers.
+Where the game does something one way, the mods do it the same way. A mod departs from the game only where the owner has approved the departure; review advice is not approval. Every approved departure is listed here:
+
+| Departure | The game | The mods |
+|---|---|---|
+| Density | List text 1.1111111111em; list rows 2.7777777778rem (Management) to 4.8333333333rem (Trading) | Body text 0.76em; rows about 1.9rem |
+| Quieter ink | Brown at 20% and 30% for lines and fills, rarely 65% or 80% for text | Brown at 72% for secondary facts, 45% for hints and units, 14% for dividers |
+| Mod page header | No mod pages | Workshop Plum, the colour the game gives player-made Workshop content |
 
 **Key Characteristics:**
 - The game's palette, read live from the game's colour variables.
@@ -110,66 +116,71 @@ A mod screen should be recognisable as Planet Zoo 2 at a glance and recognisable
 
 ## Colors
 
-The game's own palette: warm cream paper, brown ink, a rose pink for selection, olive greens for actions, slate blue in the trade centre, and a player-set traffic light for good and bad.
+The game's own palette: warm cream paper, brown ink, a rose pink for selection, olive greens for actions, slate blue in the trade centre, workshop plum for mod pages, and a player-set traffic light for good and bad.
 
 ### Primary
-- **Rose Pink** (`--pink`): what is selected, the active tab, the sorted column (at 20%). The game's own selection colour.
-- **Rose Pink Dark** (`--pinkDark`): selected and sorted at once; the selected row's sorted cell (at 20%).
-- **Blush** (`--pinkLight`): the soft tint behind a row's key column, as the game tints Species and Sex.
+- **Rose Pink** (`--pink`): what is selected: a row, a tab, a toggled option; the sorted column at 20%. The game's own selection colour.
+- **Rose Pink Dark** (`--pinkDark`): selected and sorted at once; the selected row's sorted cell at 20%.
+- **Blush** (`--pinkLight`): the one tint that marks structure rather than meaning: the soft band behind a row's key column, as the game tints Species and Sex.
 
 ### Secondary
-- **Fern Green** (`--green`): action buttons and selected filter chips; the header band of park windows.
+- **Fern Green** (`--green`): action buttons; the header band of the park's Management window.
 - **Moss Dark** (`--greenDark`): pressed and hover state of Fern Green.
-- **Meadow** (`--land`): secondary actions that keep an animal in play (the game's Rehome family).
+- **Meadow** (`--land`): the game's default panel header; secondary actions that keep an animal in play (the game's Rehome family).
 
 ### Tertiary
 - **Slate Blue** (`--blue`): the trade centre's toolbar band; actions that send an animal to storage.
 - **Slate Blue Dark** (`--blueDark`): its pressed state.
+- **Workshop Plum** (`--workshop`): the header band of a mod's own page. The game uses it for player-made Workshop content.
+- **Workshop Plum Dark** (`--workshopDark`): its edge and pressed state.
 
 ### Neutral
 - **Cream Paper** (`--white`): every page and row surface; text on dark fills.
 - **Paper Shades** (`--whiteBrown10`, `--whiteBrown20`, `--whiteBrown30`): one step darker for a group box, a pane, a header row, a bottom bar. Depth is these steps, nothing else.
-- **Paper Disabled** (`--whiteDisabled`): a button or chip that can't be used now.
-- **Ink Brown** (`--brown`): all text and line work. Its quieter forms are opacities of the same ink: 72% for secondary facts, 45% for hints and units, 14% for dividers, 8% for chip fills.
+- **Paper Disabled** (`--whiteDisabled`): a surface that can't be used now.
+- **Ink Brown** (`--brown`): all text and line work. Its quieter forms are the same ink with alpha: Ink Soft (72%) for secondary facts, Ink Faint (45%) for hints and units, Ink Line (14%) for dividers.
+- **Outline Dark** (`--outlineDark`) and **Outline Light** (`--outlineLight`): the darker bottom edge, on light and on coloured fills.
 - **Pebble Grey** (`--grey`): unavailable states the game greys out.
 
 ### State, medals and sexes
-- **Positive, Warning, Negative** (`--positive`, `--warning`, `--negative`): the game's traffic light. Defaults are teal, orange and red, but the player can change each one and pick a colour-blind mode.
+- **Positive, Warning, Negative** (`--positive`, `--warning`, `--negative`): the game's traffic light. The player picks each colour in the game's options; the game's first choices are teal, orange and red.
 - **Bronze, Silver, Gold** (`--bronze`, `--silver`, `--gold`, with `--bronzeDark`, `--silverDark`, `--goldDark` for their ink): medals, always as the game's medal icon.
 - **Male, Female** (`--maleGroup`, `--femaleGroup`): sex marks, always as the game's sex icons.
 
-### Named Rules
-**The Game's Variables Rule.** Colours come from the game's CSS variables (`var(--brown)`, `var(--positive)`), never from copied hex values. The hex values above are reference only. Variables carry the player's colour-blind mode and chosen state colours; hex does not.
+The game's colour-blind modes change only its heatmap colours (`--heatmap-positive`, `--heatmap-negative`). A mod that needs a colour-blind-safe pair uses those.
 
-**The Traffic Light Rule.** Good, borderline and bad are shown only with `--positive`, `--warning` and `--negative`, at the thresholds the game uses for the same value. A mod never invents its own red or green.
+### Named Rules
+**The Game's Variables Rule.** Colours come from the game's CSS variables, never from copied hex values; the hex values above are reference only. Variables carry the player's chosen positive, warning and negative colours; hex does not. A colour with alpha uses the variable's triplet, as the game does: `rgba(var(--brown-triplet), 0.72)`. An icon is recoloured with the variable's filter, as the game does: `filter: var(--positive-filter)`.
+
+**The Traffic Light Rule.** Good, borderline and bad are shown only with `--positive`, `--warning` and `--negative`, at the thresholds the game uses for the same value. The three variables are unset until the game loads the player's options, so each use carries a fallback: `var(--positive, #589690)`.
 
 **The One Pink Rule.** Pink means selected or sorted. It is not a highlight, an alert or a decoration.
 
 ## Typography
 
-**Body Font:** StandardFont, the game's font stack (Noto Sans in English, with the game's fallbacks for other languages).
+**Body Font:** StandardFont, the font stack the game engine supplies, with its fallbacks for other languages.
 
-**Character:** One family, two weights. Bold for what the eye should land on, regular for everything else, ink opacity for what can wait.
+**Character:** One family, two weights. Bold for what the eye should land on, regular for everything else, ink alpha for what can wait.
 
 ### Hierarchy
-- **Page title** (700, 1.1111rem): the page's name in its header band. The game's own list-text size.
-- **Title** (700, 0.86rem): a pane or group heading.
-- **Body** (400, 0.76rem): table cells and controls.
-- **Body strong** (700, 0.76rem): the facts a screen is built around.
-- **Label** (700, 0.68rem): column headings, filter group names, units. In the game's words, sentence case as the game writes them.
+- **Page title** (700, 1.1111111111em): the page's name in its header band. The game's own list-text size.
+- **Title** (700, 0.86em): a pane or group heading.
+- **Body** (400, 0.76em): table cells and controls.
+- **Body strong** (700, 0.76em): the facts a screen is built around.
+- **Label** (700, 0.68em): column headings, filter group names, units. In the game's words, sentence case as the game writes them.
 
-These are starting values at PZ2QoL's density; the first build confirms them at 1920×1080 and 3440×1440.
+These are starting values at the mods' density; the first build confirms them at 1920×1080 and 3440×1440.
 
 ### Named Rules
-**The Scale-With-The-Game Rule.** Sizes are in `rem`, the game's base unit (18px at 1920×1080, scaled by screen height and the player's UI-scale setting). Text sizes may use `em` so the player's font-size setting applies too. Never `px`.
+**The Scale-With-The-Game Rule.** The game sets two bases. `rem` is 18px × the smaller of width ÷ 1920 and height ÷ 1080 × the player's UI scale. Body text is that × the player's Font Size setting, so `em` carries Font Size too. Text sizes must be in `em`, as the game's are; boxes (rows, buttons, radii, spacing) are in `rem`. `em` compounds: set text sizes on the elements that hold text, under a parent still at the body's size. Never `px`.
 
-**The Quiet Ink Rule.** Secondary facts get quieter by ink opacity (72%, then 45%), not by shrinking below Label size.
+**The Quiet Ink Rule.** Secondary facts get quieter by ink alpha (72%, then 45%), not by shrinking below Label size.
 
 ## Layout
 
 The game scales its whole interface by the smaller of width ÷ 1920 and height ÷ 1080, so a 3440×1440 ultrawide gets the 1440p scale with extra width to spare. Mod pages lay out for 1920×1080 first and give extra width to content, never to padding.
 
-- **Spacing** steps are the game's: 0.2778rem, 0.5556rem, 1.1111rem. Dense screens use the two smaller steps.
+- **Spacing** steps are the game's: 0.2777777778rem, 0.5555555556rem, 1.1111111111rem. Dense screens use the two smaller steps.
 - **Toolbars:** mod buttons in a game toolbar sit at its right end, before the game's own right-side controls.
 - **Gameface:** flex items never shrink below their content and `min-width: 0` does nothing; give flexible areas `flex: 1`.
 
@@ -194,24 +205,25 @@ The hub shows the game's windows, such as Animal Trading & Storage; there too, s
 Flat. Surfaces are tones of paper, one step darker for each level of grouping (`--whiteBrown10` to `--whiteBrown30`). Rows and buttons carry the game's darker bottom edge, the one sense of height in the system. No drop shadows inside a page; the page itself may keep the shadow the game gives its windows.
 
 ### Named Rules
-**The Bottom Edge Rule.** Height is a darker bottom edge on a row or button, never a shadow.
+**The Bottom Edge Rule.** Height is a darker bottom edge on a row or button, never a shadow: a 0.1111111111rem bottom border in Outline Dark, or Outline Light on a coloured fill, as the game's buttons draw it.
 
 ## Shapes
 
-The game's forms: rows and buttons are full pills (5.5rem radius), small tiles and boxes have softly rounded corners (0.2778rem), round buttons are circles. Group boxes are paper-tone rectangles; sections inside a pane are divided by a dashed ink line at 14%, as the game's Genealogy panel does.
+The game's forms: rows and buttons are full pills (5.5rem radius), small tiles and boxes have softly rounded corners (0.2777777778rem), round buttons are circles. Group boxes are paper-tone rectangles; sections inside a pane are divided by a dashed line, as seen in the game's Genealogy panel.
 
 ## Components
 
 Targets for the mods' screens, built from the game's own controls; each is confirmed in its first build.
 
 ### Buttons
-- **Round toolbar button:** the game's light circle with a brown icon (1.7778rem), as on the trade centre's toolbar; a tooltip names it.
-- **Action button:** a full pill (2.2222rem high) with icon and label, coloured by what it does, as the park's Animals panel colours Rehome, Quick Release, Quick Trade and Send to storage.
-- **Disabled:** Paper Disabled fill, ink at 45%.
+- **Round toolbar button:** the game's light circle with a brown icon (1.7777777778rem), as on the trade centre's toolbar; a tooltip names it.
+- **Action button:** a full pill (2.2222222222rem high) with icon and label, coloured by what it does, as the park's Animals panel colours Rehome, Quick Release, Quick Trade and Send to storage.
+- **Disabled:** the whole button at 50% opacity, label and icon unchanged, as the game's buttons.
 
-### Chips and filters
-- **Filter group:** a Label-style group name, then its options as text chips; the selected chip is a Fern Green pill with cream text.
+### Filters and toggles
+- **Filters:** the game's way: a filter pop-up with the game's toggles, pink when on.
 - **Ranges:** the game's own min-max slider, labelled with the full word.
+- **Choices:** the game's segmented toggle; the chosen option is Rose Pink with cream text.
 
 ### Tables
 - **Column heading:** the game's icon where the game has one (sex, medal, maturity, each gene), otherwise the game's name for it, in Label style. The sorted column is tinted Rose Pink at 20%.
@@ -219,7 +231,7 @@ Targets for the mods' screens, built from the game's own controls; each is confi
 - **Cells:** the game's icon wherever the game shows a value as an icon; values with a good or bad reading in the traffic light; supporting facts in quieter ink.
 
 ### Pages
-- **Frame:** the game's window: a coloured header band, the page title in cream, a close button at the right.
+- **Frame:** the game's window, with a Workshop Plum header band, the page title in cream and a close button at the right.
 - **Body:** Cream Paper with Paper Shade panes.
 
 ### Tooltips
@@ -228,15 +240,16 @@ The game's own tooltip. A tooltip names or adds a number; it never explains.
 ## Do's and Don'ts
 
 ### Do:
-- **Do** read every colour from the game's variables.
-- **Do** size everything in `rem` or `em`.
+- **Do** read every colour from the game's variables, alpha through the variable's triplet.
+- **Do** size text in `em` and boxes in `rem`.
 - **Do** use the game's icons for sex, medals, maturity and genes, and the game's words for its columns and actions.
-- **Do** quiet secondary facts with ink opacity.
+- **Do** quiet secondary facts with ink alpha.
 - **Do** colour gene values with the game's traffic light.
 - **Do** keep pages flat: paper tones and the darker bottom edge.
+- **Do** follow the game wherever this file names no departure.
 
 ### Don't:
-- **Don't** copy hex values into a mod's CSS.
+- **Don't** copy hex values into a mod's CSS, except as a variable's fallback.
 - **Don't** use `px` sizes.
 - **Don't** add drop shadows inside a page, or float cards over each other.
 - **Don't** put explanations or narration on screen.
