@@ -40,7 +40,7 @@ export function createModsLine(env) {
             // own font and colour, a little fainter than it (owner, S17b: match it, less noticeable)
             el.style.cssText = 'display:none;position:fixed;left:0.5555555556rem;bottom:2.2rem;z-index:9999;pointer-events:none;'
                 + 'font-family:StandardFont,StandardFont_fallback1,StandardFont_fallback2;font-size:1.1111111111em;'
-                + 'font-weight:bold;color:var(--white, #ffffff);opacity:0.4;';
+                + 'font-weight:bold;color:var(--white);opacity:0.4;';
             (env.document.body || env.document.documentElement).appendChild(el);
         }
         el.textContent = text;

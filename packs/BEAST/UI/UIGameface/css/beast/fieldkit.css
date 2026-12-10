@@ -80,7 +80,18 @@
   padding: 0 0.45rem;
   border-radius: 0.65rem;
   background-color: var(--beast-card);
-  border: 0.08rem solid var(--beast-line);
+  border-top-width: 0.08rem;
+  border-top-style: solid;
+  border-top-color: var(--beast-line);
+  border-right-width: 0.08rem;
+  border-right-style: solid;
+  border-right-color: var(--beast-line);
+  border-bottom-width: 0.08rem;
+  border-bottom-style: solid;
+  border-bottom-color: var(--beast-line);
+  border-left-width: 0.08rem;
+  border-left-style: solid;
+  border-left-color: var(--beast-line);
   box-shadow: 0 0.1rem 0.35rem var(--beast-shadow);
   color: var(--beast-ink);
   font-size: 0.74rem;
@@ -101,7 +112,18 @@
   padding: 0.5rem 0.8rem;
   border-radius: 0.4rem;
   background-color: var(--beast-card);
-  border: 0.12rem solid var(--beast-error);
+  border-top-width: 0.12rem;
+  border-top-style: solid;
+  border-top-color: var(--beast-error);
+  border-right-width: 0.12rem;
+  border-right-style: solid;
+  border-right-color: var(--beast-error);
+  border-bottom-width: 0.12rem;
+  border-bottom-style: solid;
+  border-bottom-color: var(--beast-error);
+  border-left-width: 0.12rem;
+  border-left-style: solid;
+  border-left-color: var(--beast-error);
   box-shadow: 0 0.2rem 0.6rem var(--beast-shadow);
   color: var(--beast-ink);
   font-size: 0.9rem;
@@ -110,10 +132,12 @@
   flex-direction: row;
 }
 
-/* mods' pages (pages.js; phase 4 plan 5d E1): a dim layer over the trade centre and a card with a header (the title
-   and an X); the mod fills .BEAST_pageBody with its own elements and styles. Fixed layers over the game's page,
-   as PZ2QoL's Market desk sat (z-index 54 and 55), under BEAST's banner */
-.BEAST_pageScrim, .BEAST_page, .BEAST_pageHead, .BEAST_pageTitle, .BEAST_pageClose, .BEAST_pageBody {
+/* mods' pages (pages.js; phase 4 plan 5d E1): the game's window over the game's dim layer; the mod fills
+   .BEAST_pageBody. Fixed layers over the game's page, as PZ2QoL's Market desk sat (z-index 54 and 55), under BEAST's
+   banner. Values are the game's (DESIGN.md): the dim is Layer.css .darken; the card is Container.css (cream, its
+   corners, its shadow); the header band is Workshop Plum with the game's header splatter and its header text;
+   the X and the gear are the game's white round32 buttons, as on PinnedReleaseGroupPanel's header */
+.BEAST_pageScrim, .BEAST_page, .BEAST_pageHead, .BEAST_pageTitle, .BEAST_pageBody {
   display: flex;
 }
 .BEAST_pageScrim {
@@ -123,7 +147,7 @@
   top: 0;
   width: 100vw;
   height: 100vh;
-  background-color: rgba(28, 22, 16, 0.62);
+  background-color: rgba(0, 0, 0, 0.5);
 }
 .BEAST_page {
   position: fixed;
@@ -133,42 +157,51 @@
   width: 92vw;
   height: 84vh;
   flex-direction: column;
-  border-radius: 1rem;
-  background-color: var(--beast-card);
-  border: 0.08rem solid var(--beast-line);
-  box-shadow: 0 1rem 3rem var(--beast-shadow);
-  color: var(--beast-ink);
+  border-radius: 0.5555555556rem;
+  background-color: var(--white);
+  box-shadow: 0rem 0.4444444444rem 0.8888888889rem rgba(0, 0, 0, 0.2);
+  color: var(--brown);
+  font-family: StandardFont, StandardFont_fallback1, StandardFont_fallback2, StandardFont_fallback3, StandardFont_fallback4, StandardFont_fallback5, StandardFont_fallback6, StandardFont_fallback7;
   overflow: hidden;
 }
 .BEAST_pageScrim.BEAST_pageOff, .BEAST_page.BEAST_pageOff {
   display: none;
 }
 .BEAST_pageHead {
+  position: relative;
   flex-shrink: 0;
   flex-direction: row;
   align-items: center;
-  height: 3rem;
-  padding: 0 0.7rem 0 1.2rem;
-  border-bottom: 0.08rem solid var(--beast-line);
+  min-height: 2.2222222222rem;
+  padding: 0.2777777778rem 0.5555555556rem 0.2777777778rem 1.1111111111rem;
+  background-color: var(--workshop);
+  color: var(--white);
+  overflow: hidden;
+}
+/* Container.css .Container_headerSplatter */
+.BEAST_pageSplatter {
+  display: flex;
+  position: absolute;
+  right: -2.2222222222rem;
+  top: -5.7222222222rem;
+  height: 11.4444444444rem;
+  width: 11.2222222222rem;
+  background-repeat: no-repeat;
+  background-size: contain;
+  background-position: center;
+  background-image: url(/img/shapes/shapes_splatter01.svg);
+  filter: var(--brown20-filter);
+  pointer-events: none;
 }
 .BEAST_pageTitle {
-  flex-grow: 1;
-  font-size: 1.15rem;
+  position: relative;
+  flex: 1;
+  font-size: 1.3333333333em;
   font-weight: bold;
   white-space: nowrap;
 }
-.BEAST_pageClose {
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 1rem;
-  background-color: var(--beast-ink);
-  color: var(--beast-card);
-  font-size: 1rem;
-  font-weight: bold;
-  cursor: pointer;
+.BEAST_pageHead > .BEAST_round {
+  margin-left: 0.2777777778rem;
 }
 .BEAST_pageBody {
   /* flex: 1 (a basis of 0), not flex-grow: Gameface doesn't shrink a flex box below its content, so the body was the
@@ -190,67 +223,362 @@
   width: 56vw;
   height: 76vh;
 }
-/* the gear in a mod's page header: the game's settings icon */
-.BEAST_pageGear {
+
+/* The Keeper's Ledger (DESIGN.md): shared classes for mods' pages, on the game's colour variables and sizes, so each
+   mod doesn't re-invent them. Text sizes are em, set on the element that holds the text, under a parent still at the
+   body's size (em compounds); boxes are rem. A colour from a variable goes in a per-side longhand (border-top-color),
+   never in the border-color or border shorthand, as the game writes it: Gameface doesn't support a variable there */
+
+/* text: page title, title, body, label; quieter ink by alpha */
+.BEAST_title {
+  font-size: 1.1111111111em;
+  font-weight: bold;
+}
+.BEAST_text {
+  font-size: 1em;
+}
+.BEAST_strong {
+  font-weight: bold;
+}
+.BEAST_label {
+  font-size: 0.8888888889em;
+  font-weight: bold;
+}
+.BEAST_soft {
+  color: rgba(var(--brown-triplet), 0.72);
+}
+.BEAST_faint {
+  color: rgba(var(--brown-triplet), 0.45);
+}
+
+/* the traffic light: the player's own good, borderline and bad colours (game options; the body's positiveColorN
+   classes, Shared.css). Plain var(), as the game writes it: Gameface doesn't support var() fallbacks */
+.BEAST_good {
+  color: var(--positive);
+}
+.BEAST_warn {
+  color: var(--warning);
+}
+.BEAST_bad {
+  color: var(--negative);
+}
+
+/* an icon: the game's svg, recoloured by the game's filter (brown; white on a filled button or a selected row) */
+.BEAST_icon {
   display: flex;
   flex-shrink: 0;
-  width: 2rem;
-  height: 2rem;
-  margin-right: 0.6rem;
-  border-radius: 1rem;
-  background-color: var(--beast-ink);
-  background-image: url(/img/icons/IconSettings.svg);
-  background-size: 1.3rem 1.3rem;
-  background-position: center;
+  width: 1.2222222222rem;
+  height: 1.2222222222rem;
   background-repeat: no-repeat;
+  background-size: contain;
+  background-position: center;
+  filter: var(--brown-filter);
+}
+.BEAST_iconClose {
+  background-image: url(/img/icons/Icon_Close.svg);
+}
+.BEAST_iconSettings {
+  background-image: url(/img/icons/IconSettings.svg);
+}
+
+/* buttons (Button.css, ButtonOutline.css). An action button: a green pill with cream text and the game's raised
+   edge (0.1111111111rem, 0.2222222222rem at the bottom, Outline Dark at 90%); a colour for what it does. Hover: Blush
+   with a pink edge and brown text. Pressed: Rose Pink Dark. Disabled: the whole button at 50% */
+.BEAST_button {
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: 2.2222222222rem;
+  padding: 0 1.1111111111rem;
+  border-radius: 5.5rem;
+  border-style: solid;
+  border-width: 0.1111111111rem 0.1111111111rem 0.2222222222rem 0.1111111111rem;
+  border-top-color: rgba(var(--outlineDark-triplet), 0.9);
+  border-right-color: rgba(var(--outlineDark-triplet), 0.9);
+  border-bottom-color: rgba(var(--outlineDark-triplet), 0.9);
+  border-left-color: rgba(var(--outlineDark-triplet), 0.9);
+  background-color: var(--green);
+  color: var(--white);
+  font-size: 1em;
+  font-weight: bold;
+  white-space: nowrap;
   cursor: pointer;
 }
-/* the settings page's sections, rows and controls */
+.BEAST_button > .BEAST_icon {
+  margin-right: 0.2777777778rem;
+  filter: var(--white-filter);
+}
+.BEAST_button.BEAST_secondary {
+  background-color: var(--white);
+  border-top-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-right-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-bottom-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-left-color: rgba(var(--outlineLight-triplet), 0.9);
+  color: var(--brown);
+}
+.BEAST_button.BEAST_secondary > .BEAST_icon {
+  filter: var(--brown-filter);
+}
+.BEAST_button.BEAST_blue, .BEAST_button.BEAST_negative, .BEAST_button.BEAST_positive, .BEAST_button.BEAST_workshop {
+  border-top-color: rgba(var(--black-triplet), 0.2);
+  border-right-color: rgba(var(--black-triplet), 0.2);
+  border-bottom-color: rgba(var(--black-triplet), 0.2);
+  border-left-color: rgba(var(--black-triplet), 0.2);
+}
+.BEAST_button.BEAST_blue {
+  background-color: var(--blue);
+}
+.BEAST_button.BEAST_negative {
+  background-color: var(--negative);
+}
+.BEAST_button.BEAST_positive {
+  background-color: var(--positive);
+}
+.BEAST_button.BEAST_workshop {
+  background-color: var(--workshop);
+}
+.BEAST_button:hover {
+  background-color: var(--pinkLight);
+  border-top-color: var(--pink);
+  border-right-color: var(--pink);
+  border-bottom-color: var(--pink);
+  border-left-color: var(--pink);
+  color: var(--brown);
+}
+.BEAST_button:hover > .BEAST_icon {
+  filter: var(--brown-filter);
+}
+.BEAST_button:active {
+  background-color: var(--pinkDark);
+  color: var(--white);
+}
+.BEAST_disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* a round button (Button.css round32, white): a cream circle with a brown icon; Rose Pink when toggled on */
+.BEAST_round {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.7777777778rem;
+  height: 1.7777777778rem;
+  border-radius: 5.5rem;
+  border-style: solid;
+  border-width: 0.1111111111rem 0.1111111111rem 0.2222222222rem 0.1111111111rem;
+  border-top-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-right-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-bottom-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-left-color: rgba(var(--outlineLight-triplet), 0.9);
+  background-color: var(--white);
+  cursor: pointer;
+}
+.BEAST_round:hover {
+  background-color: var(--pinkLight);
+  border-top-color: var(--pink);
+  border-right-color: var(--pink);
+  border-bottom-color: var(--pink);
+  border-left-color: var(--pink);
+}
+.BEAST_round.BEAST_on {
+  background-color: var(--pink);
+}
+.BEAST_round.BEAST_on > .BEAST_icon {
+  filter: var(--white-filter);
+}
+
+/* a choice of a few (MultiToggle.css): pills on a dark track, the chosen one Rose Pink with cream text */
+.BEAST_toggle, .BEAST_option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.BEAST_toggle {
+  flex-shrink: 0;
+  padding: 0.2777777778rem;
+  border-radius: 5.5rem;
+  background-color: rgba(var(--black-triplet), 0.2);
+}
+.BEAST_toggle > .BEAST_option + .BEAST_option {
+  margin-left: 0.2777777778rem;
+}
+.BEAST_option {
+  justify-content: center;
+  height: 1.6666666667rem;
+  padding: 0 0.5555555556rem;
+  border-radius: 5.5rem;
+  background-color: rgba(var(--white-triplet), 0.5);
+  color: var(--brown);
+  font-size: 0.8888888889em;
+  font-weight: bold;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.BEAST_option:hover {
+  background-color: var(--pinkLight);
+}
+.BEAST_option.BEAST_on {
+  background-color: var(--pink);
+  color: var(--white);
+}
+
+/* panes: one paper shade darker than the page for each level of grouping; a section's heading; the game's dotted
+   divider (Divider.css .dotted: brown at 20%, 0.2222222222rem dashes) */
+.BEAST_pane {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5555555556rem;
+  border-radius: 0.2777777778rem;
+  background-color: var(--whiteBrown10);
+}
+.BEAST_pane .BEAST_pane {
+  background-color: var(--whiteBrown20);
+}
+.BEAST_divider {
+  display: flex;
+  flex-shrink: 0;
+  height: 0.1111111111rem;
+  margin: 0.5555555556rem 0;
+  background-image: repeating-linear-gradient(to right, rgba(var(--brown-triplet), 0.2), rgba(var(--brown-triplet), 0.2) 0.2222222222rem, transparent 0.2222222222rem, transparent 0.4444444444rem);
+}
+
+/* tables (ListItemBackground.css): a header row of labels; rows are cream pills with the white button's raised edge,
+   on a pane; hover rings a row in Rose Pink; a selected row is Rose Pink with cream text; the sorted column is Rose
+   Pink at 20%; Blush behind a row's key column */
+.BEAST_tableHead, .BEAST_row, .BEAST_cell {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.BEAST_tableHead, .BEAST_row {
+  flex-shrink: 0;
+  padding: 0 0.2777777778rem;
+}
+.BEAST_tableHead {
+  height: 1.6666666667rem;
+  color: rgba(var(--brown-triplet), 0.72);
+}
+.BEAST_row {
+  height: 1.9rem;
+  border-radius: 5.5rem;
+  border-style: solid;
+  border-width: 0.1111111111rem 0.1111111111rem 0.2222222222rem 0.1111111111rem;
+  border-top-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-right-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-bottom-color: rgba(var(--outlineLight-triplet), 0.9);
+  border-left-color: rgba(var(--outlineLight-triplet), 0.9);
+  background-color: var(--white);
+  overflow: hidden;
+}
+.BEAST_row + .BEAST_row {
+  margin-top: 0.1111111111rem;
+}
+.BEAST_row:hover {
+  border-top-color: var(--pink);
+  border-right-color: var(--pink);
+  border-bottom-color: var(--pink);
+  border-left-color: var(--pink);
+}
+.BEAST_row.BEAST_on {
+  background-color: var(--pink);
+  color: var(--white);
+}
+.BEAST_row.BEAST_on .BEAST_icon {
+  filter: var(--white-filter);
+}
+.BEAST_row.BEAST_on .BEAST_soft, .BEAST_row.BEAST_on .BEAST_faint {
+  color: rgba(var(--white-triplet), 0.8);
+}
+.BEAST_row.BEAST_off {
+  background-color: var(--whiteDisabled);
+}
+.BEAST_cell {
+  align-self: stretch;
+  flex-shrink: 0;
+  padding: 0 0.2777777778rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.BEAST_sorted {
+  background-color: rgba(var(--pink-triplet), 0.2);
+}
+.BEAST_keyCell {
+  background-color: var(--pinkLight);
+}
+
+/* the settings page's sections, rows and controls: the Ledger's text, toggles and boxes */
 .BEAST_setSection, .BEAST_setRow, .BEAST_setOwner, .BEAST_setLabel, .BEAST_setChip, .BEAST_setRange, .BEAST_setResult {
   display: flex;
 }
 .BEAST_setSection {
   flex-direction: column;
   flex-shrink: 0;
-  padding: 0.6rem 1.2rem;
-  border-bottom: 0.08rem solid var(--beast-line);
+  padding: 0.5555555556rem 1.1111111111rem;
+}
+.BEAST_setSection + .BEAST_setSection {
+  border-top-width: 0.1111111111rem;
+  border-top-style: solid;
+  border-top-color: rgba(var(--brown-triplet), 0.14);
 }
 .BEAST_setOwner {
-  font-size: 1rem;
+  font-size: 1.1111111111em;
   font-weight: bold;
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.2777777778rem;
 }
 .BEAST_setRow {
   flex-direction: row;
   align-items: center;
-  min-height: 2.2rem;
+  min-height: 2.2222222222rem;
 }
 .BEAST_setLabel {
   width: 14rem;
   flex-shrink: 0;
+  font-size: 1em;
 }
 .BEAST_setChip {
   align-items: center;
-  height: 1.6rem;
-  padding: 0 0.7rem;
-  margin-right: 0.4rem;
-  border-radius: 0.8rem;
-  border: 0.08rem solid var(--beast-line);
+  height: 1.6666666667rem;
+  padding: 0 0.5555555556rem;
+  margin-right: 0.2777777778rem;
+  border-radius: 5.5rem;
+  background-color: rgba(var(--black-triplet), 0.1);
+  color: var(--brown);
+  font-size: 1em;
+  font-weight: bold;
   cursor: pointer;
   white-space: nowrap;
 }
+.BEAST_setChip:hover {
+  background-color: var(--pinkLight);
+}
 .BEAST_setChip.BEAST_setOn {
-  background-color: var(--beast-ink);
-  color: var(--beast-card);
+  background-color: var(--pink);
+  color: var(--white);
 }
 .BEAST_setNumber, .BEAST_setPaste {
-  height: 1.6rem;
-  padding: 0 0.5rem;
-  margin-right: 0.6rem;
-  border-radius: 0.4rem;
-  border: 0.08rem solid var(--beast-line);
-  background-color: #ffffff;
-  color: var(--beast-ink);
+  height: 1.6666666667rem;
+  padding: 0 0.5555555556rem;
+  margin-right: 0.5555555556rem;
+  border-radius: 0.2777777778rem;
+  border-top-width: 0.1111111111rem;
+  border-top-style: solid;
+  border-top-color: rgba(var(--brown-triplet), 0.2);
+  border-right-width: 0.1111111111rem;
+  border-right-style: solid;
+  border-right-color: rgba(var(--brown-triplet), 0.2);
+  border-bottom-width: 0.1111111111rem;
+  border-bottom-style: solid;
+  border-bottom-color: rgba(var(--brown-triplet), 0.2);
+  border-left-width: 0.1111111111rem;
+  border-left-style: solid;
+  border-left-color: rgba(var(--brown-triplet), 0.2);
+  background-color: var(--white);
+  color: var(--brown);
+  font-size: 1em;
 }
 .BEAST_setNumber {
   width: 7rem;
@@ -259,6 +587,7 @@
   width: 18rem;
 }
 .BEAST_setRange, .BEAST_setResult {
-  color: var(--beast-line);
-  margin-left: 0.4rem;
+  color: rgba(var(--brown-triplet), 0.45);
+  font-size: 1em;
+  margin-left: 0.2777777778rem;
 }
