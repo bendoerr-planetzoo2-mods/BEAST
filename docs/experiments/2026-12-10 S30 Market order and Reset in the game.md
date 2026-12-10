@@ -13,7 +13,7 @@ Gene Lens Master `e81445e` and SearchFix `cc00bc7` stayed installed; PZ2QoL and 
 
 1.1. **The game has no way back to its default Market order, short of a restart.** A fresh start shows the Market unsorted, newest listing first. The game's own Reset filters leaves a sort in place, and its list header has no unsorted state. Sorting by Time Remaining, most time left first, gives the fresh order. So Refresh prices now sorts that way and still puts the player's sort back (TradeCenterMaster#36). Seen working in S30b: a flooded species' 120 listings are now a spread of medals, where Genetic Ratings gave 120 golds.
 
-1.2. **Reset's "dead left half" (S29 3.1) is not a Trade Center Master defect.** Presses there never reached the game: no `mousedown` arrived in the page's document. The press point lies under a topmost window of the Claude desktop app, which covers the screen's top-right corner while the agent has screen control (S27a; memory note). Just left of that window, Reset worked every time. A player doesn't meet it.
+1.2. **Reset's "dead left half" (S29 3.1) is not a Trade Center Master defect.** Presses there never reached the game: no `mousedown` arrived in the page's document. The press point lies under a topmost window of the Claude desktop app, which sits over the screen's top-right corner while the agent has screen control (S27a). That window takes presses only where it draws, not across its whole box: in S27a about half the presses on a page's X got through. That fits both of S29's points: x 2902 (frame 1323) lost, as S30's 2903 twice; x 2920 (frame 1331) through. Left of the window, Reset worked every time. The window exists only during the agent's screen control, so a player doesn't meet it.
 
 1.3. **A page opened from the Trading tab goes back to Trading when it closes, with the X and with Esc** (TradeCenterMaster#35). Opened from Storage, it stays on Storage.
 
@@ -45,7 +45,7 @@ Gene Lens Master `e81445e` and SearchFix `cc00bc7` stayed installed; PZ2QoL and 
 
 3.2. **Not tried:** the desks at 1920×1080; the gamepad.
 
-3.3. **Session kit:** the Claude app's corner window also covers the pages' X, the gear, the actions pane's top (the Trades Desk's Unlist toggle needed three presses) and BEAST Console's chip. A test that needs a press there should press just left of screen x 2892, or retry.
+3.3. **Session kit:** the Claude app's corner window also sits over the pages' X, the gear, the actions pane's top (the Trades Desk's Unlist toggle needed three presses) and BEAST Console's chip. It takes presses only on its drawn parts, and its shape at the band's height isn't mapped: inferred from presses, not measured. Every press left of screen x 2892 arrived. Next session: record presses at 2910, 2920 and 2930 on the band's y, to map its edge there. Until then, a test that needs a press in the top-right presses left of 2892, or retries.
 
 ## 4. Changes from S30
 
