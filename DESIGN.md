@@ -175,20 +175,19 @@ The game scales its whole interface by the smaller of width รท 1920 and height ร
 
 ### Where mods sit
 
-The hub shows the game's windows, such as Animal Trading & Storage. The park's HUD (`HUDModule`) has fixed areas:
+The hub shows the game's windows, such as Animal Trading & Storage. The park's HUD (`HUDModule`) has four areas:
 
-| Area | The game's panels | Holds |
-|---|---|---|
-| Right | Info panel (`InfoPanelModule`) | The selected thing: an animal, a habitat, a building |
-| Bottom | Task bar (`TaskBar`) and the building browser above it (`Browser`) | Building, and the doors to Trading & Storage, Research, Management, Hire Staff |
-| Left | Tools bar on the left edge (`ToolsBar`) and the tool panel it opens beside it (`ToolsPanelModule`), which also holds multi-select | Terrain, paths, selection tools |
-| Over the zoo | Management window (`ManagementModule`), above the task bar | Lists and management: animals, habitats, staff |
-| Top left | Notifications and pinned objectives | Messages |
+| Area | What opens there |
+|---|---|
+| **Left edge, top buttons** | Zoo Alerts and Conservation Projects open a panel in the top-left corner; Zoopedia opens a window over the zoo. Notifications appear beside these buttons |
+| **Left edge, bottom buttons** (`ToolsBar`) | Each tool opens its panel attached to the left edge (`ToolsPanelModule`): Paths, Demolish, multi-select. The brush tool is the exception: it opens the bottom browser |
+| **Right** (`InfoPanelModule`) | Details of the selected thing: an animal, a habitat, a building |
+| **Bottom** (`TaskBar`) | Habitats through Blueprints open the building browser above the task bar (`Browser`). Management opens over the left, taking the whole left area (`ManagementModule`). Hire Staff opens a small panel floating at the left. Trading & Storage and Research open full screens |
 
 ### Named Rules
 **The Width Goes To Data Rule.** On a wider screen, more columns or wider columns, never wider margins.
 
-**The Same Place Rule.** A mod's panel appears where the game shows that kind of thing: one selected thing on the right, tools on the left, building at the bottom, lists and management in a window over the zoo.
+**The Same Place Rule.** A mod's panel opens where the game opens that kind of thing: details of one selected thing on the right, a tool's panel on the left edge, building in the bottom browser, management over the left area.
 
 ## Elevation & Depth
 
