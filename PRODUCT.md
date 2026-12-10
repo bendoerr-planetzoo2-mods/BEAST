@@ -25,12 +25,12 @@ web
 
 BEAST (Bendo's Extension And Script Toolkit) lets several Planet Zoo 2 mods share the game's pages and the game code they hook. Its mods give the player tools the game lacks, each where its job happens:
 
-| Mod | Job | State |
-|---|---|---|
-| Trade Center Master | In the trade centre: sell storage animals in bulk, watch and reprice own listings, list one animal at the default price, read a species' market and find bargains | Release 1 built; UI being reworked |
-| Zoo Breeding Master | In the zoo: breeding programme, species board, kinship checks | Next; spec to be written with the owner |
-| Gene Lens Master | Animal genetics shown wherever the game shows animals and hides their genes | 0.2 in development, on the Trading and Storage rows so far |
-| SearchFix | The game's search boxes stay usable while a list reloads | 0.1 |
+| Mod | Job |
+|---|---|
+| Trade Center Master | In the trade centre: sell storage animals in bulk, watch and reprice own listings, list one animal at the default price, read a species' market and find bargains |
+| Zoo Breeding Master | In the zoo: breeding programme, species board, kinship checks |
+| Gene Lens Master | Animal genetics shown wherever the game shows animals and hides their genes |
+| SearchFix | The game's search boxes stay usable while a list reloads |
 
 Success: the mods are released and supported for other players, and the owner's daily play runs on them, with PZ2QoL and PZ2Guardian retired.
 
@@ -43,7 +43,7 @@ The mods work in the game's own screens, where the player already is, and act th
 - Franchise play spans the hub (Animal Trading & Storage, the online Market) and the zoos themselves. A mod works in the hub, the zoos, or both.
 - Mods can add their own pages over a game screen: all game input is blocked while a page shows, and Esc closes the top page.
 - Server actions are slow and one at a time.
-- Screens: the owner plays at 3440×1440 (ultrawide). Other players' screens must work too: 16:9 at 1920×1080 and 2560×1440 at least. In-game tests also run over Remote Desktop.
+- Screens: the owner plays at 3440×1440 (ultrawide). Other players' screens must work too: 16:9 at 1920×1080 and 2560×1440 at least.
 
 ## Capabilities and Constraints
 
@@ -63,7 +63,7 @@ The mods work in the game's own screens, where the player already is, and act th
 
 - The game's UI source, unpacked from Steam build 27123509: 724 stylesheets with scripts and icons (local cache, not committed; game files).
 - The owner's first-use UI list for Trade Center Master, with marked-up screenshots (session notes).
-- In-game session reports: `docs/experiments/` (S1–S28b).
+- In-game session reports: `docs/experiments/`.
 - No published users, reviews or download figures exist; do not invent them.
 
 ## Product Principles
