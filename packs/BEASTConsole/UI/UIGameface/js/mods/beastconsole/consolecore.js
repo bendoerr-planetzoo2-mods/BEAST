@@ -34,7 +34,9 @@ const COLORS = { in: '#9fd0ff', out: '#dfe7ef', log: '#b8c7d6', err: '#ff6b6b' }
 const PREFIX = { in: '> ', out: '', log: '', err: '! ' };
 const BOX = 'display:flex;position:absolute;z-index:9999;border-radius:0.4rem;'
     + 'background-color:rgba(18,28,38,0.94);color:#dfe7ef;font-size:0.8rem;';
-const CHIP = `${BOX}right:7.5rem;top:9rem;flex-direction:row;align-items:center;padding:0.3rem 0.7rem;`;
+// under BEAST Debug's chip (right 1.5rem, top 9rem), outside a mod page's card (92vw wide, centred): at 7.5rem it sat over
+// the page's top-right corner (the TCM actions pane critique, F16)
+const CHIP = `${BOX}right:1.5rem;top:11rem;flex-direction:row;align-items:center;padding:0.3rem 0.7rem;`;
 const PANEL = `${BOX}right:1.5rem;bottom:3rem;width:52rem;flex-direction:column;padding:0.7rem 0.9rem;`;
 const ROW = 'display:flex;flex-direction:row;align-items:center;margin-top:0.4rem;';
 const BUTTON = 'display:flex;margin-right:0.4rem;padding:0.25rem 0.7rem;background-color:#24384a;border-radius:0.3rem;';

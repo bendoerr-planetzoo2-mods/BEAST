@@ -12,7 +12,7 @@ function node(tag = 'div') {
     const classes = new Set();
     const listeners = {};
     const n = {
-        tag, children: [], textContent: '',
+        tag, children: [], textContent: '', style: {},
         get className() { return [...classes].join(' '); },
         set className(v) { classes.clear(); for (const c of String(v).split(/\s+/).filter(Boolean)) classes.add(c); },
         classList: { contains: c => classes.has(c), add: c => classes.add(c), remove: c => classes.delete(c) },
@@ -46,7 +46,8 @@ function fakeDoc() {
 }
 
 const MODS = [
-    { name: 'Tcm', pages: [{ name: 'SalesDesk', title: 'Trade Center Master - Sales Desk' }, { name: 'TradesDesk', title: 'Trade Center Master - Trades Desk' }] },
+    { name: 'Tcm', pages: [{ name: 'SalesDesk', title: 'Trade Center Master - Sales Desk', icon: 'img/icons/IconTrade.svg' },
+        { name: 'TradesDesk', title: 'Trade Center Master - Trades Desk', icon: '../../x.svg' }] },
     { name: 'Plain' },
 ];
 
@@ -93,6 +94,18 @@ test('a page is built when its mod asks for it: the frame in the page, hidden; n
     assert.equal(h.get('Nope'), null);
     assert.deepEqual(s.pages.handle('Plain').names(), []);
     assert.equal(s.pages.handle('Plain').get('SalesDesk'), null, 'another mod\'s page is not this mod\'s');
+});
+
+test('a page\'s icon, as the game\'s card header draws one: before the title; none when left out or not one of the game\'s', () => {
+    const s = setup();
+    const h = s.pages.handle('Tcm');
+    const head = h.get('SalesDesk').element.querySelector('.BEAST_pageHead');
+    const icon = head.querySelector('.BEAST_pageIcon');
+    assert.ok(icon, 'drawn');
+    assert.equal(icon.style.backgroundImage, 'url(/img/icons/IconTrade.svg)');
+    const order = head.children.map(c => c.className);
+    assert.ok(order.indexOf('BEAST_pageIcon') < order.indexOf('BEAST_pageTitle'), 'before the title');
+    assert.equal(h.get('TradesDesk').element.querySelector('.BEAST_pageIcon'), null, 'a path outside the game\'s icons: none');
 });
 
 test('show only while the trade centre is open; the page closes with it ("closed")', () => {

@@ -3,12 +3,14 @@
 --  Master release 1 plan step B4, decisions 3.2 and 3.3).
 --
 --  A mod declares its pages in AddBEASTMod, with a hub script to draw them:
---    pages = { { name = "SalesDesk", title = "Trade Center Master - Sales Desk" } },
+--    pages = { { name = "SalesDesk", title = "TCM Sales Desk", icon = "img/icons/IconTrade.svg" } },
 --    hub = { scripts = { "js/mods/tcm/hub.js" } },
 --  name: letters, digits and _, from a letter, each once; title: the
---  header's text, at most TITLE_MAX characters; where: "hub" or left out
---  (E1 builds hub pages only, plan 3.3). A pages field BEAST can't read
---  skips the mod, saying why.
+--  header's text, at most TITLE_MAX characters; icon: one of the game's
+--  icons, "img/icons/<name>.svg", drawn before the title as the game's card
+--  header draws its icon (Container.css .Container_headerIcon), or left out;
+--  where: "hub" or left out (E1 builds hub pages only, plan 3.3). A pages
+--  field BEAST can't read skips the mod, saying why.
 --
 --  A page is a panel in the hub page (plan 3.2), not a view of its own:
 --  BEAST draws its frame and the mod's hub script fills its body
@@ -44,7 +46,9 @@ local MAX_ERRORS = 3
 local TITLE_MAX = 80
 local NAME_MAX = 40
 local NAME_PATTERN = "^%a[%w_]*$"
-local FIELD_KEYS = { name = true, title = true, where = true }
+local ICON_PATTERN = "^img/icons/[%w_%-]+%.svg$"
+local ICON_MAX = 80
+local FIELD_KEYS = { name = true, title = true, icon = true, where = true }
 
 ModPages.MAX_ERRORS = MAX_ERRORS
 ModPages.TITLE_MAX = TITLE_MAX
@@ -94,11 +98,14 @@ local function checkPage(v, tSeen)
 	if type(v.title) ~= "string" or v.title == "" or #v.title > TITLE_MAX then
 		return nil, "page " .. v.name .. ": its title must be text of 1 to " .. TITLE_MAX .. " characters"
 	end
+	if v.icon ~= nil and (type(v.icon) ~= "string" or #v.icon > ICON_MAX or not string.find(v.icon, ICON_PATTERN)) then
+		return nil, "page " .. v.name .. ": its icon must be one of the game's, \"img/icons/<name>.svg\""
+	end
 	if v.where ~= nil and v.where ~= "hub" then
 		return nil, "page " .. v.name .. ": where = " .. tostring(v.where) .. ": BEAST builds hub pages only"
 	end
 	tSeen[v.name] = true
-	return { sName = v.name, sTitle = v.title }
+	return { sName = v.name, sTitle = v.title, sIcon = v.icon }
 end
 
 -- a mod's pages field (AddBEASTMod), checked: the pages, or nil and why.
@@ -130,11 +137,11 @@ ModPages.Check = function(v, bHubScripts)
 	return tPages
 end
 
--- what a page's list carries for a mod: its pages' names and titles
+-- what a page's list carries for a mod: its pages' names, titles and icons
 ModPages.ListFor = function(tRec)
 	local tOut = {}
 	for i, t in ipairs(tRec.tModPages or {}) do
-		tOut[i] = { name = t.sName, title = t.sTitle }
+		tOut[i] = { name = t.sName, title = t.sTitle, icon = t.sIcon }
 	end
 	return tOut
 end
