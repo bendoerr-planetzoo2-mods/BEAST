@@ -53,7 +53,7 @@ Gene Lens Master `e81445e` and SearchFix `cc00bc7` stayed installed; PZ2QoL and 
 - So the handler and `reset()` work; something takes the click over Reset's left half. One candidate is the hit box of Untick shown, beside it, reaching further right than its drawn pill: with nothing ticked, its click does nothing visible. Not proven.
 - Next session: read `document.elementFromPoint` over Reset's left half with BEAST Console.
 
-3.2. **For the owner** (the Old Man on TradeCenterMaster#33): a page opened from the Trading tab leaves the trade centre on its Storage tab after the page closes. Is that wanted, or should it go back to Trading?
+3.2. **Answered:** a page opened from the Trading tab left the trade centre on its Storage tab after it closed (the Old Man on TradeCenterMaster#33). The owner's rule is that TCM puts you back where you were, as Refresh prices does, so the page now selects the Trading tab again when it closes (TradeCenterMaster#35; not yet seen in the game).
 
 3.3. **Not tried:** the desks at 1920×1080; the gamepad.
 
