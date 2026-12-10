@@ -6,6 +6,16 @@
 
 web
 
+## Runtime
+
+`web` above is only the nearest of impeccable's four platform values. The mods run in **Coherent Gameface**, the HTML, CSS and JavaScript engine inside Planet Zoo 2, not in a browser:
+
+- desktop only, mouse and keyboard; no touch, no mobile, no browser window or tabs;
+- the game sets the viewport at its own resolution (1920×1080 to 3440×1440 ultrawide);
+- no URLs, links, routing, SEO or network fetches; pages open from the game's own screens;
+- a CSS subset: flex items never shrink below their content and `min-width: 0` does nothing, so use `flex: 1` (BEAST S27c); check the game's own stylesheets before relying on any other feature;
+- the game's own fonts and icons, loaded from the game's files.
+
 ## Users
 
 - **Now:** the owner, a Planet Zoo 2 Franchise player with several zoos in one hub. They breed for genetics (Vitality, Longevity, Fertility, Immunity) while avoiding inbreeding, and trade surplus animals on the online Animal Market for conservation credits (CC). Medals follow good genes; young animals with all four genes at 100% sell for far more.
@@ -37,7 +47,7 @@ The mods live inside the game's own Animal Trading & Storage screen and act thro
 
 ## Capabilities and Constraints
 
-- **Engine:** Coherent Gameface (HTML, CSS, JavaScript) in the game's UI, plus game Lua. Gameface is a CSS subset: flex items never shrink below their content and `min-width: 0` does nothing, so use `flex: 1` (BEAST S27c).
+- **Engine:** Coherent Gameface for screens (see Runtime), plus the game's Lua for game calls.
 - **Packaging:** each mod is a folder in the game's `ovldata`, built from source; installs only with the game closed.
 - **Safety:** one server action at a time; spending actions (Buy) need a second click to confirm; a mod leaves the game's own UI as it found it; if BEAST can't start, the game's own pages stay.
 - **Game facts:** every listing is held to the animal's own maximum price (at most 10,000 CC); a Market animal's maximum is unknown until it is bought.
