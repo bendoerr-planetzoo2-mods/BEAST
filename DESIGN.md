@@ -169,7 +169,9 @@ The game's colour-blind modes change only its heatmap colours (`--heatmap-positi
 - **Body strong** (700, 1em): names and values (age, genes, prices), bold as the game sets its list values.
 - **Label** (700, 0.8888888889em): column headings, filter group names, units. In the game's words, sentence case as the game writes them.
 
-`em` carries the player's Font Size setting, as the game's text does. The first build at 0.76em read too small and thin at 3440×1440 (about 14 px); these sizes put body text near PZ2QoL's and one step under the game's list text.
+`em` carries the player's Font Size setting, as the game's text does (100% by default, 60% to 100%). The first build at 0.76em read too small and thin at 3440×1440; these sizes put body text one step under the game's list text.
+
+**The PZ2QoL Floor Rule.** No mod text is smaller than PZ2QoL's at the game's default Font Size: its desk rows were 0.82rem and its labels 0.66rem to 0.72rem (`pz2qol_marketdesk.css`). At 100%, `1em` is `1rem`, so body text at 1em and labels at 0.8888888889em clear it; a lower Font Size shrinks them as it shrinks the game's own text.
 
 ### Named Rules
 **The Scale-With-The-Game Rule.** The game sets two bases. `rem` is 18px × the smaller of width ÷ 1920 and height ÷ 1080 × the player's UI scale. Body text is that × the player's Font Size setting, so `em` carries Font Size too. Text sizes must be in `em`, as the game's are; boxes (rows, buttons, radii, spacing) are in `rem`. `em` compounds: set text sizes on the elements that hold text, under a parent still at the body's size. Never `px`.
