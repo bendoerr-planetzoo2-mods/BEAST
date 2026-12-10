@@ -13,7 +13,7 @@ local check = G.check
 local HUB = "coui://UIGameface/Frontend.html"
 local PARK = "coui://UIGameface/HUD.html"
 local PAGES = {
-	{ name = "SalesDesk", title = "Trade Center Master - Sales Desk" },
+	{ name = "SalesDesk", title = "Trade Center Master - Sales Desk", icon = "img/icons/IconTrade.svg" },
 	{ name = "TradesDesk", title = "Trade Center Master - Trades Desk", where = "hub" },
 }
 
@@ -109,6 +109,7 @@ end
 check(tTcm ~= nil and type(tTcm.pages) == "table" and #tTcm.pages == 2, "the hub list carries the mod's pages")
 check(tTcm.pages[1].name == "SalesDesk" and tTcm.pages[1].title == "Trade Center Master - Sales Desk"
 	and tTcm.pages[2].name == "TradesDesk", "names and titles, in order")
+check(tTcm.pages[1].icon == "img/icons/IconTrade.svg" and tTcm.pages[2].icon == nil, "a page's icon, none when left out")
 check(tPlain ~= nil and tPlain.pages == nil, "a mod without pages: none")
 local bParkPages = false
 for _, m in ipairs(tParkList.mods) do
@@ -213,6 +214,8 @@ check(skipped({ { name = "A", title = "A" }, { name = "A", title = "B" } }):find
 check(skipped({ { name = "A" } }):find("its title must be text", 1, true) ~= nil, "no title")
 check(skipped({ { name = "A", title = string.rep("t", 81) } }):find("its title must be text", 1, true) ~= nil, "a title too long")
 check(skipped({ { name = "A", title = "A", where = "park" } }):find("BEAST builds hub pages only", 1, true) ~= nil, "a park page")
+check(skipped({ { name = "A", title = "A", icon = "../x.svg" } }):find("its icon must be one of the game's", 1, true) ~= nil, "an icon outside the game's")
+check(skipped({ { name = "A", title = "A", icon = 5 } }):find("its icon must be one of the game's", 1, true) ~= nil, "an icon that isn't text")
 check(skipped({ { name = "A", title = "A", html = "x.html" } }):find("doesn't know: html", 1, true) ~= nil, "an unknown part")
 check(skipped({ { name = "A", title = "A" } }, { css = { "css/mods/x.css" } }):find("need a hub script", 1, true) ~= nil, "no hub script to draw them")
 

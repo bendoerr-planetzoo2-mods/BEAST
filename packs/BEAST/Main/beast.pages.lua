@@ -69,4 +69,5 @@ Pages.tPageFiles = {
 	{ sFile = "ui/js/common/core/InputTypes.js", sWhy = "InputName.Cancel is UI_Cancel, Esc's input (E1, pages.js)" },
 	{ sFile = "ui/js/common/components/ButtonBehaviour.js", sWhy = "buttons act on their input's press, so blocking the press is enough (E1, pages.js)" },
 	{ sFile = "ui/css/project/Shared.css", sWhy = "the colour variables, their triplets and filters that the field kit's page frame and Ledger classes read (DESIGN.md)" },
+	{ sFile = "ui/css/project/components/Container.css", sWhy = "the page header's icon (.Container_headerIcon: its size, white filter and gap), copied by the field kit's .BEAST_pageIcon" },
 }
