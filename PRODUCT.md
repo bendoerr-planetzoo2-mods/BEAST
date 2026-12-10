@@ -56,7 +56,7 @@ The mods work in the game's own screens, where the player already is, and act th
 ## Brand Commitments
 
 - Names: BEAST, Trade Center Master, Zoo Breeding Master, Gene Lens Master, SearchFix.
-- **Match the game:** mod screens use the game's colours, button styles, icons and names, and their panels look like the game's own panels on the screens where they appear.
+- **Belongs in the game, reads as a mod:** mod screens use the game's colours, controls, icons and names, so they sit naturally in Planet Zoo 2, but they are visibly a mod and denser than the game's own screens, which waste space. The look is not a 100% match.
 - No explanations or narration on screen: labels, numbers and tooltips only.
 
 ## Evidence on Hand
@@ -68,7 +68,7 @@ The mods work in the game's own screens, where the player already is, and act th
 
 ## Product Principles
 
-1. **Belong in the game.** A mod screen should read as part of Planet Zoo 2: its look, its words, its icons.
+1. **Belong in the game, show more.** A mod screen uses Planet Zoo 2's look, words and icons, and fits more of what the player needs on one screen than the game does.
 2. **Never harm the zoo.** One action at a time, the game's UI left as found, failures safe.
 3. **One click for a chore.** A mod earns its place by turning a repeated multi-click task into one action.
 4. **The game is the source of truth.** Numbers, limits and rules come from the game's data, checked in the game, never guessed.
