@@ -18,31 +18,31 @@ web
 
 ## Users
 
-- **Planet Zoo 2 Franchise players** who breed for genetics and trade on the Animal Market. The mods are built to be released and supported for them, as the rewrite of PZ2QoL was.
-- **The owner** is the first player and tester: several zoos in one hub. They breed for genetics (Vitality, Longevity, Fertility, Immunity) while avoiding inbreeding, and trade surplus animals on the online Animal Market for conservation credits (CC). Medals follow good genes; young animals with all four genes at 100% sell for far more.
+- **Planet Zoo 2 players** who manage their animals closely: breeding for genetics, trading on the Animal Market. The mods are built to be released and supported for them, as the rewrite of PZ2QoL was.
+- **The owner** is the first player and tester: several Franchise zoos in one hub. They breed for genetics (Vitality, Longevity, Fertility, Immunity) while avoiding inbreeding, and trade surplus animals on the online Animal Market for conservation credits (CC). Medals follow good genes; young animals with all four genes at 100% sell for far more.
 
 ## Product Purpose
 
-BEAST (Bendo's Extension And Script Toolkit) lets several Planet Zoo 2 mods share the game's pages and the game code they hook. Its mods give the player tools the game lacks:
+BEAST (Bendo's Extension And Script Toolkit) lets several Planet Zoo 2 mods share the game's pages and the game code they hook. Its mods give the player tools the game lacks, each where its job happens:
 
 | Mod | Job | State |
 |---|---|---|
-| Trade Center Master | Sell storage animals in bulk (Sales Desk), watch and reprice own listings (Trades Desk), list one animal at the default price (Quick List), read a species' market and find bargains (Market Insights) | Release 1 built; UI being reworked |
-| Zoo Breeding Master | Breeding programme, species board, kinship checks | Next; spec to be written with the owner |
-| Gene Lens Master | Gene score badges on the game's Trading and Storage rows | 0.2 in development |
+| Trade Center Master | In the trade centre: sell storage animals in bulk, watch and reprice own listings, list one animal at the default price, read a species' market and find bargains | Release 1 built; UI being reworked |
+| Zoo Breeding Master | In the zoo: breeding programme, species board, kinship checks | Next; spec to be written with the owner |
+| Gene Lens Master | Animal genetics shown wherever the game shows animals and hides their genes | 0.2 in development, on the Trading and Storage rows so far |
 | SearchFix | The game's search boxes stay usable while a list reloads | 0.1 |
 
 Success: the mods are released and supported for other players, and the owner's daily play runs on them, with PZ2QoL and PZ2Guardian retired.
 
 ## Positioning
 
-The mods live inside the game's own Animal Trading & Storage screen and act through the game's own calls, so a task that takes dozens of clicks in the game (pricing and listing many animals, rechecking stale listings) takes one. BEAST lets them sit side by side where game UI mods otherwise overwrite each other.
+The mods work in the game's own screens, where the player already is, and act through the game's own calls, so a chore that takes many clicks in the game takes one. BEAST lets several mods share the same game screens and code, where game UI mods otherwise overwrite each other.
 
 ## Operating Context
 
-- Played in the Franchise hub: Animal Trading & Storage, tabs Trading, Storage, Release Groups, History, Gifts.
-- Mods add their own pages over the hub page (BEAST pages): all game input is blocked while a page shows; Esc closes the top page; a page closes with the trade centre.
-- Server actions are slow and one at a time; the Market returns at most 120 listings (10 pages of 12) per query.
+- Franchise play spans the hub (Animal Trading & Storage, the online Market) and the zoos themselves. A mod works in the hub, the zoos, or both.
+- Mods can add their own pages over a game screen: all game input is blocked while a page shows, and Esc closes the top page.
+- Server actions are slow and one at a time.
 - Screens: the owner plays at 3440×1440 (ultrawide). Other players' screens must work too: 16:9 at 1920×1080 and 2560×1440 at least. In-game tests also run over Remote Desktop.
 
 ## Capabilities and Constraints
@@ -50,20 +50,19 @@ The mods live inside the game's own Animal Trading & Storage screen and act thro
 - **Engine:** Coherent Gameface for screens (see Runtime), plus the game's Lua for game calls.
 - **Packaging:** each mod is a folder in the game's `ovldata`, built from source; installs only with the game closed.
 - **Safety:** one server action at a time; a mod leaves the game's own UI as it found it; if BEAST can't start, the game's own pages stay.
-- **Game facts:** every listing is held to the animal's own maximum price (at most 10,000 CC); a Market animal's maximum is unknown until it is bought.
-- **Terms:** the game's own words: Vitality, Longevity, Fertility, Immunity; Genetic Rating and medals (None, Bronze, Silver, Gold); Quick trade, Quick release, Rehome; trade centre; CC.
+- **Terms:** the game's own words for its screens, actions and animals: Vitality, Longevity, Fertility, Immunity; Genetic Rating and medals (None, Bronze, Silver, Gold).
 - **Undecided:** Zoo Breeding Master's scope and screens; where and how the mods are released.
 
 ## Brand Commitments
 
 - Names: BEAST, Trade Center Master, Zoo Breeding Master, Gene Lens Master, SearchFix.
-- **Match the game:** mod screens use the game's colours, button styles, icons and column names (the trade screen's headings, sex icons, maturity clock, medal icons), and panels look like the game's own trade and storage right bar.
+- **Match the game:** mod screens use the game's colours, button styles, icons and names, and their panels look like the game's own panels on the screens where they appear.
 - No explanations or narration on screen: labels, numbers and tooltips only.
 
 ## Evidence on Hand
 
 - The game's UI source, unpacked from Steam build 27123509: 724 stylesheets with scripts and icons (local cache, not committed; game files).
-- The owner's first-use UI list, 18 items with marked-up screenshots (session notes).
+- The owner's first-use UI list for Trade Center Master, with marked-up screenshots (session notes).
 - In-game session reports: `docs/experiments/` (S1–S28b).
 - No published users, reviews or download figures exist; do not invent them.
 
@@ -72,4 +71,4 @@ The mods live inside the game's own Animal Trading & Storage screen and act thro
 1. **Belong in the game.** A mod screen should read as part of Planet Zoo 2: its look, its words, its icons.
 2. **Never harm the zoo.** One action at a time, the game's UI left as found, failures safe.
 3. **One click for a chore.** A mod earns its place by turning a repeated multi-click task into one action.
-4. **The game is the source of truth.** Prices, limits and rules come from the game's data, checked in the game, never guessed.
+4. **The game is the source of truth.** Numbers, limits and rules come from the game's data, checked in the game, never guessed.
