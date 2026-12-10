@@ -173,8 +173,22 @@ The game scales its whole interface by the smaller of width รท 1920 and height ร
 - **Toolbars:** mod buttons in a game toolbar sit at its right end, before the game's own right-side controls.
 - **Gameface:** flex items never shrink below their content and `min-width: 0` does nothing; give flexible areas `flex: 1`.
 
+### Where mods sit
+
+The hub shows the game's windows, such as Animal Trading & Storage. The park's HUD (`HUDModule`) has fixed areas:
+
+| Area | The game's panels | Holds |
+|---|---|---|
+| Right | Info panel (`InfoPanelModule`) | The selected thing: an animal, a habitat, a building |
+| Bottom | Task bar (`TaskBar`) and the building browser above it (`Browser`) | Building, and the doors to Trading & Storage, Research, Management, Hire Staff |
+| Left | Tools bar on the left edge (`ToolsBar`) and the tool panel it opens beside it (`ToolsPanelModule`), which also holds multi-select | Terrain, paths, selection tools |
+| Over the zoo | Management window (`ManagementModule`), above the task bar | Lists and management: animals, habitats, staff |
+| Top left | Notifications and pinned objectives | Messages |
+
 ### Named Rules
 **The Width Goes To Data Rule.** On a wider screen, more columns or wider columns, never wider margins.
+
+**The Same Place Rule.** A mod's panel appears where the game shows that kind of thing: one selected thing on the right, tools on the left, building at the bottom, lists and management in a window over the zoo.
 
 ## Elevation & Depth
 
