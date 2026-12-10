@@ -35,23 +35,23 @@ colors:
 typography:
   page-title:
     fontFamily: "StandardFont"
-    fontSize: "1.1111111111em"
+    fontSize: "1.3333333333em"
     fontWeight: 700
   title:
     fontFamily: "StandardFont"
-    fontSize: "0.86em"
+    fontSize: "1.1111111111em"
     fontWeight: 700
   body:
     fontFamily: "StandardFont"
-    fontSize: "0.76em"
+    fontSize: "1em"
     fontWeight: 400
   body-strong:
     fontFamily: "StandardFont"
-    fontSize: "0.76em"
+    fontSize: "1em"
     fontWeight: 700
   label:
     fontFamily: "StandardFont"
-    fontSize: "0.68em"
+    fontSize: "0.8888888889em"
     fontWeight: 700
 rounded:
   sm: "0.2777777778rem"
@@ -103,13 +103,13 @@ Where the game does something one way, the mods do it the same way. A mod depart
 
 | Departure | The game | The mods |
 |---|---|---|
-| Density | List text 1.1111111111em; list rows 2.7777777778rem (Management) to 4.8333333333rem (Trading) | Body text 0.76em; rows about 1.9rem |
+| Density | List text 1.1111111111em; list rows 2.7777777778rem (Management) to 4.8333333333rem (Trading) | Body text 1em, values bold as the game's; rows about 1.9rem |
 | Quieter ink | Brown at 20% and 30% for lines and fills, rarely 65% or 80% for text | Brown at 72% for secondary facts, 45% for hints and units, 14% for dividers |
 | Mod page header | No mod pages | Workshop Plum, the colour the game gives player-made Workshop content |
 
 **Key Characteristics:**
 - The game's palette, read live from the game's colour variables.
-- Denser than the game: body text about two thirds of the game's list text.
+- Denser than the game: rows about two thirds of the game's, body text one step under the game's list text.
 - Flat paper tones; a darker bottom edge is the only lift.
 - The game's icons for sex, medal, maturity and genes; the game's words for everything.
 - Colour carries meaning, never decoration.
@@ -163,13 +163,13 @@ The game's colour-blind modes change only its heatmap colours (`--heatmap-positi
 **Character:** One family, two weights. Bold for what the eye should land on, regular for everything else, ink alpha for what can wait.
 
 ### Hierarchy
-- **Page title** (700, 1.1111111111em): the page's name in its header band. The game's own list-text size.
-- **Title** (700, 0.86em): a pane or group heading.
-- **Body** (400, 0.76em): table cells and controls.
-- **Body strong** (700, 0.76em): the facts a screen is built around.
-- **Label** (700, 0.68em): column headings, filter group names, units. In the game's words, sentence case as the game writes them.
+- **Page title** (700, 1.3333333333em): the page's name in its header band; the game's window header size (`Container.css` `.Container_header`).
+- **Title** (700, 1.1111111111em): a pane or group heading; the game's list text size.
+- **Body** (400, 1em): supporting text: species, colour morph, notes.
+- **Body strong** (700, 1em): names and values (age, genes, prices), bold as the game sets its list values.
+- **Label** (700, 0.8888888889em): column headings, filter group names, units. In the game's words, sentence case as the game writes them.
 
-These are starting values at the mods' density; the first build confirms them at 1920×1080 and 3440×1440.
+`em` carries the player's Font Size setting, as the game's text does. The first build at 0.76em read too small and thin at 3440×1440 (about 14 px); these sizes put body text near PZ2QoL's and one step under the game's list text.
 
 ### Named Rules
 **The Scale-With-The-Game Rule.** The game sets two bases. `rem` is 18px × the smaller of width ÷ 1920 and height ÷ 1080 × the player's UI scale. Body text is that × the player's Font Size setting, so `em` carries Font Size too. Text sizes must be in `em`, as the game's are; boxes (rows, buttons, radii, spacing) are in `rem`. `em` compounds: set text sizes on the elements that hold text, under a parent still at the body's size. Never `px`.

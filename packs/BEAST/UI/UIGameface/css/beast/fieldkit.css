@@ -135,7 +135,7 @@
 /* mods' pages (pages.js; phase 4 plan 5d E1): the game's window over the game's dim layer; the mod fills
    .BEAST_pageBody. Fixed layers over the game's page, as PZ2QoL's Market desk sat (z-index 54 and 55), under BEAST's
    banner. Values are the game's (DESIGN.md): the dim is Layer.css .darken; the card is Container.css (cream, its
-   corners, its shadow); the header band is Workshop Plum with the game's header splatter and its small header text;
+   corners, its shadow); the header band is Workshop Plum with the game's header splatter and its header text;
    the X and the gear are the game's white round32 buttons, as on PinnedReleaseGroupPanel's header */
 .BEAST_pageScrim, .BEAST_page, .BEAST_pageHead, .BEAST_pageTitle, .BEAST_pageBody {
   display: flex;
@@ -196,7 +196,7 @@
 .BEAST_pageTitle {
   position: relative;
   flex: 1;
-  font-size: 1.1111111111em;
+  font-size: 1.3333333333em;
   font-weight: bold;
   white-space: nowrap;
 }
@@ -231,17 +231,17 @@
 
 /* text: page title, title, body, label; quieter ink by alpha */
 .BEAST_title {
-  font-size: 0.86em;
+  font-size: 1.1111111111em;
   font-weight: bold;
 }
 .BEAST_text {
-  font-size: 0.76em;
+  font-size: 1em;
 }
 .BEAST_strong {
   font-weight: bold;
 }
 .BEAST_label {
-  font-size: 0.68em;
+  font-size: 0.8888888889em;
   font-weight: bold;
 }
 .BEAST_soft {
@@ -301,7 +301,7 @@
   border-left-color: rgba(var(--outlineDark-triplet), 0.9);
   background-color: var(--green);
   color: var(--white);
-  font-size: 0.86em;
+  font-size: 1em;
   font-weight: bold;
   white-space: nowrap;
   cursor: pointer;
@@ -413,7 +413,7 @@
   border-radius: 5.5rem;
   background-color: rgba(var(--white-triplet), 0.5);
   color: var(--brown);
-  font-size: 0.76em;
+  font-size: 0.8888888889em;
   font-weight: bold;
   white-space: nowrap;
   cursor: pointer;
@@ -525,7 +525,7 @@
   border-top-color: rgba(var(--brown-triplet), 0.14);
 }
 .BEAST_setOwner {
-  font-size: 0.86em;
+  font-size: 1.1111111111em;
   font-weight: bold;
   margin-bottom: 0.2777777778rem;
 }
@@ -537,7 +537,7 @@
 .BEAST_setLabel {
   width: 14rem;
   flex-shrink: 0;
-  font-size: 0.76em;
+  font-size: 1em;
 }
 .BEAST_setChip {
   align-items: center;
@@ -547,7 +547,7 @@
   border-radius: 5.5rem;
   background-color: rgba(var(--black-triplet), 0.1);
   color: var(--brown);
-  font-size: 0.76em;
+  font-size: 1em;
   font-weight: bold;
   cursor: pointer;
   white-space: nowrap;
@@ -578,7 +578,7 @@
   border-left-color: rgba(var(--brown-triplet), 0.2);
   background-color: var(--white);
   color: var(--brown);
-  font-size: 0.76em;
+  font-size: 1em;
 }
 .BEAST_setNumber {
   width: 7rem;
@@ -588,6 +588,6 @@
 }
 .BEAST_setRange, .BEAST_setResult {
   color: rgba(var(--brown-triplet), 0.45);
-  font-size: 0.76em;
+  font-size: 1em;
   margin-left: 0.2777777778rem;
 }
