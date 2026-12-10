@@ -175,7 +175,7 @@ The game scales its whole interface by the smaller of width รท 1920 and height ร
 
 ### Where mods sit
 
-The hub shows the game's windows, such as Animal Trading & Storage. The park's HUD (`HUDModule`) has four areas:
+The hub shows the game's windows, such as Animal Trading & Storage; there too, selecting an animal opens its details on the right. The park's HUD (`HUDModule`) has four areas:
 
 | Area | What opens there |
 |---|---|
@@ -187,7 +187,7 @@ The hub shows the game's windows, such as Animal Trading & Storage. The park's H
 ### Named Rules
 **The Width Goes To Data Rule.** On a wider screen, more columns or wider columns, never wider margins.
 
-**The Same Place Rule.** A mod's panel opens where the game opens that kind of thing: details of one selected thing on the right, a tool's panel on the left edge, building in the bottom browser, management over the left area.
+**The Same Place Rule.** A mod's panel opens where the game opens that kind of thing: details of one selected thing on the right, in the park and the hub alike; a tool's panel on the left edge, building in the bottom browser, management over the left area.
 
 ## Elevation & Depth
 
