@@ -35,23 +35,23 @@ colors:
 typography:
   page-title:
     fontFamily: "StandardFont"
-    fontSize: "1.1111111111em"
+    fontSize: "1.3333333333em"
     fontWeight: 700
   title:
     fontFamily: "StandardFont"
-    fontSize: "0.86em"
+    fontSize: "1.1111111111em"
     fontWeight: 700
   body:
     fontFamily: "StandardFont"
-    fontSize: "0.76em"
+    fontSize: "1em"
     fontWeight: 400
   body-strong:
     fontFamily: "StandardFont"
-    fontSize: "0.76em"
+    fontSize: "1em"
     fontWeight: 700
   label:
     fontFamily: "StandardFont"
-    fontSize: "0.68em"
+    fontSize: "0.8888888889em"
     fontWeight: 700
 rounded:
   sm: "0.2777777778rem"
@@ -103,13 +103,13 @@ Where the game does something one way, the mods do it the same way. A mod depart
 
 | Departure | The game | The mods |
 |---|---|---|
-| Density | List text 1.1111111111em; list rows 2.7777777778rem (Management) to 4.8333333333rem (Trading) | Body text 0.76em; rows about 1.9rem |
+| Density | List text 1.1111111111em; list rows 2.7777777778rem (Management) to 4.8333333333rem (Trading) | Body text 1em, values bold as the game's; rows about 1.9rem |
 | Quieter ink | Brown at 20% and 30% for lines and fills, rarely 65% or 80% for text | Brown at 72% for secondary facts, 45% for hints and units, 14% for dividers |
 | Mod page header | No mod pages | Workshop Plum, the colour the game gives player-made Workshop content |
 
 **Key Characteristics:**
 - The game's palette, read live from the game's colour variables.
-- Denser than the game: body text about two thirds of the game's list text.
+- Denser than the game: rows about two thirds of the game's, body text one step under the game's list text.
 - Flat paper tones; a darker bottom edge is the only lift.
 - The game's icons for sex, medal, maturity and genes; the game's words for everything.
 - Colour carries meaning, never decoration.
@@ -152,7 +152,7 @@ The game's colour-blind modes change only its heatmap colours (`--heatmap-positi
 ### Named Rules
 **The Game's Variables Rule.** Colours come from the game's CSS variables, never from copied hex values; the hex values above are reference only. Variables carry the player's chosen positive, warning and negative colours; hex does not. A colour with alpha uses the variable's triplet, as the game does: `rgba(var(--brown-triplet), 0.72)`. An icon is recoloured with the variable's filter, as the game does: `filter: var(--positive-filter)`.
 
-**The Traffic Light Rule.** Good, borderline and bad are shown only with `--positive`, `--warning` and `--negative`, at the thresholds the game uses for the same value. The three variables are unset until the game loads the player's options, so each use carries a fallback: `var(--positive, #589690)`.
+**The Traffic Light Rule.** Good, borderline and bad are shown only with `--positive`, `--warning` and `--negative`, at the thresholds the game uses for the same value: for genes, below 0.33 is negative and from 0.66 positive (the game's Animal database, `editors.park.animaldatabasetab.lua`). The game sets the three through classes on the page's body from the player's options (`.positiveColor0` and on, `Shared.css`); write plain `var(--positive)`, as the game does.
 
 **The One Pink Rule.** Pink means selected or sorted. It is not a highlight, an alert or a decoration.
 
@@ -163,13 +163,15 @@ The game's colour-blind modes change only its heatmap colours (`--heatmap-positi
 **Character:** One family, two weights. Bold for what the eye should land on, regular for everything else, ink alpha for what can wait.
 
 ### Hierarchy
-- **Page title** (700, 1.1111111111em): the page's name in its header band. The game's own list-text size.
-- **Title** (700, 0.86em): a pane or group heading.
-- **Body** (400, 0.76em): table cells and controls.
-- **Body strong** (700, 0.76em): the facts a screen is built around.
-- **Label** (700, 0.68em): column headings, filter group names, units. In the game's words, sentence case as the game writes them.
+- **Page title** (700, 1.3333333333em): the page's name in its header band; the game's window header size (`Container.css` `.Container_header`).
+- **Title** (700, 1.1111111111em): a pane or group heading; the game's list text size.
+- **Body** (400, 1em): supporting text: species, colour morph, notes.
+- **Body strong** (700, 1em): names and values (age, genes, prices), bold as the game sets its list values.
+- **Label** (700, 0.8888888889em): column headings, filter group names, units. In the game's words, sentence case as the game writes them.
 
-These are starting values at the mods' density; the first build confirms them at 1920×1080 and 3440×1440.
+`em` carries the player's Font Size setting, as the game's text does (100% by default, 60% to 100%). The first build at 0.76em read too small and thin at 3440×1440; these sizes put body text one step under the game's list text.
+
+**The PZ2QoL Floor Rule.** No mod text is smaller than PZ2QoL's at the game's default Font Size: its desk rows were 0.82rem and its labels 0.66rem to 0.72rem (`pz2qol_marketdesk.css`). At 100%, `1em` is `1rem`, so body text at 1em and labels at 0.8888888889em clear it; a lower Font Size shrinks them as it shrinks the game's own text.
 
 ### Named Rules
 **The Scale-With-The-Game Rule.** The game sets two bases. `rem` is 18px × the smaller of width ÷ 1920 and height ÷ 1080 × the player's UI scale. Body text is that × the player's Font Size setting, so `em` carries Font Size too. Text sizes must be in `em`, as the game's are; boxes (rows, buttons, radii, spacing) are in `rem`. `em` compounds: set text sizes on the elements that hold text, under a parent still at the body's size. Never `px`.
@@ -183,6 +185,8 @@ The game scales its whole interface by the smaller of width ÷ 1920 and height �
 - **Spacing** steps are the game's: 0.2777777778rem, 0.5555555556rem, 1.1111111111rem. Dense screens use the two smaller steps.
 - **Toolbars:** mod buttons in a game toolbar sit at its right end, before the game's own right-side controls.
 - **Gameface:** flex items never shrink below their content and `min-width: 0` does nothing; give flexible areas `flex: 1`.
+- **Gameface CSS:** no `var()` fallbacks, and no variable inside a shorthand such as `border-color` or `border`: write the per-side longhands (`border-top-color`), as the game does (Coherent's supported-features tables; the game uses neither form once in its 724 stylesheets).
+- **Scrolling:** a mod page cancels the wheel's default, as the game cancels it on the whole document (`Input.js`), so a scroll area on a mod page scrolls by script, as the game's `ScrollPane` does; a plain `overflow: auto` box doesn't scroll there.
 
 ### Where mods sit
 
@@ -249,7 +253,8 @@ The game's own tooltip. A tooltip names or adds a number; it never explains.
 - **Do** follow the game wherever this file names no departure.
 
 ### Don't:
-- **Don't** copy hex values into a mod's CSS, except as a variable's fallback.
+- **Don't** copy hex values into a mod's CSS.
+- **Don't** write a `var()` fallback or a variable inside a CSS shorthand: Gameface doesn't support either.
 - **Don't** use `px` sizes.
 - **Don't** add drop shadows inside a page, or float cards over each other.
 - **Don't** put explanations or narration on screen.
