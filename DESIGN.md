@@ -254,7 +254,7 @@ The game's own tooltip. A tooltip names or adds a number; it never explains.
 
 ### Don't:
 - **Don't** copy hex values into a mod's CSS.
-- **Don't** write a `var()` fallback or a variable inside a CSS shorthand: Gameface drops the declaration.
+- **Don't** write a `var()` fallback or a variable inside a CSS shorthand: Gameface doesn't support either.
 - **Don't** use `px` sizes.
 - **Don't** add drop shadows inside a page, or float cards over each other.
 - **Don't** put explanations or narration on screen.
