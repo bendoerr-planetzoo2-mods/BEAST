@@ -70,7 +70,7 @@ The mods live inside the game's own Animal Trading & Storage screen and act thro
 ## Product Principles
 
 1. **Belong in the game.** A mod screen should read as part of Planet Zoo 2: its look, its words, its icons.
-2. **Genetics lead.** On every animal list, name, genes and price come first; species, colour morph and detail recede.
+2. **Lead with what the task decides on.** Each screen puts first the few facts its job turns on and lets the rest recede; no fixed weighting across screens. Trading: name, genes and price. Breeding: genes, colour morph and kinship; price doesn't matter (owner, 2026-12-10).
 3. **Never harm the zoo.** One action at a time, spends confirmed, the game's UI left as found, failures safe.
 4. **One click for a chore.** A mod earns its place by turning a repeated multi-click task into one action.
 5. **The game is the source of truth.** Prices, limits and rules come from the game's data, checked in the game, never guessed.
