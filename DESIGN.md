@@ -155,7 +155,7 @@ The game's own palette: warm cream paper, brown ink, a rose pink for selection, 
 - **Page title** (700, 1.1111rem): the page's name in its header band. The game's own list-text size.
 - **Title** (700, 0.86rem): a pane or group heading.
 - **Body** (400, 0.76rem): table cells and controls.
-- **Body strong** (700, 0.76rem): the facts a screen is built around, such as an animal's name, its gene score, its price.
+- **Body strong** (700, 0.76rem): the facts a screen is built around.
 - **Label** (700, 0.68rem): column headings, filter group names, units. In the game's words, sentence case as the game writes them.
 
 These are starting values at PZ2QoL's density; the first build confirms them at 1920×1080 and 3440×1440.
@@ -167,12 +167,9 @@ These are starting values at PZ2QoL's density; the first build confirms them at 
 
 ## Layout
 
-The game scales its whole interface by the smaller of width ÷ 1920 and height ÷ 1080, so a 3440×1440 ultrawide gets the 1440p scale with extra width to spare. Mod pages lay out for 1920×1080 first and give extra width to the table, never to padding.
+The game scales its whole interface by the smaller of width ÷ 1920 and height ÷ 1080, so a 3440×1440 ultrawide gets the 1440p scale with extra width to spare. Mod pages lay out for 1920×1080 first and give extra width to content, never to padding.
 
 - **Spacing** steps are the game's: 0.2778rem, 0.5556rem, 1.1111rem. Dense screens use the two smaller steps.
-- **A page** is three zones at most: a narrow list on the left (species or groups), the working table in the middle, an actions pane on the right. Filters sit in one band above the table.
-- **Tables** give each fact its own column. An animal's name and its species are two columns, never one cell.
-- **The actions pane** reads top to bottom as the game's info panels do: what is chosen, its options, then one full-width action button at the bottom.
 - **Toolbars:** mod buttons in a game toolbar sit at its right end, before the game's own right-side controls.
 - **Gameface:** flex items never shrink below their content and `min-width: 0` does nothing; give flexible areas `flex: 1`.
 
@@ -192,6 +189,8 @@ The game's forms: rows and buttons are full pills (5.5rem radius), small tiles a
 
 ## Components
 
+Targets for the mods' screens, built from the game's own controls; each is confirmed in its first build.
+
 ### Buttons
 - **Round toolbar button:** the game's light circle with a brown icon (1.7778rem), as on the trade centre's toolbar; a tooltip names it.
 - **Action button:** a full pill (2.2222rem high) with icon and label, coloured by what it does, as the park's Animals panel colours Rehome, Quick Release, Quick Trade and Send to storage.
@@ -199,19 +198,15 @@ The game's forms: rows and buttons are full pills (5.5rem radius), small tiles a
 
 ### Chips and filters
 - **Filter group:** a Label-style group name, then its options as text chips; the selected chip is a Fern Green pill with cream text.
-- **Ranges** (genes, Vitality, Longevity, Fertility, Immunity): one min-max slider each, the game's own slider, labelled with the full word.
+- **Ranges:** the game's own min-max slider, labelled with the full word.
 
 ### Tables
 - **Column heading:** the game's icon where the game has one (sex, medal, maturity, each gene), otherwise the game's name for it, in Label style. The sorted column is tinted Rose Pink at 20%.
 - **Row:** a cream pill with the darker bottom edge, about 1.9rem high; selected rows turn Rose Pink with cream text.
-- **Cells:** sex as the game's icon; medal as the game's medal icon; age with the game's maturity clock; genes as numbers in the traffic light; species, colour morph and location in quieter ink.
-
-### Actions pane
-- **Structure:** the game's info-panel order: heading, chosen items, option groups separated by dashed lines, one full-width action button at the bottom.
-- **Options:** segmented chips, as in Chips and filters.
+- **Cells:** the game's icon wherever the game shows a value as an icon; values with a good or bad reading in the traffic light; supporting facts in quieter ink.
 
 ### Pages
-- **Frame:** the game's window: a header band in the colour of the area it opens from (Slate Blue in the trade centre, Fern Green in the park), the page title in cream, a close button at the right.
+- **Frame:** the game's window: a coloured header band, the page title in cream, a close button at the right.
 - **Body:** Cream Paper with Paper Shade panes.
 
 ### Tooltips
@@ -223,7 +218,7 @@ The game's own tooltip. A tooltip names or adds a number; it never explains.
 - **Do** read every colour from the game's variables.
 - **Do** size everything in `rem` or `em`.
 - **Do** use the game's icons for sex, medals, maturity and genes, and the game's words for its columns and actions.
-- **Do** give each fact its own column, and quiet secondary facts with ink opacity.
+- **Do** quiet secondary facts with ink opacity.
 - **Do** colour gene values with the game's traffic light.
 - **Do** keep pages flat: paper tones and the darker bottom edge.
 
