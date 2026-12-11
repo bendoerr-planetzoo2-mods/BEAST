@@ -32,3 +32,14 @@ Status: one run, 2026-12-11 15:28–15:33 UTC, by the agent with computer use, o
 3.1. One tick-box press of three was lost (Abeje), as presses sometimes are under computer use; a second try was not needed for the checks.
 
 3.2. Outside this list: the Trades Desk's own right panel keeps its earlier layout (its toggles and price chips), and Market Insights' right side is empty until an animal is chosen. Neither is on the owner's list.
+
+## 4. S33b: the owner's items 47-52 (TradeCenterMaster#50)
+
+Status: one run, 2026-12-11 about 16:05–16:15 UTC, with Trade Center Master `ui14/second-look-fixes` `140f8aa`, BEAST as in S33. Quit cleanly, no crash dump. Nothing was listed or sold; one Refresh prices read the Market for Grey Wolf.
+
+| # | Check | Result |
+|---|---|---|
+| 4.1 | Items 47, 50 | Room between the headings and the rows; a gap between Name and the sex badge |
+| 4.2 | Items 48, 49 | "Bulk Actions" on the darker strip across the panel's top; Market Pricing and its pill at the top of the actions' strip |
+| 4.3 | Item 52 | Three grey wolves selected after a refresh: listing CC on the cards in their confidence's colours (Xiaofan 2,470 and Nabilah 1,530 orange, medium; Cristiana 870 green, high) |
+| 4.4 | Item 51 | Fixed 5,000: the cards held to the game's caps from the check (Xiaofan 4,100, Nabilah 3,600, Cristiana 5,000), List on market 12,700 CC. So the verdict carries the caps in the game. No animal's recommended price was over its cap, so the table's lock didn't show; its tests cover it |
