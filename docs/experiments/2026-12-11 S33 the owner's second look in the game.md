@@ -29,7 +29,7 @@ Status: one run, 2026-12-11 15:28–15:33 UTC, by the agent with computer use, o
 
 ## 3. Notes
 
-3.1. One tick-box press of three was lost (Abeje), as presses sometimes are under computer use; a second try was not needed for the checks.
+3.1. One tick-box press of three was lost (Abeje). Unexplained: it lies outside the Claude-app window that takes presses under computer use (x 2892-3428, y 20-748; S27a 1.3, S30 1.2). The candidate is the desk redrawing every row while the ticked animals are checked (`ensureChecked` → `onState` → `redrawSoon` → `render()`). Next run: a press on a tick box while a check runs, with `mousedown` and `click` recorders on the page (capture phase): a mousedown with no click means the redraw, no mousedown means the driver.
 
 3.2. Outside this list: the Trades Desk's own right panel keeps its earlier layout (its toggles and price chips), and Market Insights' right side is empty until an animal is chosen. Neither is on the owner's list.
 
