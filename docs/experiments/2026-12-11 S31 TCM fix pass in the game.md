@@ -14,7 +14,7 @@ Status: one run, 2026-12-11 01:10–01:23 UTC, by the agent with computer use, o
 
 1.2. **The game itself refuses an injured animal everything.** Almira (Cheetah, "[Inj]" typed into her name) gets `tradeAllowed`, `quickTradeAllowed`, `quickReleaseAllowed` and `rehomeAllowed` all false, with the reason "Animal is injured" (`AnimalList_Problem_SeriouslyInjured`). Her Storage row carries no health field and no warning: it is known only after a check. The game's list of refusals has no "sick" entry (UI list item 29).
 
-1.3. **The fix pass works in the game:** titles with icons, the band, search as you type, the Filters pop-up, the tables, the tick boxes and the actions pane. Two small defects: an "on" round button (Filters while open, Reset while a filter is set) draws as a blank white circle; a greyed action button still lights up on hover.
+1.3. **The fix pass works in the game:** titles with icons, the band, search as you type, the Filters pop-up, the tables, the tick boxes and the actions pane. One small defect: an "on" round button (Filters while open, Reset while a filter is set) draws as a blank white circle (TradeCenterMaster#43).
 
 ## 2. Results
 
@@ -28,7 +28,7 @@ Status: one run, 2026-12-11 01:10–01:23 UTC, by the agent with computer use, o
 | 2.6 | Table order and morph (#40) | Species, Name, sex, Maturity, medal, Genes, V L F I, colour morph, Price, Confidence, State. The morph icon's tooltip names the coat ("White fur coat with black mottling"); a common coat's icon is faint |
 | 2.7 | Tick boxes (#40) | Each row's box sits outside the pill; a ticked row turns pink with the box filled pink. The heading box shows ticked when every shown row is ticked (Almira alone shown), unticked otherwise |
 | 2.8 | Ticking checks at once (#41) | Panya and Abeje ticked: the well read "checking..." for Abeje, then both rows showed their values ($7,028.79 · 278 CC; $4,167.55 · 170 CC). List on market 2, Quick trade 2 $11,196.34, Quick release 2 448 CC; Rehome 0 greyed |
-| 2.9 | The greyed button's reason (#41) | Rehome 0, hovered: "Nothing ticked that the game takes for this". **Small defect:** the greyed button lights up pink on hover, as if it could be pressed |
+| 2.9 | The greyed button's reason (#41) | Rehome 0, hovered: "Nothing ticked that the game takes for this". The greyed button lights up pink on hover. So do the game's: `Button.js` sets `hover` whether or not a button is disabled, and `.Button_bg.hover` is pinkLight; the game adds a small shake (`ButtonHoverDisabled`) |
 | 2.10 | List on market view (#41) | The five price rules (Recommended at -3 %, Suggested, Match cheapest, Undercut by 0 %, Fixed), Duration (Longest, Game default), If refused (Leave it, Quick trade $11,196.34, Release 448 CC), "2 with no price, left out", List 0 (no prices refreshed this run), Back to actions |
 | 2.11 | Almira's row (BEAST Console, nothing selected) | `name` "6062 [Inj] Almira 5058" (a typed name), `warningTooltip` "", `warningTooltips` null, `disabled` null, `isPregnant` false. The row says nothing about health |
 | 2.12 | Almira selected (by click, and from TCM's check) | Trade: not allowed, "[AnimalList_SelectionCannotTrade] [AnimalList_Problem_SeriouslyInjured]". Quick trade: not allowed (value $2,315.91). Quick release: not allowed, "[AnimalList_SelectionCannotRelease] [AnimalList_Problem_SeriouslyInjured]" (value 93 CC). Rehome: not allowed. Listing limit 9,000 |
@@ -58,6 +58,6 @@ Status: one run, 2026-12-11 01:10–01:23 UTC, by the agent with computer use, o
 
 | # | Item | Proposal |
 |---|---|---|
-| 4.1 | UI list item 31 | A check takes the data as soon as the report shows the animal selected alone (the selected ID is the identity), without the settle and same-as-before waits. Own PR |
+| 4.1 | UI list item 31 | A check takes the data as soon as the report shows the animal selected alone (the selected ID is the identity), without the settle and same-as-before waits (TradeCenterMaster#42) |
 | 4.2 | UI list item 29 | After a check, a row the game refuses shows the game's reason in State ("Injured" for Almira) and can't be ticked for the sell actions, as pregnant. TCM can't know "sick": neither the row nor the game's refusals carry it |
-| 4.3 | 2.5 and 2.9 | The "on" round buttons get the game's pink fill; a greyed button keeps its look on hover |
+| 4.3 | 2.5 | The "on" round buttons get the pink fill (TradeCenterMaster#43) |
