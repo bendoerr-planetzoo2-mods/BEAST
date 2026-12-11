@@ -235,7 +235,7 @@ Targets for the mods' screens, built from the game's own controls; each is confi
 - **Cells:** the game's icon wherever the game shows a value as an icon; values with a good or bad reading in the traffic light; supporting facts in quieter ink.
 
 ### Pages
-- **Frame:** the game's window, with a Workshop Plum header band, the page's icon and title in cream and a close button at the right. The icon is one of the game's, the same one as the page's toolbar button, drawn as the game's card header draws its icon (`Container.css` `.Container_headerIcon`). Titles are short: "TCM Sales Desk", not the mod's full name.
+- **Frame:** the game's window, with a Workshop Plum header band, the page's icon and title in cream and a close button at the right. The icon is one of the game's, the same one as the page's toolbar button, drawn as the game's card header draws its icon (`Container.css` `.Container_headerIcon`). Titles are short: "TCM Sales Desk", not the mod's full name. The window is 92% of the screen wide, or at most the width its page declares, centred: a rem grows with the screen's shorter side, so on a wide screen a full-width window stretches its columns past what they were made for.
 - **Body:** Cream Paper with Paper Shade panes.
 
 ### Tooltips

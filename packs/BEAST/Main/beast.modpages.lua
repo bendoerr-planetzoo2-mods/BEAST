@@ -9,6 +9,10 @@
 --  header's text, at most TITLE_MAX characters; icon: one of the game's
 --  icons, "img/icons/<name>.svg", drawn before the title as the game's card
 --  header draws its icon (Container.css .Container_headerIcon), or left out;
+--  width: the most the card may be wide, in rem, WIDTH_MIN to WIDTH_MAX,
+--  centred; left out, it is 92% of the screen. A rem grows with the screen's
+--  shorter side (the game's UIScale.js, mode 3), so on a wide screen a card
+--  as wide as the screen leaves its contents room they weren't made for;
 --  where: "hub" or left out (E1 builds hub pages only, plan 3.3). A pages
 --  field BEAST can't read skips the mod, saying why.
 --
@@ -48,10 +52,14 @@ local NAME_MAX = 40
 local NAME_PATTERN = "^%a[%w_]*$"
 local ICON_PATTERN = "^img/icons/[%w_%-]+%.svg$"
 local ICON_MAX = 80
-local FIELD_KEYS = { name = true, title = true, icon = true, where = true }
+local WIDTH_MIN = 40
+local WIDTH_MAX = 200
+local FIELD_KEYS = { name = true, title = true, icon = true, width = true, where = true }
 
 ModPages.MAX_ERRORS = MAX_ERRORS
 ModPages.TITLE_MAX = TITLE_MAX
+ModPages.WIDTH_MIN = WIDTH_MIN
+ModPages.WIDTH_MAX = WIDTH_MAX
 
 local S = global.BEASTState
 if type(S) ~= "table" then
@@ -101,11 +109,14 @@ local function checkPage(v, tSeen)
 	if v.icon ~= nil and (type(v.icon) ~= "string" or #v.icon > ICON_MAX or not string.find(v.icon, ICON_PATTERN)) then
 		return nil, "page " .. v.name .. ": its icon must be one of the game's, \"img/icons/<name>.svg\""
 	end
+	if v.width ~= nil and (type(v.width) ~= "number" or v.width ~= v.width or v.width < WIDTH_MIN or v.width > WIDTH_MAX) then
+		return nil, "page " .. v.name .. ": its width must be a number of rem from " .. WIDTH_MIN .. " to " .. WIDTH_MAX
+	end
 	if v.where ~= nil and v.where ~= "hub" then
 		return nil, "page " .. v.name .. ": where = " .. tostring(v.where) .. ": BEAST builds hub pages only"
 	end
 	tSeen[v.name] = true
-	return { sName = v.name, sTitle = v.title, sIcon = v.icon }
+	return { sName = v.name, sTitle = v.title, sIcon = v.icon, nWidth = v.width }
 end
 
 -- a mod's pages field (AddBEASTMod), checked: the pages, or nil and why.
@@ -137,11 +148,11 @@ ModPages.Check = function(v, bHubScripts)
 	return tPages
 end
 
--- what a page's list carries for a mod: its pages' names, titles and icons
+-- what a page's list carries for a mod: its pages' names, titles, icons and widths
 ModPages.ListFor = function(tRec)
 	local tOut = {}
 	for i, t in ipairs(tRec.tModPages or {}) do
-		tOut[i] = { name = t.sName, title = t.sTitle, icon = t.sIcon }
+		tOut[i] = { name = t.sName, title = t.sTitle, icon = t.sIcon, width = t.nWidth }
 	end
 	return tOut
 end
