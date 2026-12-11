@@ -4,15 +4,15 @@ Status: one run, 2026-12-11 01:10–01:23 UTC, by the agent with computer use, o
 
 | Item | Value |
 |---|---|
-| Packs | BEAST, BEAST Debug and BEAST Console from main `58711fb`; Trade Center Master `ui9/actions-pane` `efeb98f` (TradeCenterMaster#38 to #41, the fix pass on UI list items 20–30); Gene Lens Master `e81445e` and SearchFix `cc00bc7` stayed installed |
+| Packs | BEAST, BEAST Debug and BEAST Console from main `58711fb`; Trade Center Master `ui9/actions-pane` `efeb98f` (TradeCenterMaster#38 to #41, the fix pass on UI list items 20–30; its `pack/` tree is byte-identical to #41 as merged, so the results describe TCM main `c2f44ee`); Gene Lens Master `e81445e` and SearchFix `cc00bc7` stayed installed |
 | Screen | Another program's window covered the full-screen capture, so the game was seen through its own window capture and driven with full-screen input |
 | End | Quit cleanly (save and exit to desktop); no crash dump |
 
 ## 1. Bottom line
 
-1.1. **The game fills an animal's values in the same frame as its selection.** On every select the recorder saw (four by click, two by TCM's check), the selected ID, the Trade and Quick values, and the listing limits all changed in one frame. No frame showed a new selection with the previous animal's values. TCM's check spends about 1.25 s an animal, about 1 s of it in fixed waits, PZ2QoL's guards against a lag that doesn't happen here (UI list item 31).
+1.1. **The game fills an animal's values in the same frame as its selection.** On every select the recorder saw (four by click, two by TCM's check), the selected ID, the Trade and Quick values, and the listing limits all changed in one frame. No frame showed a new selection with the previous animal's values. TCM's check spends about 1.25 s an animal, about 0.9 s of it in fixed waits. PZ2QoL set them as caution ("the native may write it in parts"), not for a lag it saw, and none showed here (UI list item 31).
 
-1.2. **The game itself refuses an injured animal everything.** Almira (Cheetah, "[Inj]" typed into her name) gets `tradeAllowed`, `quickTradeAllowed`, `quickReleaseAllowed` and `rehomeAllowed` all false, with the reason "Animal is injured" (`AnimalList_Problem_SeriouslyInjured`). Her Storage row carries no health field and no warning: it is known only after a check. The game's list of refusals has no "sick" entry (UI list item 29).
+1.2. **The game itself refuses an injured animal everything.** Almira (Cheetah, "[Inj]" typed into her name) gets `tradeAllowed`, `quickTradeAllowed`, `quickReleaseAllowed` and `rehomeAllowed` all false, with the reason "Animal is injured" (`AnimalList_Problem_SeriouslyInjured`). Her Storage row carries no health field and no warning: it is known only after a check. S31 had no sick animal. The game's own sell and release lists also refuse an infected one, `[AnimalList_Problem_Infected]`, "- Animal is infected" (`g_tSellPreventers`, `g_tReleasePreventers`, `editors.animal.relocateanimalspopup.lua:32-34`), so a check can name it the same way; an infected animal in storage is not seen yet (UI list item 29).
 
 1.3. **The fix pass works in the game:** titles with icons, the band, search as you type, the Filters pop-up, the tables, the tick boxes and the actions pane. One small defect: an "on" round button (Filters while open, Reset while a filter is set) draws as a blank white circle (TradeCenterMaster#43).
 
@@ -58,6 +58,6 @@ Status: one run, 2026-12-11 01:10–01:23 UTC, by the agent with computer use, o
 
 | # | Item | Proposal |
 |---|---|---|
-| 4.1 | UI list item 31 | A check takes the data as soon as the report shows the animal selected alone (the selected ID is the identity), without the settle and same-as-before waits (TradeCenterMaster#42) |
-| 4.2 | UI list item 29 | After a check, a row the game refuses everything shows the game's words for why in State ("Animal is injured"), and a ticked blocked row stays readable (TradeCenterMaster#44). TCM can't know "sick": neither the row nor the game's refusals carry it |
+| 4.1 | UI list item 31 | A check takes the data as soon as the report shows the animal selected alone (the selected ID is the identity), without the settle and same-as-before waits (TradeCenterMaster#42). It keeps the same-as-before wait after a clear that never showed empty and waits for both quick flags. Owed to the next session: a check of 20 or more animals, and a first select after a load, recorded frame by frame |
+| 4.2 | UI list item 29 | After a check, a row the game refuses everything shows the game's words for why in State ("Animal is injured"), and a ticked blocked row stays readable (TradeCenterMaster#44). An infected (sick) animal is refused and named the same way once checked; the Storage row carries neither. The ticking rule is unchanged: a blocked row can be ticked, and each action leaves it out where its verdict says no |
 | 4.3 | 2.5 | The "on" round buttons get the pink fill (TradeCenterMaster#43) |
