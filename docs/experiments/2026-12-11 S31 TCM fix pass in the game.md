@@ -52,7 +52,7 @@ Status: one run, 2026-12-11 01:10–01:23 UTC, by the agent with computer use, o
 
 3.2. The 0.9 s between Xiaofan's select and the next clear is TCM's: the 0.6 s settle, the report's 100 ms cadence and the 0.15 s pace (`tcm.engine.lua`, `T.SETTLE`, `T.CHECK_PACE`; the watch's `WATCH_MS`). The 1.5 s "same as before" wait (`T.ACCEPT_SAME`) didn't fire here, as the two animals' values differed.
 
-3.3. Frames ran slowly while the game selected (frames 52 to 69 took about 2 s). The game's own work, not the recorder's: it reads a few values per frame.
+3.3. Frames ran slowly during the check (frames 52 to 69 took about 2 s, against about 44 a second before it). Cause not known; the recorder itself reads only a few values a frame.
 
 ## 4. Follow-ups
 
