@@ -43,3 +43,13 @@ Status: one run, 2026-12-11 about 16:05–16:15 UTC, with Trade Center Master `u
 | 4.2 | Items 48, 49 | "Bulk Actions" on the darker strip across the panel's top; Market Pricing and its pill at the top of the actions' strip |
 | 4.3 | Item 52 | Three grey wolves selected after a refresh: listing CC on the cards in their confidence's colours (Xiaofan 2,470 and Nabilah 1,530 orange, medium; Cristiana 870 green, high) |
 | 4.4 | Item 51 | Fixed 5,000: the cards held to the game's caps from the check (Xiaofan 4,100, Nabilah 3,600, Cristiana 5,000), List on market 12,700 CC. So the verdict carries the caps in the game. No animal's recommended price was over its cap, so the table's lock didn't show; its tests cover it |
+
+## 5. S33c: the owner's items 53, 54 (TradeCenterMaster#50)
+
+Status: one run, 2026-12-11 about 16:35–16:55 UTC, with Trade Center Master `ui14/second-look-fixes` `e05b70f`, BEAST as in S33. The game was left running for the owner, who closed it. Nothing was listed or sold; one Refresh prices read the Market for all 18 species.
+
+| # | Check | Result |
+|---|---|---|
+| 5.1 | Item 53 | The Price column follows Market Pricing. Recommended −3%: Xiaofan 1,880, Panya 6,400, Abeje 5,250 in the table, the same as their cards. Fixed 10,000: 10,000 on every row but the capped ones |
+| 5.2 | Items 51, 54 | Fixed 10,000: Xiaofan's row shows the lock and 4,100, Panya's the lock and 6,750; their cards show the same lock and values; Abeje 10,000. List on market 20,850 CC. The lock's tooltip: "Held to the game's cap of 4,100 CC; the price set is 10,000 CC" |
+| 5.3 | Note | Only a checked animal shows its cap: selecting an animal checks it, Check storage checks all shown. S32's 52-animal check had 37 caps under 10,000 (most 8,600) |
