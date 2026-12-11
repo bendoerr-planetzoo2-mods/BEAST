@@ -32,7 +32,7 @@ Status: one run, 2026-12-11 01:10–01:23 UTC, by the agent with computer use, o
 | 2.10 | List on market view (#41) | The five price rules (Recommended at -3 %, Suggested, Match cheapest, Undercut by 0 %, Fixed), Duration (Longest, Game default), If refused (Leave it, Quick trade $11,196.34, Release 448 CC), "2 with no price, left out", List 0 (no prices refreshed this run), Back to actions |
 | 2.11 | Almira's row (BEAST Console, nothing selected) | `name` "6062 [Inj] Almira 5058" (a typed name), `warningTooltip` "", `warningTooltips` null, `disabled` null, `isPregnant` false. The row says nothing about health |
 | 2.12 | Almira selected (by click, and from TCM's check) | Trade: not allowed, "[AnimalList_SelectionCannotTrade] [AnimalList_Problem_SeriouslyInjured]". Quick trade: not allowed (value $2,315.91). Quick release: not allowed, "[AnimalList_SelectionCannotRelease] [AnimalList_Problem_SeriouslyInjured]" (value 93 CC). Rehome: not allowed. Listing limit 9,000 |
-| 2.13 | Almira ticked with four others (#41) | 5 ticked; List on market 4, Quick trade 4, Quick release 4: she is left out of every action, as the game's verdict says. Her State cell stays empty |
+| 2.13 | Almira ticked with four others (#41) | 5 ticked; List on market 4, Quick trade 4, Quick release 4: she is left out of every action, as the game's verdict says. Her Species and State cells looked empty: TCM had set State to "The game won't trade it", but a ticked row that is also blocked drew on the pale blocked fill with the ticked row's cream text (TradeCenterMaster#44) |
 | 2.14 | Selects by click, recorded every frame (Storage tab) | Almira, Maseeh, Nestor, Almira: four changes recorded, each one line, selection and values together (frames 51, 191, 332, 470) |
 | 2.15 | TCM's check of two animals, recorded every frame | See 3.1 |
 | 2.16 | Listing caps seen in passing | Xiaofan 4,100 (as in S28b), Nabilah 3,600, Nestor 8,600, Almira 9,000, Maseeh 10,000 |
@@ -59,5 +59,5 @@ Status: one run, 2026-12-11 01:10–01:23 UTC, by the agent with computer use, o
 | # | Item | Proposal |
 |---|---|---|
 | 4.1 | UI list item 31 | A check takes the data as soon as the report shows the animal selected alone (the selected ID is the identity), without the settle and same-as-before waits (TradeCenterMaster#42) |
-| 4.2 | UI list item 29 | After a check, a row the game refuses shows the game's reason in State ("Injured" for Almira) and can't be ticked for the sell actions, as pregnant. TCM can't know "sick": neither the row nor the game's refusals carry it |
+| 4.2 | UI list item 29 | After a check, a row the game refuses everything shows the game's words for why in State ("Animal is injured"), and a ticked blocked row stays readable (TradeCenterMaster#44). TCM can't know "sick": neither the row nor the game's refusals carry it |
 | 4.3 | 2.5 | The "on" round buttons get the pink fill (TradeCenterMaster#43) |
