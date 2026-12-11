@@ -46,8 +46,8 @@ function fakeDoc() {
 }
 
 const MODS = [
-    { name: 'Tcm', pages: [{ name: 'SalesDesk', title: 'Trade Center Master - Sales Desk', icon: 'img/icons/IconTrade.svg' },
-        { name: 'TradesDesk', title: 'Trade Center Master - Trades Desk', icon: '../../x.svg' }] },
+    { name: 'Tcm', pages: [{ name: 'SalesDesk', title: 'Trade Center Master - Sales Desk', icon: 'img/icons/IconTrade.svg', width: 98 },
+        { name: 'TradesDesk', title: 'Trade Center Master - Trades Desk', icon: '../../x.svg', width: 500 }] },
     { name: 'Plain' },
 ];
 
@@ -106,6 +106,16 @@ test('a page\'s icon, as the game\'s card header draws one: before the title; no
     const order = head.children.map(c => c.className);
     assert.ok(order.indexOf('BEAST_pageIcon') < order.indexOf('BEAST_pageTitle'), 'before the title');
     assert.equal(h.get('TradesDesk').element.querySelector('.BEAST_pageIcon'), null, 'a path outside the game\'s icons: none');
+});
+
+test('a page\'s width: the card at most that many rem wide, centred; none when left out or out of range (UI list item 34)', () => {
+    const s = setup();
+    const h = s.pages.handle('Tcm');
+    const style = h.get('SalesDesk').element.style;
+    assert.equal(style.maxWidth, '98rem');
+    assert.equal(style.left, '50%');
+    assert.equal(style.transform, 'translateX(-50%)');
+    assert.ok(!h.get('TradesDesk').element.style.maxWidth, '500 rem is past WIDTH_MAX: the 92% card');
 });
 
 test('show only while the trade centre is open; the page closes with it ("closed")', () => {

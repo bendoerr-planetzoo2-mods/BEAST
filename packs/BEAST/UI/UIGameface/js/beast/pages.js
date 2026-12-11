@@ -1,6 +1,7 @@
 // BEAST's mod pages on the hub page: js/beast/pages.js (phase 4 plan 5d E1; Trade Center Master release 1 plan B4).
 //
-// A mod declares its pages in AddBEASTMod (pages = { { name, title, icon } }, BEAST.ModPages) and its hub script draws them.
+// A mod declares its pages in AddBEASTMod (pages = { { name, title, icon, width } }, BEAST.ModPages) and its hub script
+// draws them.
 // A page is a panel in the hub page (plan 3.2): BEAST draws the frame, a dim layer over the game and a card with a
 // header (the page's icon, its title and an X), and the mod fills the card's body. The page handle carries them:
 //
@@ -36,6 +37,8 @@ export const OPEN_CHECK_MS = 250;                        // while a page shows, 
 export const TRADE_ROOT = 'AnimalMarketModule_root';     // the trade centre's root (AnimalMarketModule.js), 'hidden' when closed
 export const CANCEL = 'UI_Cancel';                       // InputName.Cancel (InputTypes.js): Esc and the pad's B
 export const MAX_ERRORS = 3;                             // a listener's errors before it is switched off
+export const WIDTH_MIN = 40;                             // a page's width in rem, as BEAST.ModPages checks it
+export const WIDTH_MAX = 200;
 
 const listOf = v => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []));
 const clean = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ');
@@ -46,7 +49,7 @@ const message = e => String((e && e.message) || e);
 // loadInput: the game's Input.js (a promise of the module), for its onShouldBlockInput. openSettings: the gear in a
 // page's header (BEAST's settings page, settingspage.js; TCM plan B5, its 3.4)
 export function createPages(env) {
-    const declared = new Map();   // mod -> Map(name -> { title, icon }), from the list
+    const declared = new Map();   // mod -> Map(name -> { title, icon, width }), from the list
     const pages = new Map();      // "mod\tname" -> page
     let shown = null;             // the mod's page showing now
     let top = null;               // BEAST's own page over it (the settings page), or alone
@@ -129,13 +132,21 @@ export function createPages(env) {
     // over: BEAST's own page, shown over a mod's page. A mod's page has the gear for the settings page
     // icon: one of the game's icons ("img/icons/<name>.svg", checked by BEAST.ModPages), drawn before the title as the
     // game's card header draws its icon (Container.css .Container_headerIcon), or none
-    function build(mod, name, title, over = false, icon = null) {
+    // width: the most the card may be wide, in rem (BEAST.ModPages: WIDTH_MIN to WIDTH_MAX), centred; or none, 92% of the
+    // screen. A rem grows with the screen's shorter side (the game's UIScale.js), so a card as wide as a wide screen
+    // gives its contents room they weren't made for
+    function build(mod, name, title, over = false, icon = null, width = null) {
         const layer = over ? ' BEAST_pageOver' : '';
         const scrim = element('div', `BEAST_pageScrim${layer} BEAST_pageOff`);
         const root = element('div', `BEAST_page${layer} BEAST_pageOff`);
         const head = element('div', 'BEAST_pageHead');
         const close = roundButton('BEAST_pageClose', 'BEAST_iconClose');
         const body = element('div', 'BEAST_pageBody');
+        if (width && root.style) {
+            root.style.maxWidth = `${width}rem`;
+            root.style.left = '50%';
+            root.style.transform = 'translateX(-50%)';
+        }
         head.appendChild(element('div', 'BEAST_pageSplatter'));
         if (icon) {
             const img = element('div', 'BEAST_pageIcon');
@@ -233,7 +244,8 @@ export function createPages(env) {
         if (!titles || !titles.has(name)) return null;
         const key = `${mod}\t${name}`;
         if (!pages.has(key)) {
-            pages.set(key, build(mod, name, titles.get(name).title, false, titles.get(name).icon));
+            const d = titles.get(name);
+            pages.set(key, build(mod, name, d.title, false, d.icon, d.width));
             hookInput();
         }
         return pages.get(key);
@@ -262,7 +274,8 @@ export function createPages(env) {
             for (const p of list) {
                 if (!p || typeof p.name !== 'string') continue;
                 const icon = typeof p.icon === 'string' && /^img\/icons\/[\w-]+\.svg$/.test(p.icon) ? p.icon : null;
-                titles.set(p.name, { title: String(p.title == null ? p.name : p.title), icon });
+                const width = typeof p.width === 'number' && p.width >= WIDTH_MIN && p.width <= WIDTH_MAX ? p.width : null;
+                titles.set(p.name, { title: String(p.title == null ? p.name : p.title), icon, width });
             }
             declared.set(String(m.name), titles);
         }
