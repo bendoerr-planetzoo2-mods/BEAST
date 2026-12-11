@@ -1,6 +1,6 @@
 # S33: the owner's second look in the game (2026-12-11)
 
-Status: one run, 2026-12-11 about 15:20–15:33 UTC, by the agent with computer use, on Halcyon Kalahari Cradle #3. Game build 1.0.14.1067620 (Steam 27123509). Nothing was listed, bought or sold; one Refresh prices read the Market for Cheetah.
+Status: one run, 2026-12-11 15:28–15:33 UTC, by the agent with computer use, on Halcyon Kalahari Cradle #3. Game build 1.0.14.1067620 (Steam 27123509). Nothing was listed, bought or sold; one Refresh prices read the Market for Cheetah.
 
 | Item | Value |
 |---|---|
@@ -12,7 +12,7 @@ Status: one run, 2026-12-11 about 15:20–15:33 UTC, by the agent with computer 
 
 1.1. **The second look works in the game as mocked up.** No defects were found. The screenshots went to the owner (notes folder `2026-12-10_tcm-ui-shots/s33-*`).
 
-1.2. **The page is 98rem, centred.** On the owner's 3440×1440 screen at his UI scale that is about 1,880 px, about 55% of the screen. The Trades Desk and Market Insights are the same width.
+1.2. **The page is 98rem, centred.** On the owner's 3440×1440 screen at the owner's UI scale that is about 1,880 px, about 55% of the screen. The Trades Desk and Market Insights are the same width.
 
 ## 2. Results
 
