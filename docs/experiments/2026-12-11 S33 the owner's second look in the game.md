@@ -53,3 +53,5 @@ Status: one run, 2026-12-11 about 16:35–16:55 UTC, with Trade Center Master `u
 | 5.1 | Item 53 | The Price column follows Market Pricing. Recommended −3%: Xiaofan 1,880, Panya 6,400, Abeje 5,250 in the table, the same as their cards. Fixed 10,000: 10,000 on every row but the capped ones |
 | 5.2 | Items 51, 54 | Fixed 10,000: Xiaofan's row shows the lock and 4,100, Panya's the lock and 6,750; their cards show the same lock and values; Abeje 10,000. List on market 20,850 CC. The lock's tooltip: "Held to the game's cap of 4,100 CC; the price set is 10,000 CC" |
 | 5.3 | Note | Only a checked animal shows its cap: selecting an animal checks it, Check storage checks all shown. S32's 52-animal check had 37 caps under 10,000 (most 8,600) |
+| 5.4 | Note | Xiaofan's cap read 4,100 four times across three days: S28b, S31, S33b (4.4) and S33c (5.2), across quits and restarts. No animal's cap has been seen to move; within one session is still unmeasured |
+| 5.5 | Note | TradeCenterMaster#50 continues as #53. At `a55552d` List on market sends the rule's own price, so the List on market figures in 4.4 and 5.2 are for `e05b70f`, not what ships |
