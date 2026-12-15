@@ -13,7 +13,7 @@
 | 3 | 1 | Esc did nothing while typing in the search | The game sends BEAST no input while a text box has the caret | ZooBreedingMaster#8 | Pass (run 2) |
 | 4 | 1 | The toolbar button's label stayed | The page covers the button, so no `mouseleave` comes | BEAST#103 | Pass (run 2): gone as the page opens, back on the next hover |
 | 5 | 2 | **Plans sent animals in with other species**, in 11 of 13 species: flamingos, rhinos and buffalo with hyenas | The planner got every habitat the game allows; the spec says the species' own and free ones | ZooBreedingMaster#8 | Open |
-| 6 | 2 | Run programme did nothing, 2 of 3 clicks about a second after choosing a species | An answer redrew the button between its press and its release (came in with run 1's fixes) | ZooBreedingMaster#8 | Open |
+| 6 | 2 | Run programme did nothing, 2 of 4 clicks about a second after choosing a species | An answer redrew the button between its press and its release (came in with run 1's fixes) | ZooBreedingMaster#8 | Open |
 | 7 | 2 | "Y71 Dry Sea…" on the timeline | This region's season names are longer than Spring and Summer | ZooBreedingMaster#8 | Open |
 | 8 | 2 | "Animal Trade…" in the table | The game's name for the trade centre | ZooBreedingMaster#8 | Open |
 | 9 | 2 | "Quit Planet Zoo 2?" opened behind the page | BEAST's pages had a `z-index`, the game's layers none | BEAST#106 | Open |
