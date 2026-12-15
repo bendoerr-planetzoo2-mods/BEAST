@@ -34,7 +34,7 @@ end })
 G.start({ "AlphaMod", "BEAST", "BEASTDebug", "Content0" })
 local Core = require("BEAST.Core")
 local tRec = Core.Mod("BEASTDebug")
-check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.2.1", "BEAST Debug registered through BEAST")
+check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.2.2", "BEAST Debug registered through BEAST")
 check(tRec.tHub ~= nil and tRec.tHub.tScripts[1] == "js/mods/beastdebug/panel.js" and tRec.tPark == nil, "its panel on the hub page only (2.74)")
 
 package.preload["UI.Controllers.FrontEndUI"] = function() return G.subclass(require("UI2.ViewWrapper")) end
@@ -56,7 +56,7 @@ end
 local Log = require("BEAST.Log")
 oHub.tListeners.BEASTDebug_Get[1]("0")
 local t = lastLog()
-check(t ~= nil and t.beast == "0.1.0" and t.debug == "0.2.1", "an answer with both versions")
+check(t ~= nil and t.beast == "0.1.0" and t.debug == "0.2.2", "an answer with both versions")
 check(t.seq == Log.Count() and #t.entries == Log.Count() and t.entries[1].n == 1, "every log line since 0: " .. tostring(t and #t.entries))
 check(type(t.entries[1].text) == "string" and t.entries[1].level ~= nil and t.entries[1].t ~= nil, "entries carry number, time, level, source, text")
 check(#t.packs == 4 and t.packs[1] == "AlphaMod" and t.packs[4] == "Content0", "the full pack list (2.13), the game's own included")
@@ -67,6 +67,7 @@ end
 check(tMods.AlphaMod and tMods.AlphaMod.status == "ready" and tMods.BEASTDebug and tMods.BEASTDebug.status == "ready", "ready mods listed")
 check(tMods.FutureMod and tMods.FutureMod.status == "skipped" and string.find(tMods.FutureMod.why, "needs BEAST 0.9.0", 1, true), "skipped mods listed with why")
 check(type(t.guard) == "string" and string.find(t.guard, "park guard: ", 1, true) == 1, "the park guard's state (phase 4 plan 3.12): " .. tostring(t.guard))
+check(t.fetch == "park fetch: idle; mods asking 0; 0 fetches, 0 by a change, 0 dropped", "the park fetch's state, before any ask: " .. tostring(t.fetch))
 
 local nSeq = t.seq
 oHub.tListeners.BEASTDebug_Get[1](tostring(nSeq))
@@ -93,7 +94,7 @@ for _, e in ipairs(oHub.tSent) do
 		sResult = e[2]
 	end
 end
-check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 0.1.0, BEAST Debug 0.2.1: copied at ") ~= nil, "the copy's first line")
+check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 0.1.0, BEAST Debug 0.2.2: copied at ") ~= nil, "the copy's first line")
 check(string.find(sClipboard, "\nPacks (4): AlphaMod, BEAST, BEASTDebug, Content0\n", 1, true) ~= nil, "the pack list copied")
 check(string.find(sClipboard, "\nMod FutureMod : skipped (needs BEAST 0.9.0", 1, true) ~= nil, "mods and why copied")
 check(string.find(sClipboard, "\nMod AlphaMod 0.2.0: ready; hooks: Game.Thing.Advance before: 2 calls; tick: any, budget 0.25 ms: ", 1, true) ~= nil,
@@ -108,7 +109,7 @@ check(sResult ~= nil and string.find(sResult, "^copied %d+ lines") ~= nil, "the 
 G.bNoClock = true
 sClipboard = nil
 oHub.tListeners.BEASTDebug_Copy[1]("copy")
-check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 0.1.0, BEAST Debug 0.2.1: copied at %? s") ~= nil,
+check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 0.1.0, BEAST Debug 0.2.2: copied at %? s") ~= nil,
 	"the copy works without a clock: " .. tostring(sClipboard and string.sub(sClipboard, 1, 60)))
 G.bNoClock = false
 
@@ -182,5 +183,7 @@ api.input.CopyToClipboard = function(sText) sCopy = sText end
 oHub.tListeners.BEASTDebug_Copy[1]("copy")
 api.input.CopyToClipboard = fnCopy
 check(type(sCopy) == "string" and string.find(sCopy, "\nPark guard: ", 1, true) ~= nil, "the copy has the park guard's line")
+check(string.find(sCopy, "\nPark fetch: idle; mods asking 0; 0 fetches, 0 by a change, 0 dropped\n", 1, true) ~= nil,
+	"and the park fetch's (5d E5): " .. tostring(string.match(sCopy, "\nPark fetch[^\n]*")))
 
 G.done("test_debug")

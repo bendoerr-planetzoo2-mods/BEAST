@@ -34,8 +34,8 @@
 --  sliced: the listing, the grouping of adults for the bond pass (one walk
 --  over them), the snapshot's head (with the species facts) and the join
 --  of the encoded animals. Their cost in a big zoo isn't measured: read
---  nMaxMs (State()) in the game, in the largest zoo, one with many
---  monogamous animals.
+--  the slowest frame and its step (StateText(), shown by BEAST Debug) in
+--  the game, in the largest zoo, one with many monogamous animals.
 --  Starts: an ask, or a change seen while a mod watches: every WATCH_S the
 --  habitats' members are listed (a frame of its own) and compared with the
 --  last fetch's. The watch sees which animal is in which habitat and the
@@ -45,8 +45,7 @@
 --  Kept until the park closes: each animal's GUID, parents and genes
 --  (tStatic; each group read the first time a job asks for it) and the
 --  absent ancestors' parents. A failed read or lookup isn't kept: the next
---  fetch asks again. Species facts
---  are kept for the run.
+--  fetch asks again. Species facts are kept for the run.
 --  State lives in BEASTState.tParkFetch (BEAST spec 2.46).
 -----------------------------------------------------------------------
 local global   = _G
@@ -68,6 +67,7 @@ local getmetatable = global.getmetatable
 local ParkFetch = module(...)
 
 local SLICE_MS       = 1.2    -- a frame's fetch work (5d E5)
+local OVER_MS        = 2      -- a frame over this is counted (State's nOver): the mods' shared frame budget (beast.tick.lua)
 local BATCH          = 10     -- ids a GetUIAnimalListDataForIDs call: small, so the slice's clock is looked at often
 local MERGE_S        = 5      -- starts at least this far apart
 local WATCH_S        = 5      -- the change check, while a mod watches
@@ -90,7 +90,7 @@ end
 if type(S.tParkFetch) ~= "table" then
 	S.tParkFetch = { tAsks = {}, bWanted = false, nLastStart = nil, nLastWatch = nil, sLastSig = nil, nSeq = 0, tJob = nil,
 		tStatic = {}, tAncestors = {}, tFacts = {}, tSocial = {}, tMaturation = {}, tCollective = {},
-		nFetches = 0, nDropped = 0, nFrames = 0, nMaxMs = 0, nSent = 0, nChanges = 0 }
+		nFetches = 0, nDropped = 0, nFrames = 0, nMaxMs = 0, sMaxAt = nil, nOver = 0, nSent = 0, nChanges = 0 }
 end
 local F = S.tParkFetch
 
@@ -1062,6 +1062,7 @@ local function step(tJob)
 			F.sLastSig = tJob.sSig
 			F.nFetches = F.nFetches + 1
 			F.nLastAnimals = #tJob.tAnimalsOut
+			F.nLastFrames = tJob.nFrames
 			return true
 		end
 	end
@@ -1134,6 +1135,8 @@ ParkFetch.Frame = function(bSafe)
 		return 0
 	end
 	local tStart = perfNow()
+	local sAt = F.tJob and F.tJob.sPhase or "listing"
+	local tWas = F.tJob
 	local bOk, sErr = pcall(function()
 		if F.tJob == nil then
 			local tAPIs = worldAPIs()
@@ -1166,8 +1169,13 @@ ParkFetch.Frame = function(bSafe)
 	end
 	local nMs = perfMs(tStart)
 	F.nFrames = F.nFrames + 1
+	if nMs > OVER_MS then
+		F.nOver = F.nOver + 1
+	end
 	if nMs > F.nMaxMs then
 		F.nMaxMs = nMs
+		-- the steps that frame ran: the first, and the last when another
+		F.sMaxAt = (tWas ~= nil and tWas.sPhase ~= sAt) and (sAt .. " to " .. tWas.sPhase) or sAt
 	end
 	return nMs
 end
@@ -1219,6 +1227,23 @@ ParkFetch.State = function()
 		nAsks = nAsks + 1
 	end
 	return { nAsks = nAsks, bJob = F.tJob ~= nil, sPhase = F.tJob and F.tJob.sPhase or nil, nFetches = F.nFetches,
-		nDropped = F.nDropped, nFrames = F.nFrames, nMaxMs = F.nMaxMs, nSent = F.nSent, nChanges = F.nChanges,
-		nLastAnimals = F.nLastAnimals, nSeq = F.nSeq }
+		nDropped = F.nDropped, nFrames = F.nFrames, nMaxMs = F.nMaxMs, sMaxAt = F.sMaxAt, nOver = F.nOver, nSent = F.nSent,
+		nChanges = F.nChanges, nLastAnimals = F.nLastAnimals, nLastFrames = F.nLastFrames, nSeq = F.nSeq }
+end
+
+-- one line for BEAST Debug: what the fetch did, and its slowest frame with
+-- the step or steps it ran. Counts are since the game started
+ParkFetch.StateText = function()
+	local t = ParkFetch.State()
+	local sNow = t.bJob and ("reading (" .. tostring(t.sPhase) .. ")") or "idle"
+	local s = "park fetch: " .. sNow .. "; mods asking " .. t.nAsks .. "; " .. t.nFetches .. " fetches, " .. t.nChanges
+		.. " by a change, " .. t.nDropped .. " dropped"
+	if t.nLastAnimals ~= nil then
+		s = s .. "; last: " .. t.nLastAnimals .. " animals in " .. tostring(t.nLastFrames or "?") .. " frames"
+	end
+	if t.nFrames > 0 then
+		s = s .. "; slowest frame " .. string.format("%.2f", t.nMaxMs) .. " ms (" .. tostring(t.sMaxAt or "?") .. "), "
+			.. t.nOver .. " of " .. t.nFrames .. " frames over " .. OVER_MS .. " ms"
+	end
+	return s
 end
