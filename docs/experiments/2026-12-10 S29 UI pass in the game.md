@@ -7,9 +7,9 @@ Status: four short runs on 2026-12-10, by the agent with computer use (full-scre
 | S29a | 15:33:08–15:59:36 | BEAST `ui1/foundations` `c812394` + BEAST Debug; Trade Center Master `ui2/one-click-toolbar` `3ce4766` |
 | S29b | 16:23:42–16:33:03 | BEAST `8d41180`; Trade Center Master `ui3/sales-desk` `fa35c8c` |
 | S29c | 16:46:34–17:21:38 | BEAST `3a6f39e`; Trade Center Master `8b63b80` |
-| S29d | 17:36:04–17:43:56 | BEAST main `a4b4354` (BEAST#87) + BEAST Debug; Trade Center Master `ui4/trades-insights` `7e6a422` |
+| S29d | 17:36:04–17:43:56 | BEAST main `96418eb` (BEAST#87) + BEAST Debug; Trade Center Master `ui4/trades-insights` `7e6a422` |
 
-Gene Lens Master `e81445e` and SearchFix `cc00bc7` stayed installed; PZ2QoL and PZ2Guardian stayed out. Every run quit cleanly with no crash dump.
+Gene Lens Master `738ad2a` and SearchFix `cc00bc7` stayed installed; PZ2QoL and PZ2Guardian stayed out. Every run quit cleanly with no crash dump.
 
 ## 1. Bottom line
 
@@ -71,7 +71,7 @@ Gene Lens Master `e81445e` and SearchFix `cc00bc7` stayed installed; PZ2QoL and 
 
 | Where | Change |
 |---|---|
-| BEAST#87 (merged `a4b4354`) | Text one step up and the PZ2QoL floor (2.5, 2.6); Gameface limits (no `var()` fallbacks, no variables in shorthands) with tests; the update check reads the field kit's game variables |
+| BEAST#87 (merged `96418eb`) | Text one step up and the PZ2QoL floor (2.5, 2.6); Gameface limits (no `var()` fallbacks, no variables in shorthands) with tests; the update check reads the field kit's game variables |
 | TradeCenterMaster#33 (merged `a9a2858`) | Trading-tab open (2.8); one filter a row in the pop-up; colour icons kept on ticked rows; the sex badge's cream ring; redraws held while a slider is dragged (Kitten on #33). Its last commit, `b11fbe8`, came after the approvals: the name box's blur commits only a changed value, and the Trading path opens nothing if the Storage list hasn't shown within 2 s, ignoring repeat clicks while it waits |
 | TradeCenterMaster#34 | The Trades Desk and Market Insights in the same look; "vs Rec." (2.11) |
 | TradeCenterMaster#35 | Back to the Trading tab when a page opened from it closes (3.2) |

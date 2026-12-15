@@ -1,6 +1,6 @@
 # Phase 2 step 6: survey of the hub lists and rows (BEAST Console)
 
-Status: **run 2026-12-05** (ended 15:31 UTC) by the agent with computer use (owner: "Go next"). Game 1.0.13.1063945, Steam build 27037565. BEAST `0a6a866` was installed, left over from S20's rerun; the survey needs no new build (plan step 6). Results in section 3. Step 5's design follows from them (section 4; plan deviation 9.8).
+Status: **run 2026-12-05** (ended 15:31 UTC) by the agent with computer use (owner: "Go next"). Game 1.0.13.1063945, Steam build 27037565. BEAST `9daddd9` was installed, left over from S20's rerun; the survey needs no new build (plan step 6). Results in section 3. Step 5's design follows from them (section 4; plan deviation 9.8).
 
 ## 1. Bottom line
 

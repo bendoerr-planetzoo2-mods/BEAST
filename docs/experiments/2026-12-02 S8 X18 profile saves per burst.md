@@ -29,7 +29,7 @@ Status: run 2026-12-03 (S8). X18 done: BEAST waits for changes to stop before as
 
 | Pack | What it does |
 |---|---|
-| BEASTLab 0.4.0 | As in S7c (main `01dbb8d`): results panel, panel buttons, tick and shutdown services |
+| BEASTLab 0.4.0 | As in S7c (main `7e283d1`): results panel, panel buttons, tick and shutdown services |
 | SaveTest 0.1.0 | Watches the game's save scheduler and runs the three cases. One lab button: **X18: run the save tests**. Writes nothing to the profile |
 
 2.1. How SaveTest watches (from `api.gamesave.lua`, build 27037565):

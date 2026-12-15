@@ -1,6 +1,6 @@
 # S28b: the game's listing cap, the History tab's buy row, Market Insights' layout (2026-12-09)
 
-Status: run 2026-12-09, 19:54:29–21:16:37 UTC (the session marker's stamps), by the agent with computer use over the owner's remote desktop session, on Halcyon Kalahari Cradle #2. The checks S28 left open (S28 5 a, b, c). Packs: BEAST main `f8f5534`'s build, BEAST Debug 0.2.1, BEAST Console 0.1.0, Trade Center Master main `22687ca`. Game build 1.0.14.1067620.
+Status: run 2026-12-09, 19:54:29–21:16:37 UTC (the session marker's stamps), by the agent with computer use over the owner's remote desktop session, on Halcyon Kalahari Cradle #2. The checks S28 left open (S28 5 a, b, c). Packs: BEAST main `ef4ecc3`'s build, BEAST Debug 0.2.1, BEAST Console 0.1.0, Trade Center Master main `22687ca`. Game build 1.0.14.1067620.
 
 ## 1. Bottom line
 

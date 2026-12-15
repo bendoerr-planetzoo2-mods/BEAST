@@ -16,7 +16,7 @@ Status: run 2026-12-08, 20:50–21:14 UTC, by the agent with computer use, at th
 
 | Item | Value |
 |---|---|
-| Packs | BEAST main `6a91293`, BEAST Debug 0.2.1, BEAST Console 0.1.0; Trade Center Master `fix/market-10-pages` at `a907c81`, then two local builds of it: one with the sort flag flipped, one with the two calls (`86a8a18`) |
+| Packs | BEAST main `c62aa5b`, BEAST Debug 0.2.1, BEAST Console 0.1.0; Trade Center Master `fix/market-10-pages` at `a907c81`, then two local builds of it: one with the sort flag flipped, one with the two calls (`86a8a18`) |
 | Game | Build 1.0.14.1067620 |
 | Owner's mods | PZ2QoL `d9e56bf`-profiler and PZ2Guardian 1.2.2 out for the session, back after it (`beast_session_mods.py`, sha256 equal) |
 | Driver | BEAST Console lines; the game's own sort event (`AnimalMarket_SortSelected`) sent from the page on the Trading tab, which runs the game's header handler |

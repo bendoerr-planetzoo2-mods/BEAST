@@ -96,7 +96,7 @@ Status: **run 2026-12-05** (20:40–20:54 UTC), by the agent with computer use; 
 
 ## 8. Results
 
-**Run 2026-12-05, 20:40–20:54 UTC, by the agent with computer use.** Builds: BEAST and BEAST Debug from `main` (code `b8e2726`), Gene Lens `eaf54a0`, FailTest 0.2.0 from `main`. Three starts, three clean quits on the three paths, no crash dump. Raw files: notes folder `2026-12-05_S22_raw` (each start's log and BEAST data, wall times).
+**Run 2026-12-05, 20:40–20:54 UTC, by the agent with computer use.** Builds: BEAST and BEAST Debug from `main` (code `8966e99`), Gene Lens `be56370`, FailTest 0.2.0 from `main`. Three starts, three clean quits on the three paths, no crash dump. Raw files: notes folder `2026-12-05_S22_raw` (each start's log and BEAST data, wall times).
 
 8.1. **Verdicts: F1–F7 all met.**
 

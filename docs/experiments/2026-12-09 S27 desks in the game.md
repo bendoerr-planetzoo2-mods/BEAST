@@ -28,7 +28,7 @@ Status: run 2026-12-09, about 15:14–15:38 UTC, by the agent with computer use 
 
 | Item | Value |
 |---|---|
-| Packs | BEAST main `c431da7`, BEAST Debug 0.2.1, BEAST Console 0.1.0, Trade Center Master main `c455754` |
+| Packs | BEAST main `86a206f`, BEAST Debug 0.2.1, BEAST Console 0.1.0, Trade Center Master main `c455754` |
 | Game | Build 1.0.14.1067620 |
 | Display | The owner's remote desktop session; click frame 1383 × 868 |
 | Owner's mods | PZ2QoL `d9e56bf`-profiler and PZ2Guardian 1.2.2 out for the session, back after it (`beast_session_mods.py`, sha256 equal) |

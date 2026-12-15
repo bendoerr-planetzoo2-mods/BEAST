@@ -1,6 +1,6 @@
 # Session S24: phase 4 part A, smoke and timing (A0, A1)
 
-Status: **run 2026-12-07** (20:38–21:47 UTC); results in section 10. Q1, Q8, Q9 met; Q2 not met (the row helper's scans don't idle in a park); Q3 not met; Q4 repeated; Q5 recorded; Q6's cost decided, its drawing not; Q7: Storage sort met, Market next page not met (+11.0%), Market sort can't decide. Phase 4 plan step A3. Builds (section 2): BEAST `main` `490f42a` (A0 #54, A1 #53), Gene Lens Master `main` `233113a` (GeneLensMaster#3), ParkTick 0.1.0, FrameWatch 0.1.0, ThirdTest 0.3, BEAST Debug 0.2.1, BEAST Console. Run by the agent with computer use (owner, 2026-12-07).
+Status: **run 2026-12-07** (20:38–21:47 UTC); results in section 10. Q1, Q8, Q9 met; Q2 not met (the row helper's scans don't idle in a park); Q3 not met; Q4 repeated; Q5 recorded; Q6's cost decided, its drawing not; Q7: Storage sort met, Market next page not met (+11.0%), Market sort can't decide. Phase 4 plan step A3. Builds (section 2): BEAST `main` `b7c8f23` (A0 #54, A1 #53), Gene Lens Master `main` `bfc7338` (GeneLensMaster#3), ParkTick 0.1.0, FrameWatch 0.1.0, ThirdTest 0.3, BEAST Debug 0.2.1, BEAST Console. Run by the agent with computer use (owner, 2026-12-07).
 
 ## 1. Bottom line
 
@@ -29,8 +29,8 @@ Status: **run 2026-12-07** (20:38–21:47 UTC); results in section 10. Q1, Q8, Q
 | # | Build | For |
 |---|---|---|
 | 2.1 | **ParkTick 0.1.0** (`lab/p4/ParkTick`, `tests/test_parktick.lua`): one tick, `where = "park"`, that counts its calls. BEAST's log gets a line every 600 calls and one at each world event with the count so far | Q1 |
-| 2.2 | BEAST `main` `490f42a`: #54 (A0, `6a69a33`) and #53 (A1) | Q1–Q6 |
-| 2.3 | Gene Lens Master `main` `233113a` (GeneLensMaster#3) | Q8 |
+| 2.2 | BEAST `main` `b7c8f23`: #54 (A0, `a452ad1`) and #53 (A1) | Q1–Q6 |
+| 2.3 | Gene Lens Master `main` `bfc7338` (GeneLensMaster#3) | Q8 |
 
 ## 3. What is installed
 
@@ -173,7 +173,7 @@ Before every Enter, a zoom checks that the console's box has focus. With no page
 | Q | Verdict | Evidence |
 |---|---|---|
 | Q1 | **Met.** ParkTick's count at each `hub-open` equals the count at the next `hub-close` or `park-close`, Exit to Main Menu included. It grows again in the second zoo. Slowest call 0.24 ms, 0 waits. No `park features are off` notice. Clean quit from the main menu over the kept park | 10.3 |
-| Q2 | **Not met.** The data layer idles: no read in the 66 s in the park, reads again after the reopen. **The row helper's scans don't idle:** 13–14 scans per 10 s in the park (B and P1), 0 passes. The read and scan within 1 s of the reopen are unmeasured: the windows are 10 s. Cause: at `7247999`, `rowcore.js` lines 844–846, the `setInterval` scan isn't behind `hubOpen`; the frame loop is (line 816) | 10.4 |
+| Q2 | **Not met.** The data layer idles: no read in the 66 s in the park, reads again after the reopen. **The row helper's scans don't idle:** 13–14 scans per 10 s in the park (B and P1), 0 passes. The read and scan within 1 s of the reopen are unmeasured: the windows are 10 s. Cause: at `156b5ae`, `rowcore.js` lines 844–846, the `setInterval` scan isn't behind `hubOpen`; the frame loop is (line 816) | 10.4 |
 | Q3 | **Not met.** Passes to 5.35 ms, slices to 18.8 ms (budgets 2 and 3 ms). Most over-budget passes are one slow row: Gene Lens Master's to 4.86 ms, BEAST's to 4.31 ms. **Put-back counts can't be read from the log:** BEAST's log keeps 400 characters of a message (`beast.log.lua` `TEXT_MAX`), and the summary sentence's counts come after that. The counts reached Lua whole: the page's timing line is parsed into `scanPutBacks` and `passPutBacks`, and only the log sentence lost them (Kitten on #56). The put-back times show | 10.4 |
 | Q4 | **Repeated, in B's log.** B, Storage: an 18.778 ms slice whose slowest row read took 0.768 ms. P1's profiler figures, which the runbook names, reached only 3.05–3.39 ms. 5a b's fix is due | 10.4 |
 | Q5 | **Recorded.** No Storage scroll frame of 50 ms or more in any start. Frames over 33 ms on Storage: A 10–12, B 60, P1 81. In Lua, mods 0.000 ms and BEAST 0.025 ms a game frame (P1's profile). The extra frames track BEAST's repaint overlays (B 69 repaints on Storage, P1 about 120), which points to BEAST's own work, not Gene Lens Master's badges. Mods' row calls took 1.2–4.6 ms per 10 s on Storage | 10.5 |
@@ -235,7 +235,7 @@ Before every Enter, a zoom checks that the console's box has focus. With no page
 
 10.7. **Other findings:**
 - a. The hub page's fixed elements stay drawn over the park after Trading & Storage closes: Gene Lens Master's dim chip, BEAST Debug's panel and BEAST Console.
-- b. BEAST Debug's guard line is stale off the park. It prints the last answer of `World.ParkSafe` (`Gd.sLast`), and only a due park tick asks (`beast.tick.lua` at `7247999`). So on the hub and the menu it keeps the park's last `open`: `open; heat map not since the start screen or the last park (… frames); start screen up` (Old Man, Lilith on #56).
+- b. BEAST Debug's guard line is stale off the park. It prints the last answer of `World.ParkSafe` (`Gd.sLast`), and only a due park tick asks (`beast.tick.lua` at `156b5ae`). So on the hub and the menu it keeps the park's last `open`: `open; heat map not since the start screen or the last park (… frames); start screen up` (Old Man, Lilith on #56).
 - c. Every park load logs an `error`: `Managers.HeatMapManager.Advance is a nil, not a function (after a require); hooks wait for it`. In the same frame the next line reads `the function appeared (manager load)`. It recovers, so the `error` misleads.
 - d. ParkTick's rate differs by zoo: about 22 calls a second in Cradle #2, 60 in Cradle #3. That is the zoos' frame rates, not the guard closing. The guard's count of heat-map `Advance` calls (`(… frames)` on its line) grew with ParkTick's count: +2903 each from P1's first copy to its second, +821 each from the third to the fourth. The other 51 and 114 `Advance` calls fall in the spans with a park load. FrameWatch has Cradle #2's park at 45.6–49.6 ms a frame, about 21 fps (Old Man on #56).
 - e. 5a h4 (the `afterUpdate` hook's cost on Trading) and h5 (the timer's float width) weren't in this runbook. The timing line says `re-attaches not timed`; idle Trading runs about 6,600 re-attaches and 540 passes per 10 s at 0.08 ms a game frame.
@@ -244,7 +244,7 @@ Before every Enter, a zoom checks that the console's box has focus. With no page
 
 | # | Item | From |
 |---|---|---|
-| a | Put the row helper's `setInterval` scan behind `hubOpen` (`rowcore.js` lines 844–846 at `7247999`), with a Node test: no scan while the hub is closed | Q2 |
+| a | Put the row helper's `setInterval` scan behind `hubOpen` (`rowcore.js` lines 844–846 at `156b5ae`), with a Node test: no scan while the hub is closed | Q2 |
 | b | What ran inside the 18.8 ms slice with no slow row (5a b: it repeated, so a fix is due) | Q4 |
 | c | The slow rows: Gene Lens Master's to 4.9 ms on Trading after a page or sort, BEAST's to 4.3 ms | Q3 |
 | d | The put-back counts in the log on a line of their own: moving the clause earlier pushes another past 400 characters. And a Node test that the page's raw timing line keeps its last field under `FIELD_MAX` (`beast.js`), or the counts earlier in that line: past it, the counts would drop with no error (Kitten on #56) | Q3 |
@@ -253,6 +253,6 @@ Before every Enter, a zoom checks that the console's box has focus. With no page
 | g | Market sort: score Species and Maturity apart, so A can decide | Q7 |
 | h | Hide the hub page's fixed elements while the hub is closed | 10.7 a |
 | i | BEAST Debug's guard line: show it as the last answer with its age, or reset it at `hub-open` and the start screen's events. Calling the guard from `GuardText` would change its missing-function count from a debug read (Old Man, Lilith on #56) | 10.7 b |
-| j | The dispatcher's missing-function line (`beast.dispatcher.lua` at `7247999`, shared by every hook): `info` at first sight, `error` only if the function is still missing after the load, so a renamed game function still logs loudly (Lilith on #56) | 10.7 c |
+| j | The dispatcher's missing-function line (`beast.dispatcher.lua` at `156b5ae`, shared by every hook): `info` at first sight, `error` only if the function is still missing after the load, so a renamed game function still logs loudly (Lilith on #56) | 10.7 c |
 | k | 5a h4 and h5 | 10.7 e |
 | l | The game's mods notice: check whether A0's unseen click set "don't show again", and untick it if it did. It changes the owner's game, not BEAST (Kitten on #56) | 10.1 |

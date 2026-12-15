@@ -41,7 +41,7 @@ The missing step is Lua getting the data from the game in the first place. Witho
 
 | Pack | What it does |
 |---|---|
-| BEASTLab 0.5.1 | As merged (`main` `b973d67`): results panel, panel buttons, tick |
+| BEASTLab 0.5.1 | As merged (`main` `4fe4ce1`): results panel, panel buttons, tick |
 | FetchTest 0.1.0 (`lab/x19`) | The button and the measurements in 1.2. Reads only: writes nothing to saves, the profile or the DataStore |
 
 2.1. Checked before install:
@@ -117,7 +117,7 @@ Results go here (section 8) and in the spec: a fact for the fetch costs, 5.4d (b
 
 | Item | Result |
 |---|---|
-| Installed | BEASTLab 0.5.1 (`Main.ovl` `c5f051f5d7d4`, `UI` `2dda15533243`; built from `main` `b973d67`), FetchTest 0.1.0 (`Main.ovl` `74841844a79c`). PZ2QoL and PZ2Guardian out (equal to their backups) |
+| Installed | BEASTLab 0.5.1 (`Main.ovl` `c5f051f5d7d4`, `UI` `2dda15533243`; built from `main` `4fe4ce1`), FetchTest 0.1.0 (`Main.ovl` `74841844a79c`). PZ2QoL and PZ2Guardian out (equal to their backups) |
 | Profile backup | `saves-backup\player-S11`, 18,009 bytes, sha256 `ca49885394f3109d…` |
 | Start 1 | 12:43 to 12:53:39. Storage runs, then the Market, then the park's Animals list (every click came from the hub page). Crashed at the quit from the park |
 | Start 2 | 12:54:18 to 12:58:50. The park first, the Animals list, one click: it came from the hub page too. Crashed at the quit from the park |
