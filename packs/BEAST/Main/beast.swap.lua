@@ -198,8 +198,12 @@ end
 -- gated by hub-open and hub-close (phase 4 plan 5a a). The hidden hub page keeps
 -- its rows in a park (S23 4a, spec 2.88), so row presence alone can't idle them
 Swap.OnWorld = function(sEvent, tInfo)
-	-- the park page hears its park's end: its mod pages close (ZBM plan B6)
+	-- the park page hears its park's end: its mod pages close (ZBM plan B6); the park fetch's job and asks go (B8)
 	if sEvent == "park-close" then
+		local ParkFetch = need("BEAST.ParkFetch")
+		if ParkFetch ~= nil then
+			pcall(ParkFetch.ParkClosed)
+		end
 		for oView, sWhere in global.pairs(W.tViews) do
 			if sWhere == "park" then
 				W.nWorldSends = W.nWorldSends + 1
@@ -379,6 +383,19 @@ Swap.OnReady = function(oView, sWhere)
 			end
 			if Store ~= nil then
 				Store.PageSet(oView, v)
+			end
+		end, oView)
+	end)
+	-- a park page's ask for the park's animals (phase 4 plan 5d E5): "mod	groups	watch"
+	pcall(function()
+		oView:AddEventListener("BEAST_ParkAsk", 1, function(a, b)
+			local v = b
+			if v == nil and type(a) ~= "table" then
+				v = a
+			end
+			local ParkFetch = need("BEAST.ParkFetch")
+			if ParkFetch ~= nil then
+				ParkFetch.Ask(sWhere, v)
 			end
 		end, oView)
 	end)
