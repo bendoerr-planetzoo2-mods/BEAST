@@ -46,7 +46,9 @@ end
 -- Entity 103 is no habitat (IsHabitat false), though it lists an animal
 -- (950). Three exhibit koi (7001-7003): a read with 7002 in it fails.
 -- P.tFailParents[guid]: that GetParents throws; P.tFailGenes[entity]: that
--- GetGenes throws; P.nListingMs: what listing the habitats costs
+-- GetGenes throws; P.nListingMs: what listing the habitats costs;
+-- P.nRecordMs, P.nHabMs: what an animal's and a habitat's own calls cost;
+-- P.tExhibit: the exhibit animals, when not those three
 local P = {}
 local function genes(c)
 	local t = {}
@@ -91,7 +93,10 @@ local function fakePark(n)
 			end
 			return genes(e == 1 and "A" or "C")
 		end,
-		GetAnimalTransportData = function() return { bHasTransportJob = false } end,
+		GetAnimalTransportData = function()
+			G.nPerf = G.nPerf + (P.nRecordMs or 0)
+			return { bHasTransportJob = false }
+		end,
 		GetAgeQuarterForUI = function() return 2 end,
 		GetMateData = function(_, e)
 			if e == 1 or e == 2 then
@@ -133,7 +138,10 @@ local function fakePark(n)
 			end
 			return t
 		end,
-		GetHabitatIDFromEntityID = function(_, h) return h + 5000 end,
+		GetHabitatIDFromEntityID = function(_, h)
+			G.nPerf = G.nPerf + (P.nHabMs or 0)
+			return h + 5000
+		end,
 	}
 	local helpers = {
 		AnimalListType_Habitat = 1, AnimalListType_HabitatInTradeCenterWithEntities = 2,
@@ -142,7 +150,7 @@ local function fakePark(n)
 	P.tAPIs = {
 		animals = animals, habitat = habitat, animalsDataHelpers = helpers,
 		exhibits = {
-			GetAllAnimalIDs = function() return { 7001, 7002, 7003 } end,
+			GetAllAnimalIDs = function() return P.tExhibit or { 7001, 7002, 7003 } end,
 			IsColonySpecies = function() return false end,
 			GetUIAnimalListDataForIDs = function(_, ids)
 				local t = {}
@@ -454,10 +462,63 @@ check(PF.StateText() == "park fetch: idle; mods asking 0; 0 fetches, 0 by a chan
 P.nListingMs = 3
 fetch(PF, oP, "Zbm\tgenes\t0")
 local tS = PF.State()
-check(tS.sMaxAt == "listing" and tS.nMaxMs >= 3 and tS.nOver == 1, "the slow listing named (" .. tostring(tS.sMaxAt) .. ", "
-	.. tostring(tS.nMaxMs) .. " ms, " .. tostring(tS.nOver) .. " over)")
+check(tS.sMaxAt == "listing" and tS.nMaxMs >= 3 and tS.nOver == 1 and tS.tOver.listing == 1, "the slow listing named ("
+	.. tostring(tS.sMaxAt) .. ", " .. tostring(tS.nMaxMs) .. " ms, " .. tostring(tS.nOver) .. " over)")
 local sText = PF.StateText()
 check(string.find(sText, "; last: 23 animals in " .. tS.nLastFrames .. " frames; slowest frame 3.0", 1, true) ~= nil
-	and string.find(sText, " ms (listing), 1 of " .. tS.nFrames .. " frames over 2 ms", 1, true) ~= nil, "the line: " .. sText)
+	and string.find(sText, " ms (listing), 1 of " .. tS.nFrames .. " frames over 2 ms (listing 1); slowest steps in ms: listing 3.0", 1, true) ~= nil,
+	"the line: " .. sText)
+-- a slow step late in the job is the one named, not the step its frame began with
+P.nListingMs = 0
+P.nHabMs = 4
+fetch(PF, oP, "Zbm\tgenes\t0")
+tS = PF.State()
+check(tS.sMaxAt == "habitat name" and tS.nMaxMs >= 4 and tS.tOver["habitat name"] == 2, "a slow habitat's name named, each in a frame of its own ("
+	.. tostring(tS.sMaxAt) .. ", " .. tostring(tS.tOver["habitat name"]) .. " frames)")
+
+-----------------------------------------------------------------------
+-- 11. Small steps (S37b: ten animals' records in one step took 4.95 ms in
+--     a zoo of 471): an animal's own calls cost time too, and no frame
+--     runs over the slice by more than one list read
+-----------------------------------------------------------------------
+PF, oP = fresh(200)
+P.nRecordMs = 0.4
+s = fetch(PF, oP, "Zbm\tgenes,parents,bonds,growth\t0")
+tS = PF.State()
+check(tS.nMaxMs <= PF.SLICE_MS + math.max(P.nRecordMs, PF.BATCH * COST) + 0.01, "200 animals at 0.4 ms a record: the slowest frame "
+	.. string.format("%.2f", tS.nMaxMs) .. " ms (" .. tostring(tS.sMaxAt) .. ")")
+check(tS.nOver == 0, "none over 2 ms")
+local nA, nNames = 0, 0
+for _ in string.gmatch(s, '"key":"') do
+	nA = nA + 1
+end
+check(nA == 203 and tS.nLastAnimals == 203, "every animal once in the text (" .. nA .. ")")
+local nAnc = 0
+for _ in string.gmatch(string.match(s, '"anc":(%b{})') or "", '"%d+":%[') do
+	nAnc = nAnc + 1
+end
+local nExpect = 0
+for _ in pairs(BEASTState.tParkFetch.tAncestors) do
+	nExpect = nExpect + 1
+end
+check(nAnc == nExpect and nAnc > 3 * 20, "every ancestor once, over several steps (" .. nAnc .. " of " .. nExpect .. ")")
+check(not has(s, ",,") and not has(s, "{,") and not has(s, "[,") and not has(s, ",}") and not has(s, ",]"), "the commas are right where the parts join")
+
+-----------------------------------------------------------------------
+-- 12. The watch compares places: a move out and one in (the same count),
+--     and an exhibit animal replaced, each start a fetch; no change, none
+-----------------------------------------------------------------------
+PF, oP = fresh(20)
+fetch(PF, oP, "Zbm\tlist\t1")
+local function changes(nSeconds)
+	local n = PF.State().nChanges
+	G.advance(nSeconds * 60)
+	return PF.State().nChanges - n
+end
+check(changes(12) == 0, "nothing moved: no fetch")
+P.tHabOf[4], P.tHabOf[5] = P.tHabOf[5], P.tHabOf[4]
+check(changes(12) == 1, "two animals swapped habitats: one fetch")
+P.tExhibit = { 7001, 7002, 7004 }
+check(changes(12) == 1, "an exhibit animal gone and another come: one fetch")
 
 G.done("parkfetch")

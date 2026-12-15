@@ -78,5 +78,8 @@ Pages.tPageFiles = {
 	{ sFile = "ui/css/project/components/Button.css", sWhy = "draws the toolbar dock's round tool buttons: the background's colours (wildArea's), the icon's filters for hover, toggled and down (toolbarcore.js)" },
 	{ sFile = "ui/css/project/components/ButtonOutline.css", sWhy = "draws the toolbar dock's buttons' ring: secondary's light outline, fainter on hover, gone while down (toolbarcore.js)" },
 	{ sFile = "ui/js/project/modules/HUD/HUDModule.js", sWhy = "HUD_root takes 'RTW' in a Release-to-Wild area, when the toolbar dock's buttons take wildArea (toolbarcore.js)" },
+	{ sFile = "ui/js/common/components/Layer.js", sWhy = "the pause menu, dialogs and pop-ups are layers in one LayerCollection, kept last in the body: the toolbar dock goes before it, so they cover it (toolbarcore.js; S37b)" },
+	{ sFile = "ui/js/project/modules/Zoopedia/ZoopediaModule.js", sWhy = "ZoopediaModule_root, 'hidden' while shut: it covers the tools column without hiding it, so the toolbar dock hides while it shows (toolbarcore.js)" },
+	{ sFile = "ui/js/project/modules/HUB/HUBModule.js", sWhy = "the trade centre ignores PauseMenu on a keyboard, so one Esc reaches pages.js as PauseMenu, then as Cancel, its Back (E1, pages.js; S37b)" },
 	{ sFile = "ui/js/project/modules/Notifications/NotificationsModule.js", sWhy = "the alert buttons' root, NotificationsModule_buttons, that the toolbar dock keeps clear of (toolbarcore.js)" },
 }

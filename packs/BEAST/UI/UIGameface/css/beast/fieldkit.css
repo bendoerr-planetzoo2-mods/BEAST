@@ -612,7 +612,6 @@
    and its bottom margin. The label shows to the right while the mouse is over a button, as the game's tooltip does */
 .BEAST_toolDock {
   position: fixed;
-  z-index: 50;
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
