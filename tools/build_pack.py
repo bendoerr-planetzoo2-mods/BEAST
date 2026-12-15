@@ -76,28 +76,21 @@ def unsafe_globals(listing):
     unsafe = set()
 
     for section in re.split(r"^(?=(?:main|function) <)", listing, flags=re.M):
-        is_main = section.startswith("main <")
-        before = is_main
+        allowed = ALLOWED_GLOBALS if section.startswith("main <") else set()
         module_fetched = False
 
         for line in section.splitlines():
             op = re.match(r"\s*\d+\s+\[\d+\]\s+(\w+)", line)
-
             if not op:
                 continue
 
             name = re.search(r'; _ENV "([A-Za-z_][A-Za-z0-9_]*)"', line)
-
-            if name:
-                if not (before and name.group(1) in ALLOWED_GLOBALS):
-                    unsafe.add(name.group(1))
-
-                if is_main and before and name.group(1) == "module":
-                    module_fetched = True
-
-            elif op.group(1) == "CALL" and module_fetched:
-                before = False
-                module_fetched = False
+            if name and name[1] not in allowed:
+                unsafe.add(name[1])
+            elif name and name[1] == "module":
+                module_fetched = True
+            elif op[1] == "CALL" and module_fetched:
+                allowed = set()  # module(...) has run
 
     return unsafe
 
