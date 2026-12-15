@@ -58,8 +58,8 @@ Status: run 2026-12-08, 00:52–02:07 UTC, by the agent with computer use. Eleve
 
 | PR | Change |
 |---|---|
-| #58 (merged `825f37b`) | a, b's split, c's row split, d, e's repaint switch, i, j |
-| GeneLensMaster#4 (merged `cb2a81b`) | h |
+| #58 (merged `02db86a`) | a, b's split, c's row split, d, e's repaint switch, i, j |
+| GeneLensMaster#4 (merged `8db5fc3`) | h |
 | this PR | f: `fieldkit.css` rules keyed on `> *` or a class, never ` *`; a test keeps any other universal key out; the rule for badge mods in `rows.js`; this report |
 | GeneLensMaster#6 | f: the badge's own classes instead of `.GeneLensMaster_badge *` |
 | #59, GeneLensMaster#5 | Closed: no frame changed |

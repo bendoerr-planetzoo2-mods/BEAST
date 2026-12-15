@@ -4,10 +4,10 @@ Status: two short runs on 2026-12-10, by the agent with computer use (full-scree
 
 | Run | Times (UTC) | Packs |
 |---|---|---|
-| S30 | 18:25–18:37 | BEAST, BEAST Debug and BEAST Console from main `d90be8c`; Trade Center Master main `f1d9065` (TradeCenterMaster#34 and #35) |
+| S30 | 18:25–18:37 | BEAST, BEAST Debug and BEAST Console from main `27b8b71`; Trade Center Master main `f1d9065` (TradeCenterMaster#34 and #35) |
 | S30b | 18:41–18:50 | The same, with Trade Center Master `refresh/default-order` `52c8b28` (TradeCenterMaster#36) |
 
-Gene Lens Master `e81445e` and SearchFix `cc00bc7` stayed installed; PZ2QoL and PZ2Guardian stayed out. Both runs quit cleanly with no crash dump.
+Gene Lens Master `738ad2a` and SearchFix `cc00bc7` stayed installed; PZ2QoL and PZ2Guardian stayed out. Both runs quit cleanly with no crash dump.
 
 ## 1. Bottom line
 

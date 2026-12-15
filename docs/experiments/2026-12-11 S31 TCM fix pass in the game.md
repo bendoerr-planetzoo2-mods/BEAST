@@ -4,7 +4,7 @@ Status: one run, 2026-12-11 01:10–01:23 UTC, by the agent with computer use, o
 
 | Item | Value |
 |---|---|
-| Packs | BEAST, BEAST Debug and BEAST Console from main `58711fb`; Trade Center Master `ui9/actions-pane` `efeb98f` (TradeCenterMaster#38 to #41, the fix pass on UI list items 20–30; its `pack/` tree is byte-identical to #41 as merged, so the results describe TCM main `c2f44ee`); Gene Lens Master `e81445e` and SearchFix `cc00bc7` stayed installed |
+| Packs | BEAST, BEAST Debug and BEAST Console from main `142610f`; Trade Center Master `ui9/actions-pane` `efeb98f` (TradeCenterMaster#38 to #41, the fix pass on UI list items 20–30; its `pack/` tree is byte-identical to #41 as merged, so the results describe TCM main `c2f44ee`); Gene Lens Master `738ad2a` and SearchFix `cc00bc7` stayed installed |
 | Screen | Another program's window covered the full-screen capture, so the game was seen through its own window capture and driven with full-screen input |
 | End | Quit cleanly (save and exit to desktop); no crash dump |
 

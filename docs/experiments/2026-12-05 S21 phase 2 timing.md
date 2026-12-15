@@ -1,6 +1,6 @@
 # Session S21: phase 2 timing (the data layer, row helper 2, Gene Lens 0.2)
 
-Status: **run 2026-12-05** (18:33–20:26 UTC), by the agent with computer use; results in section 9. Builds: BEAST `main` `b8e2726` (#39–#42), Gene Lens `eaf54a0` (GeneLens#2), ThirdTest 0.3 and HookTest 0.2 from `main`, ThirdTest 0.2 from `3375af2`, P's BEAST with `TIME_REATTACH = true`. Q1 met for the sorts and pages, **not met on the Storage scroll** (9.2); Q2 met for `end` badges, **not measured with `before`** (9.3); Q3 not met (9.4); Q4–Q8 met.
+Status: **run 2026-12-05** (18:33–20:26 UTC), by the agent with computer use; results in section 9. Builds: BEAST `main` `8966e99` (#39–#42), Gene Lens `be56370` (GeneLens#2), ThirdTest 0.3 and HookTest 0.2 from `main`, ThirdTest 0.2 from `ecfb5b9`, P's BEAST with `TIME_REATTACH = true`. Q1 met for the sorts and pages, **not met on the Storage scroll** (9.2); Q2 met for `end` badges, **not measured with `before`** (9.3); Q3 not met (9.4); Q4–Q8 met.
 
 ## 1. Bottom line
 

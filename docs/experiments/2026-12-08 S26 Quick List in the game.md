@@ -18,7 +18,7 @@ Status: run 2026-12-08, 22:09–22:49 UTC, by the agent with computer use, at th
 
 | Item | Value |
 |---|---|
-| Packs | BEAST main `1be8f09`, BEAST Debug, BEAST Console 0.1.0; Trade Center Master main `3a52bd9` (start 1), then local builds of `fix/quick-list-s26` (starts 2–4) |
+| Packs | BEAST main `7d02943`, BEAST Debug, BEAST Console 0.1.0; Trade Center Master main `3a52bd9` (start 1), then local builds of `fix/quick-list-s26` (starts 2–4) |
 | Session defaults | Default price Fixed 1,000,000 (the registration's defaults changed in the session build only), so any listing was held to the game's maximum, unlikely to sell before it was taken down |
 | Game | Build 1.0.14.1067620 |
 | Owner's mods | PZ2QoL `d9e56bf`-profiler and PZ2Guardian 1.2.2 out for the session, back after it (`beast_session_mods.py`, sha256 equal) |
@@ -73,7 +73,7 @@ Also:
 
 ## 6. S26d: follow-ups a0 and b (2026-12-08)
 
-6.1. Run 23:32–23:37 UTC at the owner's word ("Just test it now"), one start on Halcyon Kalahari Cradle #2, ended by Exit to Main Menu and Quit: clean, no crash files. Packs: BEAST main `48c6e51`, BEAST Debug, BEAST Console; Trade Center Master main `cac3c97` with the same session defaults (Fixed 1,000,000). The owner's mods out and back (sha256 equal).
+6.1. Run 23:32–23:37 UTC at the owner's word ("Just test it now"), one start on Halcyon Kalahari Cradle #2, ended by Exit to Main Menu and Quit: clean, no crash files. Packs: BEAST main `ae4de70`, BEAST Debug, BEAST Console; Trade Center Master main `cac3c97` with the same session defaults (Fixed 1,000,000). The owner's mods out and back (sha256 equal).
 
 | Check | Result |
 |---|---|
@@ -85,7 +85,7 @@ Also:
 
 ## 7. S26e: the rest of the plan's S26 list (2026-12-09)
 
-7.1. Run 02:03–02:51 UTC on 2026-12-09 at the owner's word ("Run S26 rest"), six starts. Packs: BEAST main `2fc5388`, BEAST Debug, BEAST Console; Trade Center Master main `49f1824` with the same session defaults (Fixed 1,000,000); FrameWatch 0.1.0 in the timing starts. The owner's mods were out and went back after (sha256 equal); the profile was backed up first (`saves-backup\player-S26e`).
+7.1. Run 02:03–02:51 UTC on 2026-12-09 at the owner's word ("Run S26 rest"), six starts. Packs: BEAST main `28c6c70`, BEAST Debug, BEAST Console; Trade Center Master main `49f1824` with the same session defaults (Fixed 1,000,000); FrameWatch 0.1.0 in the timing starts. The owner's mods were out and went back after (sha256 equal); the profile was backed up first (`saves-backup\player-S26e`).
 
 | Start | Packs | What | Quit |
 |---|---|---|---|

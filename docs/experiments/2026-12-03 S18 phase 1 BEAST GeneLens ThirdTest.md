@@ -293,7 +293,7 @@ Read off screenshots, so a digit may be misread. A row that differs is checked a
 
 9.9 b. **Left:** the first row's text appears up to about 2.5 s after its badge, once the page has loaded. Closed for phase 1; why Gameface needs the repaint stays unknown (spec 2.78).
 
-9.10. **C1's gap: Trading & Storage from the main menu** (2026-12-04 14:53–14:59, agent with computer use; BEAST and BEAST Debug `a089188`, Gene Lens `020af27`, ThirdTest 0.2.0, BEAST Console 0.1.0; the owner's mods out). **That path doesn't exist in build 27037565** (spec 2.81): Trading & Storage opens only with a park loaded. Everything else passes; one scan over 5.4b's 5 ms.
+9.10. **C1's gap: Trading & Storage from the main menu** (2026-12-04 14:53–14:59, agent with computer use; BEAST and BEAST Debug `a089188`, Gene Lens `0ba6a2f`, ThirdTest 0.2.0, BEAST Console 0.1.0; the owner's mods out). **That path doesn't exist in build 27037565** (spec 2.81): Trading & Storage opens only with a park loaded. Everything else passes; one scan over 5.4b's 5 ms.
 
 | Check | Seen |
 |---|---|

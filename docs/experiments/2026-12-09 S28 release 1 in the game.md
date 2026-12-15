@@ -25,7 +25,7 @@ The button asked for a second click first ("Confirm: Buy 30"), and read "Bought 
 
 | Item | Value |
 |---|---|
-| Packs | BEAST main `4d14a64`'s build, BEAST Debug 0.2.1, BEAST Console 0.1.0. Trade Center Master `t12/bargains-buy`: `58d4dbe` (first start), `2dafe19` (second start; Lua only changed) |
+| Packs | BEAST main `7657a42`'s build, BEAST Debug 0.2.1, BEAST Console 0.1.0. Trade Center Master `t12/bargains-buy`: `58d4dbe` (first start), `2dafe19` (second start; Lua only changed) |
 | Game | Build 1.0.14.1067620 |
 | Display | The owner's remote desktop session; click frame 1383 × 868 |
 | Owner's mods | PZ2QoL `d9e56bf`-profiler and PZ2Guardian 1.2.2 out for the session, back after it (sha256 equal) |

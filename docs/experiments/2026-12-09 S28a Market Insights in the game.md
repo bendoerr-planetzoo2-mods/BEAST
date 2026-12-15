@@ -18,7 +18,7 @@ Status: run 2026-12-09, 16:03:43–16:10:06 UTC (the session marker's stamps: mo
 
 | Item | Value |
 |---|---|
-| Packs | BEAST `c431da7`'s build (BEAST main `e78ad35` differs in docs only), BEAST Debug 0.2.1, BEAST Console 0.1.0, Trade Center Master `t11/market-insights` `c925d02` |
+| Packs | BEAST `86a206f`'s build (BEAST main `946d14e` differs in docs only), BEAST Debug 0.2.1, BEAST Console 0.1.0, Trade Center Master `t11/market-insights` `c925d02` |
 | Game | Build 1.0.14.1067620 |
 | Display | The owner's remote desktop session; click frame 1383 × 868 |
 | Owner's mods | PZ2QoL `d9e56bf`-profiler and PZ2Guardian 1.2.2 out for the session, back after it (sha256 equal) |

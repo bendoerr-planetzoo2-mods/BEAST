@@ -47,7 +47,7 @@ Status: run 2026-12-03 (S16, two starts). **X10 fails**: retail disables the deb
 
 | Pack | What it does |
 |---|---|
-| BEASTLab 0.5.2 | As merged (`main` `028b17b`): results panel, panel buttons, tick |
+| BEASTLab 0.5.2 | As merged (`main` `d533abe`): results panel, panel buttons, tick |
 | FileTest 0.1.0 (`lab/x10`) | The two buttons in 1.3. Writes only its own test files |
 
 2.1. Checked before install:

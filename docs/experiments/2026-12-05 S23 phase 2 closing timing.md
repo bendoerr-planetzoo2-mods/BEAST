@@ -1,6 +1,6 @@
 # Session S23: phase 2's closing timing run (step 13), and S23b
 
-Status: **run 2026-12-05** (S23 21:18–21:53 UTC, S23b 21:56–22:05 UTC), by the agent with computer use. Builds: S23's B with BEAST `main` `35550fb` (#47, step 13); S23b's B with BEAST `phase2/s23-putback-repaint` `0b2bf27`; Gene Lens `eaf54a0`, ThirdTest 0.3 and FrameWatch 0.1.0 in both. Plan 12.4's pass lines: **G2's 5.4a and 5.4c's sorts met, 5.4b and the Storage scroll not met; G7 part; line b changed (deviation 9.14).** S23 found a regression in step 13: deduped put-back repaints made a 50–60 ms frame every 2.5 s on idle Trading. The fix is that the `afterUpdate` hook's put-backs queue no repaint (`0b2bf27`). S23b confirms it.
+Status: **run 2026-12-05** (S23 21:18–21:53 UTC, S23b 21:56–22:05 UTC), by the agent with computer use. Builds: S23's B with BEAST `main` `58c267e` (#47, step 13); S23b's B with BEAST `phase2/s23-putback-repaint` `0b2bf27`; Gene Lens `be56370`, ThirdTest 0.3 and FrameWatch 0.1.0 in both. Plan 12.4's pass lines: **G2's 5.4a and 5.4c's sorts met, 5.4b and the Storage scroll not met; G7 part; line b changed (deviation 9.14).** S23 found a regression in step 13: deduped put-back repaints made a 50–60 ms frame every 2.5 s on idle Trading. The fix is that the `afterUpdate` hook's put-backs queue no repaint (`0b2bf27`). S23b confirms it.
 
 ## 1. Bottom line
 
@@ -29,7 +29,7 @@ Status: **run 2026-12-05** (S23 21:18–21:53 UTC, S23b 21:56–22:05 UTC), by t
 | A0 (warm-up) | none | 21:18:46, 21:24:26 | clean |
 | A1 | none | 21:24:51, 21:30:30 | clean |
 | A2 | none | 21:30:55, 21:36:36 | clean |
-| B | BEAST `35550fb`, Gene Lens, ThirdTest 0.3, FrameWatch | 21:37:02, 21:46:58 | clean |
+| B | BEAST `58c267e`, Gene Lens, ThirdTest 0.3, FrameWatch | 21:37:02, 21:46:58 | clean |
 | A3 | none | 21:47:24, 21:53:05 | clean |
 | S23b B | BEAST `0b2bf27`, as B | 21:56:35, 22:05:42 | clean |
 
