@@ -1,36 +1,34 @@
-"""Build a Planet Zoo 2 content pack (mod folder) from plain source files.
+"""Build a Planet Zoo 2 content pack from plain source files.
 
-usage:
-  python build_pack.py --cobra-tools <dir> --src <mod source dir> [--out <dir>]
-                       [--python <python with cobra-tools deps>] [--install "<Planet Zoo 2 dir>"]
+Usage:
+  python tools/build_pack.py --cobra-tools DIR --src DIR
+      [--out DIR] [--python FILE] [--install DIR]
 
-Source layout:
-  <src>/Main/*.lua    plain-text Lua modules; the game compiles them at load.
-                      File names are dotted and lower case: mymod.core.lua is
-                      require("MyMod.Core"); database.<pack>luadatabase.lua is the entry point.
-  <src>/UI/...        optional: HTML / JS / CSS / SVG / PNG / JSON for a UI overlay
-  <src>/Manifest.xml  optional: written on the first build with a new random ID, then kept
+Inputs:
+  --cobra-tools  cobra-tools folder.
+  --src          Mod source folder. Its name is the pack name. Contains:
+                   Main/*.lua    Lua modules, with dotted, lower-case names:
+                                 mymod.core.lua is require("MyMod.Core").
+                                 database.<pack>luadatabase.lua is the entry
+                                 point.
+                   UI/           Optional. HTML, JS, CSS, SVG, PNG and JSON.
+                   Manifest.xml  Holds the pack ID. Created if missing; keep it.
+  --out          Output folder. Default: build.
+  --python       Python with cobra-tools' requirements. Default: this one.
+  --install      Planet Zoo 2 folder. Copies the pack to Win64/ovldata.
+                 The game must be closed.
 
-Output: <out>/<Pack>/Manifest.xml, Main.ovl and (with UI files) UI/<Pack>UI.ovl.
-The pack name is the source folder's name.
+Output:
+  - <out>/<pack>/: Manifest.xml, Main.ovl and, with UI files, UI/<pack>UI.ovl.
+    Replaces an earlier build.
+  - The SHA-256 of each file.
 
-Checks:
-  - every Lua file is compiled first with the Lua 5.3 compiler bundled in
-    cobra-tools (luac -p): the game drops a pack whose Lua does not compile,
-    with no message;
-  - every OVL is extracted again after the build and compared byte for byte
-    with the sources, so a broken archive never reaches the game.
-
-Two PZ2 details are handled:
-  - cobra-tools has no Planet Zoo 2 profile; PZ2 reads the Planet Coaster 2
-    format, but only with header byte 4 (version_flag) set to 0x01.
-  - a .ppuipkg is written as the XML cobra-tools reads and writes, file bytes
-    in base64. The round-trip check reads base64 and the older decimal lists.
+The build stops if a Lua file does not compile or uses a global that is nil in
+the game, or if an archive does not extract to its source files.
 
 Ported from tools/pz2_build_pack.py of the Planet Zoo 2 Modding Kit:
   Copyright (c) 2026 Mike's Studios. MIT licence: licenses/PZ2ModdingKit-LICENSE.txt
-Changes for BEAST (UI files as base64 and a check that reads them, the Lua
-compile check, sha256 list):
+Changes for BEAST:
   Copyright (c) 2026 Benjamin R. Doerr <craftsman@bendoerr.me>. MIT licence: LICENSE
 """
 import argparse
@@ -58,8 +56,9 @@ MANIFEST = """<ContentPack version="1">
 
 
 def run(args, cmd_args):
+    """Run a cobra-tools command. Exit with its output if it fails."""
     cmd = [args.python, os.path.join(args.cobra_tools, "ovl_tool_cmd.py"), *cmd_args]
-    # ovl_tool_cmd imports its own modules relative to the working directory
+    # ovl_tool_cmd.py imports its modules relative to the working directory.
     proc = subprocess.run(cmd, cwd=args.cobra_tools, capture_output=True, text=True)
     if proc.returncode != 0 or "ERROR" in proc.stdout or "ERROR" in proc.stderr:
         sys.stderr.write(proc.stdout[-3000:] + proc.stderr[-3000:])
@@ -67,13 +66,11 @@ def run(args, cmd_args):
 
 
 def unsafe_globals(listing):
-    """Bare global names in a `luac -l` listing that are nil in the game.
+    """Return the global names in a `luac -l` listing that are nil in the game.
 
-    After module(...) a file's bare names resolve in the module table, not _G
-    (BEAST spec 2.56). So _G and module are safe only in the main chunk before
-    the module(...) call; every other bare name, and those two after the call
-    or inside any function (functions run after it), is unsafe. A file with no
-    module(...) call keeps the plain rule: only _G and module."""
+    After module(...), global names resolve in the module's table, not in _G.
+    Only _G and module are safe, and only in the main chunk before that call.
+    """
     unsafe = set()
     for section in re.split(r"^(?=(?:main|function) <)", listing, flags=re.M):
         is_main = section.startswith("main <")
@@ -96,10 +93,13 @@ def unsafe_globals(listing):
 
 
 def check_lua(args, main_src):
+    """Exit unless every Lua file compiles and uses only safe globals.
+
+    The game ignores a pack that does not compile, without an error message.
+    An unsafe global can crash the game at start-up.
+    """
     luac = os.path.join(args.cobra_tools, "modules", "formats", "utils", "luadec", "luac.exe")
     if not os.path.isfile(luac):
-        # the game drops a pack whose Lua doesn't compile, silently, and a bare
-        # global can crash it at start-up (2.55): never build unchecked
         raise SystemExit(f"{luac} not found: the Lua compile and bare-global checks can't run")
     names = sorted(n for n in os.listdir(main_src) if n.lower().endswith(".lua"))
     for name in names:
@@ -107,11 +107,6 @@ def check_lua(args, main_src):
         if proc.returncode != 0:
             sys.stderr.write(proc.stdout + proc.stderr)
             raise SystemExit(f"Lua does not compile: {name}")
-        # In the game, after module(...) a file's bare global names resolve in
-        # the module table, not _G (BEAST spec 2.56), and an error at a pack's
-        # top level crashes the game at start-up (2.55). So a pack may name only
-        # _G and module bare, and only before its module(...) call; everything
-        # else goes through a local taken before it (local X = global.X).
         listing = subprocess.run([luac, "-l", "-p", os.path.join(main_src, name)], capture_output=True, text=True)
         if listing.returncode != 0:
             raise SystemExit(f"luac -l failed on {name}")
@@ -123,6 +118,7 @@ def check_lua(args, main_src):
 
 
 def set_version_flag(ovl_path):
+    """Set the header's version flag to the value Planet Zoo 2 requires."""
     with open(ovl_path, "r+b") as f:
         if f.read(4) != b"FRES":
             raise SystemExit(f"{ovl_path} is not an OVL")
@@ -131,11 +127,17 @@ def set_version_flag(ovl_path):
 
 
 def ovl_new(args, src_dir, out_ovl):
+    """Pack a folder into an OVL that Planet Zoo 2 can read.
+
+    cobra-tools has no Planet Zoo 2 format. The Planet Coaster 2 format works
+    when the version flag is changed.
+    """
     run(args, ["new", "-g", "Planet Coaster 2", "-i", src_dir, "-o", out_ovl, "-f"])
     set_version_flag(out_ovl)
 
 
 def ui_files(ui_root):
+    """Yield (relative path, full path) of each UI file, in sorted order."""
     for dirpath, dirnames, names in os.walk(ui_root):
         dirnames.sort()
         for name in sorted(names):
@@ -145,6 +147,7 @@ def ui_files(ui_root):
 
 
 def write_ppuipkg(path, pack, ui_root):
+    """Write the UI files to a .ppuipkg, cobra-tools' XML format. Return their count."""
     files = list(ui_files(ui_root))
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(f'<PPUIPKGRoot file_count="{len(files)}" icondata_count="0" game="Planet Coaster 2">\n')
@@ -161,8 +164,10 @@ def write_ppuipkg(path, pack, ui_root):
 
 
 def read_ppuipkg(path):
-    """{file name: bytes} from a .ppuipkg as cobra-tools writes it: file_content
-    base64 (encoding="base64") or, in older versions, decimal byte values."""
+    """Return (base path, {file name: bytes}) from a .ppuipkg.
+
+    Accepts base64 content, and decimal bytes from older cobra-tools versions.
+    """
     files = {}
     root = ET.parse(path).getroot()
     for item in root.iter("ppuipkgfile"):
@@ -181,6 +186,7 @@ def read_ppuipkg(path):
 
 
 def verify_main(args, ovl, main_src, tmp):
+    """Exit unless Main.ovl extracts to its source files."""
     out = os.path.join(tmp, "verify_main")
     run(args, ["extract", ovl, "-o", out])
     names = sorted(os.listdir(main_src))
@@ -197,6 +203,7 @@ def verify_main(args, ovl, main_src, tmp):
 
 
 def verify_ui(args, ovl, pack, ui_root, tmp):
+    """Exit unless the UI overlay extracts to its source files."""
     out = os.path.join(tmp, "verify_ui")
     run(args, ["extract", ovl, "-o", out])
     pkgs = [f for f in os.listdir(out) if f.endswith(".ppuipkg")]
@@ -217,6 +224,7 @@ def verify_ui(args, ovl, pack, ui_root, tmp):
 
 
 def is_game_running(game):
+    """Return True if the game's executable is locked, which means it is running."""
     exe = os.path.join(game, "PlanetZoo2.exe")
     if not os.path.isfile(exe):
         raise SystemExit(f"{exe} not found: --install must name the Planet Zoo 2 folder")
@@ -228,7 +236,7 @@ def is_game_running(game):
 
 
 def pack_id(manifest):
-    """The <ID> of a pack's Manifest.xml, or None if there is no readable one."""
+    """Return the ID in a Manifest.xml, or None if it cannot be read."""
     try:
         return ET.parse(manifest).getroot().findtext("ID")
     except (OSError, ET.ParseError):
@@ -236,7 +244,7 @@ def pack_id(manifest):
 
 
 def inside(path, folder):
-    """True if path is folder itself or lies inside it."""
+    """Return True if path is folder or is inside it."""
     path, folder = os.path.normcase(os.path.realpath(path)), os.path.normcase(os.path.realpath(folder))
     return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
 
@@ -280,7 +288,7 @@ def main():
 
     dest = os.path.join(os.path.abspath(args.out), pack)
     if inside(src, dest):
-        # e.g. --out set to the source's parent: dest is the source itself
+        # Example: --out is the parent folder of --src.
         raise SystemExit(f"--out would put the build over its own sources ({dest}); choose another folder")
     if os.path.exists(dest):
         shutil.rmtree(dest)
@@ -311,8 +319,7 @@ def main():
             raise SystemExit("Planet Zoo 2 is running; close it and install again")
         target = os.path.join(args.install, "Win64", "ovldata", pack)
         if os.path.exists(target):
-            # replace only an earlier build of this same pack; anything else
-            # is another mod, which is backed up and removed by hand (AGENTS.md 2.1)
+            # Replace only an earlier build of this pack, never another mod.
             installed, ours = pack_id(os.path.join(target, "Manifest.xml")), pack_id(manifest)
             if installed is None or installed != ours:
                 raise SystemExit(f"{target} holds another pack (ID {installed}, this pack's is {ours});"

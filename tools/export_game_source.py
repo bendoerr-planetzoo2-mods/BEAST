@@ -1,28 +1,35 @@
-"""Export Planet Zoo 2's readable source into a private "game source pack".
+"""Export Planet Zoo 2's scripts, UI and databases as a "game source pack".
 
-usage:
-  python export_game_source.py --cobra-tools <cobra-tools dir> --game "<Planet Zoo 2 dir>"
-                               --out <dir> [--python <python with cobra-tools deps>]
-                               [--loc <loc_en.tsv>] [--force] [--no-tar]
+The pack lets people and agents without the game read its source. It is
+Frontier's material: keep it private, and never commit or publish it.
 
-Read-only on the game folder. Run it on Windows: cobra-tools needs the game's own
-Oodle DLL to open the archives. The pack is for reading on any machine (Linux too).
+Run on Windows: cobra-tools needs the game's Oodle DLL. The game folder is not
+changed.
 
-What goes in (named by the Steam build, e.g. pz2-game-source-26547737/):
-  lua/GameMain/, lua/Content0/   game scripts: *.lua.bin (Lua 5.3 bytecode) and *.lua
-                                 (decompiled with cobra-tools' bundled luadec)
-  ui/                            the game UI: Frontend.html, HUD.html, js/, css/ (Gameface, Preact)
-  data/                          the game databases (*.fdb, SQLite) from Content0\\Main.ovl
-  text/loc_en.tsv                English names (key<TAB>text), if --loc is given
-  mods/<pack>/                   every other content pack in ovldata (third-party mods):
-                                 Manifest.xml, Lua, UI
-  MANIFEST.json                  build, counts, size and sha1 of every file
-  README.md                      what this is and how to read it
-and pz2-game-source-<build>.tar.gz beside the folder.
+Usage:
+  python tools/export_game_source.py --cobra-tools DIR --game DIR --out DIR
+      [--python FILE] [--loc FILE] [--force] [--no-tar]
 
-Not included: models, textures, sounds, icons (binary art, ~40 GB).
+Inputs:
+  --cobra-tools  cobra-tools folder.
+  --game         Planet Zoo 2 folder.
+  --out          Output folder, outside the game folder.
+  --python       Python with cobra-tools' requirements. Default: this one.
+  --loc          English names table to include.
+  --force        Replace an existing pack for the same build.
+  --no-tar       Do not create the .tar.gz.
 
-The pack is Frontier's material: keep it private, never commit or publish it.
+Output:
+  <out>/pz2-game-source-<build>/, and the same as a .tar.gz:
+    lua/           Game scripts: bytecode (.lua.bin) and decompiled (.lua).
+    ui/            Game UI source.
+    data/          Game databases (.fdb, SQLite).
+    text/          English names, if --loc is given.
+    mods/<pack>/   Installed mods: manifest, Lua and UI.
+    MANIFEST.json  Build number, and the size and SHA-1 of each file.
+    README.md      How to read the pack.
+
+Models, textures, sounds and icons are not exported.
 
 Adapted from the Planet Zoo 2 Modding Kit's tools/pz2_unpack.py
 (MIT License, Copyright (c) 2026 Mike's Studios; see licenses/PZ2ModdingKit-LICENSE.txt).
@@ -52,7 +59,7 @@ STEAM_APP_ID = "3219030"
 
 
 def long_path(path):
-    """Windows paths past 260 characters need the \\\\?\\ prefix."""
+    """Add the \\\\?\\ prefix that Windows needs for paths over 260 characters."""
     path = os.path.abspath(path)
     if os.name == "nt" and not path.startswith("\\\\?\\"):
         return "\\\\?\\" + path
@@ -60,10 +67,11 @@ def long_path(path):
 
 
 def cobra_extract(args, ovl, out_dir, file_type=None):
+    """Extract an OVL's files, or only those of one type. Exit if it fails."""
     cmd = [args.python, os.path.join(args.cobra_tools, "ovl_tool_cmd.py"), "extract", ovl, "-o", out_dir]
     if file_type:
         cmd += ["--type", file_type]
-    # ovl_tool_cmd imports its own modules relative to the working directory
+    # ovl_tool_cmd.py imports its modules relative to the working directory.
     proc = subprocess.run(cmd, cwd=args.cobra_tools, capture_output=True, text=True)
     if proc.returncode != 0:
         sys.stderr.write(proc.stdout[-2000:] + proc.stderr[-2000:])
@@ -71,7 +79,10 @@ def cobra_extract(args, ovl, out_dir, file_type=None):
 
 
 def decompile(luadec, bin_path):
-    """luadec, then luadec -s (no debug info) if the first try gives no output."""
+    """Return a script's decompiled Lua, or None if luadec fails.
+
+    If luadec gives no output, retry with -s, which strips debug information.
+    """
     for extra in ([], ["-s"]):
         try:
             proc = subprocess.run([luadec, *extra, bin_path], capture_output=True, timeout=DECOMPILE_TIMEOUT)
@@ -83,8 +94,10 @@ def decompile(luadec, bin_path):
 
 
 def unpack_ppuipkg(pkg, out_dir):
-    """Write every file of a cobra-tools .ppuipkg dump. file_content is base64
-    (cobra-tools 2026.10+) or, in older dumps, a list of byte values."""
+    """Write the files in a .ppuipkg to a folder. Return their count.
+
+    Accepts base64 content, and decimal bytes from older cobra-tools versions.
+    """
     count = 0
     name = None
     for _, elem in ET.iterparse(pkg, events=("end",)):
@@ -109,6 +122,7 @@ def unpack_ppuipkg(pkg, out_dir):
 
 
 def export_lua(args, luadec, out, report):
+    """Export and decompile the game's scripts. Add the results to report."""
     for pack, rel in LUA_OVLS.items():
         ovl = os.path.join(args.ovldata, *rel)
         dst = os.path.join(out, "lua", pack)
@@ -133,6 +147,7 @@ def export_lua(args, luadec, out, report):
 
 
 def export_ui(args, out, tmp, report):
+    """Export the game's UI source. Add the file count to report."""
     print("UI: extracting the UI package (a minute) ...", flush=True)
     ovl = os.path.join(args.ovldata, *UI_OVL)
     dump = os.path.join(tmp, "ui")
@@ -145,6 +160,7 @@ def export_ui(args, out, tmp, report):
 
 
 def export_data(args, out, report):
+    """Export the game's databases. Add their names to report."""
     print("Data: game databases ...", flush=True)
     dst = os.path.join(out, "data")
     cobra_extract(args, os.path.join(args.ovldata, *DATA_OVL), dst, ".fdb")
@@ -152,6 +168,7 @@ def export_data(args, out, report):
 
 
 def export_mods(args, out, tmp, report):
+    """Export each installed mod. Add its file counts to report."""
     report["mods"] = {}
     for pack in sorted(os.listdir(args.ovldata)):
         src = os.path.join(args.ovldata, pack)
@@ -181,7 +198,7 @@ def export_mods(args, out, tmp, report):
 
 
 def steam_build(game):
-    """The Steam build id from steamapps/appmanifest_<app>.acf next to common/."""
+    """Return the game's Steam build number, or "unknown"."""
     acf = os.path.join(os.path.dirname(os.path.dirname(game)), f"appmanifest_{STEAM_APP_ID}.acf")
     try:
         with open(acf, encoding="utf-8", errors="replace") as f:
@@ -192,6 +209,7 @@ def steam_build(game):
 
 
 def git_head(path):
+    """Return a checkout's short commit hash, or "unknown"."""
     try:
         return subprocess.run(["git", "-C", path, "rev-parse", "--short", "HEAD"],
                               capture_output=True, text=True).stdout.strip() or "unknown"
@@ -200,6 +218,7 @@ def git_head(path):
 
 
 def file_list(root):
+    """Return the path, size and SHA-1 of each file, except MANIFEST.json."""
     files = []
     for base, _, names in os.walk(long_path(root)):
         for n in names:
