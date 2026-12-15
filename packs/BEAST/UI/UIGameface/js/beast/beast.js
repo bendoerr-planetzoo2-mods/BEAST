@@ -424,6 +424,11 @@ export function page() {
     return current ? current.page() : { version: VERSION, where: null, status: new Map(), extraLists: 0 };
 }
 
+// BEAST's own (toolbar.js): a mod's page or BEAST's settings page shows on this page now
+export function pageShown() {
+    return current ? !!(current.pages.shown() || current.pages.top()) : false;
+}
+
 // BEAST's own (data.js, rows.js): fn(open) on Lua's hub-open (true) and hub-close (false), and at once when the
 // page already knows; returns a function that stops it (phase 4 plan 5a a)
 export function onHubGate(fn) {
