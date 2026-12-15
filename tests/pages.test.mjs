@@ -5,7 +5,7 @@
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPages, CANCEL, MAX_ERRORS, OPEN_CHECK_MS, TRADE_ROOT } from '../packs/BEAST/UI/UIGameface/js/beast/pages.js';
+import { createPages, CANCEL, ESC_GAP_MS, MAX_ERRORS, OPEN_CHECK_MS, PAUSE, TRADE_ROOT } from '../packs/BEAST/UI/UIGameface/js/beast/pages.js';
 
 // elements with classes, children, text and listeners; querySelector by one class
 function node(tag = 'div') {
@@ -336,4 +336,31 @@ test('park-close leaves a hub page alone; Lua\'s pushes reach a park page', () =
     assert.equal(p.isShown(), false);
     p.send('run', 'Cheetah');
     assert.deepEqual(s.sent.at(-1), ['BEAST_PageEvent', 'Zbm\tMain\trun\tCheetah']);
+});
+
+test('Esc in a zoo is the game\'s PauseMenu input: it closes a park page; one press closes one page (S37a)', () => {
+    let now = 1000;
+    const s = setup({ now: () => now });
+    s.pages.onList(PARK_MODS, 'park');
+    const p = s.pages.handle('Zbm').get('Main');
+    const why = [];
+    p.onHide(w => why.push(w));
+    p.show();
+    const pause = { inputName: PAUSE, button: { isPressed: () => true } };
+    assert.equal(s.pages.blockInput(pause), true, 'blocked: no pause menu');
+    assert.equal(p.isShown(), false);
+    assert.deepEqual(why, ['esc']);
+    // the settings page over the mod's page: Cancel and PauseMenu from one press close the top one only
+    p.show();
+    const over = s.pages.beastPage('Settings', 'BEAST settings');
+    over.show();
+    now += ESC_GAP_MS;
+    s.pages.blockInput(cancel());
+    s.pages.blockInput(pause);
+    assert.equal(over.isShown(), false);
+    assert.equal(p.isShown(), true, 'the second input of the same press closes nothing');
+    now += ESC_GAP_MS;
+    s.pages.blockInput(pause);
+    assert.equal(p.isShown(), false, 'the next press closes the mod\'s page');
+    assert.equal(s.pages.blockInput({ inputName: PAUSE, button: { isPressed: () => false } }), false, 'no page: the game\'s own');
 });

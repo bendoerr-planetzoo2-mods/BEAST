@@ -40,6 +40,8 @@
 export const OPEN_CHECK_MS = 250;                        // while a page shows, how often the trade centre is checked
 export const TRADE_ROOT = 'AnimalMarketModule_root';     // the trade centre's root (AnimalMarketModule.js), 'hidden' when closed
 export const CANCEL = 'UI_Cancel';                       // InputName.Cancel (InputTypes.js): Esc and the pad's B
+export const PAUSE = 'UI_PauseMenu';                     // ProjectInput.PauseMenu (ProjectInput.js): Esc in a zoo (S37a)
+export const ESC_GAP_MS = 200;                           // one Esc press closes one page, whichever of its inputs comes
 export const MAX_ERRORS = 3;                             // a listener's errors before it is switched off
 export const WIDTH_MIN = 40;                             // a page's width in rem, as BEAST.ModPages checks it
 export const WIDTH_MAX = 200;
@@ -49,7 +51,7 @@ const clean = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ');
 const message = e => String((e && e.message) || e);
 
 // env: { document, report(mod, status, text), trigger(name, value), setInterval, clearInterval, loadInput(),
-//        openSettings(mod) }
+//        openSettings(mod), now() (ms; Date.now when left out) }
 // loadInput: the game's Input.js (a promise of the module), for its onShouldBlockInput. openSettings: the gear in a
 // page's header (BEAST's settings page, settingspage.js; TCM plan B5, its 3.4)
 export function createPages(env) {
@@ -318,14 +320,24 @@ export function createPages(env) {
         if (here === 'park' && !open) closeAll('world');
     }
 
-    // the game's onShouldBlockInput (Input.js): while a page shows, no game input goes further; the Cancel press
-    // closes the top one (BEAST's own over a mod's)
+    // the game's onShouldBlockInput (Input.js): while a page shows, no game input goes further; Esc's press closes the
+    // top one (BEAST's own over a mod's). Esc is the game's Cancel input in the trade centre and its PauseMenu input in
+    // a zoo (ProjectInput.js; S37a: a park page blocked Esc but didn't close on Cancel); either closes a page, and one
+    // press closes one page, if both come
+    const ESC_INPUTS = new Set([CANCEL, PAUSE]);
+    let lastEsc = -Infinity;
     function blockInput(e) {
         const active = top || shown;
         if (!active || !e) return false;
-        if (e.inputName === CANCEL) {
+        if (ESC_INPUTS.has(e.inputName)) {
             try {
-                if (e.button && e.button.isPressed()) active.close('esc');
+                if (e.button && e.button.isPressed()) {
+                    const t = typeof env.now === 'function' ? env.now() : Date.now();
+                    if (t - lastEsc >= ESC_GAP_MS) {
+                        lastEsc = t;
+                        active.close('esc');
+                    }
+                }
             } catch (err) {
                 env.report('BEAST', 'fail', `a page's Esc: ${message(err)}`);
             }
