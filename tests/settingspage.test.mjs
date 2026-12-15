@@ -58,6 +58,8 @@ function setup() {
     const pages = createPages({
         document: doc, report: (m, s, t) => reports.push(`${m} ${s} ${t}`), trigger: (n, v) => sent.push([n, v]),
         setInterval: () => 1, clearInterval: () => {}, openSettings: mod => sp.open(mod),
+        // each Esc a second after the last: separate presses (pages.js ESC_GAP_MS)
+        now: (() => { let t = 0; return () => (t += 1000); })(),
     });
     pages.onList([{ name: 'Tcm', pages: [{ name: 'Desk', title: 'Trade Center Master - Sales Desk' }] }, { name: 'Plain', pages: [{ name: 'P', title: 'Plain' }] }]);
     sp = createSettingsPage({ document: doc, pages, settings, trigger: (n, v) => sent.push([n, v]), report: () => {} });
