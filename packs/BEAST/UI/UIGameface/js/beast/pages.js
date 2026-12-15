@@ -17,10 +17,16 @@
 //
 // - A hub page belongs to Animal Trading & Storage (owner, 2026-12-09): show() does nothing while it is closed, and
 //   the page closes with it. A park page shows in a zoo, over its HUD, and closes when the park ends (Lua's
-//   park-close). One page shows at a time: showing one closes another.
-// - The X and Esc close the page only. Esc reaches the game as its Cancel input (UI_Cancel), which closes the trade
-//   centre: while a page shows, BEAST blocks that input through the game's own onShouldBlockInput and closes the page
-//   instead. The game's buttons act on the press, so the press is the one that closes. Every other game input is
+//   park-close). A kept park (Trading & Storage, Exit to Main Menu) has no park-close: a Lua Show then shows the page
+//   when the player is back in the zoo, as intended (only the player's own clicks open ZBM's page). One page of a kind
+//   shows at a time: showing one closes another. A hub page and a park page could show at once only if Lua showed a
+//   park page while a hub page is open over the trade centre; ZBM never does.
+// - The X and Esc close the page only. While a page shows, BEAST blocks every game input through the game's own
+//   onShouldBlockInput and closes the page on Esc's input instead. Which input Esc is: in the trade centre the game's
+//   Cancel (UI_Cancel; the trade centre claims it); in a zoo with nothing open its PauseMenu (UI_PauseMenu; the HUD
+//   claims Cancel only while a browser or panel is open). Either closes a page, one page per press. On a pad: B is
+//   Cancel, which the trade centre hears; in an idle zoo nothing polls Cancel, so B doesn't reach a park page and
+//   Start (PauseMenu) closes it instead. Gamepad play isn't supported further (ZBM plan B6). The game's buttons act on the press, so the press is the one that closes. Every other game input is
 //   blocked too while a page shows (keys and the pad: the trade centre's Quick Buy, rename, Select, its tabs and Reset
 //   All Filters act on what it has focused under the card; Kitten on #76). The page's own clicks and typing are DOM
 //   events, which that signal doesn't carry.
@@ -39,7 +45,7 @@
 
 export const OPEN_CHECK_MS = 250;                        // while a page shows, how often the trade centre is checked
 export const TRADE_ROOT = 'AnimalMarketModule_root';     // the trade centre's root (AnimalMarketModule.js), 'hidden' when closed
-export const CANCEL = 'UI_Cancel';                       // InputName.Cancel (InputTypes.js): Esc and the pad's B
+export const CANCEL = 'UI_Cancel';                       // InputName.Cancel (InputTypes.js): Esc in the trade centre, the pad's B there
 export const PAUSE = 'UI_PauseMenu';                     // ProjectInput.PauseMenu (ProjectInput.js): Esc in a zoo (S37a)
 export const ESC_GAP_MS = 200;                           // one Esc press closes one page, whichever of its inputs comes
 export const MAX_ERRORS = 3;                             // a listener's errors before it is switched off

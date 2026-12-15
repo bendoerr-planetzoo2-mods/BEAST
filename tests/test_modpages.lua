@@ -275,4 +275,29 @@ end
 check(noPark({ { name = "A", title = "A", where = "park" } }):find("a park page needs a park script", 1, true) ~= nil, "a park page with no park script: skipped")
 check(noPark({ { name = "A", title = "A" } }) == "", "a hub page with a hub script and no park script: fine")
 
+-----------------------------------------------------------------------
+-- 7. Leaving the park: the park page hears park-close, the hub page doesn't
+-----------------------------------------------------------------------
+game({ { "Zbm", mod("Zbm", MIXED) } })
+G.sWorld = "startscreenglobe"
+G.startScreen(true)
+G.advance(2)
+G.GameScript.TransitionToNewWorld(G.GameScript, "startscreenglobe", "franchise")
+G.startScreen(false)
+G.advance(1)
+oHub = page("UI.Controllers.FrontEndUI", HUB)
+oPark = page("UI.Controllers.HUDUI", PARK)
+oHub.tSent, oPark.tSent = {}, {}
+G.GameScript.TransitionToNewWorld(G.GameScript, "franchise", "startscreenglobe")
+G.advance(1)
+local function worldEvents(o)
+	local t = {}
+	for _, w in ipairs(sent(o, "BEAST_World")) do
+		t[#t + 1] = w.event
+	end
+	return table.concat(t, ",")
+end
+check(string.find(worldEvents(oPark), "park-close", 1, true) ~= nil, "the park page hears park-close (" .. worldEvents(oPark) .. ")")
+check(string.find(worldEvents(oHub), "park-close", 1, true) == nil, "the hub page doesn't (" .. worldEvents(oHub) .. ")")
+
 G.done("modpages")

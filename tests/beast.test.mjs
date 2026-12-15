@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createPage, modsLine, ASK_MS, GIVE_UP_MS, LOAD_MS, LINE_MS, VERSION, report as moduleReport, page as modulePage } from '../packs/BEAST/UI/UIGameface/js/beast/beast.js';
 
 // a page with a fake engine and a clock that moves only when told
-function fakePage(scripts = {}) {
+function fakePage(scripts = {}, extra = {}) {
     let now = 0;
     let nextId = 1;
     const timers = new Map(); // id -> { at, fn, every }
@@ -56,6 +56,7 @@ function fakePage(scripts = {}) {
         }
         await settle();
     }
+    Object.assign(env, extra);
     const p = createPage(env);
     return {
         p, env, sent, imported, styles, advance, lines,
@@ -385,4 +386,41 @@ test('start(mod): mod.pages on the park page for a mod with park pages; its hub 
     assert.deepEqual(calls[0].pages.names(), ['Main']);
     park.deliver('BEAST_World', { event: 'park-close' });
     assert.equal(park.p.page().hubOpen, null, 'park-close is not the hub gate');
+});
+
+// a small DOM for pages.js: elements with classes, children, style and listeners
+function pageDoc() {
+    const node = () => {
+        const classes = new Set();
+        const n = {
+            children: [], style: {}, textContent: '',
+            get className() { return [...classes].join(' '); },
+            set className(v) { classes.clear(); for (const c of String(v).split(/\s+/).filter(Boolean)) classes.add(c); },
+            classList: { contains: c => classes.has(c), add: c => classes.add(c), remove: c => classes.delete(c) },
+            appendChild(c) { n.children.push(c); return c; },
+            addEventListener() {},
+            querySelector: () => null,
+        };
+        return n;
+    };
+    const body = node();
+    return { body, createElement: () => node(), querySelector: () => null };
+}
+
+test('park-close from Lua closes an open park page, why world (ZBM B6: the wiring in beast.js)', async () => {
+    let mod = null;
+    const park = fakePage({ 'js/mods/zbm/park.js': { ms: 5, module: { start: m => { mod = m; } } } }, { document: pageDoc() });
+    park.p.start();
+    park.deliver('BEAST_List', { where: 'park', via: 'push', beast: '0.1.0',
+        mods: [{ name: 'Zbm', version: '0.1.0', css: [], scripts: ['js/mods/zbm/park.js'], pages: [{ name: 'Main', title: 'ZBM', where: 'park' }] }] });
+    await park.advance(ASK_MS + 50);
+    const page = mod.pages.get('Main');
+    const why = [];
+    page.onHide(w => why.push(w));
+    assert.equal(page.show(), true);
+    park.deliver('BEAST_World', { event: 'hub-close', hubOpen: false });
+    assert.equal(page.isShown(), true, 'the hub gate leaves a park page');
+    park.deliver('BEAST_World', { event: 'park-close' });
+    assert.equal(page.isShown(), false);
+    assert.deepEqual(why, ['world']);
 });
