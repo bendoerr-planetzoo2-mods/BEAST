@@ -24,7 +24,9 @@
 // Each mod's code (onClick, isOn) runs in its own try/catch; an error is reported for its mod. When onClick or isOn
 // throws MAX_ERRORS times in a row (each counts its own; a call that succeeds starts its count again), that button is
 // switched off for the run: removed, reported, and its mod and id refused if added again. The other buttons keep
-// running. Adding a button places the dock and runs no button's isOn; each tick runs every button's.
+// running. Adding a button places the dock and runs no button's isOn; each tick runs every button's. So isOn runs
+// every TICK_MS from the first tick: one that throws until its page is ready is switched off in under a second. An
+// isOn that can't answer yet returns false; it doesn't throw.
 
 export const TOOLS_ROOT = 'ToolsBar_root';
 export const TOOLS_BUTTONS = 'ToolsBar_buttons';
