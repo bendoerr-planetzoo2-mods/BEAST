@@ -1,6 +1,6 @@
 // BEAST's buttons in the zoo's left toolbar (phase 4 plan 5d E8; Zoo Breeding Master release 1 plan B7): toolbarcore.js
 // wired to the page. Mods take addToolbarButton from hooks.js; the dock is built when the first button is added.
-import { report } from '/js/beast/beast.js';
+import { pageShown, report } from '/js/beast/beast.js';
 import { createToolbar } from '/js/beast/toolbarcore.js';
 
 let bar = null;
@@ -13,6 +13,7 @@ function toolbar() {
             report,
             setInterval: (fn, n) => globalThis.setInterval(fn, n),
             clearInterval: id => globalThis.clearInterval(id),
+            covered: pageShown,
         });
     }
     return bar;

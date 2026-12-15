@@ -82,6 +82,7 @@ function setup() {
     toolButtons.box = { left: 10, top: 720, width: 50, height: 260, bottom: 980 };
     const reports = [];
     const timers = new Map();
+    const page = { shown: false };
     let next = 1;
     const bar = createToolbar({
         document: doc,
@@ -89,9 +90,10 @@ function setup() {
         report: (m, s, t) => reports.push(`${m} ${s} ${t}`),
         setInterval: (fn, ms) => { const id = next++; timers.set(id, { fn, ms }); return id; },
         clearInterval: id => timers.delete(id),
+        covered: () => page.shown,
     });
     const tick = () => { for (const t of [...timers.values()]) t.fn(); };
-    return { body, doc, hud, tools, toolButtons, bar, reports, timers, tick };
+    return { body, doc, hud, tools, toolButtons, bar, reports, timers, tick, page };
 }
 
 const PARTS = ['Button_root', 'Button_bg', 'Button_bgPattern', 'ButtonOutline_root', 'Button_content', 'Icon_root'];
@@ -163,6 +165,38 @@ test('hover, down and toggled reach every part, the outline too; the label shows
     on = false;
     s.tick();
     assert.deepEqual(carrying(slot, 'toggled'), [], 'and each tick');
+});
+
+test('a BEAST page over the dock: no hover, press or label left, at once from a click, on the tick from elsewhere (S37)', () => {
+    const s = setup();
+    s.bar.addToolbarButton(button('a', { order: 1, onClick: () => { s.page.shown = true; }, isOn: () => s.page.shown }));
+    s.bar.addToolbarButton(button('b', { order: 2 }));
+    const [a, b] = slots(s);
+    const left = slot => [carrying(slot, 'hover'), carrying(slot, 'down'), slot.classList.contains('BEAST_toolHover')];
+    // a click that opens no page leaves the hover, as the game's buttons
+    b.fire('mouseenter');
+    b.fire('click');
+    s.tick();
+    assert.deepEqual(left(b), [PARTS, [], true]);
+    b.fire('mouseleave');
+    // the page covers the button: no mouseleave comes
+    a.fire('mouseenter');
+    a.fire('mousedown', { button: 0 });
+    a.fire('mouseup', { button: 0 });
+    a.fire('click');
+    assert.deepEqual(left(a), [[], [], false]);
+    assert.deepEqual(carrying(a, 'toggled'), PARTS, 'its page shows');
+    // shown from elsewhere (Lua) while the mouse is on a button, the left button held
+    s.page.shown = false;
+    b.fire('mouseenter');
+    b.fire('mousedown', { button: 0 });
+    s.page.shown = true;
+    s.tick();
+    assert.deepEqual(left(b), [[], [], false]);
+    s.page.shown = false;
+    s.tick();
+    a.fire('mouseenter');
+    assert.deepEqual(left(a), [PARTS, [], true], 'the page closed: hover as before');
 });
 
 test('wildArea on every part while the HUD is in a Release-to-Wild area (HUD_root RTW), as the game\'s tool buttons', () => {

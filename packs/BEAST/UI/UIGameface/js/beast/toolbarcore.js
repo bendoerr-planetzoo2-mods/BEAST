@@ -23,7 +23,8 @@
 //   while the mouse is over it, with its label to its right; 'down' while the left button is held on it (off at its
 //   release or leaving, as ButtonBehaviour.js); 'toggled' while isOn() says so; 'wildArea' while the HUD is in a
 //   Release-to-Wild area (HUD_root's 'RTW', HUDModule.js), as ToolsBar.js gives the game's own tool buttons;
-// - when the dock or a button hides, its hover, down and label are cleared: no mouseleave may come then (photo mode).
+// - when the dock or a button hides, or a BEAST page covers the dock, its hover, down and label are cleared: no
+//   mouseleave may come then (photo mode; a button that opens its mod's page, S37).
 // Each mod's code (onClick, isOn) runs in its own try/catch; an error is reported for its mod. When onClick or isOn
 // throws MAX_ERRORS times in a row (each counts its own; a call that succeeds starts its count again), that button is
 // switched off for the run: removed, reported, and its mod and id refused if added again. The other buttons keep
@@ -48,7 +49,8 @@ const MODIFIERS = 'round secondary horizontalHover';
 
 const message = e => String((e && e.message) || e);
 
-// env: { document, innerHeight(), report(mod, status, text), setInterval, clearInterval }
+// env: { document, innerHeight(), report(mod, status, text), setInterval, clearInterval, covered() (a BEAST page shows
+// over the dock; left out: never) }
 export function createToolbar(env) {
     const buttons = new Map();     // "mod\tid" -> button
     const switchedOff = new Set(); // "mod\tid" of the buttons switched off: refused for the run
@@ -166,6 +168,7 @@ export function createToolbar(env) {
         slot.addEventListener('click', () => {
             if (b.off) return;
             guard(b, 'onClick', () => b.onClick(), undefined);
+            calmCovered();
             sync(b);
         });
         b.slot = slot;
@@ -177,6 +180,11 @@ export function createToolbar(env) {
         b.mark('hover', false);
         b.mark('down', false);
         setClass(b.slot, 'BEAST_toolHover', false);
+    }
+
+    // under a page every button: the mouse can't be on one
+    function calmCovered() {
+        if (typeof env.covered === 'function' && env.covered()) for (const b of buttons.values()) calm(b);
     }
 
     function sync(b) {
@@ -253,6 +261,7 @@ export function createToolbar(env) {
     // one tick: the dock placed, then each button's toggled state
     function place() {
         if (layout()) for (const b of ordered()) sync(b);
+        calmCovered();
     }
 
     function start() {
