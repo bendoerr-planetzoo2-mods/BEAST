@@ -26,8 +26,9 @@
 //   Cancel (UI_Cancel; the trade centre claims it); in a zoo with nothing open its PauseMenu (UI_PauseMenu; the HUD
 //   claims Cancel only while a browser or panel is open). Either closes a page, one page per press. On a pad: B is
 //   Cancel, which the trade centre hears; in an idle zoo nothing polls Cancel, so B doesn't reach a park page and
-//   Start (PauseMenu) closes it instead. Gamepad play isn't supported further (ZBM plan B6). The game's buttons act on the press, so the press is the one that closes. Every other game input is
-//   blocked too while a page shows (keys and the pad: the trade centre's Quick Buy, rename, Select, its tabs and Reset
+//   Start (PauseMenu) closes it instead. Gamepad play isn't supported further (ZBM plan B6).
+//   The game's buttons act on the press, so the press is the one that closes. Every other game input is blocked too
+//   while a page shows (keys and the pad: the trade centre's Quick Buy, rename, Select, its tabs and Reset
 //   All Filters act on what it has focused under the card; Kitten on #76). The page's own clicks and typing are DOM
 //   events, which that signal doesn't carry.
 // - onHide(why): 'x', 'esc', 'mod' (hide()), 'lua' (Lua's Hide), 'another' (another page showed), 'closed' (the trade
