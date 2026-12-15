@@ -261,7 +261,7 @@ local function checkMod(tMod)
 			return nil, "it has pages, and BEAST's pages module didn't load"
 		end
 		local sWhyPages
-		tModPages, sWhyPages = ModPages.Check(tMod.pages, tHub ~= nil and #tHub.tScripts > 0)
+		tModPages, sWhyPages = ModPages.Check(tMod.pages, { hub = tHub ~= nil and #tHub.tScripts > 0, park = tPark ~= nil and #tPark.tScripts > 0 })
 		if tModPages == nil then
 			return nil, sWhyPages
 		end
