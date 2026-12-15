@@ -179,10 +179,10 @@ class CheckGameUpdate(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             cgu.main(["--old", self.old, "--new", self.new, "--pages", self.pages])
-        self.assertIn("text: no .bin in new", out.getvalue())
+        self.assertIn("text: no bytecode in new", out.getvalue())
         self.assertIn("by decompiled text", out.getvalue())
-        self.assertEqual(self.basis()["UI.Controllers.FrontEndUI"], ("changed", "text: no .bin in new"))
-        self.assertEqual(self.basis()["UI2.ViewWrapper"], ("same", "text: no .bin in either"))
+        self.assertEqual(self.basis()["UI.Controllers.FrontEndUI"], ("changed", "text: no bytecode in new"))
+        self.assertEqual(self.basis()["UI2.ViewWrapper"], ("same", "text: no bytecode in either"))
 
     def test_beast_pages_lists_every_hook(self):
         # the real data module: every hooked module and the page files are in the list
