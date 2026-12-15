@@ -10,25 +10,42 @@
 --
 --  The snapshot is PZ2QoL's park scan's (pz2qol.kin.lua, fork d9e56bf), so
 --  Zoo Breeding Master's carried planner gets the inputs it was tuned on
---  (ZBM plan 8.2): { v, seq, scope = "park", speciesFacts, mode, park,
+--  (ZBM plan 8.2): { v, seq, scope = "park", groups, speciesFacts, mode, park,
 --  tradeCentre, habitats, habs, animals, anc, bondsOk }, each animal
 --  { id, key, guid, name, species, sex, juv, contra, infertile, preg,
 --  alpha, age, ageQ, lt, away, moving, boxed, sick, hab, loc, qReady } and,
 --  by group: genes; par (and the snapshot's anc); mates and bond (and
 --  bondsOk); adultAge, adultIn, out. Groups no mod asked for are left out.
---  Exhibit animals come as PZ2QoL's ("x<uid>" ids).
+--  Exhibit animals come as PZ2QoL's ("x<uid>" ids). One field is BEAST's:
+--  groups, the job's groups (the asks' union at its start) in GROUP_ORDER;
+--  the page gives a snapshot only to the subscribers whose groups it holds.
 --
 --  Work (5d E5): from BEAST's tick runner (BEAST.Tick), before the mods'
 --  ticks, under the park guard (BEAST.World.ParkSafe): a frame the guard
 --  doesn't pass drops the job in hand (the start screen came up, a world
---  switch, Exit to Main Menu over a kept park). Each frame's work stops at
---  SLICE_MS of the game's performance timer, and counts against the mods'
---  shared 2 ms. Listing the park's animals runs in a frame of its own; the
---  reads go BATCH ids a call; the bond pass, the ancestors, the encoding
---  and the parts follow, each sliced the same way.
+--  switch, Exit to Main Menu over a kept park). While the fetch is idle (no
+--  job and no start due: Idle()) the tick runner doesn't call it and
+--  doesn't ask the guard for it. Each frame's work stops at SLICE_MS of the
+--  game's performance timer, and counts against the mods' shared 2 ms.
+--  Listing the park's animals runs in a frame of its own; the reads go
+--  BATCH ids a call; the bond pass (a call a step; a bonded animal's
+--  candidates gathered at its own first step), the ancestors, the encoding
+--  and the parts follow, each sliced the same way. One step each, not
+--  sliced: the listing, the grouping of adults for the bond pass (one walk
+--  over them), the snapshot's head (with the species facts) and the join
+--  of the encoded animals. Their cost in a big zoo isn't measured: read
+--  nMaxMs (State()) in the game, in the largest zoo, one with many
+--  monogamous animals.
 --  Starts: an ask, or a change seen while a mod watches: every WATCH_S the
 --  habitats' members are listed (a frame of its own) and compared with the
---  last fetch's. Starts are at least MERGE_S apart; asks in between wait.
+--  last fetch's. The watch sees which animal is in which habitat and the
+--  exhibits' animal ids, nothing else: a pregnancy, an age group or a new
+--  bond starts no fetch until something moves; a mod that needs it sooner
+--  asks (refresh). Starts are at least MERGE_S apart; asks in between wait.
+--  Kept until the park closes: each animal's GUID, parents and genes
+--  (tStatic; each group read the first time a job asks for it) and the
+--  absent ancestors' parents (a failed lookup isn't kept). Species facts
+--  are kept for the run.
 --  State lives in BEASTState.tParkFetch (BEAST spec 2.46).
 -----------------------------------------------------------------------
 local global   = _G
@@ -55,7 +72,11 @@ local MERGE_S        = 5      -- starts at least this far apart
 local WATCH_S        = 5      -- the change check, while a mod watches
 local CHUNK          = 12000  -- characters a BEAST_ParkChunk event
 local ANCESTOR_DEPTH = 4      -- generations above an absent parent
-local GROUPS         = { list = true, genes = true, parents = true, bonds = true, growth = true }
+local GROUP_ORDER    = { "list", "genes", "parents", "bonds", "growth" }  -- parkdata.js's GROUPS
+local GROUPS         = {}
+for _, g in ipairs(GROUP_ORDER) do
+	GROUPS[g] = true
+end
 local VERSION        = 1
 
 ParkFetch.SLICE_MS, ParkFetch.BATCH, ParkFetch.MERGE_S, ParkFetch.WATCH_S, ParkFetch.CHUNK = SLICE_MS, BATCH, MERGE_S, WATCH_S, CHUNK
@@ -182,17 +203,25 @@ local function roundAge(n)
 	return math.floor(n * 10 + 0.5) / 10
 end
 
+-- a game call's result, or nil when it failed; a false result stays false
+-- (callers test for it: IsHabitat, the collective species)
 local function try(o, sName, ...)
 	if o == nil or type(o[sName]) ~= "function" then
 		return nil
 	end
 	local bOk, v = pcall(o[sName], o, ...)
-	return bOk and v or nil
+	if not bOk then
+		return nil
+	end
+	return v
 end
 
 local function enum(o, sName)
 	local bOk, v = pcall(function() return o[sName] end)
-	return bOk and v or nil
+	if not bOk then
+		return nil
+	end
+	return v
 end
 
 -----------------------------------------------------------------------
@@ -391,24 +420,30 @@ local function entityName(e)
 	return (bOk and type(s) == "string" and s ~= "") and s or nil
 end
 
--- what doesn't change while an animal lives: its GUID, parents and genes (cached by entity)
+-- what doesn't change while an animal lives: its GUID, parents and genes
+-- (cached by entity). Each group is read the first time a job asks for it
+-- (bPar, bGenes), so a later job asking more finds it filled, not the
+-- empty parents or missing genes an earlier, narrower job left
 local function static(tJob, e)
 	local animals = tJob.animals
 	local sKey = idString(e)
 	local guid = try(animals, "EntityIDToAnimalGUID", e)
 	local sGuid = guidString(guid)
 	local t = F.tStatic[sKey]
-	if t ~= nil and t.sGuid == sGuid then
-		return t
+	if t == nil or t.sGuid ~= sGuid then
+		t = { sGuid = sGuid, tPar = array() }
+		F.tStatic[sKey] = t
 	end
-	t = { sGuid = sGuid, tPar = array() }
-	if sGuid ~= "" and tJob.tGroups.parents then
-		t.tPar = parentList(try(animals, "GetParents", guid))
+	if tJob.tGroups.parents and not t.bPar then
+		if sGuid ~= "" then
+			t.tPar = parentList(try(animals, "GetParents", guid))
+		end
+		t.bPar = true
 	end
-	if tJob.tGroups.genes then
+	if tJob.tGroups.genes and not t.bGenes then
 		t.tGenes = geneStrings(try(animals, "GetGenes", e))
+		t.bGenes = true
 	end
-	F.tStatic[sKey] = t
 	return t
 end
 
@@ -637,6 +672,10 @@ local function bondIcon(tJob, e, nOther)
 	return s
 end
 
+-- the bond pass's set-up, one step: the adults grouped by habitat and
+-- species (one walk over them) and a job per bonded animal; each job's
+-- candidates are gathered at its own first step (bondStep), so no step
+-- walks every bonded animal's group
 local function bondJobs(tJob)
 	tJob.tBondJobs, tJob.nBondJob, tJob.nBondCand = {}, 1, 0
 	tJob.nBondCalls, tJob.nBondFails, tJob.bBondsOk = 0, 0, true
@@ -650,17 +689,24 @@ local function bondJobs(tJob)
 		tGroupsBy[sKey] = tGroupsBy[sKey] or {}
 		table.insert(tGroupsBy[sKey], x)
 	end
+	tJob.tBondGroups = tGroupsBy
 	for _, b in ipairs(tJob.tBonded) do
-		local sMate = idString(b.nMate)
-		local tCands = {}
-		for _, o in ipairs(tGroupsBy[tostring(b.tRec.hab) .. "|" .. tostring(b.tRec.species)] or {}) do
-			if o.e ~= b.e and o.tRec.id ~= sMate and compatibleSexes(b.tRec, o.tRec) then
-				tCands[#tCands + 1] = o
-			end
-		end
-		b.tRec.bond = { mate = sMate, ring = false, lock = array() }
-		tJob.tBondJobs[#tJob.tBondJobs + 1] = { b = b, tCands = tCands }
+		b.tRec.bond = { mate = idString(b.nMate), ring = false, lock = array() }
+		tJob.tBondJobs[#tJob.tBondJobs + 1] = { b = b }
 	end
+end
+
+-- a bonded animal's candidates: the other adults of its species in its
+-- habitat, not its mate, of a sex it could breed with
+local function bondCandidates(tJob, b)
+	local tCands = {}
+	local sMate = b.tRec.bond.mate
+	for _, o in ipairs(tJob.tBondGroups[tostring(b.tRec.hab) .. "|" .. tostring(b.tRec.species)] or {}) do
+		if o.e ~= b.e and o.tRec.id ~= sMate and compatibleSexes(b.tRec, o.tRec) then
+			tCands[#tCands + 1] = o
+		end
+	end
+	return tCands
 end
 
 -- one bond call's worth of the pass; true when the pass is done
@@ -672,6 +718,7 @@ local function bondStep(tJob)
 	local b = job.b
 	local animals = tJob.animals
 	if tJob.nBondCand == 0 then
+		job.tCands = bondCandidates(tJob, b)
 		b.tRec.bond.ring = bondIcon(tJob, b.e, b.nMate) == "ring"
 		local bHere = false
 		pcall(function()
@@ -755,9 +802,13 @@ local function ancestorStep(tJob)
 	local g = tJob.tFrontier[tJob.nFront]
 	local tPar = F.tAncestors[g]
 	if tPar == nil then
-		tPar = parentsOf(tJob, g) or false
-		F.tAncestors[g] = tPar
+		tPar = parentsOf(tJob, g)
+		-- a failed lookup isn't kept: the next fetch asks again
+		if tPar ~= nil then
+			F.tAncestors[g] = tPar
+		end
 	end
+	-- a lookup that failed is left out of anc (unknown), not sent as "no parents"
 	tJob.tAnc[g] = tPar or false
 	for _, p in ipairs(tPar or {}) do
 		if not tJob.tPresent[p] and tJob.tAnc[p] == nil then
@@ -863,8 +914,15 @@ local function snapshot(tJob)
 			tTrade = { id = idString(nId), name = entityName(nId) or "Trade centre" }
 		end
 	end)
+	-- the groups this snapshot holds: the page gives it only to subscribers it covers
+	local tGroups = array()
+	for _, g in ipairs(GROUP_ORDER) do
+		if tJob.tGroups[g] then
+			tGroups[#tGroups + 1] = g
+		end
+	end
 	local t = {
-		v = VERSION, seq = tJob.nSeq, scope = "park", speciesFacts = speciesFacts(tJob), mode = sMode,
+		v = VERSION, seq = tJob.nSeq, scope = "park", groups = tGroups, speciesFacts = speciesFacts(tJob), mode = sMode,
 		park = type(sPark) == "string" and sPark or "", tradeCentre = tTrade, habitats = tHabitats, habs = tHabs,
 		animals = tJob.tAnimals,
 	}
@@ -922,12 +980,20 @@ local function step(tJob)
 		end
 		tJob.nExhibitIndex = tJob.nExhibitIndex + #tSlice
 		local bOk, tData = pcall(exhibits.GetUIAnimalListDataForIDs, exhibits, tSlice)
-		if bOk and type(tData) == "table" then
+		if not bOk or type(tData) ~= "table" then
+			-- as the habitats' reads: one bad id must not hide the others
+			tData = {}
 			for _, uid in ipairs(tSlice) do
-				local t = tData[uid]
-				if type(t) == "table" and t.bAlive ~= false then
-					addExhibitAnimal(tJob, uid, t)
+				local bOne, tOne = pcall(exhibits.GetUIAnimalListDataForIDs, exhibits, { uid })
+				if bOne and type(tOne) == "table" then
+					tData[uid] = tOne[uid]
 				end
+			end
+		end
+		for _, uid in ipairs(tSlice) do
+			local t = tData[uid]
+			if type(t) == "table" and t.bAlive ~= false then
+				addExhibitAnimal(tJob, uid, t)
 			end
 		end
 	elseif tJob.sPhase == "bonds" then
@@ -1024,6 +1090,24 @@ local function drop(sWhy)
 end
 ParkFetch.Drop = drop
 
+-- with no job: whether a start is due now (a mod asks, and an ask waits or
+-- the watch's check is due, and the last start is MERGE_S behind)
+local function startDue(nNow)
+	if not asking() then
+		return false
+	end
+	local bDue = F.bWanted or (watching() and (F.nLastWatch == nil or nNow == nil or nNow - F.nLastWatch >= WATCH_S))
+	local bMerged = F.nLastStart ~= nil and nNow ~= nil and nNow - F.nLastStart < MERGE_S
+	return bDue and not bMerged
+end
+
+-- for the tick runner: true when a frame has nothing to do (no job, no
+-- start due), so it neither calls Frame nor asks the park guard for it. A
+-- job in hand is never idle: a frame the guard doesn't pass drops it
+ParkFetch.Idle = function()
+	return F.tJob == nil and not startDue(clock())
+end
+
 -- one game frame (BEAST.Tick, before the mods' ticks). bSafe: the park
 -- guard passed this frame. -> the ms it spent
 ParkFetch.Frame = function(bSafe)
@@ -1031,18 +1115,13 @@ ParkFetch.Frame = function(bSafe)
 		drop("the park guard closed")
 		return 0
 	end
-	if F.tJob == nil and not asking() then
+	local nNow = clock()
+	if F.tJob == nil and not startDue(nNow) then
 		return 0
 	end
 	local tStart = perfNow()
-	local nNow = clock()
 	local bOk, sErr = pcall(function()
 		if F.tJob == nil then
-			local bDue = F.bWanted or (watching() and (F.nLastWatch == nil or nNow == nil or nNow - F.nLastWatch >= WATCH_S))
-			local bMerged = F.nLastStart ~= nil and nNow ~= nil and nNow - F.nLastStart < MERGE_S
-			if not bDue or bMerged then
-				return
-			end
 			local tAPIs = worldAPIs()
 			local tList = tAPIs and listing(tAPIs)
 			F.nLastWatch = nNow
@@ -1108,13 +1187,15 @@ ParkFetch.Ask = function(sWhere, vLine)
 	F.bWanted = true
 end
 
--- the park closed (BEAST.World park-close): its job and asks go; the next park's page asks again
+-- the park closed (BEAST.World park-close): its job and asks go; the next park's page asks again.
+-- Its animals' records and the ancestors' parents go too: the next park reads its own
 ParkFetch.ParkClosed = function()
 	drop("the park closed")
 	F.tAsks = {}
 	F.bWanted = false
 	F.sLastSig = nil
 	F.tStatic = {}
+	F.tAncestors = {}
 end
 
 -- for BEAST Debug and tests

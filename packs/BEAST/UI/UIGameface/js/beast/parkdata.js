@@ -10,8 +10,13 @@
 // beast.parkfetch.lua). fields: the groups a mod needs, of GROUPS ('list' always comes). A subscription asks Lua for a
 // fetch (BEAST_ParkAsk "mod\tgroups\twatch"); watch (the default) also asks Lua to fetch again when the park's animals
 // change. A mod's last unsubscribe tells Lua it no longer asks ("mod\t-"). refresh(mod) asks for a fresh fetch.
-// Subscribers run in their own try/catch; one is dropped after MAX_ERRORS errors. They run after the event's handler
-// (env.defer), not inside it: triggers started inside an engine.on handler were lost in Gameface (beast.js).
+// A snapshot names the groups it holds (snapshot.groups) and goes only to the subscribers whose groups it holds; one
+// that asked more gets the next, which its ask started. The snapshot is one object, shared: every subscriber and
+// latest() get the same one, so it is read-only (a subscriber that sorts or edits it changes it for every other mod;
+// copy first). Subscribers run in their own try/catch; one is dropped after MAX_ERRORS errors, and its mod's ask is
+// sent again (Lua stops fetching for a mod with no subscriber left). They run after the event's handler (env.defer),
+// not inside it: triggers started inside an engine.on handler were lost in Gameface (beast.js). A subscription made or
+// ended inside a subscriber takes effect from the next snapshot.
 
 export const GROUPS = Object.freeze(['list', 'genes', 'parents', 'bonds', 'growth']);
 export const MAX_ERRORS = 3;
@@ -71,17 +76,31 @@ export function createParkData(env) {
         };
     }
 
+    // whether a snapshot holds every group a subscriber asked for ('list' it always holds)
+    function covers(snap, groups) {
+        const held = snap && Array.isArray(snap.groups) ? snap.groups : [];
+        for (const g of groups) if (g !== 'list' && !held.includes(g)) return false;
+        return true;
+    }
+
+    // to the subscribers of the moment it starts: a copy, so one that unsubscribes and subscribes again inside its
+    // callback isn't called twice; one ended by an earlier callback isn't called
     function deliver() {
-        for (const [mod, set] of subs) {
+        const snap = latest;
+        const seq = seqLatest;
+        for (const [mod, set] of [...subs]) {
             for (const s of [...set]) {
+                if (!set.has(s) || !covers(snap, s.groups)) continue;
                 try {
-                    s.fn({ seq: seqLatest, snapshot: latest });
+                    s.fn({ seq, snapshot: snap });
                 } catch (e) {
                     s.errors += 1;
                     if (s.errors === 1) env.report(mod, 'error', `park data subscriber: ${message(e)}`);
-                    if (s.errors >= MAX_ERRORS) {
-                        set.delete(s);
+                    if (s.errors >= MAX_ERRORS && set.delete(s)) {
                         env.report(mod, 'error', `park data subscriber dropped after ${MAX_ERRORS} errors; last: ${message(e)}`);
+                        // as an unsubscribe: an empty mod goes, and Lua hears the mod's groups now, or that it stopped
+                        if (!set.size && subs.get(mod) === set) subs.delete(mod);
+                        ask(mod);
                     }
                 }
             }

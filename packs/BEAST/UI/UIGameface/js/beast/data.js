@@ -7,10 +7,14 @@
 //   const { rows: list, complete, epoch } = rows('market');   // list: [{ key, slot, context, values }]
 //
 // In a zoo, the park's animals (phase 4 plan 5d E5; ZBM plan B8; parkdata.js): fields are groups ('genes', 'parents',
-// 'bonds', 'growth'; 'list' always comes), and the subscriber gets the whole snapshot:
+// 'bonds', 'growth'; 'list' always comes), and the subscriber gets the whole snapshot, one that holds its groups
+// (snapshot.groups):
 //
 //   subscribe('park', ['genes', 'parents'], ({ seq, snapshot }) => { ... }, 'ZooBreedingMaster');
 //   const { snapshot } = rows('park');
+//
+// The snapshot is read-only: every subscriber, of every mod, and rows('park') get the same object. Sorting
+// snapshot.animals in place or deleting a field changes it for the others; copy what you change.
 import * as DS from '/js/common/core/DataStore.js';
 import { report, onHubGate } from '/js/beast/beast.js';
 import { createData } from '/js/beast/datacore.js';

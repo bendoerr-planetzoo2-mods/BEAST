@@ -16,7 +16,7 @@ test('asks for every group; a snapshot shows on the chip and in the log', () => 
     assert.equal(typeof off, 'function');
     assert.deepEqual(sent, [['BEAST_ParkAsk', 'ParkFetchTest\tlist,genes,parents,bonds,growth\t1']]);
     assert.equal(body.children[0].className, `BEAST_chip ${CHIP}`);
-    const snap = { seq: 2, animals: [{ species: 'Wolf', lt: 'habitat', bond: { ring: true } }, { species: 'Wolf', lt: 'trade' }, { species: 'Zebra', lt: 'habitat' }] };
+    const snap = { seq: 2, groups: ['list', 'genes', 'parents', 'bonds', 'growth'], animals: [{ species: 'Wolf', lt: 'habitat', bond: { ring: true } }, { species: 'Wolf', lt: 'trade' }, { species: 'Zebra', lt: 'habitat' }] };
     park.onChunk({ seq: 2, part: 1, parts: 1, text: JSON.stringify(snap) });
     assert.equal(body.children[0].textContent, 'PF 3 animals, 2 species, 1 at the trade centre, 1 bonded, seq 2');
     assert.deepEqual(logged, ['ParkFetchTest info PF 3 animals, 2 species, 1 at the trade centre, 1 bonded, seq 2']);

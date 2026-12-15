@@ -248,16 +248,22 @@ local function run(nDelta)
 	-- tick or the park fetch is due; with no world module it fails closed
 	local bParkAsked, bParkSafe = false, false
 	local nSpent = 0
-	-- the park fetch (5d E5; ZBM plan B8) first: its work counts against the frame's shared budget
+	-- the park fetch (5d E5; ZBM plan B8) first: its work counts against the
+	-- frame's shared budget. Idle (no job, no start due), it isn't called and
+	-- the guard isn't asked for it; a job in hand is never idle, so a frame
+	-- the guard doesn't pass still drops it
 	local ParkFetch = need("BEAST.ParkFetch")
 	if ParkFetch ~= nil then
-		if sWhere == "park" and bPlaceOpen then
-			bParkAsked = true
-			bParkSafe = World ~= nil and World.ParkSafe ~= nil and (World.ParkSafe(sWhere)) == true
-		end
-		local bOk, nMs = pcall(ParkFetch.Frame, bParkAsked and bParkSafe)
-		if bOk and type(nMs) == "number" then
-			nSpent = nSpent + nMs
+		local bIdleOk, bIdle = pcall(ParkFetch.Idle)
+		if not (bIdleOk and bIdle == true) then
+			if sWhere == "park" and bPlaceOpen then
+				bParkAsked = true
+				bParkSafe = World ~= nil and World.ParkSafe ~= nil and (World.ParkSafe(sWhere)) == true
+			end
+			local bOk, nMs = pcall(ParkFetch.Frame, bParkAsked and bParkSafe)
+			if bOk and type(nMs) == "number" then
+				nSpent = nSpent + nMs
+			end
 		end
 	end
 	local tList = ticks()
