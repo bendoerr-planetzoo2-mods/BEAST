@@ -476,6 +476,18 @@ tS = PF.State()
 check(tS.sMaxAt == "habitat name" and tS.nMaxMs >= 4 and tS.tOver["habitat name"] == 2, "a slow habitat's name named, each in a frame of its own ("
 	.. tostring(tS.sMaxAt) .. ", " .. tostring(tS.tOver["habitat name"]) .. " frames)")
 
+-- a step that takes 5 ms and then fails is the one named, not the step before it
+PF, oP = fresh(20)
+PF.Encode = function()
+	G.nPerf = G.nPerf + 5
+	error("no head")
+end
+ask(oP, "Zbm\tgenes\t0")
+G.advance(60)
+tS = PF.State()
+check(tS.sMaxAt == "head" and tS.tSteps.head >= 5 and tS.nFetches == 0, "a step that fails keeps its name (" .. tostring(tS.sMaxAt) .. ")")
+check(count("park fetch failed, dropped") >= 1, "and the failure is logged")
+
 -----------------------------------------------------------------------
 -- 11. Small steps (S37b: ten animals' records in one step took 4.95 ms in
 --     a zoo of 471): an animal's own calls cost time too, and no frame
@@ -502,7 +514,8 @@ for _ in pairs(BEASTState.tParkFetch.tAncestors) do
 	nExpect = nExpect + 1
 end
 check(nAnc == nExpect and nAnc > 3 * 20, "every ancestor once, over several steps (" .. nAnc .. " of " .. nExpect .. ")")
-check(not has(s, ",,") and not has(s, "{,") and not has(s, "[,") and not has(s, ",}") and not has(s, ",]"), "the commas are right where the parts join")
+check(not has(s, ",,") and not has(s, "{,") and not has(s, "[,") and not has(s, ",}") and not has(s, ",]")
+	and not has(s, "}{") and not has(s, ']"'), "the commas are right where the parts join: none extra, none missing")
 
 -----------------------------------------------------------------------
 -- 12. The watch compares places: a move out and one in (the same count),

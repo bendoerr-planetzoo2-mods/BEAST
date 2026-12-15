@@ -1255,6 +1255,8 @@ ParkFetch.Frame = function(bSafe)
 		until nAt >= SLICE_MS or tStart == nil
 	end)
 	if not bOk then
+		-- the step that failed takes its own time, not the step before it
+		timed(F.tJob and (F.tJob.sStep or "between steps") or "listing")
 		F.tJob = nil
 		log("error", "park fetch failed, dropped: " .. tostring(sErr))
 	end
