@@ -268,3 +268,72 @@ test('a listener that throws is switched off after MAX_ERRORS errors, reported t
     assert.deepEqual(s.reports, ['Tcm error page event listener: bad',
         `Tcm error page event listener switched off after ${MAX_ERRORS} errors; last: bad`]);
 });
+
+// ----- ZBM plan B6: park pages -----
+const PARK_MODS = [
+    { name: 'Zbm', pages: [{ name: 'Main', title: 'Zoo Breeding Master', where: 'park', width: 98 }, { name: 'Desk', title: 'A hub page' }] },
+];
+
+function parkSetup() {
+    const s = setup();
+    s.pages.onList(PARK_MODS, 'park');
+    return s;
+}
+
+test('on the park page: only park pages are built; on the hub page, only hub pages', () => {
+    const s = parkSetup();
+    assert.equal(s.pages.where(), 'park');
+    const h = s.pages.handle('Zbm');
+    assert.deepEqual(h.names(), ['Main']);
+    assert.equal(h.get('Desk'), null, 'a hub page is not built on the park page');
+    assert.ok(h.get('Main'));
+    const hub = setup();
+    hub.pages.onList(PARK_MODS, 'hub');
+    assert.deepEqual(hub.pages.handle('Zbm').names(), ['Desk']);
+    assert.equal(hub.pages.handle('Zbm').get('Main'), null, 'a park page is not built on the hub page');
+});
+
+test('a park page shows with no trade centre, needs no watch, and closes on X, Esc, park-close; the hub gate leaves it', () => {
+    const s = parkSetup();
+    const p = s.pages.handle('Zbm').get('Main');
+    const why = [];
+    p.onHide(w => why.push(w));
+    assert.equal(s.pages.tradeOpen(), false);
+    assert.equal(p.show({ species: 'Cheetah' }), true, 'shows in the zoo');
+    assert.equal(p.isShown(), true);
+    assert.equal(s.timers.size, 0, 'no trade-centre watch');
+    s.tick();
+    s.pages.onHub(false);
+    assert.equal(p.isShown(), true, 'hub-close is not the park\'s');
+    assert.equal(s.pages.blockInput(cancel()), true, 'Esc is blocked from the game');
+    assert.equal(p.isShown(), false);
+    p.show();
+    s.pages.onPark(false);
+    assert.equal(p.isShown(), false);
+    p.show();
+    p.element.children[0].children.find(c => c.classList.contains('BEAST_pageClose')).dispatch('click');
+    assert.deepEqual(why, ['esc', 'world', 'x']);
+    assert.equal(p.element.style.maxWidth, '98rem');
+});
+
+test('park-close leaves a hub page alone; Lua\'s pushes reach a park page', () => {
+    const hub = setup();
+    hub.d.open();
+    const desk = hub.pages.handle('Tcm').get('SalesDesk');
+    desk.show();
+    hub.pages.onPark(false);
+    assert.equal(desk.isShown(), true, 'park-close is not the hub\'s');
+    const s = parkSetup();
+    const p = s.pages.handle('Zbm').get('Main');
+    const seen = [];
+    p.onShow(d => seen.push(`show ${d && d.n}`));
+    p.onEvent((e, d) => seen.push(`${e} ${d}`));
+    s.pages.onPush({ mod: 'Zbm', page: 'Main', op: 'show', data: { n: 1 } });
+    s.pages.onPush({ mod: 'Zbm', page: 'Main', op: 'send', event: 'plan', data: 'x' });
+    s.pages.onPush({ mod: 'Zbm', page: 'Desk', op: 'show' });
+    s.pages.onPush({ mod: 'Zbm', page: 'Main', op: 'hide' });
+    assert.deepEqual(seen, ['show 1', 'plan x']);
+    assert.equal(p.isShown(), false);
+    p.send('run', 'Cheetah');
+    assert.deepEqual(s.sent.at(-1), ['BEAST_PageEvent', 'Zbm\tMain\trun\tCheetah']);
+});

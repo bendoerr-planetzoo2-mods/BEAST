@@ -371,3 +371,18 @@ test('start(mod): mod.pages on the hub page for a mod that declared pages (Lua\'
     await park.advance(ASK_MS + 50);
     assert.equal(calls[2].pages, null, 'no pages on the park page');
 });
+
+// ----- ZBM B6: pages in the zoo -----
+test('start(mod): mod.pages on the park page for a mod with park pages; its hub pages stay off it', async () => {
+    const calls = [];
+    const park = fakePage({ 'js/mods/zbm/park.js': { ms: 5, module: { start: mod => { calls.push(mod); } } } });
+    park.p.start();
+    park.deliver('BEAST_List', { where: 'park', via: 'push', beast: '0.1.0',
+        mods: [{ name: 'Zbm', version: '0.1.0', css: [], scripts: ['js/mods/zbm/park.js'],
+            pages: [{ name: 'Main', title: 'Zoo Breeding Master', where: 'park' }, { name: 'Desk', title: 'Hub', where: 'hub' }] }] });
+    await park.advance(ASK_MS + 50);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].pages.names(), ['Main']);
+    park.deliver('BEAST_World', { event: 'park-close' });
+    assert.equal(park.p.page().hubOpen, null, 'park-close is not the hub gate');
+});

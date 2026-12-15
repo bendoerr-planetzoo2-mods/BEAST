@@ -1,11 +1,12 @@
 -----------------------------------------------------------------------
---  Database.PageTestLuaDatabase: PageTest 0.1.0, test equipment for
+--  Database.PageTestLuaDatabase: PageTest 0.2.0, test equipment for
 --  BEAST's mod pages (phase 4 plan 5d E1; Trade Center Master release 1
---  plan B4). Not a product.
+--  plan B4; Zoo Breeding Master release 1 plan B6). Not a product.
 --
---  Declares two hub pages, One and Two. Its hub script puts two chips,
---  "PT-1" and "PT-2", at the end of the storage panel's actions; each
---  opens its page. A page's Ping button sends "ping" to Lua; Lua answers
+--  Declares two hub pages, One and Two, and a park page, Zoo. Its hub
+--  script puts two chips, "PT-1" and "PT-2", at the end of the storage
+--  panel's actions; each opens its page. Its park script puts a chip,
+--  "PT-Z", at the zoo's lower left; it opens page Zoo. A page's Ping button sends "ping" to Lua; Lua answers
 --  "pong" with the same text through handle.page(name):Send, and logs
 --  both. A session checks: Esc and the X close the page only, the trade
 --  centre's own back closes both, one page at a time, and the round trip
@@ -23,7 +24,7 @@ local table    = global.table
 
 local Database = module(...)
 
-local VERSION = "0.1.0"
+local VERSION = "0.2.0"
 
 local S = global.PageTestState
 if type(S) ~= "table" then
@@ -66,9 +67,11 @@ local Entry = {
 			needsBEAST = "0.1",
 			overlay = "PageTest/UI/PageTestUI",
 			hub = { scripts = { "js/mods/pagetest/hub.js" } },
+			park = { scripts = { "js/mods/pagetest/park.js" } },
 			pages = {
 				{ name = "One", title = "PageTest - One" },
 				{ name = "Two", title = "PageTest - Two" },
+				{ name = "Zoo", title = "PageTest - Zoo", where = "park", width = 60 },
 			},
 			-- for BEAST's settings page (TCM plan B5): one of each type
 			settings = {
@@ -82,6 +85,7 @@ local Entry = {
 		end
 		answer(handle, "One")
 		answer(handle, "Two")
+		answer(handle, "Zoo")
 		-- each change of its settings, logged: the session reads them in BEAST's log
 		if type(handle.settings) == "table" then
 			handle.settings.OnChange(function(sKey, v)
