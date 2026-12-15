@@ -176,7 +176,8 @@ test('one page at a time: showing one closes the other ("another"); hide() and t
 });
 
 test('Esc: while a page shows, the Cancel input closes it and every game input is blocked; otherwise the game has them', () => {
-    const s = setup();
+    let now = 1000;
+    const s = setup({ now: () => now });
     s.d.open();
     const p = s.pages.handle('Tcm').get('SalesDesk');
     const why = [];
@@ -191,6 +192,7 @@ test('Esc: while a page shows, the Cancel input closes it and every game input i
     assert.equal(s.pages.blockInput(cancel(true)), true, 'the press is blocked');
     assert.equal(p.isShown(), false, 'and closes the page');
     assert.deepEqual(why, ['esc']);
+    now += ESC_GAP_MS;
     assert.equal(s.pages.blockInput(cancel(true)), false, 'the next Esc is the game\'s: it closes the trade centre');
     assert.equal(s.pages.blockInput(null), false);
 });
@@ -362,5 +364,30 @@ test('Esc in a zoo is the game\'s PauseMenu input: it closes a park page; one pr
     now += ESC_GAP_MS;
     s.pages.blockInput(pause);
     assert.equal(p.isShown(), false, 'the next press closes the mod\'s page');
+    now += ESC_GAP_MS;
     assert.equal(s.pages.blockInput({ inputName: PAUSE, button: { isPressed: () => false } }), false, 'no page: the game\'s own');
+});
+
+test('Esc in the trade centre sends PauseMenu then Cancel: the press that closes the page doesn\'t go Back as well (S37b)', () => {
+    let now = 1000;
+    const s = setup({ now: () => now });
+    s.d.open();
+    const p = s.pages.handle('Tcm').get('SalesDesk');
+    // a slow onHide: the gap counts from the end of the close
+    p.onHide(() => { now += ESC_GAP_MS + 50; });
+    const pause = () => ({ inputName: PAUSE, button: { isPressed: () => true } });
+    for (const [first, second] of [[pause, cancel], [cancel, pause]]) {
+        p.show();
+        assert.equal(s.pages.blockInput(first()), true);
+        assert.equal(p.isShown(), false, 'the first closes the page');
+        now += 1;
+        assert.equal(s.pages.blockInput(second()), true, 'the second of the same press stays blocked');
+        assert.equal(s.pages.blockInput({ inputName: 'UI_Select', button: { isPressed: () => true } }), false, 'other inputs are the game\'s again');
+        now += ESC_GAP_MS;
+        assert.equal(s.pages.blockInput(second()), false, 'the next press is the game\'s');
+    }
+    // a page closed another way blocks nothing
+    p.show();
+    p.hide();
+    assert.equal(s.pages.blockInput(cancel()), false);
 });

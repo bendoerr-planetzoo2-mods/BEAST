@@ -10,7 +10,10 @@
 // under the page's body, placed every TICK_MS from the column's box, as PZ2QoL's launcher was in daily play:
 // - just above the column, at the left of its buttons' box (ToolsBar_buttons, inside the root's left padding) and as
 //   wide, so its buttons are centred on the column's; the lowest order nearest the column;
-// - hidden while the column is (its 'hidden' class: the management screens, photo and camera modes, hidden UI);
+// - hidden while the column is (its 'hidden' class: the management screens, photo and camera modes, hidden UI), and
+//   while the Zoopedia shows (it covers the column without hiding it);
+// - under the game's layers (Layer.js: the pause menu, dialogs, pop-ups): no z-index, and before the game's
+//   LayerCollection in the body, so a layer darkens it and takes its clicks as it does the column's (S37b);
 // - the game's alert buttons above (NotificationsModule_buttons) keep their room: when the dock would reach them, the
 //   buttons of the highest order go first, then the dock;
 // - each button is the game's own round tool button, its parts in Button.js's order: Button_root (round secondary
@@ -30,6 +33,8 @@
 
 export const TOOLS_ROOT = 'ToolsBar_root';
 export const TOOLS_BUTTONS = 'ToolsBar_buttons';
+export const LAYERS = 'LayerCollection';            // Layer.js: the game keeps it last in the body
+export const ZOOPEDIA = 'ZoopediaModule_root';      // ZoopediaModule.js: 'hidden' while it is shut
 export const ALERTS_ROOT = 'NotificationsModule_buttons';
 export const HUD_ROOT = 'HUD_root';
 export const WILD_AREA = 'RTW';              // HUD_root's class in a Release-to-Wild area
@@ -50,7 +55,7 @@ export function createToolbar(env) {
     let dock = null;
     let timer = null;
     let placed = 0;
-    let hiddenBy = '';             // why the dock is hidden now: '', 'no column', 'no room'
+    let hiddenBy = '';             // why the dock is hidden now: '', 'no column', 'zoopedia', 'no room'
 
     function element(tag, className, text) {
         const el = env.document.createElement(tag);
@@ -112,7 +117,21 @@ export function createToolbar(env) {
         // the game under the dock doesn't hear its clicks
         for (const ev of ['mousedown', 'click']) dock.addEventListener(ev, e => e.stopPropagation());
         env.document.body.appendChild(dock);
+        underLayers();
         return dock;
+    }
+
+    // the dock before the game's layers in the body; moved only when it is after them
+    function underLayers() {
+        const body = env.document.body;
+        const layers = env.document.querySelector(`.${LAYERS}`);
+        if (!layers || layers.parentNode !== body) return;
+        for (let n = layers.nextSibling; n; n = n.nextSibling) {
+            if (n === dock) {
+                body.insertBefore(dock, layers);
+                return;
+            }
+        }
     }
 
     // the game's round tool button, its parts carrying the modifiers as Button.js puts them
@@ -187,6 +206,11 @@ export function createToolbar(env) {
             hide(buttons.size ? 'no column' : '');
             return false;
         }
+        if (visibleBox(env.document.querySelector(`.${ZOOPEDIA}`))) {
+            hide('zoopedia');
+            return false;
+        }
+        underLayers();
         const hud = env.document.querySelector(`.${HUD_ROOT}`);
         const wild = Boolean(hud && hud.classList && hud.classList.contains(WILD_AREA));
         const list = ordered();

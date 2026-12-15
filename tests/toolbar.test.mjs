@@ -5,7 +5,8 @@
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createToolbar, ALERTS_ROOT, HUD_ROOT, MAX_ERRORS, TICK_MS, TOOLS_BUTTONS, TOOLS_ROOT, WILD_AREA }
+import { readFileSync } from 'node:fs';
+import { createToolbar, ALERTS_ROOT, HUD_ROOT, LAYERS, MAX_ERRORS, TICK_MS, TOOLS_BUTTONS, TOOLS_ROOT, WILD_AREA, ZOOPEDIA }
     from '../packs/BEAST/UI/UIGameface/js/beast/toolbarcore.js';
 
 const SLOT_PX = 50;
@@ -23,6 +24,16 @@ function node(tag = 'div') {
             n.children.push(c);
             c.parentNode = n;
             return c;
+        },
+        insertBefore(c, before) {
+            if (c.parentNode) c.parentNode.removeChild(c);
+            n.children.splice(n.children.indexOf(before), 0, c);
+            c.parentNode = n;
+            return c;
+        },
+        get nextSibling() {
+            const all = n.parentNode ? n.parentNode.children : [];
+            return all[all.indexOf(n) + 1] || null;
         },
         removeChild(c) {
             n.children = n.children.filter(x => x !== c);
@@ -354,4 +365,47 @@ test('what a button needs, refused for its mod; added twice refused; the remover
     assert.ok(s.bar.dock().classList.contains('BEAST_toolDockOff'));
     assert.equal(typeof s.bar.addToolbarButton(base), 'function', 'added again after its removal');
     assert.deepEqual(s.bar.stats().ids, ['Zbm:main']);
+});
+
+test('under the game\'s layers: before LayerCollection in the body, whichever came first; no z-index (S37b: bright over the pause menu)', () => {
+    const order = s => s.body.children.map(c => c.className.split(' ')[0]);
+    const s = setup();
+    s.bar.addToolbarButton(button('a'));
+    assert.deepEqual(order(s), [HUD_ROOT, 'BEAST_toolDock'], 'no layer yet: after the HUD');
+    // the game's first layer: its collection goes last in the body
+    const layers = s.body.appendChild(node());
+    layers.className = LAYERS;
+    const dock = s.bar.dock();
+    let moves = 0;
+    const insert = s.body.insertBefore;
+    s.body.insertBefore = (c, b) => { moves += 1; return insert(c, b); };
+    s.tick();
+    assert.deepEqual(order(s), [HUD_ROOT, 'BEAST_toolDock', LAYERS]);
+    assert.equal(moves, 0, 'already before them: not moved');
+    // the dock after them (the collection made before the first button)
+    s.body.appendChild(dock);
+    s.tick();
+    assert.deepEqual(order(s), [HUD_ROOT, 'BEAST_toolDock', LAYERS]);
+    const late = setup();
+    late.body.appendChild(node()).className = LAYERS;
+    late.bar.addToolbarButton(button('a'));
+    assert.deepEqual(order(late), [HUD_ROOT, 'BEAST_toolDock', LAYERS]);
+    const css = readFileSync(new URL('../packs/BEAST/UI/UIGameface/css/beast/fieldkit.css', import.meta.url), 'utf8');
+    assert.doesNotMatch(css.match(/\.BEAST_toolDock \{[^}]*\}/)[0], /z-index/);
+});
+
+test('hidden while the Zoopedia shows over the column, back when it shuts', () => {
+    const s = setup();
+    const zoopedia = s.hud.appendChild(node());
+    zoopedia.className = `${ZOOPEDIA} hidden`;
+    zoopedia.box = { left: 0, top: 0, width: 1920, height: 1080, bottom: 1080 };
+    s.bar.addToolbarButton(button('a'));
+    const off = () => s.bar.dock().classList.contains('BEAST_toolDockOff');
+    assert.equal(off(), false, 'shut: the dock shows');
+    zoopedia.classList.remove('hidden');
+    s.tick();
+    assert.equal(off(), true);
+    zoopedia.classList.add('hidden');
+    s.tick();
+    assert.equal(off(), false);
 });

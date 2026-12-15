@@ -27,18 +27,18 @@
 --  job and no start due: Idle()) the tick runner doesn't call it and
 --  doesn't ask the guard for it. Each frame's work stops at SLICE_MS of the
 --  game's performance timer, and counts against the mods' shared 2 ms.
---  Listing the park's animals runs in a frame of its own; the reads go
---  BATCH ids a call; the bond pass (a call a step; a bonded animal's
---  candidates gathered at its own first step), the ancestors, the encoding
---  and the parts follow, each sliced the same way. One step each, not
+--  Listing the park's animals runs in a frame of its own; the list reads
+--  go BATCH ids a call, then each animal's record is a step of its own, as
+--  are a bond call, an ancestor, a species' facts, a habitat's name, an
+--  animal's text and a part sent; ANC_TEXT ancestors' texts are one. Not
 --  sliced: the listing, the grouping of adults for the bond pass (one walk
---  over them), the snapshot's head (with the species facts) and the join
---  of the encoded animals. Their cost in a big zoo isn't measured: read
---  the slowest frame and its step (StateText(), shown by BEAST Debug) in
---  the game, in the largest zoo, one with many monogamous animals.
+--  over them), the snapshot's head and the join of the texts. In a zoo of
+--  471 animals (S37b) ten animals' records a step took frames to 4.95 ms,
+--  so the steps are this small. Each step's longest time is kept (State's
+--  tSteps) and shown by BEAST Debug (StateText()).
 --  Starts: an ask, or a change seen while a mod watches: every WATCH_S the
 --  habitats' members are listed (a frame of its own) and compared with the
---  last fetch's. The watch sees which animal is in which habitat and the
+--  last fetch's, as tables (no text built or sorted). The watch sees which animal is in which habitat and the
 --  exhibits' animal ids, nothing else: a pregnancy, an age group or a new
 --  bond starts no fetch until something moves; a mod that needs it sooner
 --  asks (refresh). Starts are at least MERGE_S apart; asks in between wait.
@@ -68,7 +68,8 @@ local ParkFetch = module(...)
 
 local SLICE_MS       = 1.2    -- a frame's fetch work (5d E5)
 local OVER_MS        = 2      -- a frame over this is counted (State's nOver): the mods' shared frame budget (beast.tick.lua)
-local BATCH          = 10     -- ids a GetUIAnimalListDataForIDs call: small, so the slice's clock is looked at often
+local BATCH          = 5      -- ids a GetUIAnimalListDataForIDs call: small, so the slice's clock is looked at often
+local ANC_TEXT       = 20     -- absent ancestors' texts a step
 local MERGE_S        = 5      -- starts at least this far apart
 local WATCH_S        = 5      -- the change check, while a mod watches
 local CHUNK          = 12000  -- characters a BEAST_ParkChunk event
@@ -88,9 +89,9 @@ if type(S) ~= "table" then
 	global.BEASTState = S
 end
 if type(S.tParkFetch) ~= "table" then
-	S.tParkFetch = { tAsks = {}, bWanted = false, nLastStart = nil, nLastWatch = nil, sLastSig = nil, nSeq = 0, tJob = nil,
+	S.tParkFetch = { tAsks = {}, bWanted = false, nLastStart = nil, nLastWatch = nil, tLastPlaces = nil, nSeq = 0, tJob = nil,
 		tStatic = {}, tAncestors = {}, tFacts = {}, tSocial = {}, tMaturation = {}, tCollective = {},
-		nFetches = 0, nDropped = 0, nFrames = 0, nMaxMs = 0, sMaxAt = nil, nOver = 0, nSent = 0, nChanges = 0 }
+		nFetches = 0, nDropped = 0, nFrames = 0, nMaxMs = 0, sMaxAt = nil, nOver = 0, tSteps = {}, tOver = {}, nSent = 0, nChanges = 0 }
 end
 local F = S.tParkFetch
 
@@ -474,14 +475,17 @@ local function groupsAsked()
 	return t
 end
 
--- the habitats and their members: { tHabOf, tAllHabs, tIDs, tExhibitIDs, sSig }; nil outside a park
+-- the habitats and their members: { tHabOf, tAllHabs, tIDs, tExhibitIDs, tPlaces }; nil outside a park.
+-- tPlaces, for the watch: { n, tOf = { [animal] = its habitat, or false with none }, tEx = { [uid] = true } }
 local function listing(tAPIs)
 	local habitat = tAPIs.habitat
 	local tHabitats = try(habitat, "GetHabitats")
 	if type(tHabitats) ~= "table" then
 		return nil
 	end
-	local tHabOf, tIDs, tSeen, tAllHabs, tSig = {}, {}, {}, {}, {}
+	local tHabOf, tIDs, tAllHabs = {}, {}, {}
+	local tPlaces = { n = 0, tOf = {}, tEx = {} }
+	local tOf = tPlaces.tOf
 	for _, h in ipairs(tHabitats) do
 		if try(habitat, "IsHabitat", h) ~= false then
 			tAllHabs[#tAllHabs + 1] = h
@@ -489,11 +493,10 @@ local function listing(tAPIs)
 			if type(tMembers) == "table" then
 				for _, e in ipairs(tMembers) do
 					tHabOf[e] = h
-					if not tSeen[e] then
-						tSeen[e] = true
+					if tOf[e] == nil then
 						tIDs[#tIDs + 1] = e
-						tSig[#tSig + 1] = idString(e) .. "@" .. idString(h)
 					end
+					tOf[e] = h
 				end
 			end
 		end
@@ -503,10 +506,9 @@ local function listing(tAPIs)
 		local nList = enum(helpers, sList)
 		local tAll = nList ~= nil and try(helpers, "GetAllAnimalEntities", nList) or nil
 		for _, e in ipairs(type(tAll) == "table" and tAll or {}) do
-			if not tSeen[e] then
-				tSeen[e] = true
+			if tOf[e] == nil then
 				tIDs[#tIDs + 1] = e
-				tSig[#tSig + 1] = idString(e) .. "@-"
+				tOf[e] = false
 			end
 		end
 	end
@@ -514,10 +516,29 @@ local function listing(tAPIs)
 	local tAllEx = try(tAPIs.exhibits, "GetAllAnimalIDs")
 	for _, uid in ipairs(type(tAllEx) == "table" and tAllEx or {}) do
 		tExhibitIDs[#tExhibitIDs + 1] = uid
-		tSig[#tSig + 1] = "x" .. idString(uid)
+		tPlaces.tEx[uid] = true
 	end
-	table.sort(tSig)
-	return { tHabOf = tHabOf, tAllHabs = tAllHabs, tIDs = tIDs, tExhibitIDs = tExhibitIDs, sSig = table.concat(tSig, ",") }
+	tPlaces.n = #tIDs
+	tPlaces.nEx = #tExhibitIDs
+	return { tHabOf = tHabOf, tAllHabs = tAllHabs, tIDs = tIDs, tExhibitIDs = tExhibitIDs, tPlaces = tPlaces }
+end
+
+-- the same animals in the same places as the last fetch's
+local function samePlaces(a, b)
+	if a == nil or b == nil or a.n ~= b.n or a.nEx ~= b.nEx then
+		return false
+	end
+	for e, h in pairs(a.tOf) do
+		if b.tOf[e] ~= h then
+			return false
+		end
+	end
+	for uid in pairs(a.tEx) do
+		if not b.tEx[uid] then
+			return false
+		end
+	end
+	return true
 end
 
 local function worldAPIs()
@@ -839,10 +860,14 @@ local function ancestorStep(tJob)
 end
 
 -- per species: maturity, infertility, life, social, maturation; collective species as { collective = true }
-local function speciesFacts(tJob)
+-- one step: the next species' facts, into tJob.tFacts; true when every
+-- animal has been looked at
+local function factsStep(tJob)
 	local animals = tJob.animals
-	local tOut = {}
-	for _, a in ipairs(tJob.tAnimals) do
+	local tOut = tJob.tFacts
+	while tJob.nFactsAt < #tJob.tAnimals do
+		tJob.nFactsAt = tJob.nFactsAt + 1
+		local a = tJob.tAnimals[tJob.nFactsAt]
 		local sp = a.species
 		if type(sp) == "string" and sp ~= "" and tOut[sp] == nil then
 			if F.tCollective[sp] == nil then
@@ -892,10 +917,11 @@ local function speciesFacts(tJob)
 				end
 				t.social, t.maturation = F.tSocial[sp], F.tMaturation[sp]
 				tOut[sp] = t
+				return false
 			end
 		end
 	end
-	return tOut
+	return true
 end
 
 local function snapshot(tJob)
@@ -907,11 +933,6 @@ local function snapshot(tJob)
 		else
 			tHabitats[#tHabitats + 1] = { id = idString(h), name = tJob.tHabitatNames[h], kind = "habitat" }
 		end
-	end
-	local tHabs = array()
-	for _, h in ipairs(tJob.tAllHabs) do
-		local hid = try(tAPIs.habitat, "GetHabitatIDFromEntityID", h)
-		tHabs[#tHabs + 1] = { id = idString(h), name = entityName(h) or "", hid = hid ~= nil and idString(hid) or nil }
 	end
 	local sMode = "unknown"
 	pcall(function()
@@ -936,12 +957,12 @@ local function snapshot(tJob)
 		end
 	end
 	local t = {
-		v = VERSION, seq = tJob.nSeq, scope = "park", groups = tGroups, speciesFacts = speciesFacts(tJob), mode = sMode,
-		park = type(sPark) == "string" and sPark or "", tradeCentre = tTrade, habitats = tHabitats, habs = tHabs,
-		animals = tJob.tAnimals,
+		v = VERSION, seq = tJob.nSeq, scope = "park", groups = tGroups, speciesFacts = tJob.tFacts, mode = sMode,
+		park = type(sPark) == "string" and sPark or "", tradeCentre = tTrade, habitats = tHabitats, habs = tJob.tHabs,
+		animals = array(),
 	}
 	if tJob.tGroups.parents then
-		t.anc = tJob.tAnc or {}
+		t.anc = {}
 	end
 	if tJob.tGroups.bonds then
 		t.bondsOk = tJob.bBondsOk == true
@@ -949,68 +970,87 @@ local function snapshot(tJob)
 	return t
 end
 
--- the next piece of the job; true when it is done (sent)
-local function step(tJob)
-	local animals = tJob.animals
-	if tJob.sPhase == "animals" then
-		if tJob.nIndex >= #tJob.tIDs then
-			tJob.sPhase = "exhibits"
-			return false
-		end
-		local tSlice = {}
-		for i = tJob.nIndex + 1, math.min(#tJob.tIDs, tJob.nIndex + BATCH) do
-			tSlice[#tSlice + 1] = tJob.tIDs[i]
-		end
-		tJob.nIndex = tJob.nIndex + #tSlice
-		local bOk, tData = pcall(animals.GetUIAnimalListDataForIDs, animals, tSlice)
-		if not bOk or type(tData) ~= "table" then
-			-- one bad id must not hide the others: one by one
-			tData = {}
-			for _, e in ipairs(tSlice) do
-				local bOne, tOne = pcall(animals.GetUIAnimalListDataForIDs, animals, { e })
-				if bOne and type(tOne) == "table" then
-					tData[e] = tOne[e]
-				end
-			end
-		end
+-- BATCH list reads (the next ids of tIDs after nFrom); one bad id must not
+-- hide the others: a failed batch is read one by one
+local function readBatch(oAPI, tIDs, nFrom)
+	local tSlice = {}
+	for i = nFrom + 1, math.min(#tIDs, nFrom + BATCH) do
+		tSlice[#tSlice + 1] = tIDs[i]
+	end
+	local bOk, tData = pcall(oAPI.GetUIAnimalListDataForIDs, oAPI, tSlice)
+	if not bOk or type(tData) ~= "table" then
+		tData = {}
 		for _, e in ipairs(tSlice) do
-			local t = tData[e]
-			if type(t) == "table" and t.bAlive ~= false then
-				addParkAnimal(tJob, e, t)
+			local bOne, tOne = pcall(oAPI.GetUIAnimalListDataForIDs, oAPI, { e })
+			if bOne and type(tOne) == "table" then
+				tData[e] = tOne[e]
 			end
+		end
+	end
+	return { tIDs = tSlice, tData = tData, i = 0 }
+end
+
+-- one animal's record from the batch in hand
+local function recordNext(tJob, fnAdd)
+	local b = tJob.tBatch
+	b.i = b.i + 1
+	local e = b.tIDs[b.i]
+	if b.i >= #b.tIDs then
+		tJob.tBatch = nil
+	end
+	local t = b.tData[e]
+	if type(t) == "table" and t.bAlive ~= false then
+		fnAdd(tJob, e, t)
+	end
+end
+
+-- the snapshot's text: its head in three parts, the ancestors going between
+-- the first two and the animals between the last two
+local function headTexts(tJob)
+	local s = ParkFetch.Encode(snapshot(tJob))
+	local function cut(sFrom, sMark, nKeep)
+		local i = string.find(sFrom, sMark, 1, true)
+		return string.sub(sFrom, 1, i + nKeep - 1), string.sub(sFrom, i + nKeep)
+	end
+	-- keys in order: ..."anc":{},"animals":[],...
+	if tJob.tGroups.parents then
+		tJob.sHead, s = cut(s, '"anc":{}', #'"anc":{')
+	end
+	tJob.sBefore, tJob.sAfter = cut(s, '"animals":[]', #'"animals":[')
+end
+
+-- the next piece of the job; true when it is done (sent). tJob.sStep names
+-- it, for the step times (State's tSteps)
+local function step(tJob)
+	if tJob.sPhase == "animals" then
+		if tJob.tBatch ~= nil then
+			tJob.sStep = "record"
+			recordNext(tJob, addParkAnimal)
+		elseif tJob.nIndex >= #tJob.tIDs then
+			tJob.sPhase = "exhibits"
+		else
+			tJob.sStep = "list read"
+			tJob.tBatch = readBatch(tJob.animals, tJob.tIDs, tJob.nIndex)
+			tJob.nIndex = tJob.nIndex + #tJob.tBatch.tIDs
 		end
 	elseif tJob.sPhase == "exhibits" then
 		local exhibits = tJob.tAPIs.exhibits
-		if tJob.nExhibitIndex >= #tJob.tExhibitIDs or exhibits == nil then
-			tJob.sPhase = tJob.tGroups.bonds and "bonds" or (tJob.tGroups.parents and "ancestors" or "encode")
+		if tJob.tBatch ~= nil then
+			tJob.sStep = "exhibit record"
+			recordNext(tJob, addExhibitAnimal)
+		elseif tJob.nExhibitIndex >= #tJob.tExhibitIDs or exhibits == nil then
+			tJob.sPhase = tJob.tGroups.bonds and "bonds" or (tJob.tGroups.parents and "ancestors" or "facts")
 			if tJob.sPhase == "bonds" then
+				tJob.sStep = "bond groups"
 				bondJobs(tJob)
 			end
-			return false
-		end
-		local tSlice = {}
-		for i = tJob.nExhibitIndex + 1, math.min(#tJob.tExhibitIDs, tJob.nExhibitIndex + BATCH) do
-			tSlice[#tSlice + 1] = tJob.tExhibitIDs[i]
-		end
-		tJob.nExhibitIndex = tJob.nExhibitIndex + #tSlice
-		local bOk, tData = pcall(exhibits.GetUIAnimalListDataForIDs, exhibits, tSlice)
-		if not bOk or type(tData) ~= "table" then
-			-- as the habitats' reads: one bad id must not hide the others
-			tData = {}
-			for _, uid in ipairs(tSlice) do
-				local bOne, tOne = pcall(exhibits.GetUIAnimalListDataForIDs, exhibits, { uid })
-				if bOne and type(tOne) == "table" then
-					tData[uid] = tOne[uid]
-				end
-			end
-		end
-		for _, uid in ipairs(tSlice) do
-			local t = tData[uid]
-			if type(t) == "table" and t.bAlive ~= false then
-				addExhibitAnimal(tJob, uid, t)
-			end
+		else
+			tJob.sStep = "exhibit read"
+			tJob.tBatch = readBatch(exhibits, tJob.tExhibitIDs, tJob.nExhibitIndex)
+			tJob.nExhibitIndex = tJob.nExhibitIndex + #tJob.tBatch.tIDs
 		end
 	elseif tJob.sPhase == "bonds" then
+		tJob.sStep = "bond"
 		local bOk, bDone = pcall(bondStep, tJob)
 		if not bOk then
 			-- the bond pass never costs the fetch: no bond data at all
@@ -1019,38 +1059,75 @@ local function step(tJob)
 		end
 		if bDone then
 			bondsDone(tJob)
-			tJob.sPhase = tJob.tGroups.parents and "ancestors" or "encode"
+			tJob.sPhase = tJob.tGroups.parents and "ancestors" or "facts"
 		end
 	elseif tJob.sPhase == "ancestors" then
+		tJob.sStep = "ancestor"
 		if ancestorStep(tJob) then
-			tJob.sPhase = "encode"
+			tJob.sPhase = "facts"
 		end
-	elseif tJob.sPhase == "encode" then
-		-- the snapshot's head once, then its animals a few at a time
-		if tJob.tOut == nil then
-			local t = snapshot(tJob)
-			local tAnimals = t.animals
-			t.animals = array()
-			local sHead = ParkFetch.Encode(t)
-			-- the head ends ...,"animals":[], ...: the animals go between the brackets
-			local i = string.find(sHead, '"animals":[]', 1, true)
-			tJob.sBefore = string.sub(sHead, 1, i + #'"animals":[' - 1)
-			tJob.sAfter = string.sub(sHead, i + #'"animals":[')
-			tJob.tOut, tJob.tAnimalsOut, tJob.nEncoded = {}, tAnimals, 0
-			return false
+	elseif tJob.sPhase == "facts" then
+		tJob.sStep = "species facts"
+		if factsStep(tJob) then
+			tJob.sPhase = "habitats"
 		end
+	elseif tJob.sPhase == "habitats" then
+		tJob.sStep = "habitat name"
+		local h = tJob.tAllHabs[#tJob.tHabs + 1]
+		if h == nil then
+			tJob.sPhase = "head"
+		else
+			local hid = try(tJob.tAPIs.habitat, "GetHabitatIDFromEntityID", h)
+			tJob.tHabs[#tJob.tHabs + 1] = { id = idString(h), name = entityName(h) or "", hid = hid ~= nil and idString(hid) or nil }
+		end
+	elseif tJob.sPhase == "head" then
+		tJob.sStep = "head"
+		headTexts(tJob)
+		tJob.tOut = { tJob.sHead }
+		tJob.nEncoded = 0
+		tJob.sPhase = tJob.tGroups.parents and "ancestor texts" or "animal texts"
+		if tJob.sPhase == "animal texts" then
+			tJob.tOut[1] = tJob.sBefore
+		end
+	elseif tJob.sPhase == "ancestor texts" then
+		tJob.sStep = "ancestor text"
+		-- the page reads them by key: their order doesn't matter, so they aren't sorted
+		local tAnc, k = tJob.tAnc or {}, tJob.kAnc
+		local tParts = {}
+		for _ = 1, ANC_TEXT do
+			local v
+			k, v = next(tAnc, k)
+			if k == nil then
+				break
+			end
+			tParts[#tParts + 1] = (tJob.kAnc == nil and #tParts == 0) and "" or ","
+			tParts[#tParts + 1] = encodeString(tostring(k))
+			tParts[#tParts + 1] = ":"
+			encode(v, tParts)
+		end
+		tJob.tOut[#tJob.tOut + 1] = table.concat(tParts)
+		tJob.kAnc = k
+		if k == nil then
+			tJob.tOut[#tJob.tOut + 1] = tJob.sBefore
+			tJob.sPhase = "animal texts"
+		end
+	elseif tJob.sPhase == "animal texts" then
 		local n = tJob.nEncoded + 1
-		if n <= #tJob.tAnimalsOut then
-			local tParts = {}
-			encode(tJob.tAnimalsOut[n], tParts)
-			tJob.tOut[n] = table.concat(tParts)
+		if n <= #tJob.tAnimals then
+			tJob.sStep = "animal text"
+			local tParts = { n > 1 and "," or "" }
+			encode(tJob.tAnimals[n], tParts)
+			tJob.tOut[#tJob.tOut + 1] = table.concat(tParts)
 			tJob.nEncoded = n
-			return false
+		else
+			tJob.sStep = "join"
+			tJob.tOut[#tJob.tOut + 1] = tJob.sAfter
+			tJob.sJson = table.concat(tJob.tOut)
+			tJob.nPart, tJob.nParts = 0, math.max(1, math.ceil(#tJob.sJson / CHUNK))
+			tJob.sPhase = "send"
 		end
-		tJob.sJson = tJob.sBefore .. table.concat(tJob.tOut, ",") .. tJob.sAfter
-		tJob.nPart, tJob.nParts = 0, math.max(1, math.ceil(#tJob.sJson / CHUNK))
-		tJob.sPhase = "send"
 	elseif tJob.sPhase == "send" then
+		tJob.sStep = "send"
 		local Swap = need("BEAST.Swap")
 		tJob.nPart = tJob.nPart + 1
 		local sPart = string.sub(tJob.sJson, (tJob.nPart - 1) * CHUNK + 1, tJob.nPart * CHUNK)
@@ -1059,9 +1136,9 @@ local function step(tJob)
 		end
 		F.nSent = F.nSent + 1
 		if tJob.nPart >= tJob.nParts then
-			F.sLastSig = tJob.sSig
+			F.tLastPlaces = tJob.tPlaces
 			F.nFetches = F.nFetches + 1
-			F.nLastAnimals = #tJob.tAnimalsOut
+			F.nLastAnimals = #tJob.tAnimals
 			F.nLastFrames = tJob.nFrames
 			return true
 		end
@@ -1076,9 +1153,9 @@ local function start(tAPIs, tList)
 	F.bWanted = false
 	F.tJob = {
 		nSeq = F.nSeq, tAPIs = tAPIs, animals = tAPIs.animals, tGroups = groupsAsked(), nJuvenile = enum(tAPIs.animals, "Juvenile"),
-		tHabOf = tList.tHabOf, tAllHabs = tList.tAllHabs, tIDs = tList.tIDs, tExhibitIDs = tList.tExhibitIDs, sSig = tList.sSig,
+		tHabOf = tList.tHabOf, tAllHabs = tList.tAllHabs, tIDs = tList.tIDs, tExhibitIDs = tList.tExhibitIDs, tPlaces = tList.tPlaces,
 		nIndex = 0, nExhibitIndex = 0, sPhase = "animals", tAnimals = array(), tHabitatNames = {}, tHabitatOrder = {},
-		tExhibitNames = {}, tPresent = {}, tAdults = {}, tBonded = {}, nFrames = 0,
+		tExhibitNames = {}, tPresent = {}, tAdults = {}, tBonded = {}, tFacts = {}, nFactsAt = 0, tHabs = array(), nFrames = 0,
 	}
 end
 
@@ -1135,47 +1212,63 @@ ParkFetch.Frame = function(bSafe)
 		return 0
 	end
 	local tStart = perfNow()
-	local sAt = F.tJob and F.tJob.sPhase or "listing"
-	local tWas = F.tJob
+	-- the frame's longest step, and each step's longest time, for BEAST Debug
+	local sLongest, nLongest, nDone = nil, -1, 0
+	local function timed(sStep)
+		local nAt = perfMs(tStart)
+		local nStep = nAt - nDone
+		nDone = nAt
+		if nStep > nLongest then
+			sLongest, nLongest = sStep, nStep
+		end
+		if nStep > (F.tSteps[sStep] or 0) then
+			F.tSteps[sStep] = nStep
+		end
+		return nAt
+	end
 	local bOk, sErr = pcall(function()
 		if F.tJob == nil then
 			local tAPIs = worldAPIs()
 			local tList = tAPIs and listing(tAPIs)
 			F.nLastWatch = nNow
-			if tList == nil then
-				return
-			end
-			if F.bWanted or tList.sSig ~= F.sLastSig then
+			if tList ~= nil and (F.bWanted or not samePlaces(tList.tPlaces, F.tLastPlaces)) then
 				if not F.bWanted then
 					F.nChanges = F.nChanges + 1
 				end
 				start(tAPIs, tList)
 			end
 			-- the listing has this frame to itself
+			timed("listing")
 			return
 		end
 		local tJob = F.tJob
 		tJob.nFrames = tJob.nFrames + 1
+		local nAt
 		repeat
-			if step(tJob) then
+			tJob.sStep = nil
+			local bDone = step(tJob)
+			nAt = timed(tJob.sStep or "between steps")
+			if bDone then
 				F.tJob = nil
 				return
 			end
-		until perfMs(tStart) >= SLICE_MS or tStart == nil
+		until nAt >= SLICE_MS or tStart == nil
 	end)
 	if not bOk then
+		-- the step that failed takes its own time, not the step before it
+		timed(F.tJob and (F.tJob.sStep or "between steps") or "listing")
 		F.tJob = nil
 		log("error", "park fetch failed, dropped: " .. tostring(sErr))
 	end
 	local nMs = perfMs(tStart)
+	local sStep = sLongest or "failed"
 	F.nFrames = F.nFrames + 1
 	if nMs > OVER_MS then
 		F.nOver = F.nOver + 1
+		F.tOver[sStep] = (F.tOver[sStep] or 0) + 1
 	end
 	if nMs > F.nMaxMs then
-		F.nMaxMs = nMs
-		-- the steps that frame ran: the first, and the last when another
-		F.sMaxAt = (tWas ~= nil and tWas.sPhase ~= sAt) and (sAt .. " to " .. tWas.sPhase) or sAt
+		F.nMaxMs, F.sMaxAt = nMs, sStep
 	end
 	return nMs
 end
@@ -1215,7 +1308,7 @@ ParkFetch.ParkClosed = function()
 	drop("the park closed")
 	F.tAsks = {}
 	F.bWanted = false
-	F.sLastSig = nil
+	F.tLastPlaces = nil
 	F.tStatic = {}
 	F.tAncestors = {}
 end
@@ -1227,12 +1320,33 @@ ParkFetch.State = function()
 		nAsks = nAsks + 1
 	end
 	return { nAsks = nAsks, bJob = F.tJob ~= nil, sPhase = F.tJob and F.tJob.sPhase or nil, nFetches = F.nFetches,
-		nDropped = F.nDropped, nFrames = F.nFrames, nMaxMs = F.nMaxMs, sMaxAt = F.sMaxAt, nOver = F.nOver, nSent = F.nSent,
+		nDropped = F.nDropped, nFrames = F.nFrames, nMaxMs = F.nMaxMs, sMaxAt = F.sMaxAt, nOver = F.nOver,
+		tOver = F.tOver, tSteps = F.tSteps, nSent = F.nSent,
 		nChanges = F.nChanges, nLastAnimals = F.nLastAnimals, nLastFrames = F.nLastFrames, nSeq = F.nSeq }
 end
 
--- one line for BEAST Debug: what the fetch did, and its slowest frame with
--- the step or steps it ran. Counts are since the game started
+-- { name = number } as "name 2.10, name 0.90", the largest nMost first
+local function largest(tBy, nMost, sFormat)
+	local tNames = {}
+	for s in pairs(tBy) do
+		tNames[#tNames + 1] = s
+	end
+	table.sort(tNames, function(a, b)
+		if tBy[a] ~= tBy[b] then
+			return tBy[a] > tBy[b]
+		end
+		return a < b
+	end)
+	local tOut = {}
+	for i = 1, math.min(nMost, #tNames) do
+		tOut[i] = tNames[i] .. " " .. string.format(sFormat, tBy[tNames[i]])
+	end
+	return table.concat(tOut, ", ")
+end
+
+-- one line for BEAST Debug: what the fetch did, its slowest frame with that
+-- frame's longest step, the frames over OVER_MS by their longest step, and
+-- the longest time of the slowest steps. Since the game started, every park
 ParkFetch.StateText = function()
 	local t = ParkFetch.State()
 	local sNow = t.bJob and ("reading (" .. tostring(t.sPhase) .. ")") or "idle"
@@ -1244,6 +1358,8 @@ ParkFetch.StateText = function()
 	if t.nFrames > 0 then
 		s = s .. "; slowest frame " .. string.format("%.2f", t.nMaxMs) .. " ms (" .. tostring(t.sMaxAt or "?") .. "), "
 			.. t.nOver .. " of " .. t.nFrames .. " frames over " .. OVER_MS .. " ms"
+			.. (t.nOver > 0 and (" (" .. largest(t.tOver, 4, "%d") .. ")") or "")
+			.. "; slowest steps in ms: " .. largest(t.tSteps, 6, "%.2f")
 	end
 	return s
 end

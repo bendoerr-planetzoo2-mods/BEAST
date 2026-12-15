@@ -24,7 +24,9 @@
 // - The X and Esc close the page only. While a page shows, BEAST blocks every game input through the game's own
 //   onShouldBlockInput and closes the page on Esc's input instead. Which input Esc is: in the trade centre the game's
 //   Cancel (UI_Cancel; the trade centre claims it); in a zoo with nothing open its PauseMenu (UI_PauseMenu; the HUD
-//   claims Cancel only while a browser or panel is open). Either closes a page, one page per press. On a pad: B is
+//   claims Cancel only while a browser or panel is open). The trade centre hears both from one press: PauseMenu first,
+//   which it ignores on a keyboard (HUBModule.js), then Cancel, its Back. Either closes a page, one page per press, and
+//   the press that closed the last page stays blocked whole, so the game doesn't go Back as well (S37b). On a pad: B is
 //   Cancel, which the trade centre hears; in an idle zoo nothing polls Cancel, so B doesn't reach a park page and
 //   Start (PauseMenu) closes it instead. Gamepad play isn't supported further (ZBM plan B6).
 //   The game's buttons act on the press, so the press is the one that closes. Every other game input is blocked too
@@ -333,16 +335,22 @@ export function createPages(env) {
     // press closes one page, if both come
     const ESC_INPUTS = new Set([CANCEL, PAUSE]);
     let lastEsc = -Infinity;
+    const now = () => (typeof env.now === 'function' ? env.now() : Date.now());
     function blockInput(e) {
+        if (!e) return false;
         const active = top || shown;
-        if (!active || !e) return false;
+        // no page now: only the other input of the press that just closed the last one is kept from the game
+        if (!active) return ESC_INPUTS.has(e.inputName) && now() - lastEsc < ESC_GAP_MS;
         if (ESC_INPUTS.has(e.inputName)) {
             try {
                 if (e.button && e.button.isPressed()) {
-                    const t = typeof env.now === 'function' ? env.now() : Date.now();
-                    if (t - lastEsc >= ESC_GAP_MS) {
-                        lastEsc = t;
-                        active.close('esc');
+                    if (now() - lastEsc >= ESC_GAP_MS) {
+                        try {
+                            active.close('esc');
+                        } finally {
+                            // from the close's end: a slow onHide doesn't let the press's other input through
+                            lastEsc = now();
+                        }
                     }
                 }
             } catch (err) {
