@@ -1,5 +1,5 @@
 -----------------------------------------------------------------------
---  Database.BEASTDebugLuaDatabase: BEAST Debug 0.2.1, BEAST's developer
+--  Database.BEASTDebugLuaDatabase: BEAST Debug 0.2.2, BEAST's developer
 --  pack (spec 4.8; phase 1 plan step 9; phase 2 step 8, the profiler).
 --  Installed only while developing.
 --
@@ -11,7 +11,8 @@
 --  trace.log (Lua can't write files, plan 3.4) and no profiler (3.12).
 --  Page events, registered once per view in onPage:
 --   BEASTDebug_Get  (the last log number the page has) -> BEAST_Log
---                   { seq, dropped, entries, packs, mods, beast }
+--                   { seq, dropped, entries, packs, mods, beast,
+--                   guard, fetch }
 --   BEASTDebug_Copy -> BEASTDebug_CopyResult (text)
 --   BEASTDebug_CopyData -> BEASTDebug_CopyDataResult (text): Copy BEAST
 --                   data, everything under tData.BEAST, set-aside copies
@@ -36,7 +37,7 @@ local math     = global.math
 
 local Database = module(...)
 
-local VERSION  = "0.2.1"
+local VERSION  = "0.2.2"
 local MAX_SEND = 200   -- log entries in one answer; the page asks again for the rest
 local MAX_ROWS = 40    -- profiler rows sent to the page (Copy has them all)
 
@@ -127,6 +128,17 @@ local function guardText()
 	return bOk and tostring(s) or ""
 end
 
+-- BEAST's park animal fetch (phase 4 plan 5d E5): what it did and its
+-- slowest frame
+local function fetchText()
+	local ParkFetch = beast("BEAST.ParkFetch")
+	if ParkFetch == nil or ParkFetch.StateText == nil then
+		return ""
+	end
+	local bOk, s = pcall(ParkFetch.StateText)
+	return bOk and tostring(s) or ""
+end
+
 -- the log entries after nAfter (at most MAX_SEND, the newest kept)
 local function answer(nAfter)
 	local Log = beast("BEAST.Log")
@@ -154,6 +166,7 @@ local function answer(nAfter)
 		packs = packs(),
 		mods = mods(),
 		guard = guardText(),
+		fetch = fetchText(),
 	}
 end
 
@@ -167,6 +180,9 @@ local function copyText()
 	tLines[#tLines + 1] = "Packs (" .. #t.packs .. "): " .. table.concat(t.packs, ", ")
 	if t.guard ~= "" then
 		tLines[#tLines + 1] = "Park guard: " .. string.gsub(t.guard, "^park guard: ", "")
+	end
+	if t.fetch ~= "" then
+		tLines[#tLines + 1] = "Park fetch: " .. string.gsub(t.fetch, "^park fetch: ", "")
 	end
 	for _, m in ipairs(t.mods) do
 		tLines[#tLines + 1] = "Mod " .. m.name .. " " .. m.version .. ": " .. m.status

@@ -46,7 +46,7 @@ end
 -- Entity 103 is no habitat (IsHabitat false), though it lists an animal
 -- (950). Three exhibit koi (7001-7003): a read with 7002 in it fails.
 -- P.tFailParents[guid]: that GetParents throws; P.tFailGenes[entity]: that
--- GetGenes throws
+-- GetGenes throws; P.nListingMs: what listing the habitats costs
 local P = {}
 local function genes(c)
 	local t = {}
@@ -116,7 +116,10 @@ local function fakePark(n)
 		GetAge = function() return 1.5 end,
 	}
 	local habitat = {
-		GetHabitats = function() return { 101, 102, 103 } end,
+		GetHabitats = function()
+			G.nPerf = G.nPerf + (P.nListingMs or 0)
+			return { 101, 102, 103 }
+		end,
 		IsHabitat = function(_, h) return h ~= 103 end,
 		GetAnimalsInHabitat = function(_, h)
 			if h == 103 then
@@ -241,6 +244,7 @@ end
 local tState = ParkFetch.State()
 check(not tState.bJob and tState.nFetches == 1, "the fetch finished (" .. nFrames .. " frames)")
 check(P.nIds == 201, "every animal read once, the trade centre's too (" .. P.nIds .. ")")
+check(tState.nLastFrames ~= nil and tState.nLastFrames >= 5 and tState.nLastFrames <= nFrames, "its frames kept (" .. tostring(tState.nLastFrames) .. ")")
 check(nFrames >= 5, "the reads spread over frames at about 1.2 ms each (" .. nFrames .. " frames)")
 check(tState.nMaxMs <= ParkFetch.SLICE_MS + ParkFetch.BATCH * COST + 0.01, "no frame's fetch work over 1.2 ms and one batch ("
 	.. string.format("%.2f", tState.nMaxMs) .. " ms)")
@@ -440,5 +444,20 @@ P.tFailGenes[1] = nil
 s = fetch(PF, oP, "Zbm\tgenes,parents\t0")
 check(has(s, A1_PARENTS), "the next fetch asks A1's parents again and has them")
 check(has(s, A1_GENES), "and its genes")
+
+-----------------------------------------------------------------------
+-- 10. The slowest frame and its step, for BEAST Debug: a listing made to
+--     take 3 ms is named, and counted over 2 ms
+-----------------------------------------------------------------------
+PF, oP = fresh(20)
+check(PF.StateText() == "park fetch: idle; mods asking 0; 0 fetches, 0 by a change, 0 dropped", "before any ask: " .. PF.StateText())
+P.nListingMs = 3
+fetch(PF, oP, "Zbm\tgenes\t0")
+local tS = PF.State()
+check(tS.sMaxAt == "listing" and tS.nMaxMs >= 3 and tS.nOver == 1, "the slow listing named (" .. tostring(tS.sMaxAt) .. ", "
+	.. tostring(tS.nMaxMs) .. " ms, " .. tostring(tS.nOver) .. " over)")
+local sText = PF.StateText()
+check(string.find(sText, "; last: 23 animals in " .. tS.nLastFrames .. " frames; slowest frame 3.0", 1, true) ~= nil
+	and string.find(sText, " ms (listing), 1 of " .. tS.nFrames .. " frames over 2 ms", 1, true) ~= nil, "the line: " .. sText)
 
 G.done("parkfetch")
