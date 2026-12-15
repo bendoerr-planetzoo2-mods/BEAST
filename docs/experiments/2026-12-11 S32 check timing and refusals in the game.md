@@ -4,7 +4,7 @@ Status: one run, 2026-12-11 01:49–01:55 UTC, by the agent with computer use, o
 
 | Item | Value |
 |---|---|
-| Packs | BEAST, BEAST Debug and BEAST Console from main `142610f` (as S31); Trade Center Master main `c83cccc` (TradeCenterMaster#42 check without the settle, #43 "on" fill, #44 State in the game's words); Gene Lens Master and SearchFix stayed installed |
+| Packs | BEAST, BEAST Debug and BEAST Console from main `142610f` (as S31); Trade Center Master main `40664f2` (TradeCenterMaster#42 check without the settle, #43 "on" fill, #44 State in the game's words); Gene Lens Master and SearchFix stayed installed |
 | Screen | As S31: the game seen through its own window capture, driven with full-screen input |
 | End | Quit cleanly (save and exit to desktop); no crash dump |
 

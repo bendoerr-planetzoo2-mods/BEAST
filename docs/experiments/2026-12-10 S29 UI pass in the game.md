@@ -72,6 +72,6 @@ Gene Lens Master `738ad2a` and SearchFix `cc00bc7` stayed installed; PZ2QoL and 
 | Where | Change |
 |---|---|
 | BEAST#87 (merged `96418eb`) | Text one step up and the PZ2QoL floor (2.5, 2.6); Gameface limits (no `var()` fallbacks, no variables in shorthands) with tests; the update check reads the field kit's game variables |
-| TradeCenterMaster#33 (merged `a9a2858`) | Trading-tab open (2.8); one filter a row in the pop-up; colour icons kept on ticked rows; the sex badge's cream ring; redraws held while a slider is dragged (Kitten on #33). Its last commit, `b11fbe8`, came after the approvals: the name box's blur commits only a changed value, and the Trading path opens nothing if the Storage list hasn't shown within 2 s, ignoring repeat clicks while it waits |
+| TradeCenterMaster#33 (merged `afe298f`) | Trading-tab open (2.8); one filter a row in the pop-up; colour icons kept on ticked rows; the sex badge's cream ring; redraws held while a slider is dragged (Kitten on #33). Its last commit, `b11fbe8`, came after the approvals: the name box's blur commits only a changed value, and the Trading path opens nothing if the Storage list hasn't shown within 2 s, ignoring repeat clicks while it waits |
 | TradeCenterMaster#34 | The Trades Desk and Market Insights in the same look; "vs Rec." (2.11) |
 | TradeCenterMaster#35 | Back to the Trading tab when a page opened from it closes (3.2) |

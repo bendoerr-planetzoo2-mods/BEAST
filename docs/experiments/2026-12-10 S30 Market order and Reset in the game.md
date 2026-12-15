@@ -4,7 +4,7 @@ Status: two short runs on 2026-12-10, by the agent with computer use (full-scree
 
 | Run | Times (UTC) | Packs |
 |---|---|---|
-| S30 | 18:25–18:37 | BEAST, BEAST Debug and BEAST Console from main `27b8b71`; Trade Center Master main `f1d9065` (TradeCenterMaster#34 and #35) |
+| S30 | 18:25–18:37 | BEAST, BEAST Debug and BEAST Console from main `27b8b71`; Trade Center Master main `9c312af` (TradeCenterMaster#34 and #35) |
 | S30b | 18:41–18:50 | The same, with Trade Center Master `refresh/default-order` `52c8b28` (TradeCenterMaster#36) |
 
 Gene Lens Master `738ad2a` and SearchFix `cc00bc7` stayed installed; PZ2QoL and PZ2Guardian stayed out. Both runs quit cleanly with no crash dump.
@@ -51,8 +51,8 @@ Gene Lens Master `738ad2a` and SearchFix `cc00bc7` stayed installed; PZ2QoL and 
 
 | Where | Change |
 |---|---|
-| TradeCenterMaster#34 (merged `3004cf7`) | Its review notes: 18 columns, a test that sums the Trades Desk's widths, `box-sizing`'s real reason |
-| TradeCenterMaster#35 (merged `f1d9065`) | Its review notes: the trip back is set by the show it was opened for, so any other open drops it; a slider drag ends when its page hides |
+| TradeCenterMaster#34 (merged `3ceaddb`) | Its review notes: 18 columns, a test that sums the Trades Desk's widths, `box-sizing`'s real reason |
+| TradeCenterMaster#35 (merged `9c312af`) | Its review notes: the trip back is set by the show it was opened for, so any other open drops it; a slider drag ends when its page hides |
 | TradeCenterMaster#36 | Refresh prices in the game's default order: Time Remaining, most time left first (1.1, 2.5–2.7) |
 | TradeCenterMaster#37 | Market Insights fills when Storage's rows come (3.1) |
 | S29 3.1 | Closed: no Trade Center Master defect (1.2) |
