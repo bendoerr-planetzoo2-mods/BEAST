@@ -25,7 +25,7 @@ Status: run 2026-12-08, 19:16–19:32 UTC, by the agent with computer use, at th
 
 | Item | Value |
 |---|---|
-| Packs | BEAST main `6d8b23c`, BEAST Debug 0.2.1, BEAST Console 0.1.0, Trade Center Master main `8956403` (all built from main, sha256 checked on install) |
+| Packs | BEAST main `6d8b23c`, BEAST Debug 0.2.1, BEAST Console 0.1.0, Trade Center Master main `47383c8` (all built from main, sha256 checked on install) |
 | Owner's mods | PZ2QoL `d9e56bf`-profiler and PZ2Guardian 1.2.2 out for the session, back after it (`beast_session_mods.py`, sha256 equal) |
 | Park | Halcyon Kalahari Cradle #2 (Franchise, online); Animal Trading & Storage, 70 animals in storage |
 | Driver | BEAST Console lines on the hub page, results copied to the clipboard; the crash catcher ran throughout |

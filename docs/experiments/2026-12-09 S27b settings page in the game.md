@@ -20,7 +20,7 @@ Status: run 2026-12-09, about 13:26–13:38 UTC, by the agent with computer use,
 
 | Item | Value |
 |---|---|
-| Packs | BEAST branch `b5/settings-page` (`4333e26`, on B4's `b4/mod-pages`), BEAST Debug 0.2.1, BEAST Console 0.1.0, PageTest 0.1.0 with three settings, Trade Center Master main `1890e6e` |
+| Packs | BEAST branch `b5/settings-page` (`4333e26`, on B4's `b4/mod-pages`), BEAST Debug 0.2.1, BEAST Console 0.1.0, PageTest 0.1.0 with three settings, Trade Center Master main `041c2b1` |
 | Game | Build 1.0.14.1067620 |
 | Owner's mods | PZ2QoL `d9e56bf`-profiler and PZ2Guardian 1.2.2 out for the session, back after it (`beast_session_mods.py`, sha256 equal) |
 | Driver | Clicks and keys; the clipboard read directly; BEAST Debug's Copy for the log |

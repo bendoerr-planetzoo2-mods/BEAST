@@ -22,7 +22,7 @@ Status: runs on 2026-12-12 and 2026-12-13 by the agent with computer use, on Hal
 - c. The game fills the Zoopedia's small icons only after the Zoopedia has been opened in that session.
 - d. The game gives a listing's time left, but not its length or its start.
 
-1.5. All of it is merged: TradeCenterMaster#51 to #56 (TCM main `ceffbae`), then version 0.2.0 (TradeCenterMaster#57).
+1.5. All of it is merged: TradeCenterMaster#51 to #56 (TCM main `b259d00`), then version 0.2.0 (TradeCenterMaster#57).
 
 ## 2. Builds
 

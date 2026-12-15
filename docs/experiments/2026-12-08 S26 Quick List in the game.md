@@ -18,7 +18,7 @@ Status: run 2026-12-08, 22:09–22:49 UTC, by the agent with computer use, at th
 
 | Item | Value |
 |---|---|
-| Packs | BEAST main `7d02943`, BEAST Debug, BEAST Console 0.1.0; Trade Center Master main `3a52bd9` (start 1), then local builds of `fix/quick-list-s26` (starts 2–4) |
+| Packs | BEAST main `7d02943`, BEAST Debug, BEAST Console 0.1.0; Trade Center Master main `ff96e68` (start 1), then local builds of `fix/quick-list-s26` (starts 2–4) |
 | Session defaults | Default price Fixed 1,000,000 (the registration's defaults changed in the session build only), so any listing was held to the game's maximum, unlikely to sell before it was taken down |
 | Game | Build 1.0.14.1067620 |
 | Owner's mods | PZ2QoL `d9e56bf`-profiler and PZ2Guardian 1.2.2 out for the session, back after it (`beast_session_mods.py`, sha256 equal) |
@@ -73,7 +73,7 @@ Also:
 
 ## 6. S26d: follow-ups a0 and b (2026-12-08)
 
-6.1. Run 23:32–23:37 UTC at the owner's word ("Just test it now"), one start on Halcyon Kalahari Cradle #2, ended by Exit to Main Menu and Quit: clean, no crash files. Packs: BEAST main `ae4de70`, BEAST Debug, BEAST Console; Trade Center Master main `cac3c97` with the same session defaults (Fixed 1,000,000). The owner's mods out and back (sha256 equal).
+6.1. Run 23:32–23:37 UTC at the owner's word ("Just test it now"), one start on Halcyon Kalahari Cradle #2, ended by Exit to Main Menu and Quit: clean, no crash files. Packs: BEAST main `ae4de70`, BEAST Debug, BEAST Console; Trade Center Master main `a336e12` with the same session defaults (Fixed 1,000,000). The owner's mods out and back (sha256 equal).
 
 | Check | Result |
 |---|---|
@@ -85,7 +85,7 @@ Also:
 
 ## 7. S26e: the rest of the plan's S26 list (2026-12-09)
 
-7.1. Run 02:03–02:51 UTC on 2026-12-09 at the owner's word ("Run S26 rest"), six starts. Packs: BEAST main `28c6c70`, BEAST Debug, BEAST Console; Trade Center Master main `49f1824` with the same session defaults (Fixed 1,000,000); FrameWatch 0.1.0 in the timing starts. The owner's mods were out and went back after (sha256 equal); the profile was backed up first (`saves-backup\player-S26e`).
+7.1. Run 02:03–02:51 UTC on 2026-12-09 at the owner's word ("Run S26 rest"), six starts. Packs: BEAST main `28c6c70`, BEAST Debug, BEAST Console; Trade Center Master main `3cbea27` with the same session defaults (Fixed 1,000,000); FrameWatch 0.1.0 in the timing starts. The owner's mods were out and went back after (sha256 equal); the profile was backed up first (`saves-backup\player-S26e`).
 
 | Start | Packs | What | Quit |
 |---|---|---|---|
@@ -110,10 +110,10 @@ Also:
 | Quits on every path | Six clean quits (7.1), each path with Trade Center Master installed: the park's menu; the main menu with the park kept; the main menu with no park. No crash dump; the profile loaded every start |
 | The Vitality label (11.4) | `size` is the first gene icon: 0.9167 shows as 91%. The game's text calls it Vitality (`animalexchange_statsize`) |
 | Frontier Zoo's source and seller (11.4) | Its own listings (the Market's Cash Only filter, set and cleared again): `auctionSource` `[AnimalExchange_Source_Description:Value=\|Frontier Zoo\|]`, `auctionSourcePlayerContext` null, CC false, price in hundredths (16800 shows as 168.00). Players' CC listings carry the same source text, with a seller (`["playerProfiles", "<id>"]`). `isFrontierZoo` (no seller, and the source) holds |
-| A listing ID across sightings (11.4) | **None exists.** A Market row's `id` is its place on its page, `"0"` to `"11"` on every page. Grey Wolf: 119 of 120 listings read again 13 minutes later, 80 at the same place. The game's Adopt sends the selected row (`AnimalMarketInfoPanel.js:273`, build 27123509). Trade Center Master's own `market.js:92` (at `49f1824`) already called row ids screen slots, which the comparables filter contradicted (Lilith on #74) |
+| A listing ID across sightings (11.4) | **None exists.** A Market row's `id` is its place on its page, `"0"` to `"11"` on every page. Grey Wolf: 119 of 120 listings read again 13 minutes later, 80 at the same place. The game's Adopt sends the selected row (`AnimalMarketInfoPanel.js:273`, build 27123509). Trade Center Master's own `market.js:92` (at `3cbea27`) already called row ids screen slots, which the comparables filter contradicted (Lilith on #74) |
 | The book across a zoo load (11.4) | Kept: after Exit to Main Menu and Kalahari Cradle #3's load, the Grey Wolf's Refresh prices read "Refreshed 10 min ago" |
 | Follow-up d: a refresh right after another | Three Grey Wolf refreshes, 12.8–13.5 s each, the third straight after the second: each completed with 120 listings |
-| E8 over a whole start | `hookStats()` at the end of start 1: 930 calls, 277.9 ms in all (0.30 ms a call), 0 errors. That is the cost of the hooks themselves, not of the wrapper on components no hook matches (the Market's), so it says nothing on follow-up f. Trade Center Master `49f1824`: after TradeCenterMaster#22, Quick List's looks every 250 ms run outside E8 and aren't counted either (Old Man, Kitten on #74) |
+| E8 over a whole start | `hookStats()` at the end of start 1: 930 calls, 277.9 ms in all (0.30 ms a call), 0 errors. That is the cost of the hooks themselves, not of the wrapper on components no hook matches (the Market's), so it says nothing on follow-up f. Trade Center Master `3cbea27`: after TradeCenterMaster#22, Quick List's looks every 250 ms run outside E8 and aren't counted either (Old Man, Kitten on #74) |
 
 Also seen:
 - **Defects.** After the rename, Quick List stayed hidden (`display: none`) though the game's buttons were back; another selection brought it back. Under the game's Quick trade confirm, Quick List stayed shown and enabled. In both, the hook didn't run when the game drew "Connecting" or the confirm in place of its buttons, or its buttons back (`onGetActionsContent`, `AnimalStorageInfoPanel.js:281`). Read in Trade Center Master's code with the listing-ID finding: comparables left out a listing whose place on its page equalled the animal's `id`.
@@ -133,7 +133,7 @@ Also seen:
 | B2 | The same | 353, 257, 340, 342, 305 | 340 | 92, four under 50, 52 |
 
 - **Next page about 10% slower with Trade Center Master, by the medians**: both B medians are above both A medians (pooled 339.5 against 306.5; A's two starts 3.6% apart, B's 0.3%). It is a point estimate, not yet a shown effect: within a start the frames spread more than the gap (A2 274–374, B2 257–353), and B's fastest frame (257) is under every A frame (Old Man, Kitten on #74). Nothing of Trade Center Master's runs on a Market next page unless Refresh prices is under way (its Market code, `market.js` and `tcm.marketpeek.lua`, is the refresh). Likely cause, not shown: BEAST's `options.afterUpdate` wrapper (`hookcore.js:99-110`), installed only once a mod adds a component hook, runs on every component update of the page, the Market's included. The A starts had no component hook, so no wrapper: A against B compares Trade Center Master's code and the wrapper together, which only a start with the wrapper off separates (follow-up f; Lilith on #74).
-- Timed on Trade Center Master `49f1824`, before TradeCenterMaster#22 added a look every 250 ms while the storage panel is open. That could move the Storage column, not the Market's; the next timing start names its Trade Center Master build.
+- Timed on Trade Center Master `3cbea27`, before TradeCenterMaster#22 added a look every 250 ms while the storage panel is open. That could move the Storage column, not the Market's; the next timing start names its Trade Center Master build.
 - **Storage:** the first selection took 74 and 92 ms with Trade Center Master, which builds Quick List's row then, against 56 and under 50 without; later selections are alike.
 
 7.4. **Fixed in TradeCenterMaster#22**: while its row is in the panel, Quick List looks at the panel's actions again every 250 ms; the book keeps no listing ID, and comparables don't use one. Its plan: deviation 25, findings 6.8 and 6.9. Not yet seen in the game.
