@@ -120,7 +120,8 @@ export function createPage(env) {
     const handles = new Map();   // mod name -> the page handle start(mod) gets
     // the settings on this page (settings.js; phase 4 plan 5d E4): the list's, then Lua's pushes
     const settings = createSettings({ report });
-    // the mods' own pages on the hub page (pages.js; phase 4 plan 5d E1), each built when its mod asks for it
+    // the mods' own pages on this page, hub or park (pages.js; phase 4 plan 5d E1; ZBM plan B6), each built when its mod
+    // asks for it
     const pages = createPages({
         document: env.document,
         report,
@@ -142,7 +143,7 @@ export function createPage(env) {
     function handleFor(mod, where) {
         const name = String(mod && mod.name);
         if (!handles.has(name)) {
-            const hasPages = where === 'hub' && pages.handle(name).names().length > 0;
+            const hasPages = pages.handle(name).names().length > 0;
             handles.set(name, { name, version: mod.version, where, store: mod.store === true ? stores.handle(name) : null,
                 settings: mod.settings === true ? settings.handle(name) : null, pages: hasPages ? pages.handle(name) : null });
         }
@@ -285,7 +286,8 @@ export function createPage(env) {
         const w = asObject(arg);
         if (!w) return;
         worldEvents += 1;
-        if (typeof w.hubOpen === 'boolean') setHub(w.hubOpen);
+        if (w.event === 'park-close') pages.onPark(false);
+        else if (typeof w.hubOpen === 'boolean') setHub(w.hubOpen);
         else if (w.event === 'hub-open' || w.event === 'hub-close') setHub(w.event === 'hub-open');
     }
 
@@ -322,7 +324,7 @@ export function createPage(env) {
         for (const n of l.notices) if (n && n.text != null) notice(n.mod == null ? 'BEAST' : n.mod, n.text);
         // the settings and the hub's pages before any mod starts, so start(mod) has them
         settings.onList(l.settings);
-        if (l.where === 'hub') pages.onList(l.mods);
+        if (l.where === 'hub' || l.where === 'park') pages.onList(l.mods, l.where);
         pending = l;
     }
 

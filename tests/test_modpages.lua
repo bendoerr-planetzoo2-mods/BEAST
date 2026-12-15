@@ -161,7 +161,7 @@ fire(oHub, "Tcm\tSalesDesk\tx\t")
 check(nTwice == 1, "the same function added twice is one listener")
 check(pDesk.OnEvent("no") == false, "OnEvent needs a function")
 fire(oPark, "Tcm	SalesDesk	list	99")
-check(nTwice == 1 and count("a page event from the park page, not the hub page; dropped") == 1, "an event from the park page: dropped, logged")
+check(nTwice == 1 and count("a page event from the park page for a hub page; dropped") == 1, "a hub page's event from the park page: dropped, logged")
 fire(oHub, "garbled")
 fire(oHub, 42)
 check(count("a page event BEAST can't read") == 1 and count("a page event that isn't text") == 1, "bad events are logged, not passed on")
@@ -214,13 +214,90 @@ check(skipped({ { name = "1A", title = "A" } }):find("letters, digits and _", 1,
 check(skipped({ { name = "A", title = "A" }, { name = "A", title = "B" } }):find("declared twice", 1, true) ~= nil, "a name twice")
 check(skipped({ { name = "A" } }):find("its title must be text", 1, true) ~= nil, "no title")
 check(skipped({ { name = "A", title = string.rep("t", 81) } }):find("its title must be text", 1, true) ~= nil, "a title too long")
-check(skipped({ { name = "A", title = "A", where = "park" } }):find("BEAST builds hub pages only", 1, true) ~= nil, "a park page")
+check(skipped({ { name = "A", title = "A", where = "zoo" } }):find("a page is \"hub\" or \"park\"", 1, true) ~= nil, "where is hub or park")
 check(skipped({ { name = "A", title = "A", icon = "../x.svg" } }):find("its icon must be one of the game's", 1, true) ~= nil, "an icon outside the game's")
 check(skipped({ { name = "A", title = "A", icon = 5 } }):find("its icon must be one of the game's", 1, true) ~= nil, "an icon that isn't text")
 for _, v in ipairs({ 39, 201, "98", 0 / 0 }) do
 	check(skipped({ { name = "A", title = "A", width = v } }):find("its width must be a number of rem", 1, true) ~= nil, "a width out of range or not a number: " .. tostring(v))
 end
 check(skipped({ { name = "A", title = "A", html = "x.html" } }):find("doesn't know: html", 1, true) ~= nil, "an unknown part")
-check(skipped({ { name = "A", title = "A" } }, { css = { "css/mods/x.css" } }):find("need a hub script", 1, true) ~= nil, "no hub script to draw them")
+check(skipped({ { name = "A", title = "A" } }, { css = { "css/mods/x.css" } }):find("a hub page needs a hub script", 1, true) ~= nil, "no hub script to draw them")
+
+-----------------------------------------------------------------------
+-- 6. Park pages (ZBM plan B6, 3.4): on the park page's list, pushed to the
+--    park page, their events heard from the park page only; a park script
+--    to draw them
+-----------------------------------------------------------------------
+local MIXED = {
+	{ name = "Main", title = "Zoo Breeding Master", where = "park", width = 98 },
+	{ name = "Desk", title = "A hub page" },
+}
+game({ { "Zbm", mod("Zbm", MIXED) } })
+oHub = page("UI.Controllers.FrontEndUI", HUB)
+oPark = page("UI.Controllers.HUDUI", PARK)
+local function pagesOf(o, sMod)
+	for _, m in ipairs(sent(o, "BEAST_List")[1].mods) do
+		if m.name == sMod then
+			return m.pages
+		end
+	end
+end
+local tP, tH = pagesOf(oPark, "Zbm"), pagesOf(oHub, "Zbm")
+check(tP ~= nil and #tP == 1 and tP[1].name == "Main" and tP[1].where == "park" and tP[1].width == 98, "the park list carries the park page only")
+check(tH ~= nil and #tH == 1 and tH[1].name == "Desk" and tH[1].where == "hub", "the hub list carries the hub page only")
+local pMain = tHandles.Zbm.page("Main")
+oHub.tSent, oPark.tSent = {}, {}
+check(pMain:Show({ species = "Cheetah" }) == true, "a park page's Show sends")
+pMain:Send("plan", { n = 3 })
+pMain.Hide()
+local tToPark, tToHub = sent(oPark, "BEAST_Page"), sent(oHub, "BEAST_Page")
+check(#tToPark == 3 and #tToHub == 0, "Show, Send and Hide go to the park page only")
+check(tToPark[1].op == "show" and tToPark[1].mod == "Zbm" and tToPark[1].page == "Main" and tToPark[1].data.species == "Cheetah", "show: mod, page, data")
+check(tToPark[2].op == "send" and tToPark[2].event == "plan" and tToPark[3].op == "hide", "send and hide")
+oHub.tSent, oPark.tSent = {}, {}
+tHandles.Zbm.page("Desk"):Show()
+check(#sent(oHub, "BEAST_Page") == 1 and #sent(oPark, "BEAST_Page") == 0, "the hub page's Show still goes to the hub page only")
+local tMainHeard = {}
+pMain:OnEvent(function(sEvent, sText) tMainHeard[#tMainHeard + 1] = sEvent .. ":" .. sText end)
+fire(oPark, "Zbm\tMain\trun\tCheetah")
+fire(oHub, "Zbm\tMain\trun\tLion")
+fire(oPark, "Zbm\tNope\trun\tx")
+check(table.concat(tMainHeard, ",") == "run:Cheetah", "a park page's event heard from the park page only")
+check(count("a page event from the hub page for a park page; dropped") == 1, "from the hub page: dropped, logged")
+check(count("a page event from the park page for a page no mod declared; dropped") == 1, "an undeclared page's event: dropped, logged")
+check(skipped({ { name = "A", title = "A", where = "park" } }, { scripts = { "js/mods/x/hub.js" } }) == "", "a park page and a park script: fine")
+local function noPark(tPages)
+	game({ { "NoPark", G.modPack(function(fnAdd)
+		fnAdd({ name = "NoPark", version = "0.1.0", needsBEAST = "0.1", pages = tPages, hub = { scripts = { "js/mods/n/hub.js" } } })
+	end) } })
+	return skipWhy("NoPark")
+end
+check(noPark({ { name = "A", title = "A", where = "park" } }):find("a park page needs a park script", 1, true) ~= nil, "a park page with no park script: skipped")
+check(noPark({ { name = "A", title = "A" } }) == "", "a hub page with a hub script and no park script: fine")
+
+-----------------------------------------------------------------------
+-- 7. Leaving the park: the park page hears park-close, the hub page doesn't
+-----------------------------------------------------------------------
+game({ { "Zbm", mod("Zbm", MIXED) } })
+G.sWorld = "startscreenglobe"
+G.startScreen(true)
+G.advance(2)
+G.GameScript.TransitionToNewWorld(G.GameScript, "startscreenglobe", "franchise")
+G.startScreen(false)
+G.advance(1)
+oHub = page("UI.Controllers.FrontEndUI", HUB)
+oPark = page("UI.Controllers.HUDUI", PARK)
+oHub.tSent, oPark.tSent = {}, {}
+G.GameScript.TransitionToNewWorld(G.GameScript, "franchise", "startscreenglobe")
+G.advance(1)
+local function worldEvents(o)
+	local t = {}
+	for _, w in ipairs(sent(o, "BEAST_World")) do
+		t[#t + 1] = w.event
+	end
+	return table.concat(t, ",")
+end
+check(string.find(worldEvents(oPark), "park-close", 1, true) ~= nil, "the park page hears park-close (" .. worldEvents(oPark) .. ")")
+check(string.find(worldEvents(oHub), "park-close", 1, true) == nil, "the hub page doesn't (" .. worldEvents(oHub) .. ")")
 
 G.done("modpages")

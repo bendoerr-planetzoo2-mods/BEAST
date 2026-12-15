@@ -67,6 +67,7 @@ Pages.tPageFiles = {
 	{ sFile = "ui/js/common/core/Input.js", sWhy = "onShouldBlockInput: a listener returning true stops an input; a page's Esc (E1, pages.js). Its document wheel listener cancels the wheel's default; a page cancels it too, so the hub page behind doesn't scroll (TCM UI list item 5)" },
 	{ sFile = "ui/js/common/core/Signal.js", sWhy = "dispatch returns true when any listener does: how onShouldBlockInput blocks (E1, pages.js)" },
 	{ sFile = "ui/js/common/core/InputTypes.js", sWhy = "InputName.Cancel is UI_Cancel, Esc's input (E1, pages.js)" },
+	{ sFile = "ui/js/project/utils/ProjectInput.js", sWhy = "ProjectInput.PauseMenu is UI_PauseMenu, Esc's input in a zoo (E1 park pages, pages.js; S37a)" },
 	{ sFile = "ui/js/common/components/ButtonBehaviour.js", sWhy = "buttons act on their input's press, so blocking the press is enough (E1, pages.js)" },
 	{ sFile = "ui/css/project/Shared.css", sWhy = "the colour variables, their triplets and filters that the field kit's page frame and Ledger classes read (DESIGN.md)" },
 	{ sFile = "ui/css/project/components/Container.css", sWhy = "the page header's icon (.Container_headerIcon: its size, white filter and gap), copied by the field kit's .BEAST_pageIcon" },

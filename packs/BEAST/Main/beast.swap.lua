@@ -104,11 +104,12 @@ Swap.ListFor = function(sWhere, sVia)
 	for _, tRec in ipairs(Core and Core.Mods() or {}) do
 		local tSpec = (sWhere == "hub" and tRec.tHub) or (sWhere == "park" and tRec.tPark) or nil
 		if tRec.sStatus == "ready" and tSpec ~= nil then
-			-- its own pages (E1) only on the hub page, where they live (TCM plan 3.3)
+			-- its own pages (E1) on the page they live on: hub pages on the hub page (TCM plan 3.3), park pages
+			-- on the park page (ZBM plan 3.4)
 			local tModPages = nil
-			if sWhere == "hub" and tRec.tModPages ~= nil then
+			if tRec.tModPages ~= nil then
 				local ModPages = need("BEAST.ModPages")
-				tModPages = ModPages and ModPages.ListFor(tRec) or nil
+				tModPages = ModPages and ModPages.ListFor(tRec, sWhere) or nil
 			end
 			tMods[#tMods + 1] = { name = tRec.sName, version = tRec.sVersion, css = copy(tSpec.tCss), scripts = copy(tSpec.tScripts),
 				store = tRec.tStore ~= nil, settings = tRec.tSettings ~= nil, pages = tModPages }
@@ -197,6 +198,16 @@ end
 -- gated by hub-open and hub-close (phase 4 plan 5a a). The hidden hub page keeps
 -- its rows in a park (S23 4a, spec 2.88), so row presence alone can't idle them
 Swap.OnWorld = function(sEvent, tInfo)
+	-- the park page hears its park's end: its mod pages close (ZBM plan B6)
+	if sEvent == "park-close" then
+		for oView, sWhere in global.pairs(W.tViews) do
+			if sWhere == "park" then
+				W.nWorldSends = W.nWorldSends + 1
+				pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_World", { event = sEvent })
+			end
+		end
+		return
+	end
 	if sEvent ~= "hub-open" and sEvent ~= "hub-close" then
 		return
 	end
