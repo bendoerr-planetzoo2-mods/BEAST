@@ -607,8 +607,9 @@
 }
 
 /* BEAST's buttons in the zoo's left toolbar (toolbarcore.js; ZBM plan B7): a column of the game's own round tool buttons
-   (Button.css draws them) just above the game's tools column, as wide and centred as it; under the pages (54). The
-   label shows to the right while the mouse is over a button, as the game's tooltip does */
+   (Button.css and ButtonOutline.css draw them) just above the game's tools column, as wide as its buttons and centred
+   on them; under the pages (54). The gap between buttons is the game's: each button's root carries ToolsBar_bigButton
+   and its bottom margin. The label shows to the right while the mouse is over a button, as the game's tooltip does */
 .BEAST_toolDock {
   position: fixed;
   z-index: 50;
@@ -622,7 +623,6 @@
 }
 .BEAST_toolSlot {
   position: relative;
-  margin-bottom: 0.2777777778rem;
 }
 .BEAST_toolSlot.BEAST_toolOff {
   display: none;
