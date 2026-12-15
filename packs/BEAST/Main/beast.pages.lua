@@ -71,4 +71,8 @@ Pages.tPageFiles = {
 	{ sFile = "ui/js/common/components/ButtonBehaviour.js", sWhy = "buttons act on their input's press, so blocking the press is enough (E1, pages.js)" },
 	{ sFile = "ui/css/project/Shared.css", sWhy = "the colour variables, their triplets and filters that the field kit's page frame and Ledger classes read (DESIGN.md)" },
 	{ sFile = "ui/css/project/components/Container.css", sWhy = "the page header's icon (.Container_headerIcon: its size, white filter and gap), copied by the field kit's .BEAST_pageIcon" },
+	{ sFile = "ui/js/project/modules/HUD/Components/ToolsBar.js", sWhy = "the zoo's tools column, ToolsBar_root ('hidden' while hidden): BEAST's toolbar dock sits above it (E8 in the zoo, toolbarcore.js)" },
+	{ sFile = "ui/css/project/components/HUD/ToolsBar.css", sWhy = "the tools column's place and width, which the toolbar dock follows (toolbarcore.js)" },
+	{ sFile = "ui/js/project/components/Button.js", sWhy = "the round tool button's parts and modifiers (Button_root, Button_bg, Button_bgPattern, Button_content, Icon_root Button_icon; round secondary horizontalHover, hover, toggled) the toolbar dock draws (toolbarcore.js)" },
+	{ sFile = "ui/js/project/modules/Notifications/NotificationsModule.js", sWhy = "the alert buttons' root, NotificationsModule_buttons, that the toolbar dock keeps clear of (toolbarcore.js)" },
 }
