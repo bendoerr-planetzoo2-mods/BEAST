@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="310" viewBox="0 0 840 310" role="img" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">
+  <title>Without BEAST, only the last mod to load shows on a game screen. With BEAST, every mod shows.</title>
+  <rect width="840" height="310" rx="12" fill="#14251f" />
+  <path d="M420 34 V276" stroke="#a3cc9e" stroke-opacity=".25" />
+
+  <g id="without">
+    <text x="210" y="46" fill="#edf0e4" font-size="19" font-weight="700">Without BEAST</text>
+    <text x="210" y="69" fill="#a3cc9e" font-size="13.5">The last mod to load takes the whole screen</text>
+    <g fill="none" stroke="#a3cc9e" stroke-opacity=".7" stroke-dasharray="5 4">
+      <rect x="42" y="94" width="104" height="34" rx="7" />
+      <rect x="158" y="94" width="104" height="34" rx="7" />
+    </g>
+    <rect x="274" y="94" width="104" height="34" rx="7" fill="#9bd17c" />
+    <g font-size="14" font-weight="600">
+      <text x="94" y="116" fill="#a3cc9e">Mod A</text>
+      <text x="210" y="116" fill="#a3cc9e">Mod B</text>
+      <text x="326" y="116" fill="#14251f">Mod C</text>
+    </g>
+    <g fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M94 136 V154 M210 136 V154" stroke="#a3cc9e" stroke-opacity=".7" stroke-dasharray="3 5" />
+      <path d="M87 163 l14 14 m0 -14 l-14 14 M203 163 l14 14 m0 -14 l-14 14" stroke="#edf0e4" />
+      <path d="M326 136 V196 m-6 -7 l6 7 l6 -7" stroke="#9bd17c" />
+    </g>
+    <rect x="42" y="206" width="336" height="70" rx="8" fill="#edf0e4" fill-opacity=".06" stroke="#edf0e4" />
+    <text x="56" y="227" fill="#edf0e4" font-size="12.5" text-anchor="start">Game screen</text>
+    <rect x="280" y="236" width="86" height="28" rx="6" fill="#9bd17c" />
+    <text x="323" y="254.5" fill="#14251f" font-size="12.5" font-weight="600">Mod C</text>
+  </g>
+
+  <g id="with">
+    <text x="630" y="46" fill="#edf0e4" font-size="19" font-weight="700">With BEAST</text>
+    <text x="630" y="69" fill="#a3cc9e" font-size="13.5">Every mod gets its place on it</text>
+    <g fill="#9bd17c">
+      <rect x="462" y="94" width="104" height="34" rx="7" />
+      <rect x="578" y="94" width="104" height="34" rx="7" />
+      <rect x="694" y="94" width="104" height="34" rx="7" />
+    </g>
+    <g font-size="14" font-weight="600" fill="#14251f">
+      <text x="514" y="116">Mod A</text>
+      <text x="630" y="116">Mod B</text>
+      <text x="746" y="116">Mod C</text>
+    </g>
+    <path d="M514 133 V146 M630 133 V146 M746 133 V146 M630 184 V199 m-6 -7 l6 7 l6 -7" fill="none" stroke="#9bd17c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <rect x="462" y="150" width="336" height="30" rx="7" fill="#edf0e4" />
+    <text x="631" y="170.5" fill="#14251f" font-size="15" font-weight="700" letter-spacing="2">BEAST</text>
+    <rect x="462" y="206" width="336" height="70" rx="8" fill="#edf0e4" fill-opacity=".06" stroke="#edf0e4" />
+    <text x="476" y="227" fill="#edf0e4" font-size="12.5" text-anchor="start">Game screen</text>
+    <g fill="#9bd17c">
+      <rect x="476" y="236" width="98" height="28" rx="6" />
+      <rect x="581" y="236" width="98" height="28" rx="6" />
+      <rect x="686" y="236" width="98" height="28" rx="6" />
+    </g>
+    <g font-size="12.5" font-weight="600" fill="#14251f">
+      <text x="525" y="254.5">Mod A</text>
+      <text x="630" y="254.5">Mod B</text>
+      <text x="735" y="254.5">Mod C</text>
+    </g>
+  </g>
+</svg>

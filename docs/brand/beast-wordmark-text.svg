@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="155" viewBox="0 -5 340 155" role="img">
+  <title>BEAST: Bendo's Extension And Script Toolkit, a Planet Zoo 2 modding framework</title>
+  <rect id="background" width="340" height="155" fill="#14251f" y="-5" />
+  <g transform="translate(140 0) scale(0.5)">
+    <g id="paw" fill="#9bd17c">
+      <ellipse cx="29" cy="39" rx="11" ry="16" transform="rotate(-27 29 39)" />
+      <ellipse cx="49" cy="25" rx="11" ry="16" transform="rotate(-10 49 25)" />
+      <ellipse cx="74" cy="25" rx="11" ry="16" transform="rotate(10 74 25)" />
+      <ellipse cx="94" cy="39" rx="11" ry="16" transform="rotate(27 94 39)" />
+      <path d="M60 46 C47 46 43 60 31 72 C15 92 33 108 48 98 Q60 89 72 98 C90 108 105 92 90 72 C78 60 74 46 60 46Z" />
+    </g>
+    <g id="code" stroke="#14251f" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M48 66 L37 77 48 88 M72 66 L83 77 72 88 M64 63 L56 91" />
+    </g>
+  </g>
+  <g font-family="Inter" text-anchor="middle">
+    <text x="170" y="100" fill="#edf0e4" font-size="53" font-weight="700" letter-spacing="7" font-family="Montserrat">BEAST</text>
+    <text x="170" y="120" fill="#a3cc9e" font-size="9.2" letter-spacing=".7">BENDO'S EXTENSION AND SCRIPT TOOLKIT</text>
+    <text x="170" y="140" fill="#edf0e4" font-size="9" letter-spacing="1.4">A PLANET ZOO 2 MODDING FRAMEWORK</text>
+  </g>
+</svg>

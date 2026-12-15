@@ -1,48 +1,200 @@
-# BEAST
+<p align="center">
+  <img src="docs/brand/beast-wordmark.svg" width="500" alt="BEAST: Bendo's Extension And Script Toolkit, a Planet Zoo 2 modding framework">
+</p>
 
-**Bendo's Extension And Script Toolkit**: lets several Planet Zoo 2 mods share the game's pages and the game code they hook.
+<h3 align="center">Unleash the ecosystem.</h3>
 
-Status: phase 1, BEAST 0.1 in development and tested in game, not released yet. Spec: [docs/2026-12-01 Initial Spec.md](docs/2026-12-01%20Initial%20Spec.md). Plan: [docs/2026-12-03 Phase 1 plan.md](docs/2026-12-03%20Phase%201%20plan.md).
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#if-something-looks-wrong">Something wrong?</a> ·
+  <a href="#for-modders">For modders</a>
+</p>
 
-## Why
+**Did another mod ask you to install BEAST?** Then you're in the right place. BEAST gives mods a shared way into the game's user interface, so you can run several at once. It adds nothing to the game by itself: the features come from the mods that use it.
 
-- A Planet Zoo 2 UI mod gets onto a game page (the hub's Animal Trading & Storage screen, the park HUD) by swapping the whole page for its own copy.
-- Only one mod can do that per page. With two such mods, the one that hooks in last wins and the other's UI never shows.
-- The same happens one layer down: mods that change the game's behaviour each wrap the same game functions to get in.
-
-## What BEAST does
-
-- **Pages (0.1):**
-  - BEAST swaps the hub and park pages once.
-  - Mods register their scripts and stylesheets with BEAST, and BEAST loads all of them on the page, each on its own, so one broken mod can't stop the others.
-  - Mods can badge the game's Trading and Storage rows side by side through BEAST's row helper.
-- **Fail-safe (0.1):** if BEAST can't start, or a game update breaks it, the game's own pages stay. BEAST switches its mods off and says so once in a game dialog.
-- **Game code (planned):** one shared hook for patching game scripts, a park tick and a hub tick, and a save slot per mod in the player profile, so mods don't each wrap the same game functions.
+- **Your game plays the same.** With only BEAST installed, all you'll see is a small version line on the main menu.
+- **Your zoo saves aren't touched.** BEAST never writes to them. Mods can use it to keep their settings in your player profile (separate from your save file), but on its own it stores nothing.
+- **It looks out for your game.** If BEAST can't start, say after a game update, your game still launches with its normal screens and a message lets you know. While you play, BEAST does its best to catch errors, its own and other mods', before they can crash your game.
+- **It's easy to remove.** It's one folder, and you can delete it whenever the game is closed.
+- **Nothing is hidden.** BEAST is free, it never goes online, and all of its code is here for anyone to read.
 
 ## Install
 
-1. Put one `BEAST` folder in `<Planet Zoo 2>\Win64\ovldata`, while the game is closed.
-2. A newer BEAST replaces the old folder: never keep two copies.
-3. Then install the mods that need it. Each says which BEAST it needs, for example "needs BEAST 0.1 or a newer 0.x". A mod written for 0.1 runs on any 0.x from 0.1 on, but not on 1.0. BEAST skips a mod it can't run and says why.
+> [!NOTE]
+> **Questions or trouble?** Come and ask on [Discord](https://discord.gg/xZvnJqwAX9).
 
-To uninstall, delete the `BEAST` folder while the game is closed; the mods that need it stop loading. BEAST writes nothing to your saves.
+> [!CAUTION]
+> **Compatibility:** Mods that add, remove or change parts of the game's interface aren't compatible with BEAST, or usually with each other, unless they're built to be. Each one takes over a whole game screen, so only one can have it. That's the problem BEAST was built to fix. If you install one anyway, the mods that use BEAST stay off on that screen.
 
-BEAST doesn't support mods that swap the same pages themselves, such as PZ2QoL and PZ2Guardian. With one installed, BEAST's mods are off on that page, and BEAST says so (spec 4.5).
+> [!NOTE]
+> There's no download yet. BEAST 0.1 works in the game, but it hasn't been released.
 
-## Mods using BEAST
+1. Close the game.
+2. Open the game's folder. In Steam, right-click Planet Zoo 2, then **Manage** > **Browse local files**.
+3. Put the `BEAST` folder in `Win64\ovldata`. Put the mods that need it in the same place.
+4. Start the game. The line at the bottom left of the main menu names the mods that loaded.
 
-| Mod | What it does |
+**Updating?** Replace the old `BEAST` folder with the new one. Don't keep both.
+
+**Removing it?** Close the game and delete the `BEAST` folder. The mods that need it will stop loading. Any settings they saved stay in your player profile, unused.
+
+## If something looks wrong
+
+> [!NOTE]
+> **Questions or trouble?** Come and ask on [Discord](https://discord.gg/xZvnJqwAX9).
+
+- **A mod isn't showing up.** The line at the bottom left of the main menu also names mods that were skipped or failed, and says why one was skipped.
+- **A message says BEAST's mods are off.** The game was probably updated, or another mod has replaced the same screen. You can keep playing with the game's own screens.
+- **Found a bug in BEAST?** You can also [open an issue](https://github.com/bendoerr/BEAST/issues) or talk to me on [Discord](https://discord.gg/xZvnJqwAX9), I'll see the Discord messages long before I see an open GitHub issue.
+
+That's all you need to play. Everything below is for people who make mods.
+
+---
+
+# For modders
+
+BEAST lets your mod share the game's screens and code with everyone else's. You sign up with a few lines of Lua, then write ordinary JavaScript and CSS.
+
+[How it works](#how-it-works) · [Your first mod](#your-first-mod) · [What you can do](#what-you-can-do) · [Developer tools](#developer-tools) · [Build from source](#build-from-source) · [Read more](#read-more)
+
+> [!WARNING]
+> BEAST is at 0.1. Expect parts of it to change before 1.0.
+
+## How it works
+
+A Planet Zoo 2 mod normally gets onto a game screen by replacing the whole page with its own copy. Two mods that want the same screen can't both have it: only the last one to load shows up. BEAST replaces the page once, then gives every mod its place on it.
+
+<p align="center">
+  <img src="docs/brand/how-beast-works.svg" width="840" alt="Without BEAST, mods A, B and C each replace the game screen and only mod C shows. With BEAST, all three load through it and all three show.">
+</p>
+
+It does the same for the game's Lua, where mods would otherwise wrap the same functions.
+
+- **Load order doesn't matter.** BEAST collects every mod first, then loads them.
+- **Errors stay contained.** BEAST catches each mod's errors. If part of a mod keeps failing, BEAST switches that part off and the others carry on.
+- **Versions are checked.** Say which BEAST you need. A mod for 0.1 runs on any later 0.x, but not on 1.0.
+- **Page-replacing mods aren't supported.** If a mod takes a screen itself, BEAST's mods are off on that screen, and BEAST tells the player.
+
+## Your first mod
+
+A mod is a folder with a little Lua to sign up, and JavaScript and CSS for what the player sees. This one puts a label on every animal in Animal Trading & Storage:
+
+```
+HelloZoo/
+├─ Main/
+│  └─ database.hellozooluadatabase.lua
+└─ UI/UIGameface/js/mods/hellozoo/
+   └─ hub.js
+```
+
+**`database.hellozooluadatabase.lua`** tells BEAST about the mod:
+
+```lua
+local global = _G
+local table  = global.table      -- take what you need before module(...)
+
+local Database = module(...)
+
+local BEASTEntry = {
+    AddBEASTMod = function(fnAdd)
+        fnAdd({
+            name       = "HelloZoo",
+            version    = "0.1.0",
+            needsBEAST = "0.1",
+            overlay    = "HelloZoo/UI/HelloZooUI",
+            hub        = { scripts = { "js/mods/hellozoo/hub.js" } },
+        })
+    end,
+}
+
+Database.AddContentToCall = function(tContent)
+    table.insert(tContent, BEASTEntry)
+end
+```
+
+**`hub.js`** draws the label. BEAST keeps it on the right animal while the player sorts and scrolls:
+
+```js
+import { addRowBadge } from '/js/beast/rows.js';
+
+addRowBadge({
+    mod: 'HelloZoo',
+    id: 'appeal',
+    screens: ['market', 'storage'],
+    fields: ['appeal'],
+    render(row) {
+        const label = document.createElement('div');
+        label.className = 'BEAST_chip';
+        label.textContent = `Appeal ${row.get('appeal')}`;
+        return label;
+    },
+});
+```
+
+[Build it](#build-from-source) with `--src HelloZoo`, and copy the result to `Win64\ovldata` beside BEAST.
+
+## What you can do
+
+| You want to | Use |
 |---|---|
-| [Gene Lens Master](https://github.com/bendoerr/GeneLensMaster) | Shows animal genetics where the game hides them: a score badge on Trading and Storage rows, the best value and a dim on Trading |
+| Add scripts and styles to the trade centre and main menu, or to a zoo | `hub` and `park` when you sign up |
+| Put labels on the rows for animals | `addRowBadge` from `/js/beast/rows.js` |
+| Read the Market, Storage or a zoo's animals | `subscribe` from `/js/beast/data.js` |
+| Add something to one of the game's own panels | `addComponentHook` from `/js/beast/hooks.js` |
+| Add a button to the zoo's toolbar | `addToolbarButton` from `/js/beast/hooks.js` |
+| Open a page of your own | `pages` when you sign up, then `mod.pages.get(name)` |
+| Offer settings, on a page BEAST draws for you | `settings` when you sign up |
+| Remember things between sessions | `store` when you sign up |
+| Run code every frame, within a time limit | `tick` when you sign up |
+| Know when a zoo or the trade centre opens and closes | `onWorld` when you sign up |
+| Run code before, after or around a game function | `AddBEASTHooks`, beside `AddBEASTMod` |
+| Hear the game server's errors | `AddServerErrorListener`, on what `fnAdd` returns |
 
-BEAST Debug (`packs/BEASTDebug`) is for mod makers: BEAST's log, the loaded packs and each mod's status, with Copy.
+The comment at the top of each file in [`packs/BEAST`](packs/BEAST) explains its part in full, with examples.
 
-For mod makers: a mod's `overlay` must be `<Pack>/UI/<Pack>UI`, the one overlay BEAST's build tool makes, from a loaded pack. BEAST skips any other name, because asking the game for an overlay file that doesn't exist stops it at start-up. A pack registered with an overlay but built without UI files still does: build it with its UI files.
+## Developer tools
 
-BEAST Console (`packs/BEASTConsole`) is for mod makers too: a JS console on the main menu and hub page, with helpers for the Trading and Storage rows.
+- **[BEAST Debug](packs/BEASTDebug)** adds a panel to the game with BEAST's log, every mod's status and a profiler that times each mod's code. One button copies it all.
+- **[BEAST Console](packs/BEASTConsole)** is a JavaScript console inside the game.
 
-## Licence
+Both are ordinary mods, built and installed the same way. When you report a problem with BEAST, press **Copy** in BEAST Debug and paste the result into [the issue](https://github.com/bendoerr/BEAST/issues).
 
-MIT ([LICENSE](LICENSE)). Credits: [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md).
+## Build from source
 
-Unofficial; not affiliated with Frontier Developments.
+You need Windows, Python and [cobra-tools](https://github.com/OpenNaja/cobra-tools) with its Python packages installed.
+
+```powershell
+python tools\build_pack.py --cobra-tools C:\path\to\cobra-tools --src packs\BEAST --out build
+```
+
+Then copy `build\BEAST` to the game's `Win64\ovldata` folder, with the game closed.
+
+The builder checks your Lua before packing it, because the game drops a mod with a Lua mistake without saying a word.
+
+<details>
+<summary>Run the tests</summary>
+
+You don't need the game for these. Run them from the repo's root, with Node 22 or newer, Lua 5.3 and Python:
+
+```powershell
+node --test "tests/**/*.test.mjs"
+lua5.3 tests/test_core.lua
+python tests/test_check_game_update.py
+```
+
+Each `tests/test_*.lua` file is its own test.
+
+</details>
+
+## Read more
+
+- [The full spec](docs/2026-12-01%20Initial%20Spec.md): BEAST's design, and the facts about the game behind it
+- [Test reports from inside the game](docs/experiments)
+- [How mod screens should look](DESIGN.md)
+- [Brand files and colours](docs/brand)
+
+## Credits
+
+BEAST builds on work by Mike's Studios (PZ2QoL and the Planet Zoo 2 Modding Kit), the makers of cobra-tools, and the ideas in ACSE for the first Planet Zoo. [The full list](ACKNOWLEDGMENTS.md) says who did what.
+
+[MIT licence](LICENSE). BEAST is unofficial and isn't affiliated with Frontier Developments.
