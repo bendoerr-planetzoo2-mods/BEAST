@@ -7,8 +7,8 @@
 --  watching; a job dropped by the start screen (Exit to Main Menu over a
 --  kept park), a world switch, and the park's close; an ask from the hub
 --  page dropped; a group asked after a fetch without it (narrow, then
---  wide); an ancestor's failed lookup asked again; an idle fetch doesn't
---  ask the park guard; a false game answer kept (IsHabitat, collective
+--  wide); an ancestor's failed lookup asked again, and an animal's own
+--  failed parents or genes read; an idle fetch doesn't ask the park guard; a false game answer kept (IsHabitat, collective
 --  species); a failed exhibit batch read one by one.
 --  Run from the repo root:  lua.exe tests\test_parkfetch.lua
 -----------------------------------------------------------------------
@@ -45,7 +45,8 @@ end
 -- animal's parents are two absent ancestors, whose parents are known too.
 -- Entity 103 is no habitat (IsHabitat false), though it lists an animal
 -- (950). Three exhibit koi (7001-7003): a read with 7002 in it fails.
--- P.tFailParents[guid]: that GetParents throws
+-- P.tFailParents[guid]: that GetParents throws; P.tFailGenes[entity]: that
+-- GetGenes throws
 local P = {}
 local function genes(c)
 	local t = {}
@@ -55,7 +56,7 @@ local function genes(c)
 	return { tFertility = t, tImmunity = t, tSize = t, tLongevity = t }
 end
 local function fakePark(n)
-	P = { tHabOf = {}, nListCalls = 0, nIds = 0, nBoidCalls = 0, tFailParents = {} }
+	P = { tHabOf = {}, nListCalls = 0, nIds = 0, nBoidCalls = 0, tFailParents = {}, tFailGenes = {} }
 	for e = 1, n do
 		P.tHabOf[e] = (e % 2 == 1 or e == 2) and 101 or 102
 	end
@@ -84,7 +85,12 @@ local function fakePark(n)
 			end
 			return { 40000 + g % 100 }
 		end,
-		GetGenes = function(_, e) return genes(e == 1 and "A" or "C") end,
+		GetGenes = function(_, e)
+			if P.tFailGenes[e] then
+				error("no genes for " .. tostring(e))
+			end
+			return genes(e == 1 and "A" or "C")
+		end,
 		GetAnimalTransportData = function() return { bHasTransportJob = false } end,
 		GetAgeQuarterForUI = function() return 2 end,
 		GetMateData = function(_, e)
@@ -418,5 +424,21 @@ check(next(F.tAncestors) ~= nil and next(F.tStatic) ~= nil, "ancestors and recor
 G.GameScript.TransitionToNewWorld(G.GameScript, "franchise", "startscreenglobe")
 G.advance(2)
 check(next(F.tAncestors) == nil and next(F.tStatic) == nil, "park-close: both cleared")
+
+-----------------------------------------------------------------------
+-- 9. An animal's own failed parents or genes read isn't kept: the next
+--    fetch asks again
+-----------------------------------------------------------------------
+PF, oP = fresh(20)
+P.tFailParents[10001] = true
+P.tFailGenes[1] = true
+s = fetch(PF, oP, "Zbm\tgenes,parents\t0")
+check(not has(s, A1_PARENTS) and not has(s, A1_GENES), "A1's GetParents and GetGenes threw: no parents or genes for it in this fetch")
+check(has(s, '"par":["30002","40002"]'), "the others' reads are kept (A2's parents)")
+P.tFailParents[10001] = nil
+P.tFailGenes[1] = nil
+s = fetch(PF, oP, "Zbm\tgenes,parents\t0")
+check(has(s, A1_PARENTS), "the next fetch asks A1's parents again and has them")
+check(has(s, A1_GENES), "and its genes")
 
 G.done("parkfetch")

@@ -44,7 +44,8 @@
 --  asks (refresh). Starts are at least MERGE_S apart; asks in between wait.
 --  Kept until the park closes: each animal's GUID, parents and genes
 --  (tStatic; each group read the first time a job asks for it) and the
---  absent ancestors' parents (a failed lookup isn't kept). Species facts
+--  absent ancestors' parents. A failed read or lookup isn't kept: the next
+--  fetch asks again. Species facts
 --  are kept for the run.
 --  State lives in BEASTState.tParkFetch (BEAST spec 2.46).
 -----------------------------------------------------------------------
@@ -423,7 +424,12 @@ end
 -- what doesn't change while an animal lives: its GUID, parents and genes
 -- (cached by entity). Each group is read the first time a job asks for it
 -- (bPar, bGenes), so a later job asking more finds it filled, not the
--- empty parents or missing genes an earlier, narrower job left
+-- empty parents or missing genes an earlier, narrower job left. A group is
+-- marked read only when the game's call gave a table: a failed call (an
+-- error or nil) is asked again in the next fetch, so one bad read doesn't
+-- leave the animal with no parents ("no known parents") or no genes until
+-- the park closes. GetParents gives a table for a founder too ("" for an
+-- unknown parent), so a founder is not asked again every fetch
 local function static(tJob, e)
 	local animals = tJob.animals
 	local sKey = idString(e)
@@ -435,14 +441,22 @@ local function static(tJob, e)
 		F.tStatic[sKey] = t
 	end
 	if tJob.tGroups.parents and not t.bPar then
-		if sGuid ~= "" then
-			t.tPar = parentList(try(animals, "GetParents", guid))
+		if sGuid == "" then
+			t.bPar = true
+		else
+			local tRaw = try(animals, "GetParents", guid)
+			if type(tRaw) == "table" then
+				t.tPar = parentList(tRaw)
+				t.bPar = true
+			end
 		end
-		t.bPar = true
 	end
 	if tJob.tGroups.genes and not t.bGenes then
-		t.tGenes = geneStrings(try(animals, "GetGenes", e))
-		t.bGenes = true
+		local tRaw = try(animals, "GetGenes", e)
+		if type(tRaw) == "table" then
+			t.tGenes = geneStrings(tRaw)
+			t.bGenes = true
+		end
 	end
 	return t
 end
