@@ -119,6 +119,10 @@ test('each control writes as Lua reads it; Lua\'s push is what shows', () => {
     pause.fire('blur');
     assert.equal(pause.value, '2.5', 'text that isn\'t a number: the box shows Lua\'s value again');
     assert.equal(s.sent.length, 1, 'and nothing is sent');
+    pause.value = '7';
+    pause.fire('keydown', { key: 'Escape' });
+    pause.fire('blur');
+    assert.deepEqual([pause.value, s.sent.length], ['2.5', 1], 'Esc drops what was typed');
     const pct = tcm.querySelector('.BEAST_setNumber');
     pct.value = '-80';
     pct.fire('blur');

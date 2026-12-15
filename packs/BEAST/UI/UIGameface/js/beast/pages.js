@@ -33,6 +33,12 @@
 //   while a page shows (keys and the pad: the trade centre's Quick Buy, rename, Select, its tabs and Reset
 //   All Filters act on what it has focused under the card; Kitten on #76). The page's own clicks and typing are DOM
 //   events, which that signal doesn't carry.
+// - The game's own messages (Dialog.js: "Quit Planet Zoo 2?") show over a page, not behind it (fieldkit.css puts the
+//   game's layers above BEAST's; S37). While one shows, the game has its inputs: Esc and Enter answer the message, and
+//   the page stays.
+// - Esc with the caret in a text box of a page takes the caret out, as in the game's own (InputFieldBase.js); the next
+//   Esc closes the page. The game sends BEAST no input while a text box has the caret, so Esc did nothing (S37). A box
+//   that shall drop what was typed does so in its own keydown, before this.
 // - onHide(why): 'x', 'esc', 'mod' (hide()), 'lua' (Lua's Hide), 'another' (another page showed), 'closed' (the trade
 //   centre closed), 'world' (Lua's hub-close for a hub page, park-close for a park page).
 // - BEAST's own page (the settings page, TCM plan B5) shows over a mod's page, from the gear in that page's header: Esc
@@ -50,6 +56,8 @@ export const OPEN_CHECK_MS = 250;                        // while a page shows, 
 export const TRADE_ROOT = 'AnimalMarketModule_root';     // the trade centre's root (AnimalMarketModule.js), 'hidden' when closed
 export const CANCEL = 'UI_Cancel';                       // InputName.Cancel (InputTypes.js): Esc in the trade centre, the pad's B there
 export const PAUSE = 'UI_PauseMenu';                     // ProjectInput.PauseMenu (ProjectInput.js): Esc in a zoo (S37a)
+export const LAYERS = 'LayerCollection';                 // the game's layers (Layer.js): its messages, pop-ups and tooltips
+export const DARKEN = 'darken';                          // the background of a layer that takes the screen: a message or a pop-up
 export const ESC_GAP_MS = 200;                           // one Esc press closes one page, whichever of its inputs comes
 export const MAX_ERRORS = 3;                             // a listener's errors before it is switched off
 export const WIDTH_MIN = 40;                             // a page's width in rem, as BEAST.ModPages checks it
@@ -138,6 +146,22 @@ export function createPages(env) {
         }
     }
 
+    // Esc in a text box: the caret out, the page stays
+    function leaveTextBox(el) {
+        el.addEventListener('keydown', e => {
+            const box = e.target;
+            if ((e.key !== 'Escape' && e.keyCode !== 27) || !box || !/^(INPUT|TEXTAREA)$/i.test(String(box.tagName))) return;
+            e.stopPropagation();
+            box.blur();
+        });
+    }
+
+    // one of the game's messages or pop-ups is open, over the page
+    function messageOpen() {
+        const layers = env.document.querySelector(`.${LAYERS}`);
+        return !!layers && !layers.classList.contains('hideAllLayers') && !!layers.querySelector(`.${DARKEN}`);
+    }
+
     // the game's round button (Button.css round32, white): a circle, its icon (fieldkit.css) inside it, recoloured by
     // the game's filter
     function roundButton(className, icon) {
@@ -187,6 +211,7 @@ export function createPages(env) {
         root.appendChild(body);
         keep(scrim, true);
         keep(root, false);
+        leaveTextBox(root);
         const fns = { show: new Set(), hide: new Set(), event: new Set() };
         const page = {
             mod, name, title, body, element: root,
@@ -341,6 +366,7 @@ export function createPages(env) {
         const active = top || shown;
         // no page now: only the other input of the press that just closed the last one is kept from the game
         if (!active) return ESC_INPUTS.has(e.inputName) && now() - lastEsc < ESC_GAP_MS;
+        if (messageOpen()) return false;
         if (ESC_INPUTS.has(e.inputName)) {
             try {
                 if (e.button && e.button.isPressed()) {

@@ -237,6 +237,11 @@
   width: 56vw;
   height: 76vh;
 }
+/* the game's layers (Layer.js: its messages, pop-ups and tooltips) over the pages, as over its own screens. Without a
+   z-index of their own they opened behind a page, where "Quit Planet Zoo 2?" couldn't be seen or answered (S37) */
+.LayerCollection {
+  z-index: 58;
+}
 
 /* The Keeper's Ledger (DESIGN.md): shared classes for mods' pages, on the game's colour variables and sizes, so each
    mod doesn't re-invent them. Text sizes are em, set on the element that holds the text, under a parent still at the

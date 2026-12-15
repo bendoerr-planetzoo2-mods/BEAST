@@ -5,7 +5,8 @@
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPages, CANCEL, ESC_GAP_MS, MAX_ERRORS, OPEN_CHECK_MS, PAUSE, TRADE_ROOT } from '../packs/BEAST/UI/UIGameface/js/beast/pages.js';
+import { readFileSync } from 'node:fs';
+import { createPages, CANCEL, DARKEN, ESC_GAP_MS, LAYERS, MAX_ERRORS, OPEN_CHECK_MS, PAUSE, TRADE_ROOT } from '../packs/BEAST/UI/UIGameface/js/beast/pages.js';
 
 // elements with classes, children, text and listeners; querySelector by one class
 function node(tag = 'div') {
@@ -18,8 +19,8 @@ function node(tag = 'div') {
         classList: { contains: c => classes.has(c), add: c => classes.add(c), remove: c => classes.delete(c) },
         appendChild(c) { n.children.push(c); c.parentNode = n; return c; },
         addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
-        dispatch(ev) {
-            const e = { stopped: false, prevented: false, stopPropagation() { e.stopped = true; }, preventDefault() { e.prevented = true; } };
+        dispatch(ev, extra = {}) {
+            const e = { ...extra, stopped: false, prevented: false, stopPropagation() { e.stopped = true; }, preventDefault() { e.prevented = true; } };
             for (const fn of listeners[ev] || []) fn(e);
             return e;
         },
@@ -195,6 +196,43 @@ test('Esc: while a page shows, the Cancel input closes it and every game input i
     now += ESC_GAP_MS;
     assert.equal(s.pages.blockInput(cancel(true)), false, 'the next Esc is the game\'s: it closes the trade centre');
     assert.equal(s.pages.blockInput(null), false);
+});
+
+test('Esc in a text box of a page takes the caret out; other keys, and Esc elsewhere, are left alone (S37)', () => {
+    const s = setup();
+    s.d.open();
+    const p = s.pages.handle('Tcm').get('SalesDesk');
+    p.show();
+    const box = tagName => ({ tagName, blurs: 0, blur() { this.blurs += 1; } });
+    const input = box('INPUT'), area = box('textarea'), div = box('DIV');
+    for (const [target, key, keyCode, blurs] of [[input, 'a', 65, 0], [input, 'Enter', 13, 0], [input, 'Escape', 27, 1], [area, undefined, 27, 1], [div, 'Escape', 27, 0]]) {
+        const e = p.element.dispatch('keydown', { target, key, keyCode });
+        assert.deepEqual([target.blurs, e.stopped], [blurs, blurs === 1], `${target.tagName} ${key}`);
+    }
+    assert.equal(p.isShown(), true, 'the page stays; the next Esc closes it');
+});
+
+test('a message of the game over a page: it has the game\'s inputs, and it is drawn above the page (S37: "Quit Planet Zoo 2?" behind it)', () => {
+    let now = 1000;
+    const s = setup({ now: () => now });
+    s.d.open();
+    const p = s.pages.handle('Tcm').get('SalesDesk');
+    p.show();
+    const body = s.d.doc.body;
+    const layers = body.appendChild(node()), tooltip = layers.appendChild(node());
+    layers.className = LAYERS;
+    tooltip.className = 'Layer_background';
+    assert.equal(s.pages.blockInput({ inputName: 'UI_Select' }), true, 'a tooltip or the saving sign: the page keeps the inputs');
+    const message = layers.appendChild(node());
+    message.className = `Layer_background ${DARKEN}`;
+    assert.equal(s.pages.blockInput({ inputName: 'UI_Select' }), false);
+    assert.equal(s.pages.blockInput(cancel()), false, 'Esc answers the message');
+    assert.equal(p.isShown(), true, 'and leaves the page');
+    layers.classList.add('hideAllLayers');
+    assert.equal(s.pages.blockInput({ inputName: 'UI_Select' }), true, 'the game hides its layers');
+    const css = readFileSync(new URL('../packs/BEAST/UI/UIGameface/css/beast/fieldkit.css', import.meta.url), 'utf8');
+    const z = rule => Number(css.match(new RegExp(`\\n${rule.replace(/\./g, '\\.')} \\{[^}]*z-index: (\\d+)`))[1]);
+    assert.ok(z('.LayerCollection') > z('.BEAST_page.BEAST_pageOver') && z('.BEAST_page.BEAST_pageOver') > z('.BEAST_page'));
 });
 
 test('the game\'s onShouldBlockInput is hooked once, when the first page is built', async () => {
