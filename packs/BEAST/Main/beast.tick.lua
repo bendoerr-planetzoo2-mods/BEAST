@@ -235,11 +235,6 @@ local function run(nDelta)
 	if FailSafe ~= nil and FailSafe.ModsOff() then
 		return
 	end
-	local tList = ticks()
-	local n = #tList
-	if n == 0 then
-		return
-	end
 	-- a place's ticks run only while that place is open (between its open and
 	-- close events), so never on a world its close has torn down, during the
 	-- switch that follows; after shutdown no tick runs (Old Man on #27)
@@ -247,13 +242,30 @@ local function run(nDelta)
 	if World ~= nil and World.ShutDown() then
 		return
 	end
-	nDelta = type(nDelta) == "number" and nDelta or 0
 	local sWhere = whereNow()
 	local bPlaceOpen = World == nil or World.Open(sWhere)
 	-- the park guard (phase 4 plan 3.12): asked once a frame, only when a park
-	-- tick is due; with no world module it fails closed
+	-- tick or the park fetch is due; with no world module it fails closed
 	local bParkAsked, bParkSafe = false, false
 	local nSpent = 0
+	-- the park fetch (5d E5; ZBM plan B8) first: its work counts against the frame's shared budget
+	local ParkFetch = need("BEAST.ParkFetch")
+	if ParkFetch ~= nil then
+		if sWhere == "park" and bPlaceOpen then
+			bParkAsked = true
+			bParkSafe = World ~= nil and World.ParkSafe ~= nil and (World.ParkSafe(sWhere)) == true
+		end
+		local bOk, nMs = pcall(ParkFetch.Frame, bParkAsked and bParkSafe)
+		if bOk and type(nMs) == "number" then
+			nSpent = nSpent + nMs
+		end
+	end
+	local tList = ticks()
+	local n = #tList
+	if n == 0 then
+		return
+	end
+	nDelta = type(nDelta) == "number" and nDelta or 0
 	local nFirstDeferred = nil
 	local nRan = 0
 	for k = 0, n - 1 do
