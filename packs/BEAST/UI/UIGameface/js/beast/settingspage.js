@@ -71,6 +71,8 @@ export function createSettingsPage(env) {
             };
             box.addEventListener('keydown', e => {
                 if (e.key === 'Enter' || e.keyCode === 13) commit();
+                // Esc drops what was typed, as the game's text boxes do; the page (pages.js) then takes the caret out
+                if (e.key === 'Escape' || e.keyCode === 27) show(value());
             });
             box.addEventListener('blur', commit);
             row.appendChild(box);
