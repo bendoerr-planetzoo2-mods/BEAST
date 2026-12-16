@@ -51,7 +51,7 @@ if type(S.tSwap) ~= "table" then
 end
 local W = S.tSwap
 -- the data layer's timing (phase 2, S21 build 2.3): its own game-frame counters,
--- so it doesn't split the row helper's (Lilith on #37); added after the table
+-- so it doesn't split the row helper's; added after the table
 -- may already exist (2.46)
 W.tDataFrames = W.tDataFrames or setmetatable({}, { __mode = "k" })  -- view -> game frame of its last data timing
 W.tDataTiming = W.tDataTiming or {}                                   -- where -> the data layer's last timing
@@ -120,7 +120,7 @@ Swap.ListFor = function(sWhere, sVia)
 	-- list comes after Lua's last hub-open or hub-close starts right
 	local World = need("BEAST.World")
 	-- nil (no word yet) until BEAST.World has seen a world: the page counts the
-	-- hub as open until Lua says, as beast.js does (Kitten on #54)
+	-- hub as open until Lua says, as beast.js does
 	local bHubOpen = nil
 	if sWhere == "hub" and World ~= nil and World.State ~= nil and World.State().sWhere ~= nil then
 		bHubOpen = World.State().bHubOpen == true
@@ -229,7 +229,7 @@ Swap.OnReport = function(oView, sWhere, vLine)
 	end
 	if sMod == "BEAST" and sStatus == "started" then
 		W.tStarted[oView] = true
-		-- stage (e)'s margin, measured (review B): frames and seconds since the push
+		-- stage (e)'s margin, measured: frames and seconds since the push
 		local FailSafe = need("BEAST.FailSafe")
 		if FailSafe ~= nil and FailSafe.SinceWatch ~= nil then
 			local nFrames, nSeconds = FailSafe.SinceWatch(oView)
@@ -269,7 +269,7 @@ Swap.OnTiming = function(oView, sWhere, sText)
 	local nFrames = nNow - (W.tTimingFrames[oView] or W.tPushFrames[oView] or nNow)
 	W.tTimingFrames[oView] = nNow
 	-- the mods' calls run inside the passes and scans, so callMs is part of them;
-	-- the late repaints (spec 2.78) are their own figure (review C)
+	-- the late repaints (spec 2.78) are their own figure
 	-- put-backs are timed in every build (plan 12.3 c); a TIME_REATTACH build's reattachMs holds them already
 	local nPutBack = (t.reattachMs or -1) >= 0 and 0 or (t.putBackMs or 0)
 	local nWork = (t.passMs or 0) + (t.scanMs or 0) + math.max(t.reattachMs or -1, 0) + (t.repaintMs or 0) + nPutBack
@@ -285,7 +285,7 @@ Swap.OnTiming = function(oView, sWhere, sText)
 		.. (t.rowMax and (", slowest row " .. tostring(t.rowMax) .. " ms (" .. (string.match(sText, "rowMod=(%S+)") or "?") .. ")") or "")
 		.. "; " .. tostring(t.reattach) .. " re-attaches; " .. tostring(t.passes) .. " passes and "
 		.. tostring(t.scans or 0) .. " scans" .. (t.repaintMs and (" and " .. tostring(t.repaints) .. " repaints (" .. tostring(t.repaintMs) .. " ms)") or "")
-		-- refreshes a mod asked for (refreshRowBadges): each reworks every row at the next scan (Kitten on #42)
+		-- refreshes a mod asked for (refreshRowBadges): each reworks every row at the next scan
 		.. ((t.refreshes or 0) > 0 and ("; " .. tostring(t.refreshes) .. " refreshes (last " .. (string.match(sText, "refreshMod=(%S+)") or "?") .. ")") or "")
 		.. " in " .. tostring(t.window) .. " ms")
 	-- put-backs on a line of their own: on the line above, the log's cut (TEXT_MAX) dropped their counts (S24 10.8 d)
@@ -293,7 +293,7 @@ Swap.OnTiming = function(oView, sWhere, sText)
 	if (t.putBackMs or 0) > 0 or nBacks > 0 then
 		log("info", "BEAST", "put-backs on the " .. sWhere .. " page: " .. tostring(t.putBackMs or 0) .. " ms, slowest "
 			.. tostring(t.putBackMax or 0) .. " ms"
-			-- boxes the scans and passes put back, each with a repaint pair (phase 4 plan 5a g; Kitten on #48)
+			-- boxes the scans and passes put back, each with a repaint pair (phase 4 plan 5a g)
 			.. (nBacks > 0 and ("; " .. tostring(t.scanPutBacks or 0) .. " scan and " .. tostring(t.passPutBacks or 0) .. " pass put-backs") or "")
 			.. " in " .. tostring(t.window) .. " ms")
 	end
@@ -311,7 +311,7 @@ Swap.OnDataTiming = function(oView, sWhere, sText)
 	local nNow = FailSafe and FailSafe.Frames() or 0
 	local nFrames = nNow - (W.tDataFrames[oView] or W.tPushFrames[oView] or nNow)
 	W.tDataFrames[oView] = nNow
-	-- the slices are the data layer's own work; its subscribers (mods' code) are timed apart (Kitten on #39),
+	-- the slices are the data layer's own work; its subscribers (mods' code) are timed apart,
 	-- and both are page work
 	local nWork = (t.sliceMs or 0) + (t.subMs or 0)
 	local sPer = nFrames > 0 and string.format("%.3f ms a game frame over %d game frames", nWork / nFrames, nFrames)

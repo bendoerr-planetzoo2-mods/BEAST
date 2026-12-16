@@ -17,7 +17,7 @@
 --
 --  At a profile load every value goes back to its default first, then the
 --  saved text is applied: a listener hears each saved key twice, the
---  default and then the saved value (Old Man on #77).
+--  default and then the saved value.
 --
 --  Reading, on the mod's handle (Lua):
 --    handle.settings.Get(key), handle.settings.OnChange(fn(key, value))
@@ -180,7 +180,7 @@ end
 
 -- a mod's settings field (AddBEASTMod), checked: the fields, or nil and why.
 -- A list only, of at least one field: a key that isn't 1 to #v (settings
--- keyed by name, or a gap) is refused, not skipped over (Lilith on #67)
+-- keyed by name, or a gap) is refused, not skipped over
 Settings.Check = function(v)
 	if type(v) ~= "table" then
 		return nil, "settings is a " .. type(v) .. ", not a list"
@@ -321,7 +321,7 @@ local function listen(tRec, sOwner, fn)
 		return false
 	end
 	-- removed listeners leave the list here; the same function on the same
-	-- owner is one listener (as BEAST.Errors, Lilith on #67)
+	-- owner is one listener (as BEAST.Errors)
 	local tKept = {}
 	local t = nil
 	for _, tOld in ipairs(St.tListeners) do
@@ -369,7 +369,7 @@ Settings.Handle = function(tRec, tHandle)
 end
 
 -- what a page's list carries: every owner's fields and values, BEAST first;
--- not a mod BEAST dropped or skipped (Kitten on #67), the mods line's own
+-- not a mod BEAST dropped or skipped, the mods line's own
 -- population. A mod whose overlay is still mapping is listed, so the
 -- settings page (step B5) shows every mod that can start
 Settings.ListFor = function()
@@ -491,7 +491,7 @@ end
 Settings.Load = function(tArea)
 	St.tSaved = {}
 	-- every live owner back to its defaults first: an owner or a key the profile has no text for is at its
-	-- default, not at the last profile's value (Old Man, Kitten on #77). Paste differs: it changes only the keys
+	-- default, not at the last profile's value. Paste differs: it changes only the keys
 	-- its text names
 	for _, sOwner in ipairs(St.tOrder) do
 		local tOwner = St.tOwners[sOwner]
@@ -536,7 +536,7 @@ end
 Settings.SaveInto = function(tArea)
 	local tOut = {}
 	-- an owner not registered now, or dropped or skipped since (an overlay that failed after a game update), keeps
-	-- its text (Old Man, Kitten, Lilith on #77)
+	-- its text
 	for sOwner, sText in pairs(St.tSaved or {}) do
 		local tOwner = St.tOwners[sOwner]
 		if tOwner == nil or gone(tOwner) then
@@ -631,7 +631,7 @@ Settings.PageEvent = function(sEvent, v)
 		else
 			local vBefore = Settings.Get(sOwner, sKey)
 			bOk, sWhy = Settings.Set(sOwner, sKey, vValue)
-			-- a save only when it changed something (Old Man on #77)
+			-- a save only when it changed something
 			if bOk and Settings.Get(sOwner, sKey) ~= vBefore then
 				dirty()
 			end

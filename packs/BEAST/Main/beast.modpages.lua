@@ -35,7 +35,7 @@
 --  to the pages of the page's kind open now, hub or park (event
 --  BEAST_Page); each returns true when its message went, not when the page
 --  shows: a hub page shows only while Animal Trading & Storage is open, and
---  otherwise logs that it didn't (Old Man on #76). The page's
+--  otherwise logs that it didn't. The page's
 --  send(event, text) comes back as BEAST_PageEvent
 --  "mod<TAB>page<TAB>event<TAB>text", from the page it lives on only, to
 --  the page's OnEvent listeners,
@@ -289,7 +289,7 @@ ModPages.PageEvent = function(sWhere, vLine)
 		log("warn", "BEAST", "a page event BEAST can't read: " .. string.sub(vLine, 1, 80))
 		return
 	end
-	-- a page's events come from the page it lives on: one from another page is a mod's bug (Lilith on #76)
+	-- a page's events come from the page it lives on: one from another page is a mod's bug
 	local sHome = P.tWhere and P.tWhere[sMod .. "\t" .. sPage]
 	if sHome ~= sWhere then
 		log("warn", "BEAST", "a page event from the " .. tostring(sWhere) .. " page for " .. (sHome and ("a " .. sHome .. " page")

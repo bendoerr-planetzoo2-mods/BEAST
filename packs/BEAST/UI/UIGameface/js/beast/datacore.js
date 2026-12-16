@@ -10,8 +10,8 @@
 //  - So any burst of events is one list change. A new epoch starts at the burst's first event. A list with rows is
 //    read once a page frame has passed with no event. An empty list counts as closed (read as no rows) only after
 //    EMPTY_MS with no event: the Market's list is empty for up to 1.27 s in every redraw (5 samples), and until
-//    then nothing read before is dropped (Kitten on #32). Each burst of adds came within 1 ms on the Market and
-//    4 ms on Storage, so one frame (Kitten on #33). A change during a read starts a new epoch and a new
+//    then nothing read before is dropped. Each burst of adds came within 1 ms on the Market and
+//    4 ms on Storage, so one frame. A change during a read starts a new epoch and a new
 //    read: a list's rows are never a mix of two orders.
 //  - The read goes in slices of at most SLICE_MS a page frame (plan 3.7), one getValues a row (lab x14, 2.66),
 //    plus one getValue per path field (a gene's value is in a child context).
@@ -88,9 +88,9 @@ export function createData(env) {
     let checkTimer = null;
     let stopped = false;
     // the 10 s timing window, reported to Lua under its own status (BEAST datatiming), so its frame count stays
-    // apart from the row helper's (Lilith on #37)
+    // apart from the row helper's
     // Subscribers (mods' code) are timed apart from the slices: a slice is the data layer's own work and its 3 ms
-    // budget (Kitten on #39)
+    // budget
     const fresh = () => ({ since: env.now(), reads: 0, rereads: 0, rows: 0, sliceMs: 0, sliceMax: 0, subMs: 0, subMax: 0, subMod: '',
         rowReadMax: 0, sliceMaxRows: 0, sliceMaxReadMs: 0 });
     let win = fresh();
@@ -100,7 +100,7 @@ export function createData(env) {
     // The slice stops before a row that would pass SLICE_MS, judged by the slowest of the last ROW_WINDOW rows' read
     // times (not a mean, so one slow row doesn't hold the budget down for the rest of the read, only for ROW_WINDOW
     // rows); each slice reads at least one row, so a slow row can't stall the read. S21 saw slices of 3.0-3.8 ms
-    // against 3, because the check came only before each row (plan 12.3 a; Kitten on #43, #46); S23 saw 3.3-4.0 ms
+    // against 3, because the check came only before each row (plan 12.3 a); S23 saw 3.3-4.0 ms
     // when a row was slower than the last one alone (phase 4 plan 5a c)
     const recentRows = [];             // the last ROW_WINDOW rows' read times
     // Lua's hub-open / hub-close (phase 4 plan 5a a): while the hub is closed every list idles. The hub page stays
@@ -149,7 +149,7 @@ export function createData(env) {
         lists.set(screen, st);
         attach(st);
         if (checkTimer === null) {
-            win = fresh();                 // the first window starts with the first list, not at import (Kitten on #39)
+            win = fresh();                 // the first window starts with the first list, not at import
             checkTimer = env.setInterval(checkRereads, CHECK_MS);
         }
         return st;
@@ -177,7 +177,7 @@ export function createData(env) {
                 let at = typeof index === 'number' ? index : -1;
                 if (at < 0 || at >= st.children.length || contextKey(st.children[at]) !== contextKey(children)) {
                     // the survey's removes come highest slot first with index -1, so look from the end: one
-                    // compare each, not a walk of the list (Kitten on #33)
+                    // compare each, not a walk of the list
                     const k = contextKey(children);
                     at = -1;
                     for (let i = st.children.length - 1; i >= 0; i--) {
@@ -217,7 +217,7 @@ export function createData(env) {
     // whether the list's screen has rows on screen (the row helper says, after its scans). A list not shown isn't
     // re-read every REREAD_MS: in a park the hub page kept re-reading Storage's 104 rows (S21 9.3). Shown again, it
     // starts a new epoch and reads afresh, so subscribers see it incomplete until rows read now land, and Gene Lens's
-    // star and dim never act on rows from before (plan 12.3 d; Kitten on #46)
+    // star and dim never act on rows from before (plan 12.3 d)
     function shown(screen, isShown) {
         const st = lists.get(screen);
         if (!st || stopped) return;
@@ -324,7 +324,7 @@ export function createData(env) {
         for (const f of st.fields.values()) (f.plain ? plain : paths).push(f);
         const sliceStart = env.now();
         // the one-row guarantee is per list, while frameStart is the frame's: a second list reading in the same frame
-        // still gets its row past the budget. Accepted: only the shown tab's list has rows (2.36; Kitten on #47)
+        // still gets its row past the budget. Accepted: only the shown tab's list has rows (2.36)
         let sliceRows = 0;
         while (r.i < st.children.length) {
             if (sliceRows > 0 && env.now() - frameStart + rowEstimate() > SLICE_MS) break;
@@ -339,7 +339,7 @@ export function createData(env) {
             sliceRows += 1;
             r.nRead += 1;
             r.i += 1;
-            // a row with no key field is never handed out: its key would be its slot again (Lilith on #37)
+            // a row with no key field is never handed out: its key would be its slot again
             if (row === null) continue;
             r.rows.push(row);
             const old = st.byKey.get(row.key);
@@ -356,7 +356,7 @@ export function createData(env) {
     }
 
     // a failed read, or a key field the game didn't give, is counted on the read (finishRead tells it): a row
-    // with no key field would otherwise be keyed by its slot through the "#n" ordinal (Kitten on #33)
+    // with no key field would otherwise be keyed by its slot through the "#n" ordinal
     function readRow(st, r, ctx, slot, plain, paths) {
         const values = {};
         let got;
@@ -393,8 +393,8 @@ export function createData(env) {
         const base = st.keyFields.map(f => String(values[f])).join('|');
         const n = (r.seen.get(base) || 0) + 1;
         r.seen.set(base, n);
-        // frozen: every mod reads the same record, so none may write it (Lilith on #37). The context is a frozen
-        // copy: the list's own array keys its slots (Kitten on #37)
+        // frozen: every mod reads the same record, so none may write it. The context is a frozen
+        // copy: the list's own array keys its slots
         return Object.freeze({ key: n === 1 ? base : `${base}#${n}`, slot, context: Object.freeze(ctx.slice()), values: Object.freeze(values) });
     }
 
@@ -430,7 +430,7 @@ export function createData(env) {
         if (r.failed) stats.unreadable += r.failed;
         tellProblems(st, r);
         if (r.nRead && r.keyless === r.nRead) {
-            // a list BEAST can't key is not a list it has read (Kitten on #33): no notice, and the keyed state
+            // a list BEAST can't key is not a list it has read: no notice, and the keyed state
             // stays. A new epoch's read is tried again REREAD_MS later, or at the list's next change
             stats.unkeyed += 1;
             if (!r.reread) {

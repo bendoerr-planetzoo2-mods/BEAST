@@ -158,10 +158,9 @@ export function createSettingsPage(env) {
         const view = views.get(d.owner);
         if (!view) return;
         // a write: the boxes show what Lua holds, even when its fitted value was the one it held, so no push came
-        // (Old Man, Kitten on #77)
         if (d.op === 'Set') {
             for (const [key, update] of view.updates) update(env.settings.get(d.owner, key));
-            // a refused write says why, so it isn't taken for a value held to its limit (the reviewers on #77)
+            // a refused write says why, so it isn't taken for a value held to its limit
             view.result.textContent = d.ok ? '' : String(d.why || '');
             return;
         }

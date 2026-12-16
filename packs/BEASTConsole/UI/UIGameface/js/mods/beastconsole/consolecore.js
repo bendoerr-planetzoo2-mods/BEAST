@@ -36,7 +36,7 @@ const BOX = 'display:flex;position:absolute;z-index:9999;border-radius:0.4rem;'
     + 'background-color:rgba(18,28,38,0.94);color:#dfe7ef;font-size:0.8rem;';
 // under BEAST Debug's chip (right 1.5rem, top 9rem), outside a mod page's card (92vw wide, centred): at 7.5rem it sat over
 // the page's top-right corner (the TCM actions pane critique, F16). One layer under BEAST Debug's (9998): its open
-// panel, at the same place, draws over the chip, so its buttons stay pressable (Kitten on #90)
+// panel, at the same place, draws over the chip, so its buttons stay pressable
 const CHIP = `${BOX}z-index:9997;right:1.5rem;top:11rem;flex-direction:row;align-items:center;padding:0.3rem 0.7rem;`;
 const PANEL = `${BOX}right:1.5rem;bottom:3rem;width:52rem;flex-direction:column;padding:0.7rem 0.9rem;`;
 const ROW = 'display:flex;flex-direction:row;align-items:center;margin-top:0.4rem;';

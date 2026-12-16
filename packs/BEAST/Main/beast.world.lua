@@ -19,7 +19,7 @@
 --    resident (GameScript's tResidentWorlds), so its close coming a frame
 --    after the change tears nothing down.
 --  - A full change always closes the park, open or kept, also into a world
---    of the same name (a park reloaded, another save; Kitten on #23).
+--    of the same name (a park reloaded, another save).
 --  - Open events come from the frame check, once the new world is active
 --    and has a script, and never while the game is between worlds
 --    (api.game.IsInWorldSwitch), so the world being closed can't reopen.
@@ -179,7 +179,7 @@ local sendToMods
 local function send(sEvent, tInfo)
 	if sEvent == "park-close" then
 		-- the stamp belongs to the park that closes: the next park's first frames
-		-- never count its last Advance, however short the switch (Old Man on #54)
+		-- never count its last Advance, however short the switch
 		Gd.nHeatAt = nil
 	end
 	W.tSent[#W.tSent + 1] = sEvent
@@ -226,7 +226,7 @@ end
 -- (kept or open), each only if open
 -- bAtShutdown: the fallback inside OnPrepareToShutdown. BEAST's own listeners
 -- see it (tInfo.atShutdown; mods don't): the store only asks for a save
--- there, never starts one (Kitten on #29)
+-- there, never starts one
 local function closeAll(bQuitting, bAtShutdown)
 	if W.bHubOpen then
 		W.bHubOpen = false
@@ -263,12 +263,12 @@ local function frame()
 		Dispatcher.CheckWaits()
 	end
 	if sWorld ~= W.sWorld or sWhere ~= W.sWhere then
-		-- the game's own spelling, which S20 checks (Kitten on #23)
+		-- the game's own spelling, which S20 checks
 		log("info", "BEAST", "world " .. sRaw .. " (ticks see \"" .. sWhere .. "\")")
 		W.sWorld, W.sWhere = sWorld, sWhere
 	end
 	if W.bShutdown then
-		-- frames after the quit's events: S20 measures them (Old Man on #27)
+		-- frames after the quit's events: S20 measures them
 		W.nAfterShutdown = (W.nAfterShutdown or 0) + 1
 		return
 	end
@@ -278,7 +278,7 @@ local function frame()
 		return
 	end
 	if W.bInSwitch then
-		-- how many frames ran between a close and the next open (Old Man on #27)
+		-- how many frames ran between a close and the next open
 		log("info", "BEAST", "world switch over: " .. tostring(W.nSwitchFrames) .. " frames ran during it")
 		W.bInSwitch, W.nSwitchFrames = false, 0
 	end
@@ -298,7 +298,7 @@ local function frame()
 	if W.bQuitClosed then
 		-- not seen (S20): a world after none, so not a quit after all
 		W.bQuitClosed = false
-		-- what it can't undo is said (Kitten on #29): the closes were sent as
+		-- what it can't undo is said: the closes were sent as
 		-- quitting, a kept park now reads as closed, and the page views are gone
 		log("warn", "BEAST", "a world came back after the world went to none: not a quit after all; world events go on, "
 			.. "but the closes were sent as quitting, a kept park now reads as closed, and the store's page views were dropped")
@@ -343,7 +343,7 @@ World.BeforeTransition = function(_, sOld, sNew)
 		log("info", "BEAST", "world change " .. tostring(sOld) .. " -> " .. tostring(sNew))
 		-- a park, open or kept under the hub, always closes: a full change unloads
 		-- the old world, also when the new one has the same name (a park reloaded,
-		-- or another save in a park; Kitten on #23). The frame check opens the new
+		-- or another save in a park). The frame check opens the new
 		-- one once the switch is over
 		if W.sPark ~= nil then
 			local sPark = W.sPark
@@ -394,7 +394,7 @@ World.FrameCount = function()
 end
 
 -- the place is open: between its open and close events (BEAST.Tick runs a
--- place's ticks only then; Old Man on #27). "intro" and "loading" have no
+-- place's ticks only then). "intro" and "loading" have no
 -- events and count as open
 World.Open = function(sWhere)
 	if sWhere == "hub" then
@@ -444,7 +444,7 @@ end
 
 -- before Managers.HeatMapManager.Advance: the park's own per-frame work ran.
 -- A timer that gives nothing leaves no stamp, so the guard stays closed: said
--- once, as a missing function is (Old Man on #54)
+-- once, as a missing function is
 World.HeatMapAdvanced = function()
 	Gd.nAdvances = Gd.nAdvances + 1
 	Gd.nHeatAt = perfNow()
@@ -484,7 +484,7 @@ end
 
 -- the first guard function BEAST's hook isn't on, or nil when all three are.
 -- A hook the dispatcher switched off counts as missing: an Activate hook off
--- would leave the 1 s window open (Lilith on #54)
+-- would leave the 1 s window open
 local function missingGuardFunc()
 	local Dispatcher = need("BEAST.Dispatcher")
 	if Dispatcher == nil or Dispatcher.InPlace == nil or Dispatcher.HookOn == nil then

@@ -43,13 +43,13 @@ local table        = global.table
 local FailSafe = module(...)
 
 local E_ADVANCES        = 600   -- frames from the list push to "BEAST started" (10 s at 60 fps)
-local E_SECONDS         = 20    -- and seconds: (e) needs both, frames against a stalled clock, seconds against a fast machine (review B)
+local E_SECONDS         = 20    -- and seconds: (e) needs both, frames against a stalled clock, seconds against a fast machine
 local FALLBACK_ADVANCES = 1800  -- frames after boot to try the notice without a hub page
 local SHOW_TRIES        = 300   -- frames to keep trying the dialog before logging that it failed
 local WAIT_ADVANCES     = 36000 -- frames to wait for a world that can show a dialog (none in the intro, S19)
-local WAIT_SECONDS      = 600   -- and seconds: given up only once both pass, whatever the frame rate (review C)
+local WAIT_SECONDS      = 600   -- and seconds: given up only once both pass, whatever the frame rate
 -- with no game clock, stage (e) and the wait count frames only, three times as many: without this a nil
--- clock would mean (e) never fires and the wait never gives up (Kitten's note on #17, #18)
+-- clock would mean (e) never fires and the wait never gives up
 local E_NOCLOCK_ADVANCES    = 3 * E_ADVANCES
 local WAIT_NOCLOCK_ADVANCES = 3 * WAIT_ADVANCES
 local NOTICE_HEADER     = "BEAST: mods are off"
