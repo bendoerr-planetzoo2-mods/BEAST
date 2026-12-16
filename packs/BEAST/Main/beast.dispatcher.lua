@@ -100,9 +100,9 @@ local Log = nil
 local function log(sLevel, sText)
 	if Log == nil then
 		local bOk, t = pcall(global.require, "BEAST.Log")
-		Log = (bOk and type(t) == "table") and t or nil
+		Log = (bOk and type(t) == "table") and t or false
 	end
-	if Log ~= nil then
+	if Log then
 		pcall(Log.Append, sLevel, "dispatcher", sText)
 	end
 end

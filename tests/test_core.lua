@@ -245,4 +245,52 @@ G.nTime = 12.5
 Log.Append("info", "test", "timed")
 check(select(1, Log.ReadAll())[Log.MAX].nTime == 12.5, "entries carry the game time")
 
+-----------------------------------------------------------------------
+-- 8. BEAST.Log can't load: each file tries once, and its log() stays quiet
+-----------------------------------------------------------------------
+G.reset()
+G.start({ "BEAST" })
+-- a file's log(): the function holding "Log" that the module's own functions lead to, and that variable's index
+local function logOf(v, tSeen)
+	if type(v) ~= "function" or tSeen[v] then
+		return nil
+	end
+	tSeen[v] = true
+	local i = 1
+	local sName, u = debug.getupvalue(v, i)
+	while sName do
+		if sName == "Log" then
+			return v, i
+		end
+		local fn, n = logOf(u, tSeen)
+		if fn then
+			return fn, n
+		end
+		i = i + 1
+		sName, u = debug.getupvalue(v, i)
+	end
+end
+local nTries = 0
+package.loaded["beast.log"], package.loaded["BEAST.Log"] = nil, nil
+package.preload["BEAST.Log"] = function()
+	nTries = nTries + 1
+	error("broken on purpose")
+end
+for _, sName in ipairs({ "Core", "Dispatcher", "Errors", "FailSafe", "ModPages", "Overlays", "ParkFetch", "Profile", "Settings", "Store", "Swap", "Tick", "World" }) do
+	local fn, n
+	for _, v in pairs(require("BEAST." .. sName)) do
+		fn, n = logOf(v, {})
+		if fn then
+			break
+		end
+	end
+	check(fn ~= nil, sName .. " has a log()")
+	if fn then
+		debug.setupvalue(fn, n, nil)
+		nTries = 0
+		local bOk = pcall(fn, "info", "test", "one") and pcall(fn, "info", "test", "two")
+		check(bOk and nTries == 1, sName .. ": two lines with no log: no error, one try (" .. nTries .. ")")
+	end
+end
+
 G.done("test_core")
