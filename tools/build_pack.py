@@ -109,19 +109,16 @@ def check_lua(args, main_src):
     files = sorted(f for f in main_src.iterdir() if f.suffix.lower() == ".lua")
 
     for file in files:
-        proc = subprocess.run([luac, "-p", file], capture_output=True, text=True)
+        # -l lists the bytecode. -p compiles without writing a file.
+        proc = subprocess.run([luac, "-l", "-p", file], capture_output=True, text=True)
         if proc.returncode != 0:
-            sys.stderr.write(proc.stdout + proc.stderr)
+            sys.stderr.write(proc.stderr)
             raise SystemExit(f"Lua does not compile: {file.name}")
 
-        listing = subprocess.run([luac, "-l", "-p", file], capture_output=True, text=True)
-        if listing.returncode != 0:
-            raise SystemExit(f"luac -l failed on {file.name}")
-
-        bare = sorted(unsafe_globals(listing.stdout))
-        if bare:
-            raise SystemExit(f"{file.name} uses bare globals {', '.join(bare)}: nil in the game after module(...); "
-                             f"use local X = global.X (only {', '.join(sorted(ALLOWED_GLOBALS))} may be bare, before module(...))")
+        unsafe = sorted(unsafe_globals(proc.stdout))
+        if unsafe:
+            raise SystemExit(f"{file.name} uses globals that are nil in the game: {', '.join(unsafe)}\n"
+                             "Before module(...), add: local X = global.X")
 
     print(f"  Lua: {len(files)} files compile and use only safe globals")
 
@@ -273,17 +270,37 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def install(dest, game):
+    """Copy a built pack into the game. Exit if that is not safe."""
+    if is_game_running(game):
+        raise SystemExit("Planet Zoo 2 is running; close it and install again")
+
+    target = game / "Win64" / "ovldata" / dest.name
+    if target.exists():
+        # Replace only an earlier build of this pack, never another mod.
+        installed, ours = pack_id(target / "Manifest.xml"), pack_id(dest / "Manifest.xml")
+        if installed is None or installed != ours:
+            raise SystemExit(f"{target} holds another pack (ID {installed}, this pack's is {ours});"
+                             " back it up and remove it first")
+
+        shutil.rmtree(target)
+
+    shutil.copytree(dest, target)
+    print("installed to", target, "(delete that folder to uninstall)")
+
+
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--cobra-tools", required=True, type=Path)
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--cobra-tools", required=True, type=Path, help="cobra-tools folder")
     p.add_argument("--src", required=True, type=Path, help="mod source folder; its name is the pack name")
-    p.add_argument("--out", default="build", type=Path)
-    p.add_argument("--python", default=sys.executable)
-    p.add_argument("--install", type=Path, help="Planet Zoo 2 folder; copies the pack to <game>/Win64/ovldata/<Pack>")
+    p.add_argument("--out", default="build", type=Path, help="output folder (default: build)")
+    p.add_argument("--python", default=sys.executable, help="Python with cobra-tools' requirements (default: this one)")
+    p.add_argument("--install", type=Path, help="Planet Zoo 2 folder; copies the pack to Win64/ovldata")
     args = p.parse_args()
     args.cobra_tools = args.cobra_tools.resolve()
 
-    src = args.src.resolve()
+    # resolve() would follow a link and name the pack after the link's target.
+    src = Path(os.path.abspath(args.src))
     pack = src.name
     main_src = src / "Main"
     ui_root = src / "UI"
@@ -344,21 +361,7 @@ def main():
         print(f"  {sha256(file)}  {file.relative_to(dest)}")
 
     if args.install:
-        if is_game_running(args.install):
-            raise SystemExit("Planet Zoo 2 is running; close it and install again")
-
-        target = args.install / "Win64" / "ovldata" / pack
-        if target.exists():
-            # Replace only an earlier build of this pack, never another mod.
-            installed, ours = pack_id(target / "Manifest.xml"), pack_id(manifest)
-            if installed is None or installed != ours:
-                raise SystemExit(f"{target} holds another pack (ID {installed}, this pack's is {ours});"
-                                 " back it up and remove it first")
-
-            shutil.rmtree(target)
-
-        shutil.copytree(dest, target)
-        print("installed to", target, "(delete that folder to uninstall)")
+        install(dest, args.install)
 
 
 if __name__ == "__main__":

@@ -34,7 +34,6 @@ Models, textures, sounds and icons are not exported.
 Based on tools/pz2_unpack.py from the Planet Zoo 2 Modding Kit by Mike's Studios.
 """
 import argparse
-import base64
 import datetime
 import hashlib
 import json
@@ -44,17 +43,34 @@ import shutil
 import subprocess
 import sys
 import tarfile
-import xml.etree.ElementTree as ET
+from pathlib import Path
 
-LUA_OVLS = {
-    "GameMain": ("GameMain", "Main.ovl"),
-    "Content0": ("Content0", "Main.ovl"),
-}
+from build_pack import read_ppuipkg
+
+LUA_PACKS = ("GameMain", "Content0")
 UI_OVL = ("GameMain", "Content", "UserInterfaceEssentials.ovl")
 DATA_OVL = ("Content0", "Main.ovl")
 GAME_PACKS = {"gamemain", "content0", "content_localised"}
 DECOMPILE_TIMEOUT = 20
 STEAM_APP_ID = "3219030"
+
+README = """# Planet Zoo 2 game source pack, Steam build {build}
+
+Exported {date} by BEAST's `tools/export_game_source.py`.
+
+**This is Frontier's material. Keep it private. Never commit or publish it.**
+
+| Path | Contents | How to read |
+|---|---|---|
+| `lua/GameMain`, `lua/Content0` | Game scripts (Lua 5.3): bytecode (`.lua.bin`) and decompiled (`.lua`) | Text. `DECOMPILER ERROR` marks code that luadec could not decompile |
+| `ui` | Game UI. `Frontend.html` is the hub, `HUD.html` is the zoo | Text. The Preact components are in `js/project` |
+| `data` | Game databases (`.fdb`) | SQLite: `sqlite3 data/animals.fdb .tables` |
+| `text/loc_en.tsv` | English names, if exported | Text: `key<TAB>text` |
+| `mods/<pack>` | Mods installed at the time: manifest, Lua and UI | As above |
+| `MANIFEST.json` | Steam build, and the size and SHA-1 of each file | Compare two manifests to see what an update changed |
+
+Models, textures, sounds and icons are not included.
+"""
 
 
 def long_path(path):
@@ -99,47 +115,31 @@ def decompile(luadec, bin_path):
 
 
 def unpack_ppuipkg(pkg, out_dir):
-    """Write the files in a .ppuipkg to a folder. Return their count.
+    """Write the files in a .ppuipkg to a folder. Return their count."""
+    _, files = read_ppuipkg(pkg)
 
-    Accepts base64 content, and decimal bytes from older cobra-tools versions.
-    """
-    count = 0
-    name = None
+    for name, data in files.items():
+        rel = name.lstrip("/")
+        if rel.lower().startswith("uigameface/"):
+            rel = rel[len("uigameface/"):]
 
-    for _, elem in ET.iterparse(pkg, events=("end",)):
-        if elem.tag == "file_name":
-            name = elem.text
+        dst = long_path(os.path.join(out_dir, *rel.split("/")))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(dst, "wb") as f:
+            f.write(data)
 
-        elif elem.tag == "file_content":
-            text = (elem.text or "").strip()
-            if re.fullmatch(r"[-0-9\s]*", text):
-                data = bytes(int(x) & 0xFF for x in text.split())
-            else:
-                data = base64.b64decode(text)
-
-            rel = name.replace("\\", "/").lstrip("/")
-            if rel.lower().startswith("uigameface/"):
-                rel = rel[len("uigameface/"):]
-
-            dst = os.path.join(out_dir, *rel.split("/"))
-            os.makedirs(long_path(os.path.dirname(dst)), exist_ok=True)
-            with open(long_path(dst), "wb") as f:
-                f.write(data)
-
-            count += 1
-            elem.clear()
-
-    return count
+    return len(files)
 
 
-def export_lua(args, luadec, out, report):
-    """Export and decompile the game's scripts. Add the results to report."""
-    for pack, rel in LUA_OVLS.items():
+def export_lua(args, luadec, out):
+    """Export and decompile the game's scripts. Return each pack's results."""
+    results = {}
+
+    for pack in LUA_PACKS:
         print(f"Exporting {pack} scripts", flush=True)
 
-        ovl = os.path.join(args.ovldata, *rel)
         dst = os.path.join(out, "lua", pack)
-        cobra_extract(args, ovl, dst, ".lua")
+        cobra_extract(args, os.path.join(args.ovldata, pack, "Main.ovl"), dst, ".lua")
 
         bins = sorted(n for n in os.listdir(dst) if n.endswith(".lua.bin"))
         clean, partial, failed = 0, [], []
@@ -153,19 +153,22 @@ def export_lua(args, luadec, out, report):
                 failed.append(name)
                 continue
 
-            with open(os.path.join(dst, name[:-4]), "wb") as f:
+            lua_name = name.removesuffix(".bin")
+            with open(os.path.join(dst, lua_name), "wb") as f:
                 f.write(src)
 
             if b"DECOMPILER ERROR" in src:
-                partial.append(name[:-4])
+                partial.append(lua_name)
             else:
                 clean += 1
 
-        report["lua"][pack] = {"scripts": len(bins), "clean": clean, "partial": partial, "failed": failed}
+        results[pack] = {"scripts": len(bins), "clean": clean, "partial": partial, "failed": failed}
+
+    return results
 
 
-def export_ui(args, out, tmp, report):
-    """Export the game's UI source. Add the file count to report."""
+def export_ui(args, out, tmp):
+    """Export the game's UI source. Return the file count."""
     print("Exporting UI", flush=True)
 
     ovl = os.path.join(args.ovldata, *UI_OVL)
@@ -178,22 +181,22 @@ def export_ui(args, out, tmp, report):
         if name.endswith(".ppuipkg"):
             total += unpack_ppuipkg(os.path.join(dump, name), os.path.join(out, "ui"))
 
-    report["ui"] = {"files": total}
+    return {"files": total}
 
 
-def export_data(args, out, report):
-    """Export the game's databases. Add their names to report."""
+def export_data(args, out):
+    """Export the game's databases. Return their names."""
     print("Exporting databases", flush=True)
 
     dst = os.path.join(out, "data")
     cobra_extract(args, os.path.join(args.ovldata, *DATA_OVL), dst, ".fdb")
 
-    report["data"] = {"databases": sorted(n for n in os.listdir(dst) if n.endswith(".fdb"))}
+    return {"databases": sorted(n for n in os.listdir(dst) if n.endswith(".fdb"))}
 
 
-def export_mods(args, out, tmp, report):
-    """Export each installed mod. Add its file counts to report."""
-    report["mods"] = {}
+def export_mods(args, out, tmp):
+    """Export each installed mod. Return each mod's file counts."""
+    mods = {}
 
     for pack in sorted(os.listdir(args.ovldata)):
         src = os.path.join(args.ovldata, pack)
@@ -228,7 +231,9 @@ def export_mods(args, out, tmp, report):
                     if pkg.endswith(".ppuipkg"):
                         info["ui"] += unpack_ppuipkg(os.path.join(dump, pkg), os.path.join(dst, "ui"))
 
-        report["mods"][pack] = info
+        mods[pack] = info
+
+    return mods
 
 
 def steam_build(game):
@@ -253,47 +258,24 @@ def git_head(path):
 
 
 def file_list(root):
-    """Return the path, size and SHA-1 of each file, except MANIFEST.json."""
+    """Return the path, size and SHA-1 of each file."""
+    root = long_path(root)
     files = []
 
-    for base, _, names in os.walk(long_path(root)):
-        for n in names:
-            full = os.path.join(base, n)
-            rel = os.path.relpath(full, long_path(root)).replace("\\", "/")
-            if rel == "MANIFEST.json":
-                continue
-
-            h = hashlib.sha1()
+    for base, _, names in os.walk(root):
+        for name in names:
+            full = os.path.join(base, name)
             with open(full, "rb") as f:
-                for chunk in iter(lambda: f.read(1 << 20), b""):
-                    h.update(chunk)
+                sha1 = hashlib.file_digest(f, "sha1").hexdigest()
 
-            files.append({"path": rel, "size": os.path.getsize(full), "sha1": h.hexdigest()})
+            rel = os.path.relpath(full, root).replace("\\", "/")
+            files.append({"path": rel, "size": os.path.getsize(full), "sha1": sha1})
 
-    return sorted(files, key=lambda x: x["path"])
-
-
-README = """# Planet Zoo 2 game source pack, Steam build {build}
-
-Exported {date} by BEAST's `tools/export_game_source.py`.
-
-**This is Frontier's material. Keep it private. Never commit or publish it.**
-
-| Path | Contents | How to read |
-|---|---|---|
-| `lua/GameMain`, `lua/Content0` | Game scripts (Lua 5.3): bytecode (`.lua.bin`) and decompiled (`.lua`) | Text. `DECOMPILER ERROR` marks code that luadec could not decompile |
-| `ui` | Game UI. `Frontend.html` is the hub, `HUD.html` is the zoo | Text. The Preact components are in `js/project` |
-| `data` | Game databases (`.fdb`) | SQLite: `sqlite3 data/animals.fdb .tables` |
-| `text/loc_en.tsv` | English names, if exported | Text: `key<TAB>text` |
-| `mods/<pack>` | Mods installed at the time: manifest, Lua and UI | As above |
-| `MANIFEST.json` | Steam build, and the size and SHA-1 of each file | Compare two manifests to see what an update changed |
-
-Models, textures, sounds and icons are not included.
-"""
+    return sorted(files, key=lambda file: file["path"])
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--cobra-tools", required=True, help="cobra-tools folder (github.com/OpenNaja/cobra-tools)")
     p.add_argument("--game", required=True, help="Planet Zoo 2 folder, which contains PlanetZoo2.exe")
     p.add_argument("--out", required=True, help="output folder, outside the game folder")
@@ -308,7 +290,7 @@ def main():
     args.out = os.path.abspath(args.out)
     args.ovldata = os.path.join(args.game, "Win64", "ovldata")
 
-    if os.path.normcase(args.out).startswith(os.path.normcase(args.game)):
+    if Path(args.out).is_relative_to(args.game):
         raise SystemExit("--out must be outside the game folder")
 
     if not os.path.isdir(args.ovldata):
@@ -331,11 +313,12 @@ def main():
     shutil.rmtree(long_path(tmp), ignore_errors=True)
     os.makedirs(out)
 
-    report = {"lua": {}}
-    export_lua(args, luadec, out, report)
-    export_ui(args, out, tmp, report)
-    export_data(args, out, report)
-    export_mods(args, out, tmp, report)
+    report = {
+        "lua": export_lua(args, luadec, out),
+        "ui": export_ui(args, out, tmp),
+        "data": export_data(args, out),
+        "mods": export_mods(args, out, tmp),
+    }
 
     if args.loc:
         os.makedirs(os.path.join(out, "text"), exist_ok=True)
