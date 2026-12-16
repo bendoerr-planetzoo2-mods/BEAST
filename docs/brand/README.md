@@ -20,6 +20,7 @@ For the readme, documentation, a website and anything else outside the game. Scr
 | Paw Green | `#9BD17C` | The paw; the one accent colour |
 | Soft White | `#EDF0E4` | The name; main text on Forest |
 | Sage | `#A3CC9E` | Secondary text on Forest |
+| Teal | `#528F85` | Small marks for what's off or missing, such as the X's in the diagram. Too dark for small text on Forest |
 
 ## Type
 
