@@ -7,6 +7,7 @@
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="#if-something-looks-wrong">Something wrong?</a> ·
+  <a href="#how-ai-is-used-here">AI use</a> ·
   <a href="#for-modders">For modders</a>
 </p>
 
@@ -17,6 +18,18 @@
 - **It looks out for your game.** If BEAST can't start, say after a game update, your game still launches with its normal screens and a message lets you know. While you play, BEAST does its best to catch errors, its own and other mods', before they can crash your game.
 - **It's easy to remove.** It's one folder, and you can delete it whenever the game is closed.
 - **Nothing is hidden.** BEAST is free, it never goes online, and all of its code is here for anyone to read.
+
+## How AI is used here
+
+**AI wrote most of the code and documentation in BEAST. I directed all of it.**
+
+I've been a software engineer for 20 years, and software craftsmanship is what I've built my name on. I won't put that name on anything that doesn't meet the standards I've held my whole career. That includes BEAST.
+
+So no, it isn't vibe coded. Vibe coding tends to chase one thing, "it works", at the cost of everything else. I hold BEAST to four: it has to work, perform well, be good to use and be maintainable.
+
+I work with AI the way a principal engineer works with junior engineers. I'm involved in every part of the project: I set the direction, make the calls and decide when something is good enough. I leave the typing to the AI, and it's very fast at it.
+
+If the past year of AI has taught me anything, it's that the value of my work is in the outcome, and for me the outcome is more than "it works".
 
 ## Install
 
