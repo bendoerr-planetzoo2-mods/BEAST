@@ -21,9 +21,9 @@
 -- away, moving, boxed, sick, qReady, bonds or growth.
 --
 -- When it starts: when a mod asks, or when a mod is watching (subscribe's watch option, on by
--- default) and an animal has come, gone or changed habitat since the last fetch. A pregnancy or
--- a new bond doesn't start it: a mod that needs those calls refreshPark(mod) from data.js.
--- Starts are at least MERGE_S seconds apart.
+-- default) and an animal has come, gone or changed habitat since the last fetch. A pregnancy, a
+-- new bond or an exhibit animal's move to another exhibit doesn't start it: a mod that needs
+-- those calls refreshPark(mod) from data.js. Starts are at least MERGE_S seconds apart.
 --
 -- BEAST.Tick calls Frame before the mods' ticks. Each frame works for up to SLICE_MS, in small
 -- steps, so that a zoo with hundreds of animals doesn't slow the game. When the park isn't safe

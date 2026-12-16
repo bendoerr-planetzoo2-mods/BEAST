@@ -152,7 +152,8 @@ sendToMods = function(sEvent, tInfo)
 end
 
 -- Send the close events of the hub and the park, if they are open.
--- bAtShutdown: called from OnPrepareToShutdown. Only BEAST's own listeners are told.
+-- bAtShutdown: called from OnPrepareToShutdown. Mods hear these events too, but only BEAST's own
+-- listeners get atShutdown.
 local function closeAll(bQuitting, bAtShutdown)
 	if W.bHubOpen then
 		W.bHubOpen = false

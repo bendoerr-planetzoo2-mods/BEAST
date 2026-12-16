@@ -25,7 +25,7 @@
 --       page got the message or shows.
 --   page.OnEvent(function(event, text) end)
 --       Hears what the page sends with send(event, text). Returns a function that stops it,
---       or false if the listener was refused.
+--       or false if the listener was refused. The same function added twice is one listener.
 -- These work with a dot or a colon. A listener that throws MAX_ERRORS times is switched off
 -- until the game restarts. None run while BEAST's mods are off.
 
