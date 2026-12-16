@@ -624,10 +624,6 @@ Dispatcher.InPlace = function(sModule, sFunc)
 	return rec ~= nil and (rec.sState == "ours" or rec.sState == "left")
 end
 
-Dispatcher.EnsureAll = function(sRoute)
-	pcall(ensureAll, sRoute or "asked")
-end
-
 -- what BEAST hooked: { sName, nInstalls, tHooks = { { sMod, sForms, nCalls, nErrors, bOff, sLastError } } }
 Dispatcher.Status = function()
 	local t = {}

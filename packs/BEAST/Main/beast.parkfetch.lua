@@ -1167,7 +1167,6 @@ local function drop(sWhy)
 		log("info", "park fetch dropped (" .. sWhy .. "); it starts again in the park")
 	end
 end
-ParkFetch.Drop = drop
 
 -- with no job: whether a start is due now (a mod asks, and an ask waits or
 -- the watch's check is due, and the last start is MERGE_S behind)
