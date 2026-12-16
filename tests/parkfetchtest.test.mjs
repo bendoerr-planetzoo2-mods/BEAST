@@ -1,12 +1,13 @@
-// ParkFetchTest's park script (lab/ParkFetchTest; Zoo Breeding Master release 1 plan B8) with BEAST's real park data
-// (parkdata.js): it asks for every group, watching; a snapshot shows on its chip and in the log.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test ParkFetchTest's park script: it shows each snapshot on its chip and in the log.
+//
+// Usage: node --test tests/parkfetchtest.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createParkData } from '../packs/BEAST/UI/UIGameface/js/beast/parkdata.js';
 import { install, summary, CHIP } from '../lab/ParkFetchTest/UI/UIGameface/js/mods/parkfetchtest/park.js';
 
-test('asks for every group; a snapshot shows on the chip and in the log', () => {
+test('ParkFetchTest asks for every group, and shows a snapshot on its chip and in the log', () => {
     const body = { children: [], appendChild(c) { this.children.push(c); return c; } };
     const doc = { body, createElement: () => ({ className: '', textContent: '', style: {} }) };
     const sent = [];

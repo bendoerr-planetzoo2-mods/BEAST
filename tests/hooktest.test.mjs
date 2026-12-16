@@ -1,7 +1,7 @@
-// Node test of HookTestB's page store probe (lab/HookTest/HookTestB/.../pagestore.js; phase 2 step 4a,
-// review point A): with the real page store (storecore.js), it reports the slot at load, writes it once with
-// pageWrites one higher and the 64-bit id exact, and reports Lua's answer: ok, or the reason.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test HookTestB's page script, which writes its store slot once and reports Lua's answer.
+//
+// Usage: node --test tests/hooktest.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStores } from '../packs/BEAST/UI/UIGameface/js/beast/storecore.js';
@@ -13,7 +13,7 @@ function fake() {
     const timers = [];
     const stores = createStores({
         trigger: l => sent.push(l),
-        // only the page store's own 0 ms steps run here; its 10 s no-answer limit never fires
+        // Leaves out the store's 10 s timeout
         setTimeout: (fn, n) => { if (!n) timers.push(fn); return timers.length; },
         clearTimeout: () => {},
         report: (m, s, t) => reports.push(`${m} ${s} ${t}`),
@@ -26,7 +26,7 @@ function fake() {
 
 const LUA = '{"closes"=0,"fraction"=0.07,"id"=9007199254740993,"last"="none yet","runs"=2}';
 
-test('at load it reports the slot, then writes it once, the id exact, and reports Lua\'s yes', async () => {
+test('the page reports its slot, writes it once with the exact ID, and reports that Lua took it', async () => {
     const f = fake();
     startPageStore({ name: 'HookTestB', store: f.stores.handle('HookTestB') }, f.report);
     f.stores.onPush({ mod: 'HookTestB', ready: true, text: LUA });
@@ -38,14 +38,14 @@ test('at load it reports the slot, then writes it once, the id exact, and report
     f.run();
     await f.settle();
     assert.equal(f.reports.at(-1), 'HookTestB info page store write ok: page writes 1');
-    // a later push (Lua's own write) brings no second write
+    // A later push brings no second write
     f.stores.onPush({ mod: 'HookTestB', ready: false, text: '{}' });
     f.stores.onPush({ mod: 'HookTestB', ready: true, text: LUA });
     f.run();
-    assert.equal(f.sent.length, 1, 'one write per page load');
+    assert.equal(f.sent.length, 1, 'one write for each time the page loads');
 });
 
-test('a refusal is reported with its reason', async () => {
+test('a refused write is reported with the reason', async () => {
     const f = fake();
     startPageStore({ name: 'HookTestB', store: f.stores.handle('HookTestB') }, f.report);
     f.stores.onPush({ mod: 'HookTestB', ready: true, text: '{"runs"=1}' });
@@ -56,7 +56,7 @@ test('a refusal is reported with its reason', async () => {
     assert.equal(f.reports.at(-1), 'HookTestB warn page store write refused: mods are off (BEAST\'s fail-safe, 4.18)');
 });
 
-test('a handle without a store is reported, nothing written', () => {
+test('a mod without a store is reported, and nothing is written', () => {
     const f = fake();
     startPageStore({ name: 'HookTestB', store: null }, f.report);
     assert.equal(f.reports[0], 'HookTestB warn page store: the handle has no store');
