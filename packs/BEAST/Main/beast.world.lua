@@ -84,7 +84,7 @@ if type(S) ~= "table" then
 	global.BEASTState = S
 end
 if type(S.tWorld) ~= "table" then
-	S.tWorld = { sWorld = nil, sWhere = nil, nFrame = 0, nWhereAt = nil, bHubOpen = false, sPark = nil,
+	S.tWorld = { sWorld = nil, sWhere = nil, nWhereAt = nil, bHubOpen = false, sPark = nil,
 		bShutdown = false, tSent = {}, bFailedLogged = false, bCloseFailedLogged = false }
 end
 local W = S.tWorld
@@ -253,7 +253,6 @@ end
 -- every game frame (BEAST's before-hook on GameScript.OnAdvance): the
 -- active world, and the open events once it has a script
 local function frame()
-	W.nFrame = W.nFrame + 1
 	local w = activeWorld()
 	local sWhere, sWorld, sRaw = placeOf(w)
 	local FailSafe = need("BEAST.FailSafe")
