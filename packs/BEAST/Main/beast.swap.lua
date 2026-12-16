@@ -64,11 +64,7 @@ W.nWorldSends = W.nWorldSends or 0
 local MAX_NOTICES = 10
 
 local log = global.require("BEAST.Log").Append
-
-local function need(sName)
-	local bOk, t = pcall(global.require, sName)
-	return (bOk and type(t) == "table") and t or nil
-end
+local need = global.require("BEAST.Modules").Loader()
 
 local function pageFor(sAddress)
 	local Pages = need("BEAST.Pages")

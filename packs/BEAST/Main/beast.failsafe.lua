@@ -89,26 +89,7 @@ local F = S.tFailSafe
 
 local Log = global.require("BEAST.Log")
 local log = Log.Logger("fail-safe")
-
--- BEAST's modules, looked up once: require is BEAST's own wrapper, which
--- re-checks every hooked module after each call, and the frame watch runs
--- every frame while it has work (Kitten on #22)
-local tModules = {}
-local function need(sName)
-	local t = tModules[sName]
-	if t ~= nil then
-		return t or nil
-	end
-	local bOk, tLoaded = pcall(global.require, sName)
-	if bOk and type(tLoaded) == "table" then
-		tModules[sName] = tLoaded
-		return tLoaded
-	end
-	-- a failed lookup is kept too (false): a broken install doesn't bring the
-	-- per-frame require back (Kitten on #23)
-	tModules[sName] = false
-	return nil
-end
+local need = global.require("BEAST.Modules").Loader()
 
 local function addNotice(sLine)
 	if F.sNoticeState == "shown" or F.sNoticeState == "failed" then

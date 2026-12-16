@@ -96,11 +96,7 @@ end
 local F = S.tParkFetch
 
 local log = global.require("BEAST.Log").Logger("BEAST")
-
-local function need(sName)
-	local bOk, t = pcall(global.require, sName)
-	return (bOk and type(t) == "table") and t or nil
-end
+local need = global.require("BEAST.Modules").Loader()
 
 local function clock()
 	local bOk, n = pcall(function() return api.time.GetTotalTimeUnscaled() end)
