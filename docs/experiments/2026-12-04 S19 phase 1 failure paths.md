@@ -21,7 +21,7 @@ Status: run 2026-12-04 by the agent with computer use (owner: "Start S19"). Resu
 
 1.3. Changes made for S19:
 - `FailSafe.Plain` also replaces `{` and `}` (`48671f0`);
-- FailTest (`lab/FailTest`, `48671f0`) replaces ThirdTest's two FAIL build copies (plan 9.13), so one start covers every mod-level path (plan 9.21);
+- FailTest (`lab/p1/FailTest`, `48671f0`) replaces ThirdTest's two FAIL build copies (plan 9.13), so one start covers every mod-level path (plan 9.21);
 - a conflict alone has its own notice (`2cdafb0`), because it doesn't switch every mod off (spec 4.5).
 
 ## 2. Builds (agent; scratch copies; repo code unchanged)

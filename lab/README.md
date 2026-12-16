@@ -24,4 +24,4 @@ python tools/build_pack.py --cobra-tools DIR --src lab/PageTest --out build
 
 `tests/` loads every one of these, so they also work as examples.
 
-Some reports in `docs/experiments` mention older packs, such as BEASTLab. Those experiments are finished and their code is in the git history.
+Some plans and reports in `docs` mention older packs, such as BEASTLab, and older folders, such as `lab/p4`. The last commit that has them is `7d74e35`.

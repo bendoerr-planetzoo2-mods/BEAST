@@ -20,7 +20,7 @@ Status: run 2026-12-03 (S17: start 1 twice, then start 2; S17b re-run, section 9
 | Pack | Source | What it does |
 |---|---|---|
 | BEAST 0.1.0 | `packs/BEAST` on `phase1/b-pages` | The page layer, the fail-safe, the row helper |
-| ThirdTest 0.1.0 | `lab/ThirdTest` | Test equipment: hub and park scripts; a "T3" chip with the animal's first letter on every Trading and Storage row; a page event (ping and pong); a **Copy BEAST log** button bottom right |
+| ThirdTest 0.1.0 | `lab/p1/ThirdTest` | Test equipment: hub and park scripts; a "T3" chip with the animal's first letter on every Trading and Storage row; a page event (ping and pong); a **Copy BEAST log** button bottom right |
 
 2.1. **Checked before install.**
 - `tools/build_pack.py` passes for both packs: they compile, use no bare globals, and their OVLs round-trip.

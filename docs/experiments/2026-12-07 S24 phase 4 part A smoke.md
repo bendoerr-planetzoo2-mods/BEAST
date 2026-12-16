@@ -28,7 +28,7 @@ Status: **run 2026-12-07** (20:38–21:47 UTC); results in section 10. Q1, Q8, Q
 
 | # | Build | For |
 |---|---|---|
-| 2.1 | **ParkTick 0.1.0** (`lab/ParkTick`, `tests/test_parktick.lua`): one tick, `where = "park"`, that counts its calls. BEAST's log gets a line every 600 calls and one at each world event with the count so far | Q1 |
+| 2.1 | **ParkTick 0.1.0** (`lab/p4/ParkTick`, `tests/test_parktick.lua`): one tick, `where = "park"`, that counts its calls. BEAST's log gets a line every 600 calls and one at each world event with the count so far | Q1 |
 | 2.2 | BEAST `main` `b7c8f23`: #54 (A0, `a452ad1`) and #53 (A1) | Q1–Q6 |
 | 2.3 | Gene Lens Master `main` `bfc7338` (GeneLensMaster#3) | Q8 |
 
@@ -36,13 +36,13 @@ Status: **run 2026-12-07** (20:38–21:47 UTC); results in section 10. Q1, Q8, Q
 
 | Pack | Source | A0–A3 | B | P1 | P2 |
 |---|---|---|---|---|---|
-| FrameWatch 0.1.0 | `lab/FrameWatch` | yes | yes | yes | no |
+| FrameWatch 0.1.0 | `lab/x16/FrameWatch` | yes | yes | yes | no |
 | BEAST | `main` (2.2) | no | yes | yes | yes |
 | Gene Lens Master | `bendoerr/GeneLensMaster` `main` (2.3) | no | yes | yes | yes |
-| ThirdTest 0.3 | `lab/ThirdTest` | no | yes | no | no |
+| ThirdTest 0.3 | `lab/p1/ThirdTest` | no | yes | no | no |
 | BEAST Debug 0.2.1 | `packs/BEASTDebug` | no | no | yes | yes |
 | BEAST Console | `packs/BEASTConsole` | no | no | yes | no |
-| ParkTick 0.1.0 | `lab/ParkTick` (2.1) | no | no | yes | yes |
+| ParkTick 0.1.0 | `lab/p4/ParkTick` (2.1) | no | no | yes | yes |
 
 B is S23's B with Gene Lens Master in Gene Lens's place. Nothing else is installed: the owner's PZ2QoL and PZ2Guardian, SearchFix and the old `GeneLens` stay out.
 

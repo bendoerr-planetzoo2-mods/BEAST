@@ -37,23 +37,23 @@ Status: **run 2026-12-05** (18:33–20:26 UTC), by the agent with computer use; 
 | # | Build | Why |
 |---|---|---|
 | 2.1 | **Gene Lens 0.2** (step 10, `bendoerr/GeneLens`): badges through the new row API, the best-value star and the dim on a complete list, the dim through `rowClass`, its setting in the page store | Q4, Q6 |
-| 2.2 | **ThirdTest 0.3** (`lab/ThirdTest`): one more badge, place `{ anchor: '.ListItem_subLabel', at: 'before' }` on Trading, a short chip ("T3b"). Its `end` chip shows "T3 <appeal>" from the row's `appeal` value. Its "Copy BEAST log" button stays (B has no BEAST Debug) | Q5: a box among preact's own children in the name column, on the Market list that redraws about 250 times a game frame (2.75). Q4: Storage rows show no gene columns, so the scroll check compares the chip with the row's own appeal column |
+| 2.2 | **ThirdTest 0.3** (`lab/p1/ThirdTest`): one more badge, place `{ anchor: '.ListItem_subLabel', at: 'before' }` on Trading, a short chip ("T3b"). Its `end` chip shows "T3 <appeal>" from the row's `appeal` value. Its "Copy BEAST log" button stays (B has no BEAST Debug) | Q5: a box among preact's own children in the name column, on the Market list that redraws about 250 times a game frame (2.75). Q4: Storage rows show no gene columns, so the scroll check compares the chip with the row's own appeal column |
 | 2.3 | **The data layer's timing line** (`datacore.js`, `data.js`): its own figures every 10 s (`reads`, `rereads`, `rows`, `sliceMs`, `sliceMax`), reported under **its own status** with its own game-frame counters in Lua. `Swap.OnTiming` keeps one frame counter per view, so a second `timing` line would split it with the row helper's (Lilith on #37) | Q2, Q3: the data layer reads in its own frame callback, so the row helper's line doesn't include it |
-| 2.4 | **HookTest 0.2** (`lab/HookTest`): HookTestA's tick keeps the CPU 0.1 ms on the performance timer | Q7: a known cost, so "plausible" can fail (Lilith on #37) |
+| 2.4 | **HookTest 0.2** (`lab/p2/HookTest`): HookTestA's tick keeps the CPU 0.1 ms on the performance timer | Q7: a known cost, so "plausible" can fail (Lilith on #37) |
 | 2.5 | **P's BEAST:** `main` built with `TIME_REATTACH = true` in `rows.js` (a build flag, as S18's B2) | Q2: the re-attach time (1.3) |
 
 ## 3. What is installed
 
 | Pack | Source | A0–A3 | B | P |
 |---|---|---|---|---|
-| FrameWatch 0.1.0 | `lab/FrameWatch` | yes | yes | no |
+| FrameWatch 0.1.0 | `lab/x16/FrameWatch` | yes | yes | no |
 | BEAST | `main` after 2.3 | no | yes | 2.5's build |
 | Gene Lens 0.2 | `bendoerr/GeneLens` `main` after 2.1 | no | yes | yes |
-| ThirdTest 0.3 | `lab/ThirdTest` after 2.2 | no | yes | no |
-| ThirdTest 0.2 | `lab/ThirdTest` before 2.2 (`end` badges only) | no | no | yes (Q5's comparison) |
+| ThirdTest 0.3 | `lab/p1/ThirdTest` after 2.2 | no | yes | no |
+| ThirdTest 0.2 | `lab/p1/ThirdTest` before 2.2 (`end` badges only) | no | no | yes (Q5's comparison) |
 | BEAST Debug 0.2.0 | `packs/BEASTDebug` | no | no | yes |
 | BEAST Console | `packs/BEASTConsole` | no | no | yes |
-| HookTest 0.2, A and B | `lab/HookTest` after 2.4 | no | no | yes (Q7) |
+| HookTest 0.2, A and B | `lab/p2/HookTest` after 2.4 | no | no | yes (Q7) |
 
 Nothing else: the owner's PZ2QoL and PZ2Guardian, SearchFix, FailTest and S20's leftovers stay out (4.4). Every pack builds first (`tools/build_pack.py`), and BEAST's, Gene Lens's and the lab's tests pass.
 

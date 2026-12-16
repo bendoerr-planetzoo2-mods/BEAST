@@ -4,7 +4,7 @@ Status: **run 2026-12-05** (20:40–20:54 UTC), by the agent with computer use; 
 
 ## 1. Bottom line
 
-1.1. S22 forces every failure path phase 2 adds, beside phase 1's (S19), with FailTest 0.2 (plan step 9, `lab/FailTest`), and quits on three paths. Three starts:
+1.1. S22 forces every failure path phase 2 adds, beside phase 1's (S19), with FailTest 0.2 (plan step 9, `lab/p1/FailTest`), and quits on three paths. Three starts:
 
 | Start | Path | Forced | Quit |
 |---|---|---|---|
@@ -28,7 +28,7 @@ Status: **run 2026-12-05** (20:40–20:54 UTC), by the agent with computer use; 
 
 ## 2. Builds (agent)
 
-2.1. From `main` at the run's commit: BEAST, BEAST Debug 0.2.0, FailTest 0.2.0 (`lab/FailTest`), and Gene Lens 0.2 (`bendoerr/GeneLens` `main`). Each built with `tools/build_pack.py`; BEAST's, Gene Lens's and the lab's tests pass first.
+2.1. From `main` at the run's commit: BEAST, BEAST Debug 0.2.0, FailTest 0.2.0 (`lab/p1/FailTest`), and Gene Lens 0.2 (`bendoerr/GeneLens` `main`). Each built with `tools/build_pack.py`; BEAST's, Gene Lens's and the lab's tests pass first.
 
 2.2. **FailTest 0.2's mods and the lines expected** (the offline test `tests/test_failtest.lua` checks the same lines):
 
