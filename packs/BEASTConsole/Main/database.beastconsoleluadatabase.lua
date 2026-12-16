@@ -1,18 +1,14 @@
------------------------------------------------------------------------
---  Database.BEASTConsoleLuaDatabase: BEAST Console 0.1.0, a developer
---  pack (phase 1 plan 9.18). Installed only while developing.
+-- Database.BEASTConsoleLuaDatabase: BEAST Console, a JavaScript console for mod developers.
 --
---  It registers with BEAST like any mod. Its page code (hub page only:
---  the hub page stays drawn over a park and panel clicks in a park arrive
---  through it, spec 2.74) is a JS console: a text box that runs a line of
---  JS in the page and shows the result, with helpers for the row badges.
---  Lua's only job is the clipboard: the page sends its output as text and
---  Lua copies it (api.input.CopyToClipboard, as BEAST Debug does).
---  Page events, registered once per view in onPage:
---   BEASTConsole_Copy (text) -> BEASTConsole_CopyResult (text)
---  Writes nothing to saves. Uninstall: delete Win64\ovldata\BEASTConsole
---  while the game is closed.
------------------------------------------------------------------------
+-- A text box on the hub page runs a line of JavaScript there and shows the result. It also
+-- works in a park, because the hub page stays drawn over it.
+--
+-- Lua only copies the output to the clipboard: the page sends BEASTConsole_Copy (text) and
+-- gets BEASTConsole_CopyResult (text) back.
+--
+-- Writes nothing to saves. To uninstall, close the game and delete
+-- Win64\ovldata\BEASTConsole.
+
 local global   = _G
 local api      = global.api
 local pcall    = global.pcall
@@ -32,7 +28,7 @@ local function copy(vText)
 	return "copied " .. #vText .. " characters"
 end
 
--- callbacks get (callback argument, event argument): take the event's
+-- The game passes (callback argument, event argument). Returns the event's.
 local function eventArg(a, b)
 	if b ~= nil then
 		return b
@@ -50,7 +46,7 @@ local function onPage(oView, sWhere)
 	end, oView)
 end
 
--- only BEAST's names (spec 4.1): the game calls every hook it finds here
+-- Put only AddBEASTMod and AddBEASTHooks here: the game calls every function whose name it knows
 local BEASTEntry = {
 	AddBEASTMod = function(fnAdd)
 		fnAdd({

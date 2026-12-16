@@ -1,29 +1,21 @@
------------------------------------------------------------------------
---  Database.BEASTDebugLuaDatabase: BEAST Debug 0.2.2, BEAST's developer
---  pack (spec 4.8; phase 1 plan step 9; phase 2 step 8, the profiler).
---  Installed only while developing.
+-- Database.BEASTDebugLuaDatabase: BEAST Debug, a panel for mod developers.
 --
---  It registers with BEAST like any mod. Its page code (a small panel on
---  BEAST's hub and park pages, not a view: plan 3.5) shows BEAST's log,
---  every loaded content pack (GetLoadedContentPackDebugNames, 2.13) and
---  each mod's status, and copies all of it to the clipboard through Lua
---  (api.input.CopyToClipboard, as the lab's Copy results). Phase 1 has no
---  trace.log (Lua can't write files, plan 3.4) and no profiler (3.12).
---  Page events, registered once per view in onPage:
---   BEASTDebug_Get  (the last log number the page has) -> BEAST_Log
---                   { seq, dropped, entries, packs, mods, beast,
---                   guard, fetch }
---   BEASTDebug_Copy -> BEASTDebug_CopyResult (text)
---   BEASTDebug_CopyData -> BEASTDebug_CopyDataResult (text): Copy BEAST
---                   data, everything under tData.BEAST, set-aside copies
---                   included (phase 2 plan 3.5): the backup that matters most
---   BEASTDebug_Profile ("on" | "off" | "reset" | "get") -> BEAST_Profile
---                   { on, frames, mods, beast, hub, park, rows, more }:
---                   BEAST's profiler (BEAST.Profile, phase 2 step 8), each
---                   mod's hook and tick code per game frame, slowest first
---  Writes nothing to saves. Uninstall: delete Win64\ovldata\BEASTDebug
---  while the game is closed.
------------------------------------------------------------------------
+-- The panel shows BEAST's log, the loaded content packs, each mod's status and the profiler,
+-- and copies all of it to the clipboard through Lua.
+--
+-- What the page sends, and what it gets back:
+--   BEASTDebug_Get (number of the last log entry it has)
+--       BEAST_Log { seq, dropped, entries, packs, mods, beast, debug, guard, fetch }
+--   BEASTDebug_Copy
+--       BEASTDebug_CopyResult (text)
+--   BEASTDebug_CopyData: copy everything BEAST has saved for mods
+--       BEASTDebug_CopyDataResult (text)
+--   BEASTDebug_Profile ("on", "off", "reset" or "get")
+--       BEAST_Profile { on, frames, mods, beast, hub, park, rows, more, open }
+--
+-- Writes nothing to saves. To uninstall, close the game and delete
+-- Win64\ovldata\BEASTDebug.
+
 local global   = _G
 local api      = global.api
 local pcall    = global.pcall
@@ -38,8 +30,8 @@ local math     = global.math
 local Database = module(...)
 
 local VERSION  = "0.2.2"
-local MAX_SEND = 200   -- log entries in one answer; the page asks again for the rest
-local MAX_ROWS = 40    -- profiler rows sent to the page (Copy has them all)
+local MAX_SEND = 200   -- log entries sent at once; older ones are left out
+local MAX_ROWS = 40    -- profiler rows sent to the page. Copy has them all
 
 local function beast(sName)
 	local bOk, t = pcall(global.require, sName)
@@ -70,8 +62,7 @@ local function pageText(tPages)
 	return table.concat(t, ", ")
 end
 
--- each mod's hooks on game functions, with their forms and call counts
--- (phase 2 plan step 1: a hook that never runs shows 0 calls, 2.40)
+-- Each mod's hooks, with their call counts. A hook with 0 calls never ran.
 local function hookTexts()
 	local Dispatcher = beast("BEAST.Dispatcher")
 	local tBy = {}
@@ -89,7 +80,7 @@ local function hookTexts()
 	return tBy
 end
 
--- every mod BEAST knows: registered, ready, skipped (why), how each page went, and its hooks
+-- Every mod BEAST knows, with its status, pages, hooks, tick and saved data
 local function mods()
 	local Core = beast("BEAST.Core")
 	local tOut = {}
@@ -103,7 +94,7 @@ local function mods()
 		local sTick = t and (t.sWhere .. ", budget " .. t.nBudget .. " ms: " .. t.nCalls .. " calls, slowest "
 			.. string.format("%.2f", t.nMaxMs) .. " ms, " .. t.nDeferred .. " waits" .. (t.nErrors > 0 and (", " .. t.nErrors .. " errors") or "")
 			.. (t.bOff and " (off)" or "")) or ""
-		-- the store slot: its size, state and set-aside copies (plan 3.12)
+		-- The size and state of its saved data
 		local sStore = ""
 		if r.tStore ~= nil and Store ~= nil then
 			local bOk, s = pcall(Store.Describe, r)
@@ -118,7 +109,7 @@ local function mods()
 	return tOut
 end
 
--- BEAST's park guard (phase 4 plan 3.12): its last answer and what it stands on
+-- Whether BEAST.World lets park ticks run now, and why
 local function guardText()
 	local World = beast("BEAST.World")
 	if World == nil or World.GuardText == nil then
@@ -128,8 +119,7 @@ local function guardText()
 	return bOk and tostring(s) or ""
 end
 
--- BEAST's park animal fetch (phase 4 plan 5d E5): what it did and its
--- slowest frame
+-- What BEAST.ParkFetch has done, and its slowest frame
 local function fetchText()
 	local ParkFetch = beast("BEAST.ParkFetch")
 	if ParkFetch == nil or ParkFetch.StateText == nil then
@@ -139,7 +129,7 @@ local function fetchText()
 	return bOk and tostring(s) or ""
 end
 
--- the log entries after nAfter (at most MAX_SEND, the newest kept)
+-- Everything the panel shows except the profiler, with the log entries after nAfter
 local function answer(nAfter)
 	local Log = beast("BEAST.Log")
 	local Core = beast("BEAST.Core")
@@ -170,10 +160,10 @@ local function answer(nAfter)
 	}
 end
 
--- everything as text, for the clipboard
+-- Copy everything as text
 local function copyText()
 	local t = answer(0)
-	-- the clock may give no time; the copy still works (as BEAST's own notice copy)
+	-- The clock may give no time. Copy anyway.
 	local bClock, nNow = pcall(function() return api.time.GetTotalTimeUnscaled() end)
 	local tLines = { "BEAST " .. t.beast .. ", BEAST Debug " .. VERSION .. ": copied at "
 		.. ((bClock and type(nNow) == "number") and string.format("%.1f", nNow) or "?") .. " s" }
@@ -191,7 +181,7 @@ local function copyText()
 			.. ((m.tick or "") ~= "" and ("; tick: " .. m.tick) or "")
 			.. ((m.store or "") ~= "" and ("; store: " .. m.store) or "")
 	end
-	-- the whole log, not only the last MAX_SEND
+	-- The whole log, not only the newest MAX_SEND
 	local Log = beast("BEAST.Log")
 	local tAll = Log and (Log.ReadAll()) or {}
 	tLines[#tLines + 1] = "Log: " .. #tAll .. " entries" .. (t.dropped > 0 and (", " .. t.dropped .. " older ones dropped") or "")
@@ -199,7 +189,7 @@ local function copyText()
 		tLines[#tLines + 1] = e.nSeq .. "\t" .. (e.nTime and string.format("%.2f", e.nTime) or "?") .. "\t" .. e.sLevel
 			.. "\t" .. e.sSource .. "\t" .. e.sText
 	end
-	-- the profiler's report, when it has anything (phase 2 step 8)
+	-- The profiler's report, if it has one
 	local Profile = beast("BEAST.Profile")
 	if Profile ~= nil and (Profile.IsOn() or #Profile.Report().tRows > 0) then
 		for _, s in ipairs(Profile.Lines()) do
@@ -211,7 +201,7 @@ local function copyText()
 	return "copied " .. (#tLines - 1) .. " lines (" .. #sText .. " characters)"
 end
 
--- the profiler's report for the page: the slowest MAX_ROWS rows
+-- The profiler's report for the page: the slowest MAX_ROWS rows
 local function profileAnswer()
 	local Profile = beast("BEAST.Profile")
 	if Profile == nil then
@@ -229,7 +219,7 @@ local function profileAnswer()
 		rows = tRows, more = math.max(0, #t.tRows - MAX_ROWS), open = t.nOpen or 0 }
 end
 
--- Copy BEAST data: everything under tData.BEAST as text (BEAST.Store)
+-- Copy everything BEAST has saved for mods
 local function copyData()
 	local Store = beast("BEAST.Store")
 	if Store == nil then
@@ -240,7 +230,7 @@ local function copyData()
 	return "copied BEAST data (" .. #sText .. " characters)"
 end
 
--- callbacks get (callback argument, event argument): take the event's
+-- The game passes (callback argument, event argument). Returns the event's.
 local function eventArg(a, b)
 	if b ~= nil then
 		return b
@@ -267,7 +257,6 @@ local function onPage(oView, sWhere)
 		local bOk, sResult = pcall(copyData)
 		pcall(oView.TriggerEventAtNextAdvance, oView, "BEASTDebug_CopyDataResult", bOk and sResult or ("copy failed: " .. tostring(sResult)))
 	end, oView)
-	-- the profiler: on, off, reset, or just the report (phase 2 step 8)
 	oView:AddEventListener("BEASTDebug_Profile", 1, function(a, b)
 		local sCmd = tostring(eventArg(a, b) or "get")
 		local Profile = beast("BEAST.Profile")
@@ -287,7 +276,7 @@ local function onPage(oView, sWhere)
 	end, oView)
 end
 
--- only BEAST's names (spec 4.1): the game calls every hook it finds here
+-- Put only AddBEASTMod and AddBEASTHooks here: the game calls every function whose name it knows
 local BEASTEntry = {
 	AddBEASTMod = function(fnAdd)
 		fnAdd({
@@ -295,8 +284,7 @@ local BEASTEntry = {
 			version = VERSION,
 			needsBEAST = "0.1",
 			overlay = "BEASTDebug/UI/BEASTDebugUI",
-			-- hub page only: it stays drawn over a park, and panel clicks in a
-			-- park arrive through it (spec 2.74)
+			-- The hub page stays drawn over a park, so the panel works there too
 			hub = { scripts = { "js/mods/beastdebug/panel.js" } },
 			onPage = onPage,
 		})

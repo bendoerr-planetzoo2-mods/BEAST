@@ -1,28 +1,23 @@
------------------------------------------------------------------------
---  BEAST.Pages: the pages BEAST serves and every game module it hooks or
---  depends on (spec 4.3, 4.19; phase 1 plan 5a). Data only.
+-- BEAST.Pages: the game's pages, functions and files that BEAST relies on. Data only.
 --
---  BEAST's Lua swaps and hooks from these lists, and the game-update
---  check (tools/check_game_update.py, plan step 10) reads this file to
---  know which game files to compare, so the two can't drift. Keep the
---  format: one entry per line, string values only.
---  A page's files are paths in a game source pack; a module's file is
---  found there as lua/*/<module in lower case>.lua.
------------------------------------------------------------------------
+-- tools/check_game_update.py reads this file to find out which game files to compare after
+-- a game update, so write each value as a plain string in double quotes.
+-- sGameFile, sEntryScript and sFile are paths in a game source pack. A module's file there
+-- is lua/*/<module in lower case>.lua.
+
 local global = _G
 
 local Pages = module(...)
 
--- game launcher -> BEAST launcher (4.3). sViewName: the view's identity
--- (its tInitSettings.sViewName), which another page-swapping mod doesn't
--- change (4.5, step 6). sController: the page's controller class, which
--- copies ViewWrapper.Load when created (2.52)
+-- The game's pages, and the BEAST pages that replace them.
+-- sViewName    identifies the view, even when another mod has changed its address
+-- sController  the page's controller, which copies ViewWrapper.Load when it is created
 Pages.tPages = {
 	{ sWhere = "hub", sViewName = "FrontEnd", sAddress = "coui://UIGameface/Frontend.html", sLauncher = "coui://UIGameface/BEASTFrontend.html", sController = "UI.Controllers.FrontEndUI", sGameFile = "ui/Frontend.html", sEntryScript = "ui/js/project/apps/Frontend.js" },
 	{ sWhere = "park", sViewName = "HUD", sAddress = "coui://UIGameface/HUD.html", sLauncher = "coui://UIGameface/BEASTHUD.html", sController = "UI.Controllers.HUDUI", sGameFile = "ui/HUD.html", sEntryScript = "ui/js/project/apps/HUDApp.js" },
 }
 
--- every game function BEAST hooks through its dispatcher
+-- Every game function BEAST hooks
 Pages.tHooks = {
 	{ sModule = "UI2.ViewWrapper", sFunc = "Load" },
 	{ sModule = "UI.Controllers.FrontEndUI", sFunc = "Load" },
@@ -32,13 +27,13 @@ Pages.tHooks = {
 	{ sModule = "Game.GameScript", sFunc = "TransitionToNewWorld" },
 	{ sModule = "Environment.Environment", sFunc = "_LoadManagerModule" },
 	{ sModule = "GameHelpers.ModeHelper", sFunc = "SetModes" },
-	-- the park guard (phase 4 plan 3.12): missing, park ticks don't run
+	-- For BEAST.World.ParkSafe: without all three, park ticks don't run
 	{ sModule = "Managers.HeatMapManager", sFunc = "Advance" },
 	{ sModule = "StartScreen.Shared.StartScreenHUD", sFunc = "Activate" },
 	{ sModule = "StartScreen.Shared.StartScreenHUD", sFunc = "Deactivate" },
 }
 
--- game modules BEAST relies on without hooking them
+-- Game modules BEAST relies on but doesn't hook
 Pages.tDepends = {
 	{ sModule = "Database.Main", sWhy = "InitContentToCall passes every pack the same list; CallOnContent (4.1)" },
 	{ sModule = "Common.Object", sWhy = "subclasses copy their parent's functions when created (2.52)" },
@@ -51,7 +46,7 @@ Pages.tDepends = {
 	{ sModule = "Managers.DialogStackManager", sWhy = "the fail-safe notice: ShowDialog's data (3.13)" },
 }
 
--- game page files BEAST's page code relies on (paths in a game source pack)
+-- Game page files that BEAST's page code relies on
 Pages.tPageFiles = {
 	{ sFile = "ui/js/common/lib/preact.js", sWhy = "options.afterUpdate: the row helper's re-attach (4.7)" },
 	{ sFile = "ui/js/common/core/DataStore.js", sWhy = "getValue: the row helper's reads (4.7); getValues, getContextChildrenListener and releaseListener (it throws on an unknown id): the data layer (phase 2 step 5)" },

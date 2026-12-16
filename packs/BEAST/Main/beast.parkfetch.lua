@@ -1,53 +1,38 @@
------------------------------------------------------------------------
---  BEAST.ParkFetch: the park's animals for mods (phase 4 plan 5d E5;
---  Zoo Breeding Master release 1 plan step B8).
+-- BEAST.ParkFetch: read the park's animals for mods.
 --
---  A mod's park page asks (js/beast/parkdata.js, data.js subscribe("park",
---  fields, fn, mod)): event BEAST_ParkAsk "mod<TAB>groups<TAB>watch",
---  groups a comma list of list, genes, parents, bonds, growth. Lua reads
---  the park's animals with the game's calls and sends one snapshot to the
---  park page as JSON in parts (BEAST_ParkChunk seq, part, parts, text).
+-- A mod's script on the park page asks with subscribe("park", fields, fn, mod) from
+-- js/beast/data.js, which sends BEAST_ParkAsk. The page gets one snapshot of the park, as JSON
+-- in parts (BEAST_ParkChunk).
 --
---  The snapshot is PZ2QoL's park scan's (pz2qol.kin.lua, fork d9e56bf), so
---  Zoo Breeding Master's carried planner gets the inputs it was tuned on
---  (ZBM plan 8.2): { v, seq, scope = "park", groups, speciesFacts, mode, park,
---  tradeCentre, habitats, habs, animals, anc, bondsOk }, each animal
---  { id, key, guid, name, species, sex, juv, contra, infertile, preg,
---  alpha, age, ageQ, lt, away, moving, boxed, sick, hab, loc, qReady } and,
---  by group: genes; par (and the snapshot's anc); mates and bond (and
---  bondsOk); adultAge, adultIn, out. Groups no mod asked for are left out.
---  Exhibit animals come as PZ2QoL's ("x<uid>" ids). One field is BEAST's:
---  groups, the job's groups (the asks' union at its start) in GROUP_ORDER;
---  the page gives a snapshot only to the subscribers whose groups it holds.
+-- The snapshot looks like that of PZ2QoL's park scan (pz2qol.kin.lua), which Zoo Breeding
+-- Master's planner was written for:
+--   { v, seq, scope = "park", groups, speciesFacts, mode, park, tradeCentre, habitats, habs,
+--     animals, anc, bondsOk }
+-- Each animal:
+--   { id, key, guid, name, species, sex, juv, contra, infertile, preg, alpha, age, ageQ, lt,
+--     away, moving, boxed, sick, hab, loc, qReady }
+-- These come only if a mod named their group in subscribe's fields:
+--   genes    genes
+--   parents  par, and anc: ancestor -> its parents, for ancestors that aren't in the park
+--   bonds    mates, bond and bondsOk
+--   growth   adultAge, adultIn and out
+-- groups lists the groups in the snapshot.
+-- Exhibit animals have exhibit = true and ids that start with "x", but no alpha, age, ageQ, lt,
+-- away, moving, boxed, sick, qReady, bonds or growth.
 --
---  Work (5d E5): from BEAST's tick runner (BEAST.Tick), before the mods'
---  ticks, under the park guard (BEAST.World.ParkSafe): a frame the guard
---  doesn't pass drops the job in hand (the start screen came up, a world
---  switch, Exit to Main Menu over a kept park). While the fetch is idle (no
---  job and no start due: Idle()) the tick runner doesn't call it and
---  doesn't ask the guard for it. Each frame's work stops at SLICE_MS of the
---  game's performance timer, and counts against the mods' shared 2 ms.
---  Listing the park's animals runs in a frame of its own; the list reads
---  go BATCH ids a call, then each animal's record is a step of its own, as
---  are a bond call, an ancestor, a species' facts, a habitat's name, an
---  animal's text and a part sent; ANC_TEXT ancestors' texts are one. Not
---  sliced: the listing, the grouping of adults for the bond pass (one walk
---  over them), the snapshot's head and the join of the texts. In a zoo of
---  471 animals (S37b) ten animals' records a step took frames to 4.95 ms,
---  so the steps are this small. Each step's longest time is kept (State's
---  tSteps) and shown by BEAST Debug (StateText()).
---  Starts: an ask, or a change seen while a mod watches: every WATCH_S the
---  habitats' members are listed (a frame of its own) and compared with the
---  last fetch's, as tables (no text built or sorted). The watch sees which animal is in which habitat and the
---  exhibits' animal ids, nothing else: a pregnancy, an age group or a new
---  bond starts no fetch until something moves; a mod that needs it sooner
---  asks (refresh). Starts are at least MERGE_S apart; asks in between wait.
---  Kept until the park closes: each animal's GUID, parents and genes
---  (tStatic; each group read the first time a job asks for it) and the
---  absent ancestors' parents. A failed read or lookup isn't kept: the next
---  fetch asks again. Species facts are kept for the run.
---  State lives in BEASTState.tParkFetch (BEAST spec 2.46).
------------------------------------------------------------------------
+-- When it starts: when a mod asks, or when a mod is watching (subscribe's watch option, on by
+-- default) and an animal has come, gone or changed habitat since the last fetch. A pregnancy or
+-- a new bond doesn't start it: a mod that needs those calls refreshPark(mod) from data.js.
+-- Starts are at least MERGE_S seconds apart.
+--
+-- BEAST.Tick calls Frame before the mods' ticks. Each frame works for up to SLICE_MS, in small
+-- steps, so that a zoo with hundreds of animals doesn't slow the game. When the park isn't safe
+-- to use (BEAST.World.ParkSafe), the fetch is dropped, and starts again later.
+--
+-- GUIDs, parents, genes and the ancestors' parents are kept until the park closes, and facts
+-- about species until the game restarts. A failed read isn't kept, so the next fetch tries
+-- again, except for an exhibit animal's parents and genes, and a species' life.
+
 local global   = _G
 local api      = global.api
 local pcall    = global.pcall
@@ -66,15 +51,15 @@ local getmetatable = global.getmetatable
 
 local ParkFetch = module(...)
 
-local SLICE_MS       = 1.2    -- a frame's fetch work (5d E5)
-local OVER_MS        = 2      -- a frame over this is counted (State's nOver): the mods' shared frame budget (beast.tick.lua)
-local BATCH          = 5      -- ids a GetUIAnimalListDataForIDs call: small, so the slice's clock is looked at often
-local ANC_TEXT       = 20     -- absent ancestors' texts a step
-local MERGE_S        = 5      -- starts at least this far apart
-local WATCH_S        = 5      -- the change check, while a mod watches
-local CHUNK          = 12000  -- characters a BEAST_ParkChunk event
-local ANCESTOR_DEPTH = 4      -- generations above an absent parent
-local GROUP_ORDER    = { "list", "genes", "parents", "bonds", "growth" }  -- parkdata.js's GROUPS
+local SLICE_MS       = 1.2    -- how long a frame may work
+local OVER_MS        = 2      -- frames that took longer are counted. The mods' ticks share the same 2 ms
+local BATCH          = 5      -- animals to read per call. Few, so that the time is checked often
+local ANC_TEXT       = 20     -- ancestors to turn into text per step
+local MERGE_S        = 5      -- s between two starts, at least
+local WATCH_S        = 5      -- s between checks for moved animals, while a mod is watching
+local CHUNK          = 12000  -- characters per BEAST_ParkChunk
+local ANCESTOR_DEPTH = 4      -- generations of ancestors to look up
+local GROUP_ORDER    = { "list", "genes", "parents", "bonds", "growth" }  -- the same as GROUPS in parkdata.js
 local GROUPS         = {}
 for _, g in ipairs(GROUP_ORDER) do
 	GROUPS[g] = true
@@ -118,9 +103,8 @@ local function perfMs(tStart)
 	return (bOk and type(n) == "number") and n or 0
 end
 
------------------------------------------------------------------------
--- Values as PZ2QoL's scan writes them
------------------------------------------------------------------------
+-- Values, written as PZ2QoL's scan writes them
+
 local ARRAY = {}
 local function array(t)
 	return setmetatable(t or {}, ARRAY)
@@ -130,7 +114,7 @@ local function known(g)
 	return g ~= nil and g ~= "" and g ~= 0 and g ~= "0"
 end
 
--- an integer-valued float (77.0) prints as the integer, so ids from different calls match
+-- Writes 77.0 as 77, so that ids from different calls match
 local function idString(n)
 	if type(n) == "number" and math.type and math.type(n) == "float" and n == math.floor(n) and math.abs(n) < 2 ^ 63 then
 		return string.format("%d", n)
@@ -192,8 +176,8 @@ local function roundAge(n)
 	return math.floor(n * 10 + 0.5) / 10
 end
 
--- a game call's result, or nil when it failed; a false result stays false
--- (callers test for it: IsHabitat, the collective species)
+-- The result of a game function, or nil if it failed. false stays false, because some callers
+-- check for it.
 local function try(o, sName, ...)
 	if o == nil or type(o[sName]) ~= "function" then
 		return nil
@@ -213,9 +197,8 @@ local function enum(o, sName)
 	return v
 end
 
------------------------------------------------------------------------
--- JSON, as PZ2QoL's scan sends it
------------------------------------------------------------------------
+-- JSON
+
 local tEscapes = { ['"'] = '\\"', ["\\"] = "\\\\", ["\b"] = "\\b", ["\f"] = "\\f", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
 
 local function encodeString(s)
@@ -276,7 +259,7 @@ encode = function(v, tOut)
 			end
 			tOut[#tOut + 1] = "]"
 		else
-			-- keys in order, so an unchanged park encodes the same
+			-- Sorted, so that the same park gives the same text. headTexts needs this order.
 			local tKeys = {}
 			for k, x in pairs(v) do
 				if x ~= nil then
@@ -305,9 +288,8 @@ ParkFetch.Encode = function(v)
 end
 ParkFetch.Array = array
 
------------------------------------------------------------------------
--- The game's park calls (PZ2QoL's scan: what each means is said there)
------------------------------------------------------------------------
+-- Reading the park. PZ2QoL's scan explains what each game function does
+
 local tLocationKinds = {
 	{ "CurrentLocationType_Habitat", "habitat" }, { "CurrentLocationType_TradeCentre", "trade" },
 	{ "CurrentLocationType_VetSurgery", "vet" }, { "CurrentLocationType_Quarantine", "quarantine" },
@@ -409,15 +391,9 @@ local function entityName(e)
 	return (bOk and type(s) == "string" and s ~= "") and s or nil
 end
 
--- what doesn't change while an animal lives: its GUID, parents and genes
--- (cached by entity). Each group is read the first time a job asks for it
--- (bPar, bGenes), so a later job asking more finds it filled, not the
--- empty parents or missing genes an earlier, narrower job left. A group is
--- marked read only when the game's call gave a table: a failed call (an
--- error or nil) is asked again in the next fetch, so one bad read doesn't
--- leave the animal with no parents ("no known parents") or no genes until
--- the park closes. GetParents gives a table for a founder too ("" for an
--- unknown parent), so a founder is not asked again every fetch
+-- What stays the same while an animal lives: its GUID, parents and genes. Parents and genes are
+-- read when a job first asks for them, and kept only if the call worked. GetParents gives
+-- a table even when the parents are unknown, so those animals aren't read again every time.
 local function static(tJob, e)
 	local animals = tJob.animals
 	local sKey = idString(e)
@@ -449,9 +425,8 @@ local function static(tJob, e)
 	return t
 end
 
------------------------------------------------------------------------
 -- The job
------------------------------------------------------------------------
+
 local function groupsAsked()
 	local t = { list = true }
 	for _, a in pairs(F.tAsks) do
@@ -462,8 +437,9 @@ local function groupsAsked()
 	return t
 end
 
--- the habitats and their members: { tHabOf, tAllHabs, tIDs, tExhibitIDs, tPlaces }; nil outside a park.
--- tPlaces, for the watch: { n, tOf = { [animal] = its habitat, or false with none }, tEx = { [uid] = true } }
+-- The park's habitats and animals, or nil outside a park.
+-- tPlaces is for the watch: tOf[animal] is its habitat or false, and tEx[uid] is true for each
+-- exhibit animal.
 local function listing(tAPIs)
 	local habitat = tAPIs.habitat
 	local tHabitats = try(habitat, "GetHabitats")
@@ -510,7 +486,7 @@ local function listing(tAPIs)
 	return { tHabOf = tHabOf, tAllHabs = tAllHabs, tIDs = tIDs, tExhibitIDs = tExhibitIDs, tPlaces = tPlaces }
 end
 
--- the same animals in the same places as the last fetch's
+-- Whether the same animals are in the same places
 local function samePlaces(a, b)
 	if a == nil or b == nil or a.n ~= b.n or a.nEx ~= b.nEx then
 		return false
@@ -554,7 +530,7 @@ local function addParkAnimal(tJob, e, t)
 	habitatName(tJob, h, t.sLocation)
 	local tTransport = try(animals, "GetAnimalTransportData", e)
 	local bMoving = type(tTransport) == "table" and tTransport.bHasTransportJob == true
-	-- away for a while (vet, quarantine, carried): it still belongs to its habitat (PZ2QoL's scan)
+	-- Away for a while (vet, quarantine, being carried), but it still belongs to its habitat
 	local sAway = nil
 	if h == nil then
 		local sKind = locationKind(tJob, t)
@@ -683,7 +659,7 @@ local function compatibleSexes(a, b)
 	return a.sex == 2 or b.sex == 2 or a.sex ~= b.sex
 end
 
--- one bond call (GetMatingMonogamyIcon): its icon, or nil when it failed
+-- The icon the game shows for the bond between two animals, or nil if the call failed
 local function bondIcon(tJob, e, nOther)
 	tJob.nBondCalls = tJob.nBondCalls + 1
 	local bOk, s = pcall(tJob.animals.GetMatingMonogamyIcon, tJob.animals, e, nOther, 0)
@@ -694,10 +670,8 @@ local function bondIcon(tJob, e, nOther)
 	return s
 end
 
--- the bond pass's set-up, one step: the adults grouped by habitat and
--- species (one walk over them) and a job per bonded animal; each job's
--- candidates are gathered at its own first step (bondStep), so no step
--- walks every bonded animal's group
+-- Prepare the bonds: group the adults by habitat and species, and make a job for each bonded
+-- animal
 local function bondJobs(tJob)
 	tJob.tBondJobs, tJob.nBondJob, tJob.nBondCand = {}, 1, 0
 	tJob.nBondCalls, tJob.nBondFails, tJob.bBondsOk = 0, 0, true
@@ -718,8 +692,8 @@ local function bondJobs(tJob)
 	end
 end
 
--- a bonded animal's candidates: the other adults of its species in its
--- habitat, not its mate, of a sex it could breed with
+-- The other adults this animal could breed with: same habitat and species, a suitable sex, and
+-- not its mate
 local function bondCandidates(tJob, b)
 	local tCands = {}
 	local sMate = b.tRec.bond.mate
@@ -731,7 +705,8 @@ local function bondCandidates(tJob, b)
 	return tCands
 end
 
--- one bond call's worth of the pass; true when the pass is done
+-- The next step of the bonds: an animal and its mate, or one other candidate. Returns true at the
+-- end.
 local function bondStep(tJob)
 	if tJob.nBondJob > #tJob.tBondJobs then
 		return true
@@ -798,7 +773,7 @@ local function parentsOf(tJob, g)
 	return type(tPar) == "table" and parentList(tPar) or nil
 end
 
--- the ancestors not in the park, a generation a call; true when done
+-- Look up the parents of one ancestor that isn't in the park. Returns true at the end.
 local function ancestorStep(tJob)
 	if tJob.tAnc == nil then
 		tJob.tAnc, tJob.tFrontier, tJob.nDepth = {}, {}, 0
@@ -825,12 +800,12 @@ local function ancestorStep(tJob)
 	local tPar = F.tAncestors[g]
 	if tPar == nil then
 		tPar = parentsOf(tJob, g)
-		-- a failed lookup isn't kept: the next fetch asks again
+		-- Don't keep a failed lookup, so that the next fetch tries again
 		if tPar ~= nil then
 			F.tAncestors[g] = tPar
 		end
 	end
-	-- a lookup that failed is left out of anc (unknown), not sent as "no parents"
+	-- false means unknown, and is removed at the end. The page would read {} as "no parents".
 	tJob.tAnc[g] = tPar or false
 	for _, p in ipairs(tPar or {}) do
 		if not tJob.tPresent[p] and tJob.tAnc[p] == nil then
@@ -846,9 +821,8 @@ local function ancestorStep(tJob)
 	return false
 end
 
--- per species: maturity, infertility, life, social, maturation; collective species as { collective = true }
--- one step: the next species' facts, into tJob.tFacts; true when every
--- animal has been looked at
+-- Read the facts of the next species: maturity, infertility, life, social and maturation, or
+-- { collective = true }. Returns true at the end.
 local function factsStep(tJob)
 	local animals = tJob.animals
 	local tOut = tJob.tFacts
@@ -936,7 +910,7 @@ local function snapshot(tJob)
 			tTrade = { id = idString(nId), name = entityName(nId) or "Trade centre" }
 		end
 	end)
-	-- the groups this snapshot holds: the page gives it only to subscribers it covers
+	-- The page gives a snapshot only to mods whose groups are all in it
 	local tGroups = array()
 	for _, g in ipairs(GROUP_ORDER) do
 		if tJob.tGroups[g] then
@@ -957,8 +931,8 @@ local function snapshot(tJob)
 	return t
 end
 
--- BATCH list reads (the next ids of tIDs after nFrom); one bad id must not
--- hide the others: a failed batch is read one by one
+-- Read the next BATCH animals. If that fails, read them one by one, so that one bad id doesn't
+-- hide the others.
 local function readBatch(oAPI, tIDs, nFrom)
 	local tSlice = {}
 	for i = nFrom + 1, math.min(#tIDs, nFrom + BATCH) do
@@ -977,7 +951,7 @@ local function readBatch(oAPI, tIDs, nFrom)
 	return { tIDs = tSlice, tData = tData, i = 0 }
 end
 
--- one animal's record from the batch in hand
+-- Add one animal from the batch
 local function recordNext(tJob, fnAdd)
 	local b = tJob.tBatch
 	b.i = b.i + 1
@@ -991,23 +965,22 @@ local function recordNext(tJob, fnAdd)
 	end
 end
 
--- the snapshot's text: its head in three parts, the ancestors going between
--- the first two and the animals between the last two
+-- Cut the snapshot's text where the ancestors and the animals go
 local function headTexts(tJob)
 	local s = ParkFetch.Encode(snapshot(tJob))
 	local function cut(sFrom, sMark, nKeep)
 		local i = string.find(sFrom, sMark, 1, true)
 		return string.sub(sFrom, 1, i + nKeep - 1), string.sub(sFrom, i + nKeep)
 	end
-	-- keys in order: ..."anc":{},"animals":[],...
+	-- The keys are sorted, so "anc" comes before "animals"
 	if tJob.tGroups.parents then
 		tJob.sHead, s = cut(s, '"anc":{}', #'"anc":{')
 	end
 	tJob.sBefore, tJob.sAfter = cut(s, '"animals":[]', #'"animals":[')
 end
 
--- the next piece of the job; true when it is done (sent). tJob.sStep names
--- it, for the step times (State's tSteps)
+-- The next step of the job. Returns true when everything has been sent. sStep is the step's name
+-- in the timings.
 local function step(tJob)
 	if tJob.sPhase == "animals" then
 		if tJob.tBatch ~= nil then
@@ -1040,7 +1013,7 @@ local function step(tJob)
 		tJob.sStep = "bond"
 		local bOk, bDone = pcall(bondStep, tJob)
 		if not bOk then
-			-- the bond pass never costs the fetch: no bond data at all
+			-- Send the snapshot without bonds
 			tJob.bBondsOk = false
 			bDone = true
 		end
@@ -1078,7 +1051,7 @@ local function step(tJob)
 		end
 	elseif tJob.sPhase == "ancestor texts" then
 		tJob.sStep = "ancestor text"
-		-- the page reads them by key: their order doesn't matter, so they aren't sorted
+		-- Not sorted, because the page looks them up by key
 		local tAnc, k = tJob.tAnc or {}, tJob.kAnc
 		local tParts = {}
 		for _ = 1, ANC_TEXT do
@@ -1133,7 +1106,7 @@ local function step(tJob)
 	return false
 end
 
--- a new job from a fresh listing (its frame is the listing's own)
+-- Start a job from a new listing
 local function start(tAPIs, tList)
 	F.nSeq = F.nSeq + 1
 	F.nLastStart = clock()
@@ -1168,8 +1141,8 @@ local function drop(sWhy)
 	end
 end
 
--- with no job: whether a start is due now (a mod asks, and an ask waits or
--- the watch's check is due, and the last start is MERGE_S behind)
+-- Whether to start now: a mod has asked, or it is time to check for moved animals, and the last
+-- start was at least MERGE_S ago
 local function startDue(nNow)
 	if not asking() then
 		return false
@@ -1179,15 +1152,13 @@ local function startDue(nNow)
 	return bDue and not bMerged
 end
 
--- for the tick runner: true when a frame has nothing to do (no job, no
--- start due), so it neither calls Frame nor asks the park guard for it. A
--- job in hand is never idle: a frame the guard doesn't pass drops it
+-- Whether there is nothing to do, so that BEAST.Tick can skip Frame. Never true during a job,
+-- because Frame has to drop it when the park isn't safe.
 ParkFetch.Idle = function()
 	return F.tJob == nil and not startDue(clock())
 end
 
--- one game frame (BEAST.Tick, before the mods' ticks). bSafe: the park
--- guard passed this frame. -> the ms it spent
+-- Work for one game frame. bSafe: the park is safe to use. Returns the ms it took.
 ParkFetch.Frame = function(bSafe)
 	if not bSafe then
 		drop("the park guard closed")
@@ -1198,7 +1169,7 @@ ParkFetch.Frame = function(bSafe)
 		return 0
 	end
 	local tStart = perfNow()
-	-- the frame's longest step, and each step's longest time, for BEAST Debug
+	-- For BEAST Debug: this frame's longest step, and the longest time of each step
 	local sLongest, nLongest, nDone = nil, -1, 0
 	local function timed(sStep)
 		local nAt = perfMs(tStart)
@@ -1223,7 +1194,7 @@ ParkFetch.Frame = function(bSafe)
 				end
 				start(tAPIs, tList)
 			end
-			-- the listing has this frame to itself
+			-- The listing gets a frame of its own
 			timed("listing")
 			return
 		end
@@ -1241,7 +1212,7 @@ ParkFetch.Frame = function(bSafe)
 		until nAt >= SLICE_MS or tStart == nil
 	end)
 	if not bOk then
-		-- the step that failed takes its own time, not the step before it
+		-- So that the time counts for the step that failed, not for the one before it
 		timed(F.tJob and (F.tJob.sStep or "between steps") or "listing")
 		F.tJob = nil
 		log("error", "park fetch failed, dropped: " .. tostring(sErr))
@@ -1259,8 +1230,8 @@ ParkFetch.Frame = function(bSafe)
 	return nMs
 end
 
--- a park page's ask (BEAST_ParkAsk "mod\tgroups\twatch"); "mod\t-" stops
--- that mod's asks. From the park page only
+-- Handle BEAST_ParkAsk, "mod<TAB>groups<TAB>watch", from the park page. "mod<TAB>-" stops the
+-- mod's asks.
 ParkFetch.Ask = function(sWhere, vLine)
 	if sWhere ~= "park" then
 		log("warn", "a park fetch ask from the " .. tostring(sWhere) .. " page; dropped")
@@ -1288,8 +1259,7 @@ ParkFetch.Ask = function(sWhere, vLine)
 	F.bWanted = true
 end
 
--- the park closed (BEAST.World park-close): its job and asks go; the next park's page asks again.
--- Its animals' records and the ancestors' parents go too: the next park reads its own
+-- The park closed: forget its animals and the mods' asks. The next park's page asks again.
 ParkFetch.ParkClosed = function()
 	drop("the park closed")
 	F.tAsks = {}
@@ -1299,7 +1269,7 @@ ParkFetch.ParkClosed = function()
 	F.tAncestors = {}
 end
 
--- for BEAST Debug and tests
+-- For BEAST Debug and the tests
 ParkFetch.State = function()
 	local nAsks = 0
 	for _ in pairs(F.tAsks) do
@@ -1311,7 +1281,7 @@ ParkFetch.State = function()
 		nChanges = F.nChanges, nLastAnimals = F.nLastAnimals, nLastFrames = F.nLastFrames, nSeq = F.nSeq }
 end
 
--- { name = number } as "name 2.10, name 0.90", the largest nMost first
+-- The nMost largest numbers in { name = number }, as "name 2.10, name 0.90"
 local function largest(tBy, nMost, sFormat)
 	local tNames = {}
 	for s in pairs(tBy) do
@@ -1330,9 +1300,8 @@ local function largest(tBy, nMost, sFormat)
 	return table.concat(tOut, ", ")
 end
 
--- one line for BEAST Debug: what the fetch did, its slowest frame with that
--- frame's longest step, the frames over OVER_MS by their longest step, and
--- the longest time of the slowest steps. Since the game started, every park
+-- For BEAST Debug: one line about what the fetch has done since the game started, with its
+-- slowest frame and steps
 ParkFetch.StateText = function()
 	local t = ParkFetch.State()
 	local sNow = t.bJob and ("reading (" .. tostring(t.sPhase) .. ")") or "idle"

@@ -1,15 +1,15 @@
------------------------------------------------------------------------
---  Database.BEASTLuaDatabase: BEAST's entry point.
---  BEAST (Bendo's Extension And Script Toolkit) lets several Planet Zoo 2
---  mods share the game's pages. Spec: docs/2026-12-01 Initial Spec.md.
+-- Database.BEASTLuaDatabase: the file through which the game starts BEAST.
 --
---  The game runs this file on its start-up coroutine without catching
---  errors, so an error here crashes the game at start (spec 2.55): every
---  global is a local taken before module(...) (2.56), and everything
---  else runs inside pcall. If BEAST's own modules fail to load, BEAST
---  joins nothing and the game runs as without it (4.18).
---  Uninstall: delete Win64\ovldata\BEAST while the game is closed.
------------------------------------------------------------------------
+-- BEAST (Bendo's Extension And Script Toolkit) lets several Planet Zoo 2 mods share the
+-- game's pages and the game code they hook.
+--
+-- The game runs this file without catching errors, so an error here crashes it at start-up.
+-- Copy every global into a local before module(...), because globals can't be reached after
+-- it, and run everything else inside pcall. If BEAST's modules don't load, the game runs as
+-- if BEAST weren't installed.
+--
+-- To uninstall, close the game and delete Win64\ovldata\BEAST.
+
 local global   = _G
 local pcall    = global.pcall
 local type     = global.type
@@ -25,7 +25,7 @@ local function load(sName)
 	return nil, tostring(t)
 end
 
--- the file's runs, counted (it can run more than once, 2.46)
+-- Count the runs: the game can run this file more than once
 pcall(function()
 	local S = global.BEASTState
 	if type(S) ~= "table" then

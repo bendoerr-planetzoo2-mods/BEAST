@@ -1,49 +1,39 @@
------------------------------------------------------------------------
---  BEAST.Settings: declared settings, BEAST's own and each mod's (phase 4
---  plan 5d E4, 3.10; Trade Center Master release 1 plan step B2).
+-- BEAST.Settings: settings for mods and for BEAST, on one settings page.
 --
---  A mod declares its settings in AddBEASTMod:
---    settings = { { key = "duration", type = "choice", options = { "longest", "default" },
---                   default = "longest", help = "..." },
---                 { key = "bargainPct", type = "number", default = 30, min = 5, max = 90 },
---                 { key = "quiet", type = "boolean", default = false } }
---  type: "number" (min and max, both optional), "choice" (options, a list
---  of strings) or "boolean". key: letters, digits and _, from a letter;
---  each once. A settings field BEAST can't read skips the mod, saying why.
+-- A mod declares its settings in AddBEASTMod:
+--   settings = { { key = "duration", type = "choice", options = { "longest", "default" },
+--                  default = "longest", help = "..." },
+--                { key = "bargainPct", type = "number", default = 30, min = 5, max = 90 },
+--                { key = "quiet", type = "boolean", default = false } }
 --
---  BEAST's own settings, read by every mod: actionPause, the seconds
---  between actions that reach the game's servers (3.10): default 1.5,
---  never under 1 (the lister engine's floor), at most 10.
+-- key      letters, digits and _, starting with a letter. Each only once
+-- type     "number" (min and max are optional), "choice" (options is a list of strings) or
+--          "boolean"
+-- default  required: within min and max, or one of the options
+-- help     the label on the settings page. Without it, the page shows the key
+-- A mod with settings that BEAST can't use is skipped, and the log says why.
 --
---  At a profile load every value goes back to its default first, then the
---  saved text is applied: a listener hears each saved key twice, the
---  default and then the saved value.
+-- The mod reads them through its handle, with a dot or a colon:
+--   handle.settings.Get(key)
+--   handle.settings.OnChange(function(key, value) end)
+--       Returns a function that removes the listener, or false if it was refused. The same
+--       function added twice is one listener.
+-- Every mod also has handle.beastSettings, the same for BEAST's own settings. actionPause is how
+-- many seconds a mod should wait between actions that reach the game's servers: 1 to 10, default
+-- 1.5. BEAST doesn't enforce it.
+-- On a page, js/beast/settings.js does the same.
 --
---  Reading, on the mod's handle (Lua):
---    handle.settings.Get(key), handle.settings.OnChange(fn(key, value))
---    handle.beastSettings.Get(key), handle.beastSettings.OnChange(fn(key, value))
---  OnChange returns the function that removes the listener; the same
---  function added again is one listener. Listeners run
---  in their own pcall, off after MAX_ERRORS errors; none while BEAST's
---  mods are off. The page reads the same (js/beast/settings.js): each
---  page's list carries every owner's fields and values, and a change is
---  pushed as BEAST_Settings { owner, key, value }.
+-- Get returns the defaults until the player profile loads, just after the store's onReady. Each
+-- load first puts every value back to its default, so a listener can hear the default and then
+-- the saved value.
 --
---  Changing: Settings.Set(sOwner, key, value), BEAST's own: the settings
---  page (js/beast/settingspage.js, step B5) is the only writer. A number is
---  held to its min and max; a choice must be one of its options; a value of
---  the wrong type is refused.
+-- A listener that throws MAX_ERRORS times is switched off until the game restarts. None run
+-- while BEAST's mods are off.
 --
---  Kept (step B5): in the player profile, tData.BEAST._settings, one text
---  per owner, "key=value; key=value", only for owners with a value off its
---  default (BEAST alone, at its defaults, adds nothing). Read at the
---  store's LoadPlayer; written by its SavePlayer, on the store's pace
---  (4.12d: a save asked for 4 s after the last change). Owners not
---  registered now keep their text. The page's Copy puts an owner's text on
---  the clipboard (api.input.CopyToClipboard, as BEAST Debug), Paste takes it
---  back (the values BEAST can't take are left out, named), and Forget puts
---  every value back to its default.
------------------------------------------------------------------------
+-- Only BEAST's settings page (js/beast/settingspage.js) changes values. They are saved in the
+-- player profile, in tData.BEAST._settings, as "key=value; key=value" per mod, and only for mods
+-- with a value that isn't the default.
+
 local global   = _G
 local pcall    = global.pcall
 local type     = global.type
@@ -61,13 +51,13 @@ local MAX_ERRORS = 3
 local KEY_PATTERN = "^%a[%w_]*$"
 local TYPES = { number = true, choice = true, boolean = true }
 local FIELD_KEYS = { key = true, type = true, default = true, min = true, max = true, options = true, help = true }
-local SAVED_KEY = "_settings"          -- tData.BEAST._settings, beside the store's _aside and _last
-local COPY_HEADER = "BEAST settings "  -- Copy's text starts with it, then "<owner>: "
+local SAVED_KEY = "_settings"          -- the key in tData.BEAST
+local COPY_HEADER = "BEAST settings "  -- what Copy writes before "<owner>: "
 
 Settings.MAX_ERRORS = MAX_ERRORS
 Settings.OWNER = "BEAST"
 
--- BEAST's own settings (3.10)
+-- BEAST's own settings
 local BEAST_FIELDS = {
 	{ key = "actionPause", type = "number", default = 1.5, min = 1, max = 10,
 		help = "Seconds between actions that reach the game's servers, for every mod" },
@@ -82,7 +72,7 @@ if type(S.tSettings) ~= "table" then
 	S.tSettings = { tOwners = {}, tOrder = {}, tListeners = {} }
 end
 local St = S.tSettings
-St.tSaved = St.tSaved or {}            -- owner -> its saved text, as last read or written
+St.tSaved = St.tSaved or {}            -- owner ("BEAST" or a mod's name) -> its saved text
 
 local log = global.require("BEAST.Log").Append
 local need = global.require("BEAST.Modules").Loader()
@@ -91,8 +81,7 @@ local function isNumber(v)
 	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
 end
 
--- a value for this field: the value, held to min and max for a number; or
--- nil and why
+-- Check a value for this setting. Returns it, limited to min and max, or nil and the reason.
 local function fit(tField, v)
 	if tField.type == "number" then
 		if not isNumber(v) then
@@ -119,7 +108,7 @@ local function fit(tField, v)
 	return nil, tField.key .. " takes one of " .. table.concat(tField.options, ", ") .. ", not " .. tostring(v)
 end
 
--- one declared field, checked; or nil and why
+-- Check one declared setting. Returns BEAST's copy of it, or nil and the reason.
 local function checkField(v, tSeen)
 	if type(v) ~= "table" then
 		return nil, "a settings field is a " .. type(v) .. ", not a table"
@@ -168,9 +157,8 @@ local function checkField(v, tSeen)
 	return tField
 end
 
--- a mod's settings field (AddBEASTMod), checked: the fields, or nil and why.
--- A list only, of at least one field: a key that isn't 1 to #v (settings
--- keyed by name, or a gap) is refused, not skipped over
+-- Check a mod's settings field. Returns the settings, or nil and the reason.
+-- A table that isn't a plain list is refused, because some of it would be ignored silently.
 Settings.Check = function(v)
 	if type(v) ~= "table" then
 		return nil, "settings is a " .. type(v) .. ", not a list"
@@ -207,13 +195,13 @@ local function addOwner(sOwner, tFields, tRec)
 	St.tOwners[sOwner] = { tFields = tFields, tValues = tValues, tRec = tRec }
 end
 
--- an owner whose mod BEAST dropped or skipped: it shows nothing and takes no writes
+-- Whether BEAST dropped or skipped this owner's mod. Its settings aren't shown or changed then.
 local function gone(tOwner)
 	local tRec = tOwner.tRec
 	return tRec ~= nil and (tRec.bDropped == true or tRec.sStatus == "skipped")
 end
 
--- BEAST's own, once a run
+-- Add BEAST's own settings, once
 if St.tOwners[Settings.OWNER] == nil then
 	local tFields = {}
 	for i, f in ipairs(BEAST_FIELDS) do
@@ -222,7 +210,7 @@ if St.tOwners[Settings.OWNER] == nil then
 	addOwner(Settings.OWNER, tFields)
 end
 
--- a registered mod's settings (BEAST.Core), the defaults to start
+-- Add a mod's settings, with their defaults
 Settings.Added = function(tRec)
 	if tRec.tSettings ~= nil then
 		addOwner(tRec.sName, tRec.tSettings, tRec)
@@ -279,7 +267,7 @@ local function tell(sOwner, sKey, v)
 	end
 end
 
--- BEAST's own writer (the settings page, step B5): true, or nil and why
+-- Change a value, for the settings page. Returns true, or nil and the reason.
 Settings.Set = function(sOwner, sKey, v)
 	local f, tOwner = fieldOf(sOwner, sKey)
 	if f == nil then
@@ -301,7 +289,8 @@ Settings.Set = function(sOwner, sKey, v)
 	return true
 end
 
--- a listener on sOwner's settings, for tRec's mod: the function that removes it, or false
+-- Add a listener of tRec's mod for sOwner's settings. Returns the function that removes it, or
+-- false.
 local function listen(tRec, sOwner, fn)
 	if tRec.bDropped then
 		return false
@@ -310,8 +299,7 @@ local function listen(tRec, sOwner, fn)
 		log("warn", tRec.sName, "OnChange needs a function, not a " .. type(fn))
 		return false
 	end
-	-- removed listeners leave the list here; the same function on the same
-	-- owner is one listener (as BEAST.Errors)
+	-- Drop the removed listeners, and find out if this one is already there
 	local tKept = {}
 	local t = nil
 	for _, tOld in ipairs(St.tListeners) do
@@ -332,7 +320,7 @@ local function listen(tRec, sOwner, fn)
 	end
 end
 
--- the reader on a mod's handle for sOwner's settings ({ Get, OnChange }); a dot or colon call
+-- { Get, OnChange } for sOwner's settings, for a mod's handle
 local function reader(tRec, sOwner)
 	local tReader = {}
 	tReader.Get = function(a, b)
@@ -350,7 +338,7 @@ local function reader(tRec, sOwner)
 	return tReader
 end
 
--- the handle's two readers (BEAST.Core)
+-- Add handle.beastSettings and handle.settings
 Settings.Handle = function(tRec, tHandle)
 	tHandle.beastSettings = reader(tRec, Settings.OWNER)
 	if tRec.tSettings ~= nil then
@@ -358,10 +346,8 @@ Settings.Handle = function(tRec, tHandle)
 	end
 end
 
--- what a page's list carries: every owner's fields and values, BEAST first;
--- not a mod BEAST dropped or skipped, the mods line's own
--- population. A mod whose overlay is still mapping is listed, so the
--- settings page (step B5) shows every mod that can start
+-- Every owner's settings and values, for the pages. BEAST's come first. Includes mods whose
+-- overlay is still loading, but not those that were dropped or skipped.
 Settings.ListFor = function()
 	local tOut = {}
 	for _, sOwner in ipairs(St.tOrder) do
@@ -382,11 +368,9 @@ Settings.ListFor = function()
 	return tOut
 end
 
------------------------------------------------------------------------
--- Kept in the profile, and the settings page's writes (TCM plan B5)
------------------------------------------------------------------------
+-- Saving, and the settings page
 
--- a value as text, and back; a choice's text escapes %, ;, CR and LF
+-- A value as text. In a choice, %, ;, CR and LF are escaped.
 local function valueText(tField, v)
 	if tField.type == "number" then
 		if v == math.floor(v) and v > -1e15 and v < 1e15 then
@@ -413,7 +397,7 @@ local function textValue(tField, s)
 	return (string.gsub(s, "%%(%x%x)", function(h) return string.char(global.tonumber(h, 16)) end))
 end
 
--- an owner's values as "key=value; key=value", in field order: one line, so it pastes into a text box
+-- An owner's values as "key=value; key=value": one line, so it can be pasted into a text box
 local function linesOf(tOwner)
 	local t = {}
 	for _, f in ipairs(tOwner.tFields) do
@@ -431,7 +415,8 @@ local function allDefault(tOwner)
 	return true
 end
 
--- "key=value" parts, split at ; or a line end, onto an owner: how many were taken, and what was left out
+-- Set an owner's values from such text. Parts can also be split by line ends. Returns how many
+-- were taken, and the keys that weren't.
 local function applyLines(sOwner, tOwner, sText, bQuiet)
 	local nTaken, tLeft = 0, {}
 	for sLine in string.gmatch(sText .. ";", "([^;\r\n]*)[;\r\n]") do
@@ -469,20 +454,15 @@ local function dirty()
 	end
 end
 
--- saved values changed since the last save (BEAST.Store)
+-- Whether values have changed since the last save
 Settings.Dirty = function()
 	return St.bDirty == true
 end
 
--- the saved values, from tData.BEAST._settings { owner = "key=value; ..." }
--- (BEAST.Store's LoadPlayer). A value BEAST can't read keeps its default,
--- logged; an owner not registered now is kept as it was, for when it comes
--- back
+-- Read the saved values. A value that BEAST can't use stays at its default.
 Settings.Load = function(tArea)
 	St.tSaved = {}
-	-- every live owner back to its defaults first: an owner or a key the profile has no text for is at its
-	-- default, not at the last profile's value. Paste differs: it changes only the keys
-	-- its text names
+	-- Back to the defaults first, or values of the previous profile would stay
 	for _, sOwner in ipairs(St.tOrder) do
 		local tOwner = St.tOwners[sOwner]
 		if not gone(tOwner) then
@@ -520,13 +500,10 @@ Settings.Load = function(tArea)
 	log("info", "BEAST", "settings: saved values read for " .. nOwners .. " owners")
 end
 
--- the values into tData.BEAST._settings (BEAST.Store's save): each owner
--- with a value off its default; an owner back at all defaults is dropped;
--- owners not registered now are kept
+-- Write the values for the save
 Settings.SaveInto = function(tArea)
 	local tOut = {}
-	-- an owner not registered now, or dropped or skipped since (an overlay that failed after a game update), keeps
-	-- its text
+	-- Keep the text of mods that aren't running now, for when they come back
 	for sOwner, sText in pairs(St.tSaved or {}) do
 		local tOwner = St.tOwners[sOwner]
 		if tOwner == nil or gone(tOwner) then
@@ -547,7 +524,7 @@ Settings.SaveInto = function(tArea)
 	St.bDirty = false
 end
 
--- Copy's text: "BEAST settings <owner>: key=value; ..."
+-- What Copy puts on the clipboard: "BEAST settings <owner>: key=value; ..."
 Settings.Text = function(sOwner)
 	local tOwner = St.tOwners[sOwner]
 	if tOwner == nil or gone(tOwner) then
@@ -556,7 +533,8 @@ Settings.Text = function(sOwner)
 	return COPY_HEADER .. sOwner .. ": " .. linesOf(tOwner)
 end
 
--- Paste: Copy's text, or its parts without the header; the values taken, or nil and why
+-- Paste: take values from Copy's text, with or without its header. Returns how many, and the keys
+-- that weren't taken, or nil and the reason.
 Settings.Apply = function(sOwner, sText)
 	local tOwner = St.tOwners[sOwner]
 	if tOwner == nil or gone(tOwner) then
@@ -580,7 +558,7 @@ Settings.Apply = function(sOwner, sText)
 	return nTaken, tLeft
 end
 
--- Forget: every value back to its default, and the saved text dropped at the next save
+-- Put every value back to its default
 Settings.Forget = function(sOwner)
 	local tOwner = St.tOwners[sOwner]
 	if tOwner == nil or gone(tOwner) then
@@ -602,10 +580,12 @@ local function copyToClipboard(sText)
 	return bOk, sErr
 end
 
--- the settings page's events (BEAST.Swap, the hub page):
---   BEAST_SettingsSet "owner\tkey\tvalue" (the value as Copy writes it)
---   BEAST_SettingsCopy "owner", BEAST_SettingsPaste "owner\ttext", BEAST_SettingsForget "owner"
--- Each answers on the pages with BEAST_SettingsDone { owner, op, ok, why }
+-- Handle the settings page's events:
+--   BEAST_SettingsSet     owner<TAB>key<TAB>value
+--   BEAST_SettingsCopy    owner
+--   BEAST_SettingsPaste   owner<TAB>text
+--   BEAST_SettingsForget  owner
+-- The hub page gets BEAST_SettingsDone { owner, op, ok, why } back.
 Settings.PageEvent = function(sEvent, v)
 	if type(v) ~= "string" then
 		return
@@ -621,7 +601,7 @@ Settings.PageEvent = function(sEvent, v)
 		else
 			local vBefore = Settings.Get(sOwner, sKey)
 			bOk, sWhy = Settings.Set(sOwner, sKey, vValue)
-			-- a save only when it changed something
+			-- Only save if the value changed
 			if bOk and Settings.Get(sOwner, sKey) ~= vBefore then
 				dirty()
 			end
@@ -655,7 +635,7 @@ Settings.PageEvent = function(sEvent, v)
 	end
 end
 
--- for BEAST Debug and tests
+-- For the tests
 Settings.State = function()
 	local nListeners = 0
 	for _, t in ipairs(St.tListeners) do

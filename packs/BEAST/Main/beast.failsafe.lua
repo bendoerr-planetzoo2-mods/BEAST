@@ -1,33 +1,18 @@
------------------------------------------------------------------------
---  BEAST.FailSafe: BEAST-wide fail-safe and its notice (spec 4.18, 4.5;
---  phase 1 plan step 7, 3.13).
+-- BEAST.FailSafe: switch the mods off if BEAST can't start properly, and tell the player.
 --
---  Named start-up stages:
---   (a) registration threw (Setup failed);
---   (b) BEAST's own overlay didn't map;
---   (c) the check page didn't answer within 180 yields;
---   (d) ViewWrapper missing or changed: BEAST's hook on its Load isn't
---       in place once the module has loaded;
---   (e) beast.js threw or never started: no "BEAST started" report within
---       E_ADVANCES game frames and E_SECONDS of the list push (page timers
---       barely run while a page loads, 2.53, so game frames and the game
---       clock are counted, not page time; frames only, E_NOCLOCK_ADVANCES,
---       if the clock gives no time).
---  Stages a-d leave the game's own launchers; after (e) the game's page
---  survives (beast.js is a separate module script) and later pages stay
---  the game's. Either way BEAST's mods are off for the rest of the run.
+-- What can go wrong. The notice shows the letter, and the log calls each one a stage:
+--   (a) registering the mods failed
+--   (b) BEAST's overlay didn't load
+--   (c) BEAST's check page didn't answer
+--   (d) BEAST's hook on UI2.ViewWrapper.Load isn't in place
+--   (e) beast.js didn't start on a page in time
+-- After any of these, BEAST's mods are off until the game restarts, and pages that open
+-- later are the game's own.
 --
---  The notice (3.13): one game dialog per run, from Lua, through the
---  world's dialog stack (Interfaces.IDialogStack, as the start screen's
---  quit prompt does). Stages a-c come before any page exists, so it waits
---  until the hub page is ready (or FALLBACK_ADVANCES frames, for stage d,
---  when BEAST never sees the hub page). Conflicts (4.5) join it. Shown
---  from BEAST's frame watch, never from a view callback. If it can't be
---  shown, the log is the record.
---  The frame watch is a before-hook on Game.GameScript.OnAdvance, which
---  the game calls every frame (2.37, 2.49); it returns at once when
---  nothing is pending.
------------------------------------------------------------------------
+-- The notice is a game dialog, shown once. It waits for the hub page, and for a world that
+-- can show a dialog. It also says when another mod swaps a page that BEAST uses. If the
+-- dialog can't be shown, the log still has the reasons.
+
 local global       = _G
 local api          = global.api
 local pcall        = global.pcall
@@ -42,14 +27,13 @@ local table        = global.table
 
 local FailSafe = module(...)
 
-local E_ADVANCES        = 600   -- frames from the list push to "BEAST started" (10 s at 60 fps)
-local E_SECONDS         = 20    -- and seconds: (e) needs both, frames against a stalled clock, seconds against a fast machine
-local FALLBACK_ADVANCES = 1800  -- frames after boot to try the notice without a hub page
-local SHOW_TRIES        = 300   -- frames to keep trying the dialog before logging that it failed
-local WAIT_ADVANCES     = 36000 -- frames to wait for a world that can show a dialog (none in the intro, S19)
-local WAIT_SECONDS      = 600   -- and seconds: given up only once both pass, whatever the frame rate
--- with no game clock, stage (e) and the wait count frames only, three times as many: without this a nil
--- clock would mean (e) never fires and the wait never gives up
+local E_ADVANCES        = 600   -- (e) happens after this many frames without beast.js
+local E_SECONDS         = 20    -- and this many seconds. On a fast PC the frames alone pass too quickly
+local FALLBACK_ADVANCES = 1800  -- frames to wait for the hub page before trying the notice without it
+local SHOW_TRIES        = 300   -- tries to show the dialog, one a frame
+local WAIT_ADVANCES     = 36000 -- frames to wait for a world that can show a dialog. The intro can't
+local WAIT_SECONDS      = 600   -- and seconds. Both must pass
+-- If the game's clock gives no time, count only frames, and three times as many
 local E_NOCLOCK_ADVANCES    = 3 * E_ADVANCES
 local WAIT_NOCLOCK_ADVANCES = 3 * WAIT_ADVANCES
 local NOTICE_HEADER     = "BEAST: mods are off"
@@ -73,16 +57,16 @@ if type(S) ~= "table" then
 end
 if type(S.tFailSafe) ~= "table" then
 	S.tFailSafe = {
-		tStages = {},                                -- stage -> reason (first)
+		tStages = {},                                -- stage -> why it failed, the first time
 		tOrder = {},
 		bModsOff = false,
 		tNotice = {},                                -- lines waiting for the notice
-		sNoticeState = "none",                       -- none | pending | shown | failed
+		sNoticeState = "none",                       -- none, pending, shown or failed
 		nShowTries = 0,
 		bHubReady = false,
 		nAdvances = 0,
 		bViewWrapperChecked = false,
-		tWatch = setmetatable({}, { __mode = "k" }), -- view -> { sWhere, nAdvances } after a push
+		tWatch = setmetatable({}, { __mode = "k" }), -- views that have their mod list but not beast.js yet
 	}
 end
 local F = S.tFailSafe
@@ -100,7 +84,7 @@ local function addNotice(sLine)
 	F.sNoticeState = "pending"
 end
 
--- a start-up stage failed: mods off for the run, logged, one notice
+-- Something went wrong: switch the mods off, log it, and add it to the notice
 FailSafe.Stage = function(sStage, sWhy)
 	if F.tStages[sStage] ~= nil then
 		return
@@ -109,7 +93,7 @@ FailSafe.Stage = function(sStage, sWhy)
 	F.tOrder[#F.tOrder + 1] = sStage
 	F.bModsOff = true
 	log("error", "stage (" .. sStage .. "): " .. tostring(sWhy) .. ". BEAST's mods are off for this run; the game's pages stay")
-	-- mods off means their hooks on game code too (4.18); BEAST's own stay
+	-- The mods' hooks on game code go off too. BEAST's own stay on.
 	local Dispatcher = need("BEAST.Dispatcher")
 	if Dispatcher ~= nil and Dispatcher.SwitchOffMods ~= nil then
 		pcall(Dispatcher.SwitchOffMods, "fail-safe stage (" .. sStage .. ")")
@@ -117,7 +101,7 @@ FailSafe.Stage = function(sStage, sWhy)
 	addNotice("(" .. sStage .. ") " .. tostring(sWhy))
 end
 
--- another mod swaps a page BEAST serves (4.5): into the notice
+-- Another mod swaps a page that BEAST uses: add it to the notice
 FailSafe.Conflict = function(sWhere, sWhat)
 	addNotice("the " .. sWhere .. " page: " .. tostring(sWhat))
 end
@@ -130,13 +114,12 @@ FailSafe.OnHubReady = function()
 	F.bHubReady = true
 end
 
--- after the list push: expect "BEAST started" from that view's beast.js (stage e)
 local function now()
 	local bOk, n = pcall(function() return api.time.GetTotalTimeUnscaled() end)
 	return (bOk and type(n) == "number") and n or nil
 end
 
--- the clock gave no time: said once a run (stage e and the notice's wait then count frames only)
+-- Log once that the clock gives no time
 local function noClock()
 	if not F.bNoClockLogged then
 		F.bNoClockLogged = true
@@ -145,12 +128,12 @@ local function noClock()
 	end
 end
 
+-- The view got its mod list: expect beast.js to start there
 FailSafe.Watch = function(oView, sWhere)
 	F.tWatch[oView] = { sWhere = sWhere, nAdvances = 0, nStart = now() }
 end
 
--- frames and seconds since the view's list push, while it is watched (logged
--- when "started" arrives, so sessions measure stage (e)'s margin)
+-- The frames and seconds since the view got its mod list, or nil if it isn't watched
 FailSafe.SinceWatch = function(oView)
 	local t = F.tWatch[oView]
 	if t == nil then
@@ -160,20 +143,15 @@ FailSafe.SinceWatch = function(oView)
 	return t.nAdvances, (nNow and t.nStart) and (nNow - t.nStart) or nil
 end
 
--- the game reads UI strings as text keys ("[Key]"). Plain text goes in its
--- literal key, "[STRING_LITERAL:Value=|text|]", as the game's own code does
--- (45 places). Bare text, and bare "|text|", came out as "Parse error in ..."
--- in S17 and S17b (runbook 8.5, 9.5). | [ ] { } can't be in the text (the
--- key's own marks, and the game's format braces; PZ2QoL's literal() strips
--- the same)
+-- The game takes a dialog's text for a key to translate, and shows "Parse error in ..." for plain
+-- text. [STRING_LITERAL:Value=|text|] shows the text as it is, but it can't contain | [ ] { }.
 local function plain(s)
 	local sText = string.gsub(tostring(s), "[|%[%]{}]", "/")
 	return "[STRING_LITERAL:Value=|" .. sText .. "|]"
 end
 FailSafe.Plain = plain
 
--- the active world's dialog stack, or nil. The intro's world has no script
--- (S19: the hub page is ready during the intro, so the notice must wait)
+-- The active world's dialog stack, or nil. The intro's world has none.
 local function dialogStackNow()
 	local worldScript = api.world.GetScript(api.world.GetActive())
 	local tEnv = worldScript and worldScript.tEnvironment
@@ -183,8 +161,8 @@ local function dialogStackNow()
 	return tEnv:RequireInterface("Interfaces.IDialogStack")
 end
 
--- BEAST's log to the clipboard (the notice's Copy button): BEAST Debug's panel
--- is on BEAST's hub page, which a stage or another mod's page replaced
+-- For the notice's Copy button. BEAST Debug may not be available now, because its panel is
+-- on BEAST's hub page.
 local function copyLog()
 	local tAll, nDropped = Log.ReadAll()
 	local nNow = now()
@@ -199,7 +177,7 @@ end
 
 local function showNotice(dialogStack)
 	local IDialogStack = global.require("Interfaces.IDialogStack")
-	-- a stage switches every mod off; a conflict alone only the page another mod swaps (4.5)
+	-- (a) to (e) switch every mod off. Another mod's page only switches them off on that page.
 	local sHeader, sText = NOTICE_HEADER, "BEAST switched its mods off for this run; the game works as without them. "
 	if not F.bModsOff then
 		sHeader, sText = CONFLICT_HEADER, "Another mod swaps a page BEAST serves, so BEAST's mods are off on that page: "
@@ -209,7 +187,7 @@ local function showNotice(dialogStack)
 		items = { { id = "ok", label = plain("OK"), inputName = "UI_Select" },
 			{ id = "copy", label = plain("Copy BEAST's log"), inputName = "UIGamepad_FaceButton_Left" } } }
 	local tListener = {}
-	-- the game calls back with the chosen item's id (helpers.servererrorhelper)
+	-- The game calls this with the id of the button the player chose
 	dialogStack:ShowDialog(IDialogStack.Priority_Gameplay, tData, tListener, function(_, sID)
 		if sID == "copy" then
 			pcall(copyLog)
@@ -220,7 +198,7 @@ end
 
 local function tick()
 	F.nAdvances = F.nAdvances + 1
-	-- stage (d): once UI2.ViewWrapper has loaded, BEAST's hook on its Load must be in place
+	-- (d): once UI2.ViewWrapper has loaded, check BEAST's hook on it
 	if not F.bViewWrapperChecked then
 		local bOk, tVW = pcall(function() return global.package.loaded["ui2.viewwrapper"] end)
 		if bOk and tVW ~= nil then
@@ -231,7 +209,7 @@ local function tick()
 			end
 		end
 	end
-	-- stage (e): beast.js started on each pushed page?
+	-- (e): has beast.js started on each page?
 	if next(F.tWatch) ~= nil then
 		local Swap = need("BEAST.Swap")
 		local W = Swap and Swap.State() or nil
@@ -255,11 +233,11 @@ local function tick()
 			end
 		end
 	end
-	-- the notice, once per run, when the hub page is ready
+	-- Show the notice once the hub page is ready
 	if F.sNoticeState == "pending" and (F.bHubReady or F.nAdvances > FALLBACK_ADVANCES) then
 		local bHave, dialogStack = pcall(dialogStackNow)
 		if not bHave or dialogStack == nil then
-			-- no world that can show a dialog yet (the intro): wait, don't count a try
+			-- No world can show a dialog yet. Waiting doesn't count as a try.
 			F.nWaits = (F.nWaits or 0) + 1
 			local nNow = now()
 			if F.nWaits == 1 then
@@ -294,7 +272,7 @@ local function tick()
 	end
 end
 
--- every game frame (a before-hook on Game.GameScript.OnAdvance)
+-- Called every game frame, from BEAST's hook on Game.GameScript.OnAdvance
 FailSafe.Tick = function()
 	F.nFrames = (F.nFrames or 0) + 1
 	if F.bViewWrapperChecked and F.sNoticeState ~= "pending" and next(F.tWatch) == nil then
@@ -303,7 +281,7 @@ FailSafe.Tick = function()
 	tick()
 end
 
--- game frames since boot (the page's timing reports are turned into per game frame with it, 2.76)
+-- Game frames since BEAST started
 FailSafe.Frames = function()
 	return F.nFrames or 0
 end

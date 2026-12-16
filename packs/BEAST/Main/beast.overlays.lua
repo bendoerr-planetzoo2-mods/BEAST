@@ -1,20 +1,15 @@
------------------------------------------------------------------------
---  BEAST.Overlays: BEAST's own UI overlay and check page, and the mods'
---  overlays (spec 4.2, 4.18; phase 1 plan step 3). From the lab pack.
+-- BEAST.Overlays: load BEAST's UI overlay and the mods'.
 --
---  - BEAST's overlay is asked for at boot. In AddContentToCall, on the
---    game's start-up coroutine, BEAST waits for it to map (at most
---    MAP_FRAMES yields), then for a hidden 16x16 check page on it to send
---    OnReady (at most CHECK_FRAMES yields). Only then may BEAST swap the
---    game's launchers (4.18): stage (b) is "didn't map", (c) "the check
---    page didn't answer".
---  - Mods' overlays are loaded and mapped in Setup, after registration.
---    A mod whose overlay fails is skipped and logged; the others load.
---  - Every overlay is unmapped and unloaded in OnPrepareToShutdown,
---    mods' first: one still mapped at shutdown crashed the game (2.6).
---  - The check view is shut down on the start-up coroutine, never in a
---    view callback (destroying a view there deadlocks the UI).
------------------------------------------------------------------------
+-- BEAST's own overlay starts loading when BEAST does. AddContentToCall waits for it, and then
+-- for a small hidden page in it to answer. Only after that may BEAST swap the game's pages.
+--
+-- A mod declares its overlay in AddBEASTMod: overlay = "<Pack>/UI/<Pack>UI". The mods' overlays
+-- load in Setup. A mod is skipped if its overlay fails or has another name, or if that pack
+-- isn't loaded.
+--
+-- All overlays are unloaded before the game shuts down, because one that is still loaded then
+-- crashes the game.
+
 local global    = _G
 local api       = global.api
 local pcall     = global.pcall
@@ -44,8 +39,10 @@ if type(S) ~= "table" then
 	global.BEASTState = S
 end
 if type(S.tOverlays) ~= "table" then
-	-- tList: sName -> { sName, sPath, sOwner, sState = loading|mapped|failed|unloaded, sWhy }
-	-- sOwn: none|loading|mapped|failed|unloaded; sOwnResult: ok|unmapped|nocheck|nowait
+	-- tList       overlay name -> { sName, sPath, sOwner, sState, sWhy }. sState is loading, mapped,
+	--             failed or unloaded
+	-- sOwn        the state of BEAST's own overlay: none, or as sState
+	-- sOwnResult  ok, unmapped, nocheck (the check page didn't answer) or nowait (couldn't wait)
 	S.tOverlays = { tList = {}, tOrder = {}, sOwn = "none", sOwnResult = nil, bWaited = false,
 		bCheckOk = false, bCheckClosed = false, oCheck = nil, bUnloaded = false }
 end
@@ -65,7 +62,7 @@ local function canYield()
 	return co ~= nil and not bMain
 end
 
--- true once mapped; tracks one overlay record { sName, sState }
+-- Map an overlay if it has loaded. Returns true once it is mapped.
 local function tryMap(t)
 	if t.sState ~= "loading" then
 		return t.sState == "mapped"
@@ -91,9 +88,6 @@ local function load(sName, sPath)
 	return "failed", "LoadOverlay failed: " .. tostring(sErr)
 end
 
------------------------------------------------------------------------
--- BEAST's own overlay and check page
------------------------------------------------------------------------
 local OWN = { sName = OWN_NAME }
 
 local function startCheck()
@@ -108,7 +102,7 @@ local function startCheck()
 			nViewWidth = 16,
 			nViewHeight = 16,
 			fnOnReadyCallback = function()
-				-- an OnReady after the wait gave up counts for nothing
+				-- Ignore it if BEAST has stopped waiting
 				if not O.bCheckClosed then
 					O.bCheckOk = true
 				end
@@ -130,7 +124,7 @@ local function stopCheck()
 	end
 end
 
--- at boot
+-- Called when BEAST starts
 Overlays.LoadOwn = function()
 	if O.sOwn ~= "none" then
 		return
@@ -142,7 +136,7 @@ Overlays.LoadOwn = function()
 	end
 end
 
--- in AddContentToCall, on the start-up coroutine: once per run
+-- Called once, from AddContentToCall, on the game's start-up coroutine
 Overlays.WaitOwn = function()
 	if O.bWaited then
 		return
@@ -177,8 +171,7 @@ Overlays.WaitOwn = function()
 		nCheck = nCheck + 1
 		coroutine.yield()
 	end
-	-- stopped either way, on the start-up coroutine: a late OnReady can't
-	-- turn the swap on after the check failed
+	-- Close the check page here and not in its own callback, which would hang the UI
 	stopCheck()
 	if O.bCheckOk then
 		O.sOwnResult = "ok"
@@ -190,18 +183,15 @@ Overlays.WaitOwn = function()
 	end
 end
 
--- true when BEAST may swap the game's launchers (4.18)
+-- Whether BEAST may swap the game's pages
 Overlays.OwnReady = function()
 	return O.sOwn == "mapped" and O.sOwnResult == "ok"
 end
 
------------------------------------------------------------------------
--- Mods' overlays (4.2)
------------------------------------------------------------------------
 local function skip(tRec, sWhy)
 	tRec.sStatus, tRec.sWhy = "skipped", sWhy
 	log("warn", "skipped mod " .. tRec.sName .. ": " .. sWhy)
-	-- a mod skipped after its hooks went in (an overlay that failed late): its hooks go off too
+	-- If the overlay failed late, the mod's hooks are already in
 	local bOk, Dispatcher = pcall(global.require, "BEAST.Dispatcher")
 	if bOk and type(Dispatcher) == "table" and Dispatcher.SwitchOffMod ~= nil then
 		pcall(Dispatcher.SwitchOffMod, tRec.sName, "the mod was skipped: " .. sWhy)
@@ -219,7 +209,7 @@ local function settle(tRec)
 	end
 end
 
--- maps what has loaded since; no waiting (also called before a swap)
+-- Map the overlays that have loaded by now, without waiting. Also called before each page swap.
 Overlays.MapPending = function(tMods)
 	for _, t in ipairs(O.tOrder) do
 		tryMap(t)
@@ -231,8 +221,7 @@ Overlays.MapPending = function(tMods)
 	end
 end
 
--- the content packs the game loaded (2.13), lower case; nil when the game
--- won't say, and then only the path's form is checked
+-- The content packs the game loaded, in lower case, or nil if the game doesn't say
 local function loadedPacks()
 	local bOk, t = pcall(function() return api.content.GetLoadedContentPackDebugNames() end)
 	if not bOk or type(t) ~= "table" or #t == 0 then
@@ -245,10 +234,9 @@ local function loadedPacks()
 	return tSet
 end
 
--- in Setup, after registration: load every mod's overlay, then wait
--- (bounded) for them to map. Asking the game for an overlay file that
--- doesn't exist stops it at start-up (2.79), so BEAST asks only for the
--- overlay its build tool makes, <Pack>/UI/<Pack>UI, of a loaded pack
+-- Load the mods' overlays, and wait at most MAP_FRAMES frames for them.
+-- The game stops at start-up if it is asked for an overlay file that doesn't exist. So BEAST
+-- asks only for <Pack>/UI/<Pack>UI, the name its build tool uses, and only for a loaded pack.
 Overlays.LoadMods = function(tMods)
 	local nAsked = 0
 	local tPacks = loadedPacks()
@@ -308,9 +296,6 @@ Overlays.LoadMods = function(tMods)
 	end
 end
 
------------------------------------------------------------------------
--- Shutdown (2.6)
------------------------------------------------------------------------
 Overlays.UnloadAll = function()
 	if O.bUnloaded then
 		return

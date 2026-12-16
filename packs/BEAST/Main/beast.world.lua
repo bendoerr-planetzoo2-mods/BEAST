@@ -1,68 +1,25 @@
------------------------------------------------------------------------
---  BEAST.World: where the player is, and world events for mods (spec
---  4.13; phase 2 plan step 3, deviation 9.3).
+-- BEAST.World: tell mods when the hub and parks open and close, and BEAST where the player is.
 --
---  A mod registers  onWorld = function(event, info) end  in AddBEASTMod.
---  Events: hub-open, hub-close, park-open, park-close, shutdown.
---  info: { world = <the world's name>, parkKept = true when the hub opened
---  over a park that stays loaded, quitting = true on the closes of a quit
---  and on shutdown }.
+-- A mod registers onWorld = function(event, info) end in AddBEASTMod.
+-- event  "hub-open", "hub-close", "park-open", "park-close" or "shutdown"
+-- info   { world    = the world's name, in lower case,
+--          parkKept = true if the hub opened while a park stays loaded,
+--          quitting = true if the game is quitting }
 --
---  How the game changes worlds (game source, build 27037565):
---  - A full change runs BaseGame.TransitionToNewWorld(old, new) on the
---    game script: it runs the old world to its end, then unloads it and
---    loads the new one. BEAST's before-hook there sends the close events,
---    while the old world is still there to read.
---  - Trading & Storage from a park doesn't: the park's HUD calls
---    api.world.Activate("StartScreenGlobe") and the park stays loaded (2.50,
---    2.81). The way back activates the park again. The hub world stays
---    resident (GameScript's tResidentWorlds), so its close coming a frame
---    after the change tears nothing down.
---  - A full change always closes the park, open or kept, also into a world
---    of the same name (a park reloaded, another save).
---  - Open events come from the frame check, once the new world is active
---    and has a script, and never while the game is between worlds
---    (api.game.IsInWorldSwitch), so the world being closed can't reopen.
---    The intro and the loading screen send none.
---  - "Exit to Main Menu" from a park is the same: the park stays loaded
---    under the menu (2.82), so the hub opens with parkKept.
---  - The quit: the world goes to none, outside a switch, 0.9-2.8 s before
---    OnPrepareToShutdown, and never anywhere else (2.83). The frame check
---    closes the open worlds then (info.quitting), the first sign of the
---    quit; the close before OnPrepareToShutdown is the fallback (plan
---    deviation 9.7). A close handler at the quit runs after the world it
---    closes is gone, and no save starts after none (2.83): what it writes
---    to the store is lost (4.12d; runbook 8.11).
---  Frames that run during a switch, and after shutdown, are counted
---  (W.nSwitchFrames, logged when the switch is over; W.nAfterShutdown).
---  Sequence: hub-open (main menu) -> to a park: hub-close (before), then
---  park-open -> Trading & Storage, or Exit to Main Menu: hub-open
---  { parkKept } -> back: hub-close, no new park-open -> a full change:
---  the kept park's park-close (before) -> quit: the world goes to none,
---  the open worlds' closes { quitting }, then at OnPrepareToShutdown
---  shutdown.
+-- What the player does, and what a mod hears:
+--   starts the game                       hub-open
+--   opens a park                          hub-close, park-open
+--   Trading & Storage, Exit to Main Menu  hub-open (parkKept): the park stays loaded
+--   goes back to that park                hub-close
+--   opens another park, or reloads        park-close, hub-close if the hub is open, park-open
+--   quits                                 hub-close and park-close if open, shutdown: all quitting
 --
---  Where (for ticks, 4.11): "intro" (introsequence), "hub"
---  (startscreenglobe), "loading" (loadingscreen, or another world with no
---  script), else "park". One world handle a frame (GetActive), so a frame
---  mid-change never mixes two worlds. Each change is logged by name.
---  Each mod's handler in its own pcall, off after MAX_ERRORS; mods off
---  (a fail-safe stage) or skipped get nothing. BEAST's own listeners
---  (World.Listen: the store's save at a world close, step 4) run after the
---  mods' handlers, also when mods are off. State: BEASTState.tWorld.
+-- Closes come while the old world still exists, except when quitting. Then the world is already
+-- gone, and the game starts no more saves, so what a mod stores at that point is lost.
 --
---  The park guard (phase 4 plan 3.12, A0): a "park" tick runs only when
---  World.ParkSafe says so: the park is the active world and open, no world
---  switch is under way, the start screen isn't up, and the park's own
---  per-frame work (Managers.HeatMapManager.Advance, stamped by BEAST's
---  before-hook) ran within GUARD_FRESH_MS, after the start screen last
---  came up (StartScreenHUD.Activate clears the stamp). Exit to Main Menu
---  never shuts the park's heat-map manager down, and PZ2QoL's 2026-10-18
---  crash came 0.5 s after Activate (kin.lua:293-299). It fails closed: if
---  any of the three game functions isn't hooked (absent, renamed, or its
---  module never loaded), park ticks don't run, BEAST logs it once and the
---  pages' banner says park features are off (BEAST.Swap.Notice).
------------------------------------------------------------------------
+-- A handler that throws MAX_ERRORS times is switched off until the game restarts. None run
+-- while BEAST's mods are off.
+
 local global   = _G
 local api      = global.api
 local pcall    = global.pcall
@@ -88,22 +45,22 @@ if type(S.tWorld) ~= "table" then
 		bShutdown = false, tSent = {}, bFailedLogged = false, bCloseFailedLogged = false }
 end
 local W = S.tWorld
--- BEAST's own listeners ({ sName, fn }, World.Listen): the store's save at a world close
+-- BEAST's own listeners, { sName, fn }
 if type(W.tListeners) ~= "table" then
 	W.tListeners = {}
 end
--- the park guard (3.12): added after the table may already exist (2.46)
+-- For World.ParkSafe. Added separately, because W may already exist.
 if type(W.tGuard) ~= "table" then
 	W.tGuard = { nHeatAt = nil, bStartScreen = false, nAdvances = 0, nActivates = 0, nDeactivates = 0, nMissing = 0,
 		tTold = {}, sLast = "not asked", bInstalled = false }
 end
 local Gd = W.tGuard
 
-local GUARD_FRESH_MS = 1000    -- the heat map's last Advance counts this long (3.12; PZ2QoL's nTickFresh)
-local GUARD_MISSING_FRAMES = 60 -- frames in an open park with a guard function missing before it is told
+local GUARD_FRESH_MS = 1000    -- how recently the park's heat map must have been updated
+local GUARD_MISSING_FRAMES = 60 -- frames a guard function may be missing in an open park before BEAST says so
 World.GUARD_FRESH_MS = GUARD_FRESH_MS
 World.GUARD_MISSING_FRAMES = GUARD_MISSING_FRAMES
--- the game functions the guard stands on (also in BEAST.Pages.tHooks, for the update check)
+-- The game functions that World.ParkSafe needs. BEAST.Pages.tHooks lists them too.
 local GUARD_FUNCS = {
 	{ sModule = "Managers.HeatMapManager", sFunc = "Advance" },
 	{ sModule = "StartScreen.Shared.StartScreenHUD", sFunc = "Activate" },
@@ -114,16 +71,12 @@ World.GUARD_FUNCS = GUARD_FUNCS
 local log = global.require("BEAST.Log").Append
 local need = global.require("BEAST.Modules").Loader()
 
--- the game is between worlds (BaseGame.TransitionToNewWorld's bInWorldSwitch):
--- no open events then, so the world being closed is never opened again
+-- Whether the game is between worlds. An open event then could be for the world that is closing.
 local function inWorldSwitch()
 	local bOk, b = pcall(function() return api.game.IsInWorldSwitch() end)
 	return bOk and b == true
 end
 
------------------------------------------------------------------------
--- Where the player is
------------------------------------------------------------------------
 local function activeWorld()
 	local bOk, w = pcall(function() return api.world.GetActive() end)
 	if bOk and w ~= nil then
@@ -138,7 +91,7 @@ local function hasScript(w)
 	return bOk and script ~= nil
 end
 
--- the place, the world's name in lower case (for comparing), and as the game spells it (for the log)
+-- Returns the place, the world's name in lower case, and the name as the game spells it
 local function placeOf(w)
 	local sRaw = w ~= nil and tostring(w) or "?"
 	local sWorld = string.lower(sRaw)
@@ -152,15 +105,11 @@ local function placeOf(w)
 	return "park", sWorld, sRaw
 end
 
------------------------------------------------------------------------
--- Sending events
------------------------------------------------------------------------
 local sendToMods
 
 local function send(sEvent, tInfo)
 	if sEvent == "park-close" then
-		-- the stamp belongs to the park that closes: the next park's first frames
-		-- never count its last Advance, however short the switch
+		-- The next park must not use this park's last heat-map update
 		Gd.nHeatAt = nil
 	end
 	W.tSent[#W.tSent + 1] = sEvent
@@ -173,8 +122,8 @@ local function send(sEvent, tInfo)
 	if FailSafe == nil or not FailSafe.ModsOff() then
 		sendToMods(sEvent, tInfo)
 	end
-	-- BEAST's own listeners, after the mods' handlers (so a change a mod makes
-	-- in its close handler is in the store's save), and also when mods are off
+	-- After the mods' handlers, so that BEAST.Store saves what they changed. Also when the mods are
+	-- off.
 	for _, tListener in ipairs(W.tListeners) do
 		local bOk, sErr = pcall(tListener.fn, sEvent, tInfo)
 		if not bOk then
@@ -183,7 +132,6 @@ local function send(sEvent, tInfo)
 	end
 end
 
--- each mod's handler, in its own pcall
 sendToMods = function(sEvent, tInfo)
 	local Core = need("BEAST.Core")
 	for _, tRec in ipairs(Core and Core.Mods() or {}) do
@@ -203,11 +151,8 @@ sendToMods = function(sEvent, tInfo)
 	end
 end
 
--- the closes before a full world change or the quit: the hub, then a park
--- (kept or open), each only if open
--- bAtShutdown: the fallback inside OnPrepareToShutdown. BEAST's own listeners
--- see it (tInfo.atShutdown; mods don't): the store only asks for a save
--- there, never starts one
+-- Send the close events of the hub and the park, if they are open.
+-- bAtShutdown: called from OnPrepareToShutdown. Only BEAST's own listeners are told.
 local function closeAll(bQuitting, bAtShutdown)
 	if W.bHubOpen then
 		W.bHubOpen = false
@@ -227,12 +172,7 @@ local function closeFailed(sWhere, sErr)
 	end
 end
 
------------------------------------------------------------------------
--- From the game
------------------------------------------------------------------------
-
--- every game frame (BEAST's before-hook on GameScript.OnAdvance): the
--- active world, and the open events once it has a script
+-- Every game frame: find the active world, and send what has opened or closed
 local function frame()
 	local w = activeWorld()
 	local sWhere, sWorld, sRaw = placeOf(w)
@@ -243,12 +183,11 @@ local function frame()
 		Dispatcher.CheckWaits()
 	end
 	if sWorld ~= W.sWorld or sWhere ~= W.sWhere then
-		-- the game's own spelling, which S20 checks
 		log("info", "BEAST", "world " .. sRaw .. " (ticks see \"" .. sWhere .. "\")")
 		W.sWorld, W.sWhere = sWorld, sWhere
 	end
 	if W.bShutdown then
-		-- frames after the quit's events: S20 measures them
+		-- Counted for the tests
 		W.nAfterShutdown = (W.nAfterShutdown or 0) + 1
 		return
 	end
@@ -258,15 +197,11 @@ local function frame()
 		return
 	end
 	if W.bInSwitch then
-		-- how many frames ran between a close and the next open
 		log("info", "BEAST", "world switch over: " .. tostring(W.nSwitchFrames) .. " frames ran during it")
 		W.bInSwitch, W.nSwitchFrames = false, 0
 	end
-	-- the quit's first sign (spec 2.83): the world goes to none, outside a
-	-- switch, 0.9-2.8 s before OnPrepareToShutdown, and never anywhere else
-	-- (S20). A save asked for inside OnPrepareToShutdown is lost (S20 Q5), so
-	-- the open worlds close now, while the game still saves; the close at
-	-- OnPrepareToShutdown is the fallback (plan deviation 9.7)
+	-- The player is quitting: the active world is gone, 0.9 to 2.8 s before OnPrepareToShutdown.
+	-- This happens at no other time after the game has started.
 	if w == nil or sRaw == "" then
 		if not W.bQuitClosed and (W.bHubOpen or W.sPark ~= nil) then
 			W.bQuitClosed = true
@@ -276,27 +211,25 @@ local function frame()
 		return
 	end
 	if W.bQuitClosed then
-		-- not seen (S20): a world after none, so not a quit after all
+		-- Not seen so far: a world came back, so the game isn't quitting
 		W.bQuitClosed = false
-		-- what it can't undo is said: the closes were sent as
-		-- quitting, a kept park now reads as closed, and the page views are gone
 		log("warn", "BEAST", "a world came back after the world went to none: not a quit after all; world events go on, "
 			.. "but the closes were sent as quitting, a kept park now reads as closed, and the store's page views were dropped")
 	end
 	if sWhere == "hub" then
 		if not W.bHubOpen then
 			W.bHubOpen = true
-			-- a park still loaded under the hub: Trading & Storage from a park (2.50)
+			-- If a park is still loaded, the player came from it
 			send("hub-open", { world = HUB_WORLD, parkKept = W.sPark ~= nil })
 		end
 	elseif sWhere == "park" then
 		if W.bHubOpen then
-			-- back from the hub to the kept park, or a hub left without a full change
+			-- Back from the hub to the park that stayed loaded
 			W.bHubOpen = false
 			send("hub-close", { world = HUB_WORLD })
 		end
 		if W.sPark ~= nil and W.sPark ~= sWorld then
-			-- another park without a full change (not seen; closed to keep the pairs)
+			-- Not seen so far: another park without a full world change
 			local sOld = W.sPark
 			W.sPark = nil
 			send("park-close", { world = sOld })
@@ -316,22 +249,18 @@ World.Frame = function()
 	end
 end
 
--- before GameScript.TransitionToNewWorld(old, new): the old world still runs
+-- Before the game unloads the old world and loads the new one
 World.BeforeTransition = function(_, sOld, sNew)
 	local bOk, sErr = pcall(function()
 		local sNewLower = string.lower(tostring(sNew or ""))
 		log("info", "BEAST", "world change " .. tostring(sOld) .. " -> " .. tostring(sNew))
-		-- a park, open or kept under the hub, always closes: a full change unloads
-		-- the old world, also when the new one has the same name (a park reloaded,
-		-- or another save in a park). The frame check opens the new
-		-- one once the switch is over
+		-- The park always closes, also when the new one has the same name (a reload, or another save)
 		if W.sPark ~= nil then
 			local sPark = W.sPark
 			W.sPark = nil
 			send("park-close", { world = sPark })
 		end
-		-- the hub closes unless the change leads to it (leaving a kept park for the
-		-- menu: the hub stays the open world, no new hub-open)
+		-- The hub stays open if the new world is the hub. Mods then get no second hub-open.
 		if W.bHubOpen and sNewLower ~= HUB_WORLD then
 			W.bHubOpen = false
 			send("hub-close", { world = HUB_WORLD })
@@ -342,9 +271,7 @@ World.BeforeTransition = function(_, sOld, sNew)
 	end
 end
 
--- before GameScript.OnPrepareToShutdown: any world still open closes (the
--- fallback: normally the frame check closed them when the world went to
--- none), then shutdown
+-- Before the game shuts down. The worlds were normally closed already, in frame().
 World.BeforeShutdown = function()
 	local bOk, sErr = pcall(function()
 		if W.bShutdown then
@@ -359,8 +286,7 @@ World.BeforeShutdown = function()
 	end
 end
 
--- where the player is this frame (ticks, 4.11): the frame check's answer
--- when it ran this game frame (the fail-safe counts them), else worked out now
+-- Where the player is: what frame() found in this game frame, or else looked up now
 World.Where = function()
 	local FailSafe = need("BEAST.FailSafe")
 	if W.sWhere ~= nil and W.nWhereAt ~= nil and FailSafe ~= nil and W.nWhereAt == FailSafe.Frames() then
@@ -369,9 +295,8 @@ World.Where = function()
 	return (placeOf(activeWorld()))
 end
 
--- the place is open: between its open and close events (BEAST.Tick runs a
--- place's ticks only then). "intro" and "loading" have no
--- events and count as open
+-- Whether a place is open, from its open event to its close event. The intro and the loading
+-- screen have no events, and always count as open.
 World.Open = function(sWhere)
 	if sWhere == "hub" then
 		return W.bHubOpen == true
@@ -381,14 +306,13 @@ World.Open = function(sWhere)
 	return true
 end
 
--- the quit's events have been sent
+-- Whether the shutdown event has been sent
 World.ShutDown = function()
 	return W.bShutdown == true
 end
 
------------------------------------------------------------------------
--- The park guard (phase 4 plan 3.12)
------------------------------------------------------------------------
+-- The park guard
+
 local function perfNow()
 	local bOk, t = pcall(function() return api.time.GetPerformanceTimer() end)
 	return (bOk and t ~= nil) and t or nil
@@ -404,7 +328,7 @@ local function msSince(tStart)
 	return (bOk and type(n) == "number") and n or nil
 end
 
--- once per function: the log, and the pages' banner
+-- Report a missing function once, in the log and in the banner on BEAST's pages
 local function tellMissing(sFunc)
 	if Gd.tTold[sFunc] then
 		return
@@ -418,9 +342,8 @@ local function tellMissing(sFunc)
 	end
 end
 
--- before Managers.HeatMapManager.Advance: the park's own per-frame work ran.
--- A timer that gives nothing leaves no stamp, so the guard stays closed: said
--- once, as a missing function is
+-- The park's heat map is about to update. Without a timer nHeatAt is nil, so ParkSafe stays
+-- false.
 World.HeatMapAdvanced = function()
 	Gd.nAdvances = Gd.nAdvances + 1
 	Gd.nHeatAt = perfNow()
@@ -430,9 +353,7 @@ World.HeatMapAdvanced = function()
 	end
 end
 
--- before StartScreenHUD.Activate (bUp) and Deactivate: the start screen came
--- up or went away. Coming up clears the stamp, so only an Advance after it
--- counts (3.12)
+-- The start screen came up (bUp) or went away. Only heat-map updates after it came up count.
 World.StartScreen = function(bUp)
 	if bUp then
 		Gd.nActivates = Gd.nActivates + 1
@@ -444,7 +365,6 @@ World.StartScreen = function(bUp)
 	end
 end
 
--- BEAST's before-hooks on the guard's three game functions (BEAST.Core, at boot)
 World.InstallGuard = function(Dispatcher)
 	if Gd.bInstalled or Dispatcher == nil then
 		return
@@ -458,9 +378,8 @@ World.InstallGuard = function(Dispatcher)
 		before = function() World.StartScreen(false) end })
 end
 
--- the first guard function BEAST's hook isn't on, or nil when all three are.
--- A hook the dispatcher switched off counts as missing: an Activate hook off
--- would leave the 1 s window open
+-- The first of GUARD_FUNCS without a working BEAST hook, or nil. A hook that was switched off
+-- counts as missing.
 local function missingGuardFunc()
 	local Dispatcher = need("BEAST.Dispatcher")
 	if Dispatcher == nil or Dispatcher.InPlace == nil or Dispatcher.HookOn == nil then
@@ -474,7 +393,7 @@ local function missingGuardFunc()
 	return nil
 end
 
--- bLook: only look (BEAST Debug's line), so nothing is counted or told
+-- bLook: for BEAST Debug. Nothing is counted or logged.
 local function guard(sWhere, bLook)
 	if sWhere ~= "park" or W.sPark == nil then
 		return false, "no open park"
@@ -482,8 +401,7 @@ local function guard(sWhere, bLook)
 	if inWorldSwitch() then
 		return false, "world switch"
 	end
-	-- before the start screen's flag: with no Deactivate it would stay up and
-	-- hide what is missing
+	-- This comes before bStartScreen, which would stay true if Deactivate is missing
 	local sMissing = missingGuardFunc()
 	if sMissing ~= nil then
 		if not bLook then
@@ -510,20 +428,24 @@ local function guard(sWhere, bLook)
 	return true, "open"
 end
 
--- whether a "park" tick may run this frame (3.12): true, or false and why.
--- BEAST.Tick asks once a frame, only when a park tick is due
+-- Whether a park tick may run in this frame: true, or false and the reason.
+--
+-- The park must be open, with no world change or start screen, and its heat map must have been
+-- updated in the last GUARD_FRESH_MS, which shows that the park is running. Exit to Main Menu
+-- leaves the park loaded, but code that read it then has crashed the game.
+--
+-- Always false if one of GUARD_FUNCS is missing.
 World.ParkSafe = function(sWhere)
 	local bOk, bSafe, sWhy = pcall(guard, sWhere)
 	if not bOk then
-		-- fails closed
+		-- Don't use the park if the check itself fails
 		bSafe, sWhy = false, "guard failed: " .. tostring(bSafe)
 	end
 	Gd.sLast = bSafe and "open" or sWhy
 	return bSafe, sWhy
 end
 
--- for BEAST Debug: the guard's answer now and what it stands on. Not the last
--- park tick's answer: off the park no tick asks, so that one went stale (S24 10.8 i)
+-- For BEAST Debug. Asks again, because the last answer is old when no tick has asked.
 World.GuardText = function()
 	local bOk, bSafe, sWhy = pcall(guard, W.sWhere, true)
 	local sNow = not bOk and ("shut: guard failed: " .. tostring(bSafe)) or (bSafe and "open" or ("shut: " .. tostring(sWhy)))
@@ -534,9 +456,6 @@ World.GuardText = function()
 		.. Gd.nDeactivates .. " down)"
 end
 
------------------------------------------------------------------------
--- Registration (called by BEAST.Core's checkMod)
------------------------------------------------------------------------
 World.Check = function(v)
 	if type(v) ~= "function" then
 		return nil, "onWorld is a " .. type(v) .. ", not a function"
@@ -544,9 +463,8 @@ World.Check = function(v)
 	return { fn = v, nCalls = 0, nErrors = 0, bOff = false }
 end
 
--- BEAST's own listener for every event, after the mods' handlers; one per
--- name, so a re-run file (2.46) doesn't add it twice. Not for mods: they
--- register onWorld
+-- Add a listener for BEAST itself, which hears every event after the mods. One per name, because
+-- the game can run a file more than once.
 World.Listen = function(sName, fn)
 	for _, tListener in ipairs(W.tListeners) do
 		if tListener.sName == sName then

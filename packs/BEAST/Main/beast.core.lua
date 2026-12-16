@@ -1,20 +1,26 @@
------------------------------------------------------------------------
---  BEAST.Core: boot, the version rule and registration.
---  Spec docs/2026-12-01 Initial Spec.md 4.1, 4.6; phase 1 plan 3.9, 5a.
+-- BEAST.Core: start BEAST and register the mods.
 --
---  Registration (4.1): a mod's LuaDatabase inserts a small table holding
---  AddBEASTMod into the game's content list in its AddContentToCall.
---  BEAST collects them in Setup, which the game runs only after every
---  pack has joined the list (2.35), so pack order doesn't matter.
---  BEAST walks the content list itself, each entry in its own pcall:
---  the game's CallOnContent has no pcall, so one mod whose AddBEASTMod
---  throws would stop every pack after it (phase 1 plan 9).
+-- A mod's LuaDatabase adds a table with AddBEASTMod to the game's content list, in its
+-- AddContentToCall. BEAST calls every AddBEASTMod in Setup, which the game runs after all
+-- packs have joined the list, so the order of the packs doesn't matter. Each call has its
+-- own pcall, so a mod that throws doesn't stop the others.
 --
---  Version rule (3.9): versions are strings of one to three whole
---  numbers joined by dots; missing parts count as 0. A mod loads when
---  BEAST has the same major version as its needsBEAST and is at least
---  that version (owner 2026-12-03: a mod for 0.1 doesn't load on 1.0).
------------------------------------------------------------------------
+-- AddBEASTMod(add) calls add() with a table, once for each of its mods:
+--   name         letters, digits and _, starting with a letter, at most 40 characters
+--   version      the mod's version
+--   needsBEAST   the BEAST version it needs
+-- The rest is optional:
+--   overlay      "<Pack>/UI/<Pack>UI", the pack's UI overlay
+--   hub, park    { css = { "css/....css" }, scripts = { "js/....js" } } for that page
+--   onPage       function(view, where) end, called when a page is ready (BEAST.Swap)
+--   pages, tick, onWorld, store, settings
+--                see BEAST.ModPages, BEAST.Tick, BEAST.World, BEAST.Store and BEAST.Settings
+-- add() returns the mod's handle, or nil if the mod was skipped. The log says why.
+--
+-- Versions are strings such as "0.1.0": one to three whole numbers joined by dots. Missing ones
+-- count as 0. A mod loads if BEAST's version has the same first number as its needsBEAST, and
+-- isn't older.
+
 local global   = _G
 local api      = global.api
 local pcall    = global.pcall
@@ -29,7 +35,7 @@ local Core = module(...)
 
 local VERSION  = "0.1.0"
 local NAME_MAX = 40
--- the AddBEASTMod fields BEAST knows (5a); others are logged and ignored
+-- The fields add() accepts. Others are logged and ignored.
 local FIELDS   = { name = true, version = true, needsBEAST = true, overlay = true, hub = true, park = true, onPage = true, tick = true, onWorld = true, store = true, settings = true, pages = true }
 local PAGE_FIELDS = { css = true, scripts = true }
 
@@ -41,19 +47,16 @@ if type(S) ~= "table" then
 	global.BEASTState = S
 end
 S.sVersion = VERSION
-S.tMods = S.tMods or {}          -- registered mods, in content-list order
+S.tMods = S.tMods or {}          -- registered mods, in the content list's order
 S.tModsByName = S.tModsByName or {}
 S.tSkipped = S.tSkipped or {}    -- { sName, sWhy }
-S.tEntryMods = S.tEntryMods or {} -- content entry -> names of the mods its AddBEASTMod registered (hook owners)
+S.tEntryMods = S.tEntryMods or {} -- content list entry -> the mods it registered, which own its hooks
 
 local log = global.require("BEAST.Log").Append
 local need = global.require("BEAST.Modules").Loader()
 
------------------------------------------------------------------------
--- Versions (3.9). Parts are kept as digit strings and compared by
--- length, then by text: exact for any size, with no number type
--- involved (the game's Lua numbers are 32-bit floats, 2.73).
------------------------------------------------------------------------
+-- The parts of a version stay text, and are compared by length and then as text, so that large
+-- numbers compare exactly.
 local function parseVersion(v)
 	if type(v) ~= "string" then
 		return nil, "is a " .. type(v) .. ", not a string such as \"0.1\""
@@ -95,7 +98,7 @@ local function versionText(t)
 	return table.concat(t, ".")
 end
 
--- the normal form ("0.1" -> "0.1.0"), or nil and the reason
+-- The full form of a version ("0.1" gives "0.1.0"), or nil and the reason
 Core.ParseVersion = function(v)
 	local t, sWhy = parseVersion(v)
 	if t == nil then
@@ -104,7 +107,7 @@ Core.ParseVersion = function(v)
 	return versionText(t)
 end
 
--- -1, 0 or 1; nil and the reason when either isn't a version
+-- -1, 0 or 1, or nil and the reason if either isn't a version
 Core.CompareVersions = function(vA, vB)
 	local tA, sWhyA = parseVersion(vA)
 	if tA == nil then
@@ -117,8 +120,7 @@ Core.CompareVersions = function(vA, vB)
 	return compareVersions(tA, tB)
 end
 
--- nil when a mod that needs vNeeds can load on BEAST sHave (default:
--- this BEAST); otherwise the reason
+-- Why a mod that needs vNeeds can't load on BEAST sHave (default: this BEAST), or nil if it can
 Core.VersionProblem = function(vNeeds, sHave)
 	local tNeeds, sWhy = parseVersion(vNeeds)
 	if tNeeds == nil then
@@ -137,9 +139,8 @@ Core.VersionProblem = function(vNeeds, sHave)
 	return nil
 end
 
------------------------------------------------------------------------
--- Registration (4.1, 5a)
------------------------------------------------------------------------
+-- Registering mods
+
 local function stringList(v, sWhat)
 	if v == nil then
 		return {}
@@ -179,7 +180,7 @@ local function pageSpec(v, sWhere)
 	if tScripts == nil then
 		return nil, sWhyScripts
 	end
-	-- paths under the page's UIGameface root, inside the mod's own folders
+	-- Paths are relative to UIGameface, and can't contain ".." or "//"
 	for _, s in ipairs(tCss) do
 		if not string.find(s, "^css/[%w_%-/%.]+%.css$") or string.find(s, "%.%.") or string.find(s, "//") then
 			return nil, sWhere .. ".css \"" .. string.sub(s, 1, 80) .. "\" is not a css/....css path"
@@ -198,7 +199,8 @@ local function pageSpec(v, sWhere)
 	return { tCss = tCss, tScripts = tScripts }
 end
 
--- the mod's record, or nil and the reason it's skipped
+-- Check the table a mod gave add(). Returns the mod's record, nil and its unknown fields, or nil
+-- and the reason.
 local function checkMod(tMod)
 	if type(tMod) ~= "table" then
 		return nil, "AddBEASTMod gave a " .. type(tMod) .. ", not a table"
@@ -235,7 +237,6 @@ local function checkMod(tMod)
 	if sWhyPark ~= nil then
 		return nil, sWhyPark
 	end
-	-- the mod's own pages (phase 4 plan 5d E1; TCM plan B4): checked by BEAST.ModPages
 	local tModPages = nil
 	if tMod.pages ~= nil then
 		local ModPages = need("BEAST.ModPages")
@@ -248,7 +249,6 @@ local function checkMod(tMod)
 			return nil, sWhyPages
 		end
 	end
-	-- a tick (4.11; phase 2 plan step 2): checked by BEAST.Tick
 	local tTick = nil
 	if tMod.tick ~= nil then
 		local Tick = need("BEAST.Tick")
@@ -261,7 +261,6 @@ local function checkMod(tMod)
 			return nil, sWhyTick
 		end
 	end
-	-- world events (4.13; phase 2 plan step 3): checked by BEAST.World
 	local tOnWorld = nil
 	if tMod.onWorld ~= nil then
 		local World = need("BEAST.World")
@@ -274,7 +273,6 @@ local function checkMod(tMod)
 			return nil, sWhyWorld
 		end
 	end
-	-- a store slot (4.12; phase 2 plan step 4): checked by BEAST.Store
 	local tStore = nil
 	if tMod.store ~= nil then
 		local Store = need("BEAST.Store")
@@ -287,7 +285,6 @@ local function checkMod(tMod)
 			return nil, sWhyStore
 		end
 	end
-	-- declared settings (phase 4 plan 5d E4): checked by BEAST.Settings
 	local tSettings = nil
 	if tMod.settings ~= nil then
 		local Settings = need("BEAST.Settings")
@@ -342,16 +339,14 @@ local function addModRaw(tMod)
 	if #tUnknown > 0 then
 		log("info", tRec.sName, "unknown AddBEASTMod fields ignored: " .. table.concat(tUnknown, ", "))
 	end
-	-- the mod's handle (3.13): what is per mod, reached only through it
+	-- The handle add() returns
 	local tHandle = {}
 	if tRec.tStore ~= nil then
 		local Store = need("BEAST.Store")
 		tHandle.store = Store.Handle(tRec)
 		Store.Added(tRec)
 	end
-	-- the franchise server's errors (phase 4 plan 5d E7): once, best at registration,
-	-- local stop = handle:AddServerErrorListener(function(code, name, requestType) end);
-	-- a dot call works too. Returns the function that removes it, or false (BEAST.Errors)
+	-- BEAST.Errors describes this. It can be called with a dot or a colon.
 	tHandle.AddServerErrorListener = function(a, b)
 		local fn = a
 		if a == tHandle then
@@ -363,14 +358,13 @@ local function addModRaw(tMod)
 		end
 		return Errors.AddListener(tRec, fn)
 	end
-	-- settings (phase 4 plan 5d E4): handle.beastSettings for every mod,
-	-- handle.settings for a mod that declared some
+	-- Every mod gets handle.beastSettings. One that declared settings also gets handle.settings.
 	local Settings = need("BEAST.Settings")
 	if Settings ~= nil then
 		Settings.Added(tRec)
 		Settings.Handle(tRec, tHandle)
 	end
-	-- its pages (phase 4 plan 5d E1): handle.page(name), for a mod that declared some
+	-- handle.page(name), for a mod that declared pages
 	if tRec.tModPages ~= nil then
 		local ModPages = need("BEAST.ModPages")
 		if ModPages ~= nil then
@@ -381,8 +375,8 @@ local function addModRaw(tMod)
 	return tHandle
 end
 
--- the fnAdd a mod's AddBEASTMod gets: the mod's handle, or nil when the
--- mod is skipped (3.13); never raises into the mod's code
+-- The add() that AddBEASTMod gets. Returns the mod's handle, or nil if the mod was skipped.
+-- Never throws into the mod's code.
 local function addMod(tMod)
 	local bOk, vHandle = pcall(addModRaw, tMod)
 	if not bOk then
@@ -399,8 +393,7 @@ local function register()
 		return
 	end
 	local nEntries = 0
-	-- ipairs: the list is an array (the game and BEAST table.insert into it),
-	-- and its order is the mods' order on the page and for onPage
+	-- The order of this list is also the order of the mods on the page, and for onPage
 	for _, entry in ipairs(tContent) do
 		local bOk, fnAddMod = pcall(function() return entry.AddBEASTMod end)
 		if bOk and type(fnAddMod) == "function" then
@@ -408,20 +401,19 @@ local function register()
 			local nBefore = #S.tMods
 			local bCalled, sErr = pcall(fnAddMod, addMod)
 			if bCalled then
-				-- this entry's mods own the hooks its AddBEASTHooks adds
+				-- This entry's mods own the hooks that its AddBEASTHooks adds
 				local tNames = {}
 				for i = nBefore + 1, #S.tMods do
 					tNames[#tNames + 1] = S.tMods[i].sName
 				end
 				S.tEntryMods[entry] = tNames
 			else
-				-- a pack that threw halfway is in an unknown state: the mods it
-				-- registered before the error are dropped too
+				-- Skip every mod this pack registered, also those from before the error
 				local tDropped = {}
 				for i = #S.tMods, nBefore + 1, -1 do
 					local tRec = table.remove(S.tMods, i)
 					S.tModsByName[tRec.sName] = nil
-					-- the handle its pack already holds stops working (BEAST.Store)
+					-- The pack may still hold the handle, so make it stop working
 					tRec.bDropped = true
 					S.tSkipped[#S.tSkipped + 1] = { sName = tRec.sName, sWhy = "its pack's AddBEASTMod threw after registering it: " .. tostring(sErr) }
 					table.insert(tDropped, 1, tRec.sName)
@@ -442,14 +434,12 @@ local function register()
 		.. (#S.tSkipped > 0 and ("; " .. #S.tSkipped .. " skipped") or ""))
 end
 
------------------------------------------------------------------------
--- Hooks for mods (4.10; phase 2 plan step 1, 3.11)
------------------------------------------------------------------------
+-- Hooks that mods add
+
 local HOOK_FIELDS = { mod = true, module = true, func = true, before = true, after = true, around = true, order = true }
 
--- a hook AddBEASTHooks adds: its owner and a clean spec, or nil and why.
--- tOwn: the mods the same content entry registered; a hook names one with
--- mod = "<name>" when the entry registered more than one
+-- Check a hook from AddBEASTHooks. Returns its owner and a clean copy, or nil and the reason.
+-- tOwn: the mods this pack registered. If there are several, the hook must name its own.
 local function checkHook(tOwn, tSpec)
 	if type(tSpec) ~= "table" then
 		return nil, "a hook is a table, not a " .. type(tSpec)
@@ -465,8 +455,7 @@ local function checkHook(tOwn, tSpec)
 	if string.find(string.lower(tSpec.module), "^beast%.") then
 		return nil, "BEAST's own modules can't be hooked"
 	end
-	-- the frame itself: a mod's code there would run outside the tick budget
-	-- and the 5 ms report, and could run ahead of the fail-safe
+	-- A hook here would escape the ticks' time limit, and could run before the fail-safe
 	if string.lower(tSpec.module) == "game.gamescript" and tSpec.func == "OnAdvance" then
 		return nil, "Game.GameScript.OnAdvance can't be hooked by a mod: use a tick (4.11), which runs within the frame budget"
 	end
@@ -516,9 +505,8 @@ local function forms(t)
 	return table.concat(tForms, "+")
 end
 
--- after every pack's AddBEASTMod and the mods' overlays, so a hook belongs
--- to a mod BEAST kept. A pack's hooks go in only if its AddBEASTHooks
--- returns: one that throws halfway adds none
+-- Runs after the mods and their overlays have loaded, so that every hook belongs to a mod that
+-- wasn't skipped. If a pack's AddBEASTHooks throws, none of its hooks are added.
 local function registerHooks()
 	local tContent = S.tContent
 	if type(tContent) ~= "table" then
@@ -569,7 +557,7 @@ local function registerHooks()
 	end
 end
 
--- a store pack hook (4.11a, 4.12): BEAST.Store's, guarded
+-- Call a BEAST.Store function, and log it if it throws
 local function storeHook(sName, ...)
 	local Store = need("BEAST.Store")
 	if Store ~= nil then
@@ -580,9 +568,8 @@ local function storeHook(sName, ...)
 	end
 end
 
--- BEAST's entry in the game's content list: only BEAST's names (4.1): Setup,
--- and the player profile's hooks for the store (2.28, 4.11a, 4.12). The game
--- calls them without self; they return nothing (2.41).
+-- BEAST's entry in the game's content list. The player functions are for BEAST.Store. The game
+-- calls all of these without self, and they must return nothing.
 local function entry()
 	if type(S.tEntry) ~= "table" then
 		S.tEntry = {
@@ -610,11 +597,7 @@ local function entry()
 	return S.tEntry
 end
 
------------------------------------------------------------------------
--- Called from Database.BEASTLuaDatabase
------------------------------------------------------------------------
-
--- at the database file's first run; later runs only count (2.46)
+-- Runs once, however often the game runs the database file
 Core.Boot = function()
 	if S.bBooted then
 		log("info", "BEAST", "database file ran " .. tostring(S.nRuns) .. " times; boot kept from the first run")
@@ -627,16 +610,16 @@ Core.Boot = function()
 	if not bOk then
 		log("error", "BEAST", "api.beast not set: " .. tostring(sErr))
 	end
-	-- the require hook goes in first: the page controllers load later,
-	-- through require (2.45), and copy the functions BEAST hooks (2.52)
+	-- Hook require first: the page controllers load through it later, and copy the functions that
+	-- BEAST hooks
 	local Dispatcher = need("BEAST.Dispatcher")
 	if Dispatcher ~= nil then
 		pcall(Dispatcher.InstallRequireHook)
-		-- re-checks after environment manager loads and around SetModes (4.10)
+		-- Also check the hooks when a manager loads, and around SetModes
 		pcall(Dispatcher.InstallRoutes)
 	end
-	-- BEAST's overlay is asked for now and mapped in AddContentToCall;
-	-- every overlay is unmapped before shutdown (2.6)
+	-- Start loading BEAST's overlay. AddContentToCall waits for it.
+	-- An overlay that is still loaded when the game shuts down crashes it.
 	local Overlays = need("BEAST.Overlays")
 	if Overlays ~= nil then
 		pcall(Overlays.LoadOwn)
@@ -645,14 +628,13 @@ Core.Boot = function()
 				before = function() Overlays.UnloadAll() end })
 		end
 	end
-	-- the fail-safe's frame watch (4.18): stages d and e, and the notice
+	-- Every frame, by order: the fail-safe, the world check, the mods' ticks, the store
 	local FailSafe = need("BEAST.FailSafe")
 	if Dispatcher ~= nil and FailSafe ~= nil then
 		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", before = function() FailSafe.Tick() end })
 	end
-	-- world events (4.13; phase 2 plan step 3): the world check every frame,
-	-- after the frame watch; closes before a full world change and before
-	-- the quit (BEAST.World says why there)
+	-- BEAST.World looks every frame for worlds that opened or closed. It also sends the close events
+	-- just before the game loads another world or shuts down.
 	local World = need("BEAST.World")
 	if Dispatcher ~= nil and World ~= nil then
 		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", order = 1,
@@ -661,19 +643,15 @@ Core.Boot = function()
 			before = function(oGame, sOld, sNew) World.BeforeTransition(oGame, sOld, sNew) end })
 		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnPrepareToShutdown", order = -1,
 			before = function() World.BeforeShutdown() end })
-		-- the park guard (phase 4 plan 3.12): the heat map's Advance and the
-		-- start screen's Activate and Deactivate
 		World.InstallGuard(Dispatcher)
 	end
-	-- the mods' ticks (4.11; phase 2 plan step 2), after the world check:
-	-- their own hook, so none of them can switch another off
+	-- Its own hook, so that an error in another one can't switch the ticks off
 	local Tick = need("BEAST.Tick")
 	if Dispatcher ~= nil and Tick ~= nil then
 		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", order = 2,
 			before = function(_, nDelta) Tick.Run(nDelta) end })
 	end
-	-- the store's paced saves (4.12d; phase 2 plan step 4): its check every
-	-- frame, after the ticks, and a save at every world close
+	-- The store checks every frame whether to ask for a save, and asks when a world closes
 	local Store = need("BEAST.Store")
 	if Dispatcher ~= nil and Store ~= nil then
 		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", order = 3,
@@ -682,25 +660,20 @@ Core.Boot = function()
 	if World ~= nil and Store ~= nil then
 		World.Listen("store", function(sEvent, tInfo) Store.OnWorld(sEvent, tInfo) end)
 	end
-	-- the hub page's lists are gated by hub-open and hub-close (phase 4 plan 5a a)
+	-- The pages need to know when the hub opens and closes, and when the park closes
 	local SwapW = need("BEAST.Swap")
 	if World ~= nil and SwapW ~= nil then
 		World.Listen("pages", function(sEvent, tInfo) SwapW.OnWorld(sEvent, tInfo) end)
 	end
-	-- the launcher swap (4.3) on the base page loader. A page controller
-	-- created before this hook copied the game's Load (2.52), so each
-	-- controller's own Load is hooked too, but only while it is still the
-	-- original BEAST found on ViewWrapper: never over BEAST's dispatcher (a
-	-- controller created later copies that) or a wrapper another mod put on a
-	-- controller. If another mod wrapped ViewWrapper.Load itself before BEAST
-	-- booted, its wrapper is the original BEAST found (phase 1 plan 9.2)
+	-- Swap the game's pages for BEAST's when a view loads. A controller created before this hook
+	-- has its own copy of ViewWrapper.Load, so each controller's Load is hooked too, but only
+	-- while it is the game's: not if BEAST's hook or another mod's is already there.
 	local Swap, Pages = need("BEAST.Swap"), need("BEAST.Pages")
 	if Dispatcher ~= nil and Swap ~= nil and Pages ~= nil then
 		local fnBefore = function(oView) Swap.OnLoad(oView) end
 		Dispatcher.Hook("BEAST", { module = "UI2.ViewWrapper", func = "Load", before = fnBefore })
 		for _, tPage in ipairs(Pages.tPages) do
-			-- a controller loaded before BEAST whose Load isn't the game's: another
-			-- mod wrapped it first, as PZ2Guardian does (2.25): a conflict (4.5)
+			-- Loaded before BEAST, and its Load isn't the game's: another mod wrapped it first
 			local bLoaded, tLoaded = pcall(function() return global.package.loaded[string.lower(tPage.sController)] end)
 			if bLoaded and type(tLoaded) == "table" then
 				log("info", "BEAST", tPage.sController .. " was loaded before BEAST booted")
@@ -713,7 +686,6 @@ Core.Boot = function()
 				wrapOnlyWhy = "its Load isn't the ViewWrapper.Load BEAST first found (it was created after BEAST's hook, or another mod wrapped it)" })
 		end
 	end
-	-- the franchise server's errors, for mods (phase 4 plan 5d E7): one receiver a run
 	local Errors = need("BEAST.Errors")
 	if Errors ~= nil then
 		pcall(Errors.Install)
@@ -721,8 +693,7 @@ Core.Boot = function()
 	log("info", "BEAST", "BEAST " .. VERSION .. " booted")
 end
 
--- the game passes every pack the same content list (database.main.lua
--- InitContentToCall); BEAST keeps it to walk in Setup
+-- The game gives every pack the same content list. Keep it for Setup.
 Core.AddContentToCall = function(tContentToCall)
 	if type(tContentToCall) ~= "table" then
 		log("error", "BEAST", "AddContentToCall got a " .. type(tContentToCall) .. ", not the content list")
@@ -736,8 +707,8 @@ Core.AddContentToCall = function(tContentToCall)
 	if not bIn then
 		table.insert(tContentToCall, entry())
 	end
-	-- on the start-up coroutine: wait (bounded) for BEAST's overlay and
-	-- check page before any game page opens (4.18)
+	-- This runs on the game's start-up coroutine, so it can wait for BEAST's overlay before any
+	-- page opens
 	if S.bBooted then
 		local Overlays = need("BEAST.Overlays")
 		if Overlays ~= nil then
@@ -760,7 +731,7 @@ Core.Setup = function()
 	registerHooks()
 end
 
--- registered mods, in content-list order (the engine lists packs alphabetically, 2.44)
+-- The registered mods, in the content list's order: alphabetical by pack
 Core.Mods = function()
 	return S.tMods
 end
@@ -769,7 +740,6 @@ Core.Skipped = function()
 	return S.tSkipped
 end
 
--- a registered mod's record by name, or nil
 Core.Mod = function(sName)
 	return S.tModsByName[sName]
 end

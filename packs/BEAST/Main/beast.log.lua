@@ -1,13 +1,11 @@
------------------------------------------------------------------------
---  BEAST.Log: BEAST's log, a ring in memory (phase 1 plan 3.3).
+-- BEAST.Log: BEAST's log, kept in memory.
 --
---  Lua can't write files in retail builds (spec 2.21, X10), so the log
---  lives here and BEAST Debug shows and copies it. The newest LOG_MAX
---  entries are kept; older ones are dropped and counted.
---  State lives in the global BEASTState (spec 2.46): a module file can
---  run more than once during start-up, and its file-level locals don't
---  survive that.
------------------------------------------------------------------------
+-- Lua can't write files in the released game, so BEAST Debug shows and copies the log.
+-- The log holds the newest LOG_MAX entries, and counts the older ones it drops.
+--
+-- The log is in the global BEASTState because the game can run a module's file more than
+-- once while starting, and the file's locals start empty each time.
+
 local global   = _G
 local api      = global.api
 local pcall    = global.pcall
@@ -57,8 +55,8 @@ local function append(sLevel, sSource, sText)
 	}
 end
 
--- sLevel: "info", "warn" or "error" (anything else is logged as "info").
--- Never throws: BEAST's files call it unguarded
+-- sLevel is "info", "warn" or "error"; anything else becomes "info". Never throws, so it
+-- needs no pcall.
 Log.Append = function(sLevel, sSource, sText)
 	pcall(append, sLevel, sSource, sText)
 end
@@ -70,7 +68,7 @@ Log.Logger = function(sSource)
 	end
 end
 
--- every entry kept, oldest first, and how many were dropped before them
+-- Returns the entries, oldest first, and how many older ones were dropped
 Log.ReadAll = function()
 	local L = S.tLog
 	local nFirst = L.nSeq - LOG_MAX + 1

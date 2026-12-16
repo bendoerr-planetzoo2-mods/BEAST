@@ -1,43 +1,33 @@
------------------------------------------------------------------------
---  BEAST.Dispatcher: BEAST's hooks on game functions (spec 4.10, 4.10a;
---  phase 1 plan 3.2). Ported from S3's dispatcher (X8, X9) and the lab's
---  repatch rules (lab 0.3.3).
+-- BEAST.Dispatcher: let several mods hook the same game function.
 --
---  - Each hooked function gets one dispatcher. It runs the hooks' before
---    code, then the around chain with the game's original innermost, then
---    their after code (phase 2 plan 3.11, step 1). Each hook runs in its
---    own pcall. With no around hook the original runs outside any pcall,
---    so the game's own errors reach the caller exactly as without BEAST
---    (4.10a).
---  - around(callNext, ...) wraps the call: lower order outside. callNext
---    runs the next around or the original and returns its results. The
---    original runs at most once a call. An around that throws before
---    callNext: BEAST calls callNext itself; after: the caller gets callNext's
---    results, as though that around were absent; either way it counts
---    against the mod. The original's own error passes through unchanged:
---    BEAST records it, re-raises it with error(e, 0) and counts it against
---    no mod, also when a mod caught it and rethrew it with a plain
---    error(e), which prefixes a string with a position; a different error
---    an around raises instead is the mod's.
---  - A hook that throws 3 times is switched off and logged. A mod that is
---    skipped, or every mod when the fail-safe switches them off, has its
---    hooks switched off too.
---  - Hooks run in a stated order: order (lower first), then mod name;
---    never registration order (the engine's pack order, 2.35).
---  - BEAST also re-checks after each environment manager load and around
---    ModeHelper.SetModes (4.10), through its own hooks (InstallRoutes).
---  - A mod's hook on a module that is already loaded is logged as a
---    warning: callers that cached the function before may never reach it
---    (2.40). Its call count shows whether it runs.
---  - After every require and tryrequire, BEAST checks each hooked module
---    and puts its dispatcher back where it is missing (2.57): the table
---    is new; the function is back to the original; or the module's file
---    ran again into the same table (its other functions are new too).
---    A function another mod wrapped over (only it changed) is logged
---    once and never wrapped again (4.10).
---  - Mods hook through AddBEASTHooks, collected by BEAST.Core in Setup.
---  State lives in BEASTState.tDispatch (2.46).
------------------------------------------------------------------------
+-- A mod adds its hooks beside AddBEASTMod:
+--   AddBEASTHooks = function(add)
+--       add({ module = "UI2.ViewWrapper", func = "Load", before = function(...) end })
+--   end
+--
+-- module, func   the game function
+-- before, after  run before and after it and its around hooks, with the same arguments
+-- around         function(callNext, ...) end, which replaces the call. callNext(...) runs the next
+--                around hook or the game's function, and returns its results
+-- order          the lowest runs first, default 0. Equal ones run by mod name
+-- mod            the name of the mod that owns the hook. Required if the pack registered several
+-- Game.GameScript.OnAdvance (use a tick) and BEAST's own modules can't be hooked.
+--
+-- A hook that throws MAX_ERRORS times is switched off until the game restarts. So are the hooks
+-- of a skipped mod, and all mods' hooks when the fail-safe switches the mods off.
+--
+-- If an around hook throws before it calls callNext, BEAST makes that call for it. If it throws
+-- later, the caller still gets callNext's results. The game function runs at most once per
+-- call, and its own errors reach the caller unchanged and don't count against a mod.
+--
+-- BEAST replaces the game's function with a dispatcher that runs the hooks. After every
+-- require, after each manager loads, and before and after ModeHelper.SetModes, BEAST checks
+-- that its dispatchers are still in place, because a module can be loaded again. If another mod
+-- has wrapped a function over BEAST's dispatcher, BEAST leaves that alone.
+--
+-- Code that copied the function before it was hooked doesn't run the hooks. BEAST logs a
+-- warning if a mod hooks a module that was already loaded.
+
 local global       = _G
 local pcall        = global.pcall
 local type         = global.type
@@ -65,15 +55,13 @@ end
 if type(S.tDispatch) ~= "table" then
 	S.tDispatch = { tModules = {}, nSeq = 0, bRequireHooked = false }
 end
--- functions hooks wait for, told as an error only if still missing WAIT_FRAMES
--- game frames on (S24 10.8 j); nFrames counts CheckWaits' calls, one a game frame
+-- Hooks waiting for a function that doesn't exist yet (CheckWaits). nFrames counts game frames.
 if type(S.tDispatch.tWaits) ~= "table" then
 	S.tDispatch.tWaits, S.tDispatch.nFrames = {}, 0
 end
 local D = S.tDispatch
 
--- the profiler's flag (BEAST.Profile, phase 2 step 8): off, a call costs
--- this one check and no timer read (3.8)
+-- BEAST.Profile sets P.bOn while it measures
 if type(S.tProfile) ~= "table" then
 	S.tProfile = { bOn = false }
 end
@@ -98,9 +86,6 @@ Dispatcher.MAX_ERRORS = MAX_ERRORS
 
 local log = global.require("BEAST.Log").Logger("dispatcher")
 
------------------------------------------------------------------------
--- Running the hooks
------------------------------------------------------------------------
 local function sortHooks(tList)
 	table.sort(tList, function(a, b)
 		if a.nOrder ~= b.nOrder then
@@ -144,9 +129,8 @@ local function runHooks(target, sWhen, ...)
 	end
 end
 
--- the around hooks still on, outermost first (tList is sorted), or nil.
--- Kept on the target and built again only when a hook is added or goes
--- off (target.tActive = nil), not on every call (step 8)
+-- The around hooks that are still on, outermost first, or nil. The list is kept until a hook is
+-- added or switched off, which sets tActive to nil.
 local function activeArounds(target)
 	if target.tActive ~= nil then
 		return target.tActive or nil
@@ -162,9 +146,8 @@ local function activeArounds(target)
 	return t
 end
 
--- e is the original's error coming back up: the same value, or (a string)
--- the same text after a position prefix, as a mod's plain error(e) adds
--- when it catches the original's error and rethrows it
+-- Whether e is the game function's own error. A mod that caught it and threw it again with
+-- error(e) has put a position before the text.
 local function isOriginalError(e, origErr)
 	if rawequal(e, origErr) then
 		return true
@@ -175,12 +158,11 @@ local function isOriginalError(e, origErr)
 	return false
 end
 
--- the around chain for one call (phase 2 plan 3.11, step 1). Returns the
--- call's results packed, or raises the original's own error unchanged
+-- Run a call through the around hooks. Returns the packed results, or throws the game function's
+-- own error unchanged.
 local function runAround(target, fnOriginal, tArounds, ...)
 	local call = { bOrigCalled = false, bOrigFailed = false }
-	-- the original, at most once a call; its error is recorded, so it can be
-	-- told from a mod's when it comes back up through a mod's pcall
+	-- Call the game's function, at most once, and keep its error to recognise it later
 	local function original(...)
 		if call.bOrigCalled then
 			if call.bOrigFailed then
@@ -204,7 +186,7 @@ local function runAround(target, fnOriginal, tArounds, ...)
 			return original(...)
 		end
 		local bNext, tNext = false, nil
-		local nGame = 0   -- profiling: the game code fnNext ran (BEAST.Profile.Skip)
+		local nGame = 0   -- for the profiler: the time of the game code that fnNext ran
 		local function fnNext(...)
 			if bNext then
 				if tNext == nil then
@@ -213,8 +195,7 @@ local function runAround(target, fnOriginal, tArounds, ...)
 				return table.unpack(tNext, 1, tNext.n)
 			end
 			bNext = true
-			-- profiling: what fnNext runs (the next arounds, the game's
-			-- original) is taken off this around's time (BEAST.Profile.Skip)
+			-- The profiler doesn't count what fnNext runs as this hook's time
 			local tIn, nIn = nil, nil
 			if P.bOn then
 				tIn, nIn = profBegin()
@@ -245,28 +226,27 @@ local function runAround(target, fnOriginal, tArounds, ...)
 		end
 		local e = tR[2]
 		if call.bOrigFailed and isOriginalError(e, call.origErr) then
-			-- the original's own error, passing through: not the mod's. The
-			-- caller gets the original's value, without any prefix a rethrow added
+			-- The game function's own error. Throw it without any position that a mod put before it.
 			error(call.origErr, 0)
 		end
 		fault(target, h, "around", e)
 		if not bNext then
-			-- it threw before fnNext: BEAST calls it once itself
+			-- The hook threw before calling fnNext, so BEAST calls it
 			return step(i + 1, ...)
 		end
 		if tNext == nil then
-			-- fnNext raised the original's error and the mod raised another
-			-- instead: the caller gets the original's, as without this around
+			-- The game's function threw, and the hook then threw something else. The caller gets the
+			-- game's error.
 			error(call.origErr, 0)
 		end
-		-- it threw after fnNext: the caller gets fnNext's results
+		-- The hook threw after calling fnNext, so the caller gets fnNext's results
 		return table.unpack(tNext, 1, tNext.n)
 	end
 	return table.pack(step(1, ...))
 end
 
--- one per (table, function): it keeps the original it wrapped, so a
--- module's new table gets a dispatcher of its own
+-- The function that replaces fnOriginal. When a module gets a new table, that gets a dispatcher
+-- of its own.
 local function makeDispatcher(target, fnOriginal)
 	return function(...)
 		if target.nBefore > 0 then
@@ -277,7 +257,7 @@ local function makeDispatcher(target, fnOriginal)
 		if tArounds ~= nil then
 			tResult = runAround(target, fnOriginal, tArounds, ...)
 		else
-			-- no around: the original outside any pcall (4.10a)
+			-- Not in a pcall, so that the game's own errors behave as without BEAST
 			tResult = table.pack(fnOriginal(...))
 		end
 		if target.nAfter > 0 then
@@ -287,9 +267,6 @@ local function makeDispatcher(target, fnOriginal)
 	end
 end
 
------------------------------------------------------------------------
--- Keeping the dispatchers in place
------------------------------------------------------------------------
 local function loadedModule(tMod)
 	local tLoaded = global.package and global.package.loaded
 	if type(tLoaded) ~= "table" then
@@ -298,8 +275,8 @@ local function loadedModule(tMod)
 	return tLoaded[tMod.sKey] or tLoaded[tMod.sName]
 end
 
--- up to SNAP_MAX of the table's other functions: they tell a module file
--- that ran again (they are new too) from another mod's wrapper (they aren't)
+-- Up to SNAP_MAX of the module's other functions. If they have changed too, the module's file
+-- ran again. If not, another mod wrapped the function.
 local function snapshot(tModule, tMod)
 	local tSnap, n = {}, 0
 	for k, v in pairs(tModule) do
@@ -331,7 +308,7 @@ local function wrap(tModule, target, rec, fnNow)
 	target.tOriginals[fnNow] = true
 end
 
--- a target made with wrapOnly is wrapped only while wrapOnly(fn) is true
+-- Whether the target has a wrapOnly that says no to this function
 local function declined(target, fnNow)
 	if target.fnWrapOnly == nil then
 		return false
@@ -376,8 +353,8 @@ local function ensure(tMod, tModule, sRoute)
 					log("info", target.sName .. ": dispatcher in place (" .. sRoute .. "); " .. #target.tList .. " hooks")
 				end
 			elseif rec == nil then
-				-- often it appears in the same frame (a manager's module loads before its functions are set,
-				-- every park load in S24): an info line now, an error only if it is still missing later
+				-- The function often appears in the same frame, because a manager's module loads before its
+				-- functions are set. CheckWaits logs an error if it doesn't.
 				rec = { sState = "absent", sName = target.sName, sRoute = sRoute, nAbsentAt = D.nFrames, tMod = tMod, sFunc = sFunc }
 				tTab.tFn[sFunc] = rec
 				D.tWaits[rec] = true
@@ -408,14 +385,10 @@ local function ensure(tMod, tModule, sRoute)
 	end
 end
 
--- once a game frame (BEAST.World): a function hooks still wait for WAIT_FRAMES
--- frames after it was first missing is told as an error, once. Whether it is
--- still missing is asked of the module's current table, not of the record: the
--- dispatcher replaces a record when the module gets a new table, or when the
--- function arrives and is declined.
--- The clock is World's frame(), BEAST's hook on GameScript.OnAdvance: a missing
--- OnAdvance never ages, so it gets only the info line. The update check still
--- lists it (beast.pages.lua)
+-- Called every game frame by BEAST.World. Logs an error, once, for each hooked function that is
+-- still missing after WAIT_FRAMES. Looks at the module itself, because rec is replaced when the
+-- module gets a new table or wrapOnly says no.
+-- This needs GameScript.OnAdvance, so it can't report that one.
 local WAIT_FRAMES = 60
 Dispatcher.CheckWaits = function()
 	D.nFrames = D.nFrames + 1
@@ -449,19 +422,15 @@ local function ensureName(sName, tModule, sRoute)
 	end
 end
 
------------------------------------------------------------------------
--- API (internal to BEAST in phase 1)
------------------------------------------------------------------------
-
 local function fnOrNil(v)
 	return v == nil or type(v) == "function"
 end
 
--- tSpec: { module = "UI2.ViewWrapper", func = "Load", before = fn, after = fn, around = fn(callNext, ...), order = n,
---          wrapOnly = fn(fnNow) -> bool, wrapOnlyWhy = "text" }
--- wrapOnly (set by the target's first hook): the function is wrapped
--- only while it returns true, checked again on every sweep
--- Returns true, or false and the reason. Never raises.
+-- Add a hook. Returns true, or false and the reason. Never throws.
+-- tSpec: { module, func, before, after, around, order, wrapOnly, wrapOnlyWhy }
+-- wrapOnly(fn)  the function is wrapped only once this returns true. Only the first hook on a
+--               function can set it
+-- wrapOnlyWhy   the reason, for the log
 Dispatcher.Hook = function(sMod, tSpec)
 	if type(sMod) ~= "string" or type(tSpec) ~= "table" or type(tSpec.module) ~= "string" or type(tSpec.func) ~= "string"
 		or not fnOrNil(tSpec.before) or not fnOrNil(tSpec.after) or not fnOrNil(tSpec.around)
@@ -500,7 +469,6 @@ Dispatcher.Hook = function(sMod, tSpec)
 	target.tActive = nil
 	local tLoaded = loadedModule(tMod)
 	if sMod ~= "BEAST" and tLoaded ~= nil then
-		-- 2.40: an environment that already ran may hold the function from before
 		log("warn", sMod .. "'s hook on " .. target.sName .. ": the module was already loaded, so callers that cached the function"
 			.. " before now may never reach it (2.40); its call count in BEAST Debug shows whether it runs")
 	end
@@ -508,8 +476,7 @@ Dispatcher.Hook = function(sMod, tSpec)
 	return true
 end
 
--- switches a mod's hooks off for the run (the mod was skipped, or the
--- fail-safe switched the mods off). Returns how many
+-- Switch off the hooks of every mod that fnWhich picks. Returns how many.
 local function switchOff(fnWhich, sWhy)
 	local n = 0
 	for _, tMod in pairs(D.tModules) do
@@ -534,7 +501,7 @@ Dispatcher.SwitchOffMod = function(sMod, sWhy)
 	return n
 end
 
--- every mod's hooks, never BEAST's own
+-- Every mod's hooks, but not BEAST's own
 Dispatcher.SwitchOffMods = function(sWhy)
 	local n = switchOff(function(s) return s ~= "BEAST" end, sWhy)
 	if n > 0 then
@@ -543,9 +510,7 @@ Dispatcher.SwitchOffMods = function(sWhy)
 	return n
 end
 
--- 4.10: re-check every hooked module after each environment manager load
--- and around ModeHelper.SetModes (the lab's routes, lab 0.3.x), through
--- BEAST's own hooks, which the same rules keep in place
+-- Check the dispatchers after each manager loads, and before and after SetModes
 Dispatcher.InstallRoutes = function()
 	if D.bRoutes then
 		return
@@ -558,7 +523,7 @@ Dispatcher.InstallRoutes = function()
 		after = function() ensureAll("after SetModes") end })
 end
 
--- BEAST's wrappers on require and tryrequire, once per run of the game
+-- Check the dispatchers after every require and tryrequire
 Dispatcher.InstallRequireHook = function()
 	if D.bRequireHooked then
 		return
@@ -585,18 +550,15 @@ Dispatcher.InstallRequireHook = function()
 	log("info", "require" .. (type(fnTryRequire) == "function" and " and tryrequire" or "") .. " hooked")
 end
 
--- true when fn is a game function BEAST wrapped at sModule.sFunc (on any of its tables)
--- fn is a function this target held when BEAST first wrapped it: the game's,
--- unless another mod wrapped the module's function before BEAST booted (then
--- that mod's wrapper; BEAST can't tell them apart)
+-- Whether fn is a function that BEAST wrapped at sModule.sFunc: the game's own, or the wrapper of
+-- a mod that was there before BEAST.
 Dispatcher.IsOriginal = function(sModule, sFunc, fn)
 	local tMod = D.tModules[string.lower(tostring(sModule))]
 	local target = tMod and tMod.tTargets[sFunc]
 	return target ~= nil and fn ~= nil and target.tOriginals[fn] == true
 end
 
--- true when sMod has a hook on sModule.sFunc that isn't switched off (the
--- park guard: a switched-off hook of BEAST's counts as missing)
+-- Whether sMod has a hook there that is still on
 Dispatcher.HookOn = function(sMod, sModule, sFunc)
 	local tMod = D.tModules[string.lower(tostring(sModule))]
 	local target = tMod and tMod.tTargets[sFunc]
@@ -611,8 +573,7 @@ Dispatcher.HookOn = function(sMod, sModule, sFunc)
 	return false
 end
 
--- true when BEAST's dispatcher is on the loaded module's function (or under
--- another mod's wrapper, which still calls it)
+-- Whether BEAST's dispatcher is there, also if another mod has wrapped it
 Dispatcher.InPlace = function(sModule, sFunc)
 	local tMod = D.tModules[string.lower(tostring(sModule))]
 	if tMod == nil then
@@ -624,7 +585,7 @@ Dispatcher.InPlace = function(sModule, sFunc)
 	return rec ~= nil and (rec.sState == "ours" or rec.sState == "left")
 end
 
--- what BEAST hooked: { sName, nInstalls, tHooks = { { sMod, sForms, nCalls, nErrors, bOff, sLastError } } }
+-- Every hooked function with its hooks, for BEAST Debug and the tests
 Dispatcher.Status = function()
 	local t = {}
 	for _, tMod in pairs(D.tModules) do

@@ -1,38 +1,20 @@
------------------------------------------------------------------------
---  BEAST.Profile: BEAST's profiler (spec 4.8; phase 2 plan step 8, 3.8).
+-- BEAST.Profile: measure how much time each mod's hooks and ticks take.
 --
---  Times each mod's hook and tick code per game frame; BEAST Debug shows
---  the slowest and the totals, and turns it on and off. Off by default.
---  Off, it costs a caller one flag check (P.bOn) and no timer read.
+-- BEAST Debug turns it on and off and shows the result. While it is off, a call costs only a
+-- check of P.bOn.
 --
---  - Who times what: the dispatcher each before and after hook, and each
---    around's own code; the tick runner each tick (BEAST.Tick). Each is a
---    region: Begin() before the mod's code, End() after. Begin gives two
---    values, not a table, so the profiler makes no garbage of its own
---    for the collector to drop into some mod's time.
---  - Self time, not total: a region's time less every region that ran
---    inside it. A running count (P.nInner) does it: each region adds its
---    total when it ends, and an enclosing region takes off what was added
---    while it ran. So BEAST's own OnAdvance hook that runs the ticks shows
---    BEAST's work, not the ticks'; a mod's hook that calls a function
---    another mod hooked shows its own code; and an around's time leaves
---    out what callNext ran: the next arounds (their own mods' time) and the
---    game's original (Skip() measures that game time). The game time stays
---    with the regions around the around: a mod's hook that calls a
---    function another mod wraps still pays for the game code it caused.
---    On and Reset leave the count alone, so a region open
---    at that moment stays right; it goes back to 0 only
---    when no region is open, so it stays small: the game's Lua numbers are
---    32-bit floats (2.73), and a large count would round short regions
---    away.
---  - Per game frame: totals over the window (since On or Reset) divided by
---    the game frames in it (BEAST.FailSafe.Frames). Page work per game
---    frame comes from the pages' own timing reports (BEAST.Swap, C14).
---  - Times come from the game's performance timer, as the ticks' budgets
---    (3.3); with no timer, nothing is timed.
---  State lives in BEASTState.tProfile (2.46); the dispatcher and the tick
---  runner read P.bOn from it directly.
------------------------------------------------------------------------
+-- Each call of a mod's code is timed from Begin() to End(), as a region. A region's time
+-- leaves out the regions inside it, so BEAST's hook that runs the ticks doesn't count the
+-- ticks' own time. P.nInner does this: each region adds its time when it ends, and the region
+-- around it subtracts what was added while it ran.
+--
+-- An around hook's time also leaves out the game code that callNext ran, which Skip() measures.
+-- A region outside the around still includes that game code.
+--
+-- P.nInner returns to 0 whenever no region is open, because the game's floats are 32-bit, and
+-- adding a short time to a large number loses it. On() and Reset() don't change it, so a region
+-- that is open at that moment stays right.
+
 local global   = _G
 local api      = global.api
 local pcall    = global.pcall
@@ -72,13 +54,13 @@ local function now()
 	return (bOk and t ~= nil) and t or nil
 end
 
--- a top-level function, so a timed call builds no closure
+-- Not a function inside ms(), so that timing a call creates no closure
 local function diffMs(tStart)
 	return api.time.PerformanceTimeToMilliseconds(api.time.DiffPerformanceTimers(api.time.GetPerformanceTimer(), tStart))
 end
 
--- ms since tStart, or nil when the timer read fails (then a region leaves the
--- count alone, so the regions inside it aren't counted twice)
+-- The ms since tStart, or nil if the timer fails. A region without a time doesn't change
+-- P.nInner.
 local function ms(tStart)
 	if tStart == nil then
 		return 0
@@ -90,7 +72,7 @@ local function ms(tStart)
 	return n > 0 and n or 0
 end
 
--- a region closes; with none open, the count goes back to 0
+-- A region ends
 local function close()
 	P.nOpen = P.nOpen - 1
 	if P.nOpen <= 0 then
@@ -99,12 +81,9 @@ local function close()
 	end
 end
 
------------------------------------------------------------------------
--- Regions (the dispatcher and the tick runner)
------------------------------------------------------------------------
-
--- before a mod's code: the start time and the running count, or nil when
--- the profiler is off (or has no timer)
+-- Before a mod's code. Returns the start time and P.nInner, or nil while the profiler is off or
+-- if the timer gives nothing. Not a table, because collecting its garbage would add to some
+-- mod's time.
 Profile.Begin = function()
 	if not P.bOn then
 		return nil
@@ -117,9 +96,10 @@ Profile.Begin = function()
 	return t, P.nInner
 end
 
--- after it: its self time goes to (sMod, sWhat). tStart, nAt: Begin's two values;
--- nGame (an around's): the game code its fnNext ran (Skip), left out of its self
--- time and left for the regions around it
+-- After a mod's code: add its time to the row for sMod and sWhat, which is "tick", or the hooked
+-- function and "before", "after" or "around".
+-- tStart, nAt  what Begin returned
+-- nGame        for an around hook, what Skip returned: the time of the game code it ran
 Profile.End = function(tStart, nAt, sMod, sWhat, nGame)
 	if tStart == nil then
 		return
@@ -146,8 +126,7 @@ Profile.End = function(tStart, nAt, sMod, sWhat, nGame)
 		P.tRows[sKey] = r
 	end
 	r.nCalls = r.nCalls + 1
-	-- a compensated sum: in the game's 32-bit floats (2.73) a plain total of
-	-- many tiny times stops growing once it is large
+	-- Kahan summation. A plain total of 32-bit floats stops growing once it is large.
 	local y = nSelf - r.nComp
 	local s = r.nMs + y
 	r.nComp = (s - r.nMs) - y
@@ -157,10 +136,9 @@ Profile.End = function(tStart, nAt, sMod, sWhat, nGame)
 	end
 end
 
--- after fnNext inside an around: the game code it ran, its time less the
--- mods' regions inside it (the next arounds), for the around's End. The count
--- isn't changed here: the regions around the around still pay for that game
--- code, as they would without the around
+-- After callNext, in an around hook. Returns the time of the game code it ran, without the
+-- mods' regions inside it. P.nInner stays as it is, so the regions outside the around still
+-- include that game code.
 Profile.Skip = function(tStart, nAt)
 	if tStart == nil then
 		return 0
@@ -178,9 +156,6 @@ Profile.Skip = function(tStart, nAt)
 	return nGame
 end
 
------------------------------------------------------------------------
--- On, off, the report (BEAST Debug)
------------------------------------------------------------------------
 Profile.On = function()
 	if P.bOn then
 		return
@@ -210,12 +185,13 @@ Profile.IsOn = function()
 	return P.bOn == true
 end
 
--- { bOn, nFrames, tRows = { { sMod, sWhat, nCalls, nMs, nMaxMs, nPerFrame } }, slowest first,
---   nMods, nBEAST (ms a game frame on average over the window, mods' code and BEAST's own; nMaxMs is
---   the slowest single call, not the worst frame), tPages = { hub = ms, park = ms } (the sum of the page's
---   last timing reports, the row helper's and the data layer's, each over its own window: an estimate, not
---   one window),
---   nOpen (regions open now: 0 between frames; more means a region that never closed) }
+-- Returns { bOn, nFrames, tRows, nMods, nBEAST, tPages, nOpen }.
+-- tRows          { sMod, sWhat, nCalls, nMs, nMaxMs, nPerFrame }, the largest nMs first.
+--                nMaxMs is the slowest single call
+-- nMods, nBEAST  average ms per game frame of the mods' code and of BEAST's own
+-- tPages         the same for the hub and park pages. An estimate, because it adds up their last
+--                timing reports, which cover different periods
+-- nOpen          regions open now. If it isn't 0 between frames, one never ended
 Profile.Report = function()
 	local nEnd = P.bOn and frames() or (P.nStopFrame or frames())
 	local nFrames = math.max(0, nEnd - (P.nStartFrame or nEnd))
@@ -240,7 +216,7 @@ Profile.Report = function()
 	local Swap = need("BEAST.Swap")
 	local bOk, W = pcall(function() return Swap and Swap.State() end)
 	if bOk and type(W) == "table" then
-		-- a page's work: the row helper's and the data layer's last timing reports
+		-- The last timing reports of each page's row badges and animal data
 		for _, tTimings in ipairs({ W.tTiming, W.tDataTiming }) do
 			for _, sWhere in ipairs({ "hub", "park" }) do
 				local t = type(tTimings) == "table" and tTimings[sWhere] or nil
@@ -253,7 +229,7 @@ Profile.Report = function()
 	return { bOn = P.bOn == true, nFrames = nFrames, tRows = tRows, nMods = nMods, nBEAST = nBEAST, tPages = tPages, nOpen = P.nOpen }
 end
 
--- the report as lines (BEAST Debug's Copy, and its panel)
+-- The report as text, with at most nMax rows
 Profile.Lines = function(nMax)
 	local t = Profile.Report()
 	local tLines = { string.format("profiler %s: %d game frames; mods %.3f ms a game frame on average, BEAST %.3f ms; open regions %d",

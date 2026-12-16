@@ -1,42 +1,19 @@
------------------------------------------------------------------------
---  BEAST.Tick: a tick per mod (spec 4.11; phase 2 plan step 2, 3.3).
+-- BEAST.Tick: call each mod's tick function every game frame.
 --
---  A mod registers  tick = { fn = function(delta, where) end,
---  where = "hub" | "park" | "any", budgetMs = 0.25 }  in AddBEASTMod.
---  BEAST calls it from its own before-hook on Game.GameScript.OnAdvance,
---  which the game calls every frame everywhere (2.37, 2.49), after the
---  fail-safe's frame watch.
+-- A mod registers it in AddBEASTMod:
+--   tick = { fn = function(delta, where) end, where = "park", budgetMs = 0.25 }
 --
---  - where, as fn gets it: "intro" (world introsequence), "hub"
---    (startscreenglobe: the main menu, franchise screens, and Trading &
---    Storage from a park, 2.50), "loading" (another world with no script),
---    else "park". In the intro and on a loading screen only where = "any"
---    ticks run. BEAST.World works the place out once a frame from one world
---    handle (GetActive) and logs each change with its name (S20 checks the
---    names).
---  - delta: OnAdvance's argument, summed over any frames the budget
---    deferred the tick, so a mod adding it up loses no time.
---  - Budget (3.3): every mod's ticks share TICK_FRAME_MS a game frame.
---    They run in turn from a rotating start: once the frame's budget is
---    spent, the rest wait and go first next frame (the first one always
---    runs). Times come from the game's performance timer, never
---    GetTotalTimeUnscaled, which may not move within a frame.
---  - Off for the run, reported: a tick that throws MAX_ERRORS times, or
---    runs over twice its budget on OVERRUN_LIMIT of its last
---    OVERRUN_WINDOW runs. A frame whose ticks take over FRAME_REPORT_MS
---    (5.4b) is reported, at most once every REPORT_EVERY frames.
---  - Each tick in its own pcall; BEAST's own code in one more (4.11): an
---    error here never reaches the game's frame.
---  - Mods off (a fail-safe stage, 4.18) or skipped: their ticks don't run.
---  - A "hub" or "park" tick runs only while that place is open, between
---    its open and close world events (BEAST.World), so never on a world
---    its close has torn down, in the frames of the switch that follows.
---    After shutdown no tick runs.
---  - A "park" tick also needs BEAST's park guard (BEAST.World.ParkSafe,
---    phase 4 plan 3.12): no world switch, the start screen not up, the
---    park's heat map advanced within the last second; it fails closed.
---  State lives in BEASTState.tTick (2.46).
------------------------------------------------------------------------
+-- fn        delta is the game's frame time in seconds, plus that of any frames the tick had to
+--           wait. where is "intro", "hub", "loading" or "park". The hub is the main menu and
+--           franchise screens, including Trading & Storage opened from a park
+-- where     "hub", "park" or "any" (default). Only "any" runs in the intro and while loading
+-- budgetMs  how long one call may take: at most 2, default 0.25
+--
+-- All ticks share 2 ms a frame. Once it is used up, the rest wait for the next frame.
+-- A tick that throws 3 times, or takes over twice its budget in 20 of its last 30 runs, is
+-- switched off until the game restarts.
+-- A park tick runs only while the park is safe to use (BEAST.World.ParkSafe).
+
 local global   = _G
 local api      = global.api
 local pcall    = global.pcall
@@ -47,13 +24,13 @@ local string   = global.string
 
 local Tick = module(...)
 
-local TICK_FRAME_MS   = 2     -- every mod's ticks together, per game frame (3.3)
-local DEFAULT_BUDGET  = 0.25  -- a tick's own budget, ms
+local TICK_FRAME_MS   = 2     -- for all ticks together, per game frame
+local DEFAULT_BUDGET  = 0.25  -- ms
 local MAX_ERRORS      = 3
-local OVERRUN_WINDOW  = 30    -- runs looked at
-local OVERRUN_LIMIT   = 20    -- of them over twice the budget: off
-local FRAME_REPORT_MS = 5     -- 5.4b
-local REPORT_EVERY    = 600   -- frames between two reports of slow frames
+local OVERRUN_WINDOW  = 30    -- how many of a tick's last runs to check
+local OVERRUN_LIMIT   = 20    -- switched off if this many took over twice its budget
+local FRAME_REPORT_MS = 5     -- log a warning when a frame's ticks take longer
+local REPORT_EVERY    = 600   -- frames between these warnings
 local WHERE           = { hub = true, park = true, any = true }
 
 Tick.TICK_FRAME_MS = TICK_FRAME_MS
@@ -74,7 +51,7 @@ if type(S.tTick) ~= "table" then
 		bNoTimer = false, bFailedLogged = false }
 end
 local T = S.tTick
--- the profiler's flag (BEAST.Profile, step 8): off, one check a tick
+-- BEAST.Profile sets P.bOn while it measures
 if type(S.tProfile) ~= "table" then
 	S.tProfile = { bOn = false }
 end
@@ -83,11 +60,7 @@ local P = S.tProfile
 local log = global.require("BEAST.Log").Append
 local need = global.require("BEAST.Modules").Loader()
 
------------------------------------------------------------------------
--- Registration (called by BEAST.Core's checkMod)
------------------------------------------------------------------------
-
--- the tick a mod's AddBEASTMod gave: BEAST's record, or nil and why
+-- Check the tick a mod registered. Returns BEAST's record of it, or nil and the reason.
 Tick.Check = function(v)
 	if type(v) ~= "table" then
 		return nil, "tick is a " .. type(v) .. ", not a table"
@@ -107,18 +80,12 @@ Tick.Check = function(v)
 		tRuns = {}, nRun = 0, nCalls = 0, nMaxMs = 0, nDeferred = 0 }
 end
 
------------------------------------------------------------------------
--- Where the player is
------------------------------------------------------------------------
--- BEAST.World works it out once a frame, from one world handle, and logs each change by name (phase 2 step 3)
 local function whereNow()
 	local World = need("BEAST.World")
 	return World ~= nil and World.Where() or "loading"
 end
 
------------------------------------------------------------------------
--- The performance timer (3.3)
------------------------------------------------------------------------
+-- Don't use GetTotalTimeUnscaled here: it may not change within a frame
 local function perfNow()
 	local bOk, t = pcall(function() return api.time.GetPerformanceTimer() end)
 	if bOk and t ~= nil then
@@ -131,6 +98,7 @@ local function perfNow()
 	return nil
 end
 
+-- The ms since tStart, or 0 if the timer doesn't work
 local function perfMs(tStart)
 	if tStart == nil then
 		return 0
@@ -141,11 +109,7 @@ local function perfMs(tStart)
 	return (bOk and type(n) == "number") and n or 0
 end
 
------------------------------------------------------------------------
--- Running the ticks
------------------------------------------------------------------------
-
--- the mods with a tick, in registration order; rebuilt when the mod list changes
+-- The mods with a tick, in registration order. Rebuilt when the number of mods changes.
 local function ticks()
 	local Core = need("BEAST.Core")
 	local tMods = Core and Core.Mods() or {}
@@ -169,7 +133,7 @@ local function switchOff(tRec, t, sWhy)
 	log("error", tRec.sName, "tick switched off for this run: " .. sWhy)
 end
 
--- after a run: errors and the overrun window
+-- After a run, count errors and overruns, and switch the tick off at the limit
 local function judge(tRec, t, bOk, sErr, nMs)
 	t.nCalls = t.nCalls + 1
 	if nMs > t.nMaxMs then
@@ -186,7 +150,7 @@ local function judge(tRec, t, bOk, sErr, nMs)
 			return
 		end
 	end
-	-- the last OVERRUN_WINDOW runs, as a ring: true when over twice the budget
+	-- tRuns holds the last OVERRUN_WINDOW runs: true if over twice the budget
 	t.nRun = t.nRun % OVERRUN_WINDOW + 1
 	t.tRuns[t.nRun] = nMs > 2 * t.nBudget
 	local nOver = 0
@@ -207,23 +171,18 @@ local function run(nDelta)
 	if FailSafe ~= nil and FailSafe.ModsOff() then
 		return
 	end
-	-- a place's ticks run only while that place is open (between its open and
-	-- close events), so never on a world its close has torn down, during the
-	-- switch that follows; after shutdown no tick runs
 	local World = need("BEAST.World")
 	if World ~= nil and World.ShutDown() then
 		return
 	end
 	local sWhere = whereNow()
+	-- False once a place has closed: the game may already be removing its world
 	local bPlaceOpen = World == nil or World.Open(sWhere)
-	-- the park guard (phase 4 plan 3.12): asked once a frame, only when a park
-	-- tick or the park fetch is due; with no world module it fails closed
+	-- ParkSafe is asked at most once a frame, and only when something needs it
 	local bParkAsked, bParkSafe = false, false
 	local nSpent = 0
-	-- the park fetch (5d E5; ZBM plan B8) first: its work counts against the
-	-- frame's shared budget. Idle (no job, no start due), it isn't called and
-	-- the guard isn't asked for it; a job in hand is never idle, so a frame
-	-- the guard doesn't pass still drops it
+	-- BEAST.ParkFetch goes first and uses the same 2 ms. It is called even when the park
+	-- isn't safe, so that it drops the job it is working on.
 	local ParkFetch = need("BEAST.ParkFetch")
 	if ParkFetch ~= nil then
 		local bIdleOk, bIdle = pcall(ParkFetch.Idle)
@@ -261,7 +220,7 @@ local function run(nDelta)
 		end
 		if bRuns then
 			if nRan > 0 and nSpent >= TICK_FRAME_MS then
-				-- the frame's budget is spent: wait, and go first next frame
+				-- No time left: wait, and go first in the next frame
 				t.nPending = t.nPending + nDelta
 				t.nDeferred = t.nDeferred + 1
 				nFirstDeferred = nFirstDeferred or i
@@ -286,11 +245,11 @@ local function run(nDelta)
 				judge(tRec, t, bOk, sErr, nMs)
 			end
 		else
-			-- not its place: frames there aren't owed to it
+			-- Not allowed to run now, so don't add this frame to its next delta
 			t.nPending = 0
 		end
 	end
-	-- round robin: the deferred go first next frame; otherwise the start moves on
+	-- Next frame, start with the first tick that had to wait, or else move on by one
 	T.nStart = nFirstDeferred or (T.nStart % n + 1)
 	if nSpent > FRAME_REPORT_MS then
 		T.nSlow = T.nSlow + 1
@@ -302,7 +261,7 @@ local function run(nDelta)
 	end
 end
 
--- every game frame, from BEAST's before-hook on Game.GameScript.OnAdvance
+-- Called every game frame, from BEAST's hook on Game.GameScript.OnAdvance
 Tick.Run = function(nDelta)
 	local bOk, sErr = pcall(run, nDelta)
 	if not bOk and not T.bFailedLogged then
@@ -311,7 +270,7 @@ Tick.Run = function(nDelta)
 	end
 end
 
--- for BEAST Debug and tests: { { sMod, sWhere, nBudget, nCalls, nMaxMs, nErrors, nDeferred, bOff } }
+-- One summary per tick, for the tests
 Tick.Status = function()
 	local t = {}
 	for _, tRec in ipairs(T.tList) do

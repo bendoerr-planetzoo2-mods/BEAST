@@ -1,48 +1,34 @@
------------------------------------------------------------------------
---  BEAST.ModPages: mods' own pages (phase 4 plan 5d E1; Trade Center
---  Master release 1 plan step B4, decisions 3.2 and 3.3; Zoo Breeding
---  Master release 1 plan step B6, decision 3.4: pages in the zoo).
+-- BEAST.ModPages: pages of their own for mods, in the hub or in a park.
 --
---  A mod declares its pages in AddBEASTMod, with a script on the page they
---  live on to draw them:
---    pages = { { name = "SalesDesk", title = "TCM Sales Desk", icon = "img/icons/IconTrade.svg" } },
---    hub = { scripts = { "js/mods/tcm/hub.js" } },
---  or, for a page in the zoo:
---    pages = { { name = "Main", title = "Zoo Breeding Master", where = "park" } },
---    park = { scripts = { "js/mods/zbm/park.js" } },
---  name: letters, digits and _, from a letter, each once; title: the
---  header's text, at most TITLE_MAX characters; icon: one of the game's
---  icons, "img/icons/<name>.svg", drawn before the title as the game's card
---  header draws its icon (Container.css .Container_headerIcon), or left out;
---  width: the most the card may be wide, in rem, WIDTH_MIN to WIDTH_MAX,
---  centred; left out, it is 92% of the screen. A rem grows with the screen's
---  shorter side (the game's UIScale.js, mode 3), so on a wide screen a card
---  as wide as the screen leaves its contents room they weren't made for;
---  where: "hub" (or left out) or "park". A pages field BEAST can't read
---  skips the mod, saying why.
+-- A mod declares its pages in AddBEASTMod, with a script that draws them:
+--   pages = { { name = "SalesDesk", title = "TCM Sales Desk", icon = "img/icons/IconTrade.svg" } },
+--   hub = { scripts = { "js/mods/tcm/hub.js" } },
+-- or, for a page in a park:
+--   pages = { { name = "Main", title = "Zoo Breeding Master", where = "park" } },
+--   park = { scripts = { "js/mods/zbm/park.js" } },
 --
---  A page is a panel in the page it lives on, not a view of its own (TCM
---  plan 3.2, ZBM plan 3.4): BEAST draws its frame and the mod's script on
---  that page fills its body (js/beast/pages.js). A hub page belongs to
---  Animal Trading & Storage: it shows only while that is open and closes
---  with it. A park page shows in a zoo, over its HUD, and goes with the
---  park page at the world's end. Esc and its X close the page only (owner,
---  2026-12-09).
+-- name   letters, digits and _, starting with a letter, at most 40 characters
+-- title  the text in the header, at most 80 characters
+-- icon   one of the game's icons, img/icons/<name>.svg. Optional
+-- width  the widest the page may be, 40 to 200 rem. Default: 92% of the screen
+-- where  "hub" (default) or "park"
+-- A mod with a page that BEAST can't use is skipped, and the log says why.
 --
---  On the mod's handle: handle.page(name) -> { Show(data), Hide(),
---  Send(event, data), OnEvent(fn(event, text)) }, dot or colon calls;
---  nil, logged, for a page the mod didn't declare. Show, Hide and Send go
---  to the pages of the page's kind open now, hub or park (event
---  BEAST_Page); each returns true when its message went, not when the page
---  shows: a hub page shows only while Animal Trading & Storage is open, and
---  otherwise logs that it didn't. The page's
---  send(event, text) comes back as BEAST_PageEvent
---  "mod<TAB>page<TAB>event<TAB>text", from the page it lives on only, to
---  the page's OnEvent listeners,
---  each in its own pcall, off after MAX_ERRORS; OnEvent returns the
---  function that removes it, and the same function added again is one
---  listener. None run while BEAST's mods are off, nor for a dropped mod.
------------------------------------------------------------------------
+-- BEAST draws the page's frame, and the mod's script fills it (js/beast/pages.js). A hub page
+-- shows only while Animal Trading & Storage is open, and closes with it. A park page shows over
+-- the park's HUD, and closes with the park. Esc and the X close only the page.
+--
+-- handle.page(name), on the handle that add() returned, gives the page, or nil if the mod didn't
+-- declare it:
+--   page.Show(data), page.Hide(), page.Send(event, data)
+--       Return false if BEAST's mods are off or the mod was dropped. true doesn't mean that the
+--       page got the message or shows.
+--   page.OnEvent(function(event, text) end)
+--       Hears what the page sends with send(event, text). Returns a function that stops it,
+--       or false if the listener was refused.
+-- These work with a dot or a colon. A listener that throws MAX_ERRORS times is switched off
+-- until the game restarts. None run while BEAST's mods are off.
+
 local global   = _G
 local pcall    = global.pcall
 local type     = global.type
@@ -82,7 +68,7 @@ local P = S.tModPages
 local log = global.require("BEAST.Log").Append
 local need = global.require("BEAST.Modules").Loader()
 
--- one declared page, checked; or nil and why
+-- Check one page. Returns BEAST's record of it, or nil and the reason.
 local function checkPage(v, tSeen, tScripts)
 	if type(v) ~= "table" then
 		return nil, "a page is a " .. type(v) .. ", not a table"
@@ -119,9 +105,8 @@ local function checkPage(v, tSeen, tScripts)
 	return { sName = v.name, sTitle = v.title, sIcon = v.icon, nWidth = v.width, sWhere = sWhere }
 end
 
--- a mod's pages field (AddBEASTMod), checked: the pages, or nil and why.
--- vScripts: { hub = true, park = true } for the pages the mod has scripts
--- on, which draw the pages' bodies (a boolean: hub scripts or none)
+-- Check a mod's pages field. Returns the pages, or nil and the reason.
+-- vScripts: { hub = true, park = true } for where the mod has scripts. true means only the hub.
 ModPages.Check = function(v, vScripts)
 	local tScripts = type(vScripts) == "table" and vScripts or { hub = vScripts == true }
 	if type(v) ~= "table" then
@@ -147,8 +132,7 @@ ModPages.Check = function(v, vScripts)
 	return tPages
 end
 
--- what a page's list carries for a mod: the names, titles, icons and widths
--- of its pages that live on that page (sWhere: "hub" or "park"); nil for none
+-- The mod's pages on sWhere ("hub" or "park"), for that page's mod list, or nil if none
 ModPages.ListFor = function(tRec, sWhere)
 	local tOut = {}
 	for _, t in ipairs(tRec.tModPages or {}) do
@@ -164,7 +148,7 @@ local function modsOff()
 	return FailSafe ~= nil and FailSafe.ModsOff() == true
 end
 
--- the declared page: its record, or nil
+-- The mod's page with this name, or nil
 local function declared(tRec, sPage)
 	for _, t in ipairs(tRec.tModPages or {}) do
 		if t.sName == sPage then
@@ -174,7 +158,7 @@ local function declared(tRec, sPage)
 	return nil
 end
 
--- to the pages of the page's kind open now (hub or park)
+-- Send a message to the open hub or park page, whichever this page belongs to
 local function push(tRec, sPage, tMsg)
 	if tRec.bDropped or modsOff() then
 		return false
@@ -189,7 +173,7 @@ local function push(tRec, sPage, tMsg)
 	return bOk
 end
 
--- a listener on one of tRec's pages: the function that removes it, or false
+-- Add a listener for one of the mod's pages. Returns the function that removes it, or false.
 local function listen(tRec, sPage, fn)
 	if tRec.bDropped then
 		return false
@@ -218,7 +202,7 @@ local function listen(tRec, sPage, fn)
 	end
 end
 
--- the page's object on the handle; a dot or colon call
+-- What handle.page(name) returns. args() drops the object that a colon call adds.
 local function pageObject(tRec, sPage)
 	local o = {}
 	local function args(a, b, c)
@@ -251,8 +235,7 @@ local function pageObject(tRec, sPage)
 	return o
 end
 
--- handle.page(name) for a mod that declared pages (BEAST.Core); each page's
--- kind kept for its events (PageEvent)
+-- Add handle.page(name), and note where each page lives for PageEvent
 ModPages.Handle = function(tRec, tHandle)
 	P.tWhere = P.tWhere or {}
 	for _, t in ipairs(tRec.tModPages or {}) do
@@ -273,8 +256,7 @@ ModPages.Handle = function(tRec, tHandle)
 	end
 end
 
--- a page's event (BEAST_PageEvent, "mod\tpage\tevent\ttext"), from the page
--- it lives on (sWhere: "hub" or "park")
+-- Handle BEAST_PageEvent, "mod<TAB>page<TAB>event<TAB>text", from the hub or park page
 ModPages.PageEvent = function(sWhere, vLine)
 	if type(vLine) ~= "string" then
 		log("warn", "BEAST", "a page event that isn't text (" .. type(vLine) .. ") from the " .. tostring(sWhere) .. " page")
@@ -285,7 +267,7 @@ ModPages.PageEvent = function(sWhere, vLine)
 		log("warn", "BEAST", "a page event BEAST can't read: " .. string.sub(vLine, 1, 80))
 		return
 	end
-	-- a page's events come from the page it lives on: one from another page is a mod's bug
+	-- An event for a page that lives elsewhere is a mistake in the mod
 	local sHome = P.tWhere and P.tWhere[sMod .. "\t" .. sPage]
 	if sHome ~= sWhere then
 		log("warn", "BEAST", "a page event from the " .. tostring(sWhere) .. " page for " .. (sHome and ("a " .. sHome .. " page")
@@ -314,7 +296,7 @@ ModPages.PageEvent = function(sWhere, vLine)
 	end
 end
 
--- for BEAST Debug and tests
+-- For the tests
 ModPages.State = function()
 	local nListeners = 0
 	for _, t in ipairs(P.tListeners) do
