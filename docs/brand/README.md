@@ -9,7 +9,8 @@ For the readme, documentation, a website and anything else outside the game. Scr
 | [beast-wordmark.svg](beast-wordmark.svg) | Anywhere the wordmark is shown. The letters are shapes, so it looks the same without the fonts |
 | [beast-wordmark-text.svg](beast-wordmark-text.svg) | Editing the wordmark. The letters are live text and need Montserrat and Inter installed |
 | [beast-paw.svg](beast-paw.svg) | Small square spots: an avatar, a favicon, an app icon |
-| [how-beast-works.svg](how-beast-works.svg) | The readme's diagram |
+| [how-beast-works.svg](how-beast-works.svg) | The readme's diagram, with the letters as shapes |
+| [how-beast-works-text.svg](how-beast-works-text.svg) | Editing the diagram. Live text, like the editable wordmark |
 
 ## Colours
 
