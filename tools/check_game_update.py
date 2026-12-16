@@ -1,179 +1,215 @@
-"""BEAST's game-update check (spec 4.19; phase 1 plan step 10).
+"""Report which game files BEAST depends on changed between two game builds.
 
-After a game update, make a new game source pack (tools/export_game_source.py) and compare it with the
-last one over the files BEAST depends on. A changed file means re-testing BEAST before players update.
+Run after each game update. If it reports a problem, re-test BEAST.
 
-usage:
-  python check_game_update.py --old <game source pack> --new <game source pack> [--pages <beast.pages.lua>] [--module <Module> ...]
+Usage:
+  python tools/check_game_update.py --old PACK --new PACK
+      [--module MODULE ...] [--pages FILE] [--fieldkit FILE]
 
-A mod's maintainer adds the game modules their mod hooks with --module (phase 2 plan G11): BEAST.Pages lists
-only what BEAST itself depends on, and BEAST Debug lists every mod's hooks.
+Inputs:
+  --old, --new  Game source packs made by tools/export_game_source.py.
+  --module      Extra game module to compare, such as one your mod hooks.
+                Repeatable.
+  --pages       BEAST's dependency list. Default: beast.pages.lua.
+  --fieldkit    Stylesheet whose CSS variables are checked against the new
+                build. Default: BEAST's fieldkit.css.
 
-The list of files comes from BEAST's own data module, packs/BEAST/Main/beast.pages.lua (BEAST.Pages), so
-it can't drift from what BEAST's code hooks:
-  - sModule / sController values: game Lua modules, found as lua/*/<module in lower case>.lua;
-  - sFile / sGameFile / sEntryScript values: paths in the pack (the launchers, entry scripts, page files).
-A Lua module is compared by its bytecode, <path>.bin, which the pack ships beside the decompiled text (issue #61):
-two different bytecodes can decompile to the same text, and from 26547737 to 27123509 one did
-(editors.select.multiselectmode: bytecode changed, decompiled text the same once the headers are left out). When either pack has no .bin for a module, it falls back to the decompiled
-text and says so on that row. That text starts with two header lines that name the pack's own folder (and so
-the build); they are left out of the comparison, so every Lua file doesn't show as changed.
+Output:
+  - Each file that changed or is missing, and a count of the rest.
+  - CSS variables that are not defined in the new build.
 
-It also checks that every game CSS variable BEAST's field kit reads (css/beast/fieldkit.css, var(--...)) is still
-defined in the new pack's ui/css/project/Shared.css: a variable renamed or dropped by an update makes its
-declarations invalid, and Gameface drops them without a word (the Old Man on #87).
-
-Exit code: 0 when every file is the same and every variable defined, 1 when any changed or is missing, 2 on a
-usage error.
+Exit codes:
+  0  No problems.
+  1  A file changed or is missing, or a CSS variable is undefined.
+  2  Invalid arguments.
 """
 import argparse
 import json
-import os
 import re
 import sys
+from pathlib import Path
+from typing import NamedTuple
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_PAGES = os.path.join(HERE, "..", "packs", "BEAST", "Main", "beast.pages.lua")
-DEFAULT_FIELDKIT = os.path.join(HERE, "..", "packs", "BEAST", "UI", "UIGameface", "css", "beast", "fieldkit.css")
+BEAST = Path(__file__).resolve().parents[1] / "packs" / "BEAST"
+DEFAULT_PAGES = BEAST / "Main" / "beast.pages.lua"
+DEFAULT_FIELDKIT = BEAST / "UI" / "UIGameface" / "css" / "beast" / "fieldkit.css"
 SHARED_CSS = "ui/css/project/Shared.css"
+
 VAR_USE = re.compile(r"var\(\s*--([\w-]+)")
 VAR_DEF = re.compile(r"--([\w-]+)\s*:")
 COMMENT = re.compile(r"/\*.*?\*/", re.S)
-HEADER = ("-- Decompiled using", "-- Command line:")
+
+HEADER = (b"-- Decompiled using", b"-- Command line:")
 FIELD = re.compile(r'\b(sModule|sController|sFile|sGameFile|sEntryScript)\s*=\s*"([^"]+)"')
 
 
+class Row(NamedTuple):
+    """The comparison of one dependency.
+
+    result  "same", "changed", "changed (moved from PATH)", "missing in old",
+            "missing in new" or "missing in both".
+    basis   What was compared: "bytecode" or "text: no bytecode in old|new|either"
+            for Lua, "bytes" for other files, "" if nothing was compared.
+    """
+    name: str
+    path: str
+    result: str
+    basis: str
+
+
 def dependencies(pages_path):
-    """(modules, files) named in BEAST.Pages, in file order, without repeats."""
-    with open(pages_path, encoding="utf-8") as f:
-        text = f.read()
-    modules, files = [], []
-    for kind, value in FIELD.findall(text):
-        target = modules if kind in ("sModule", "sController") else files
-        if value not in target:
-            target.append(value)
-    return modules, files
+    """Return (modules, files) from the dependency list, without duplicates."""
+    fields = FIELD.findall(Path(pages_path).read_text(encoding="utf-8"))
+    modules = [value for kind, value in fields if kind in ("sModule", "sController")]
+    files = [value for kind, value in fields if kind not in ("sModule", "sController")]
+
+    return list(dict.fromkeys(modules)), list(dict.fromkeys(files))
 
 
 def module_file(pack, module):
-    """The pack-relative path of a module's decompiled Lua, or None."""
-    name = module.lower() + ".lua"
-    lua = os.path.join(pack, "lua")
-    if not os.path.isdir(lua):
-        return None
-    for group in sorted(os.listdir(lua)):
-        if os.path.isfile(os.path.join(lua, group, name)):
-            return "lua/" + group + "/" + name
-    return None
+    """Return the path of a module's decompiled Lua in the pack, or None."""
+    found = sorted(Path(pack, "lua").glob(f"*/{module.lower()}.lua"))
+    return found[0].relative_to(pack).as_posix() if found else None
 
 
 def content(pack, rel):
-    """A file's bytes, less the decompiler's header lines for Lua."""
-    with open(os.path.join(pack, rel), "rb") as f:
-        data = f.read()
+    """Return a file's bytes. For Lua, omit the decompiler's header.
+
+    The header names the pack's folder, so it differs between packs.
+    """
+    data = Path(pack, rel).read_bytes()
+
     if rel.endswith(".lua"):
-        lines = data.split(b"\n")
-        data = b"\n".join(l for l in lines if not l.lstrip(b"\xef\xbb\xbf").startswith(tuple(h.encode() for h in HEADER)))
+        lines = data.removeprefix(b"\xef\xbb\xbf").split(b"\n")
+        data = b"\n".join(line for line in lines if not line.startswith(HEADER))
+
     return data
 
 
 def build_of(pack):
+    """Return the pack's Steam build, or "?" if unknown."""
     try:
-        with open(os.path.join(pack, "MANIFEST.json"), encoding="utf-8") as f:
-            return json.load(f).get("steam_build", "?")
+        return json.loads(Path(pack, "MANIFEST.json").read_text(encoding="utf-8")).get("steam_build", "?")
     except (OSError, ValueError):
         return "?"
 
 
 def same_lua(old, new, rel):
-    """(same?, basis) for a Lua module at rel in both packs: by bytecode when both have <rel>.bin, else by text."""
-    has = [os.path.isfile(os.path.join(pack, rel + ".bin")) for pack in (old, new)]
-    if all(has):
-        with open(os.path.join(old, rel + ".bin"), "rb") as a, open(os.path.join(new, rel + ".bin"), "rb") as b:
-            return a.read() == b.read(), "bytecode"
-    where = "either" if not any(has) else ("old" if not has[0] else "new")
-    return content(old, rel) == content(new, rel), "text: no .bin in " + where
+    """Compare a Lua module in two packs. Return (same, basis).
+
+    Compares bytecode (.bin), because different bytecode can decompile to
+    identical text. Compares the text if either pack has no .bin.
+    """
+    in_old, in_new = (Path(pack, rel + ".bin").is_file() for pack in (old, new))
+
+    if in_old and in_new:
+        return content(old, rel + ".bin") == content(new, rel + ".bin"), "bytecode"
+
+    if in_old:
+        where = "new"
+    elif in_new:
+        where = "old"
+    else:
+        where = "either"
+
+    return content(old, rel) == content(new, rel), f"text: no bytecode in {where}"
 
 
-def compare_detailed(old, new, pages_path, extra_modules=()):
-    """[(name, path, result, basis)]: compare()'s rows plus how a 'same'/'changed' was decided:
-    'bytecode', 'text: no .bin in old|new|either' (a Lua module), 'bytes' (any other file), '' (missing/moved)."""
+def compare(old, new, pages_path, extra_modules=()):
+    """Compare every dependency in two packs. Return a list of Rows."""
     modules, files = dependencies(pages_path)
-    modules = modules + [m for m in extra_modules if m not in modules]
-    rows = []
+    modules = list(dict.fromkeys([*modules, *extra_modules]))
+
     items = [(m, module_file(old, m), module_file(new, m)) for m in modules]
-    items += [(f, f if os.path.isfile(os.path.join(old, f)) else None, f if os.path.isfile(os.path.join(new, f)) else None) for f in files]
+
+    for f in files:
+        in_old, in_new = (Path(pack, f).is_file() for pack in (old, new))
+        items.append((f, f if in_old else None, f if in_new else None))
+
+    rows = []
+
     for name, p_old, p_new in items:
         if p_old is None and p_new is None:
-            rows.append((name, "", "missing in both", ""))
+            rows.append(Row(name, "", "missing in both", ""))
+
         elif p_old is None:
-            rows.append((name, p_new, "missing in old", ""))
+            rows.append(Row(name, p_new, "missing in old", ""))
+
         elif p_new is None:
-            rows.append((name, p_old, "missing in new", ""))
+            rows.append(Row(name, p_old, "missing in new", ""))
+
         elif p_old != p_new:
-            rows.append((name, p_new, "changed (moved from " + p_old + ")", ""))
+            rows.append(Row(name, p_new, f"changed (moved from {p_old})", ""))
+
         elif p_new.startswith("lua/") and p_new.endswith(".lua"):
             same, basis = same_lua(old, new, p_new)
-            rows.append((name, p_new, "same" if same else "changed", basis))
+            rows.append(Row(name, p_new, "same" if same else "changed", basis))
+
         else:
-            rows.append((name, p_new, "same" if content(old, p_old) == content(new, p_new) else "changed", "bytes"))
+            same = content(old, p_old) == content(new, p_new)
+            rows.append(Row(name, p_new, "same" if same else "changed", "bytes"))
+
     return rows
 
 
 def missing_variables(pack, css_path):
-    """The variables a stylesheet reads that neither it nor the pack's Shared.css defines, sorted; None when the pack
-    has no Shared.css (its row in the comparison says so)."""
-    shared = os.path.join(pack, SHARED_CSS)
-    if not os.path.isfile(shared):
+    """Return the CSS variables a stylesheet uses that are not defined.
+
+    Definitions can be in the stylesheet or the pack's Shared.css. Returns
+    None if the pack has no Shared.css.
+    """
+    shared = Path(pack, SHARED_CSS)
+    if not shared.is_file():
         return None
-    with open(css_path, encoding="utf-8") as f:
-        css = COMMENT.sub("", f.read())
-    with open(shared, encoding="utf-8") as f:
-        defined = set(VAR_DEF.findall(COMMENT.sub("", f.read())))
-    own = set(VAR_DEF.findall(css))
-    return sorted(set(VAR_USE.findall(css)) - own - defined)
 
+    css = COMMENT.sub("", Path(css_path).read_text(encoding="utf-8"))
+    used = set(VAR_USE.findall(css))
+    defined = set(VAR_DEF.findall(css + COMMENT.sub("", shared.read_text(encoding="utf-8"))))
 
-def compare(old, new, pages_path, extra_modules=()):
-    """[(name, path, result)], result: 'same' | 'changed' | 'missing in old' | 'missing in new' | 'missing in both'.
-    extra_modules: more game modules to compare (--module): the ones a mod hooks, which BEAST.Pages can't list."""
-    return [row[:3] for row in compare_detailed(old, new, pages_path, extra_modules)]
+    return sorted(used - defined)
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(description="Compare BEAST's dependency files between two game source packs.")
-    p.add_argument("--old", required=True, help="the last game source pack (folder)")
-    p.add_argument("--new", required=True, help="the new game source pack (folder)")
-    p.add_argument("--pages", default=DEFAULT_PAGES, help="BEAST's beast.pages.lua")
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--old", required=True, help="game source pack of the old build")
+    p.add_argument("--new", required=True, help="game source pack of the new build")
+    p.add_argument("--pages", default=DEFAULT_PAGES, help="BEAST's dependency list (default: beast.pages.lua)")
     p.add_argument("--module", action="append", default=[], metavar="MODULE",
-                   help="also compare this game module, e.g. one your mod hooks (repeatable; BEAST Debug lists every mod's hooks)")
-    p.add_argument("--fieldkit", default=DEFAULT_FIELDKIT, help="BEAST's fieldkit.css, whose game variables are checked")
+                   help="extra game module to compare; repeatable")
+    p.add_argument("--fieldkit", default=DEFAULT_FIELDKIT,
+                   help="stylesheet whose CSS variables are checked (default: fieldkit.css)")
     args = p.parse_args(argv)
-    for d in (args.old, args.new):
-        if not os.path.isdir(d):
-            print(f"not a folder: {d}", file=sys.stderr)
+
+    for pack in (args.old, args.new):
+        if not Path(pack).is_dir():
+            print(f"not a folder: {pack}", file=sys.stderr)
             return 2
-    rows = compare_detailed(args.old, args.new, args.pages, args.module)
-    print(f"BEAST's dependencies: build {build_of(args.old)} -> build {build_of(args.new)}")
-    width = max(len(r[0]) for r in rows) if rows else 0
-    for name, path, result, basis in rows:
-        note = f"  [{basis}]" if basis.startswith("text") else ""
-        print(f"  {result:<16} {name:<{width}}  {path if path != name else ''}{note}".rstrip())
-    changed = [r for r in rows if r[2] != "same"]
-    print(f"{len(rows) - len(changed)} same, {len(changed)} changed or missing")
-    lua = [r for r in rows if r[3] == "bytecode" or r[3].startswith("text")]
-    by_text = [r for r in lua if r[3].startswith("text")]
-    print(f"Lua modules: {len(lua) - len(by_text)} compared by bytecode, {len(by_text)} by decompiled text"
-          + (" (no .bin in a pack: a decompiler can print two different bytecodes the same, so 'same' there is weaker)" if by_text else ""))
+
+    rows = compare(args.old, args.new, args.pages, args.module)
+    problems = [r for r in rows if r.result != "same"]
+    by_text = [r for r in rows if r.basis.startswith("text")]
+
+    print(f"Game files BEAST depends on, build {build_of(args.old)} -> {build_of(args.new)}:")
+
+    width = max((len(r.result) for r in problems), default=0)
+    for r in problems:
+        note = f"  (compared as {r.basis})" if r in by_text else ""
+        print(f"  {r.result:<{width}}  {r.path or r.name}{note}")
+
+    print(f"{len(rows) - len(problems)} same, {len(problems)} changed or missing")
+
+    if by_text:
+        print(f"{len(by_text)} Lua modules compared by decompiled text, which can miss changes")
+
     missing = missing_variables(args.new, args.fieldkit)
-    if missing is not None:
-        if missing:
-            print(f"Field kit variables missing from the new Shared.css: {', '.join('--' + v for v in missing)}")
-        else:
-            print("Field kit variables: every one defined in the new Shared.css")
-    if changed or missing:
-        print("Re-test BEAST on the new build before players update (spec 4.19).")
-    return 1 if changed or missing else 0
+    if missing:
+        print(f"CSS variables not defined in the new build: {', '.join('--' + v for v in missing)}")
+
+    if not problems and not missing:
+        return 0
+
+    print("Re-test BEAST on the new build.")
+    return 1
 
 
 if __name__ == "__main__":

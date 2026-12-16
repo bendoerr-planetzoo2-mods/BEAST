@@ -1,6 +1,7 @@
-"""Offline test of tools/check_game_update.py (phase 1 plan step 10; spec 4.19), on two small made-up packs.
+"""Test tools/check_game_update.py on two small made-up game source packs.
 
-Run from the repo root with any Python 3:  python tests/test_check_game_update.py
+Usage:
+  python tests/test_check_game_update.py
 """
 import contextlib
 import io
@@ -25,9 +26,8 @@ Pages.tDepends = { { sModule = "Database.Main", sWhy = "x" } }
 Pages.tPageFiles = { { sFile = "ui/js/common/lib/preact.js", sWhy = "x" } }
 '''
 
-
-# the game variables BEAST's fieldkit.css reads, all defined in Shared.css at build 27123509 (checked with
-# missing_variables against that pack); a new one is added here once checked the same way
+# The game's CSS variables that fieldkit.css uses. Before adding one, check that
+# the game's Shared.css defines it.
 GAME_VARIABLES = frozenset({
     "black-triplet",
     "blue",
@@ -53,6 +53,7 @@ GAME_VARIABLES = frozenset({
     "whiteDisabled",
     "workshop",
 })
+
 
 def write(root, rel, text):
     path = os.path.join(root, rel)
@@ -94,7 +95,10 @@ class CheckGameUpdate(unittest.TestCase):
         self.tmp.cleanup()
 
     def results(self):
-        return {name: result for name, _, result in cgu.compare(self.old, self.new, self.pages)}
+        return {row.name: row.result for row in cgu.compare(self.old, self.new, self.pages)}
+
+    def basis(self):
+        return {row.name: (row.result, row.basis) for row in cgu.compare(self.old, self.new, self.pages)}
 
     def test_list_comes_from_beast_pages(self):
         modules, files = cgu.dependencies(self.pages)
@@ -134,8 +138,6 @@ class CheckGameUpdate(unittest.TestCase):
         self.assertIn("--pink-triplet", out.getvalue())
 
     def test_beast_field_kit_reads_only_game_variables(self):
-        """Every var() in BEAST's own fieldkit.css is defined by fieldkit.css or the game, checked against the game's
-        variable names recorded here; run the check against a real pack for the full list."""
         with open(cgu.DEFAULT_FIELDKIT, encoding="utf-8") as f:
             css = cgu.COMMENT.sub("", f.read())
         self.assertEqual(sorted(set(cgu.VAR_USE.findall(css)) - set(cgu.VAR_DEF.findall(css)) - GAME_VARIABLES), [])
@@ -146,28 +148,21 @@ class CheckGameUpdate(unittest.TestCase):
         self.assertEqual(cgu.main(["--old", self.old, "--new", os.path.join(self.tmp.name, "nope"), "--pages", self.pages]), 2)
 
     def test_a_mods_own_modules(self):
-        # --module: a module a mod hooks joins the comparison (phase 2 plan G11)
         write(self.old, "lua/Content0/managers.testmanager.lua", lua("1", "M.Advance = 1\n"))
         write(self.new, "lua/Content0/managers.testmanager.lua", lua("2", "M.Advance = 2\n"))
-        r = {name: result for name, _, result in cgu.compare(self.old, self.new, self.pages, ["Managers.TestManager", "UI2.ViewWrapper"])}
-        self.assertEqual(r["Managers.TestManager"], "changed")
-        self.assertEqual(list(r).count("UI2.ViewWrapper"), 1)
+        rows = cgu.compare(self.old, self.new, self.pages, ["Managers.TestManager", "UI2.ViewWrapper"])
+        names = [row.name for row in rows]
+        self.assertEqual(rows[names.index("Managers.TestManager")].result, "changed")
+        self.assertEqual(names.count("UI2.ViewWrapper"), 1)
         self.assertEqual(cgu.main(["--old", self.old, "--new", self.old, "--pages", self.pages, "--module", "Managers.TestManager"]), 0)
 
-    # issue #61: a Lua module is judged by its bytecode (<path>.bin) when both packs have it, because the
-    # decompiled text both changes without a bytecode change (decompiler noise) and can stay the same across one.
-    def basis(self):
-        return {name: (result, how) for name, _, result, how in cgu.compare_detailed(self.old, self.new, self.pages)}
-
     def test_same_text_different_bytecode_is_changed(self):
-        # the miss: luadec can print two different bytecodes as the same text (e.g. a line-info-only change)
         for root, code in ((self.old, b"\x1bLua\x53 v1"), (self.new, b"\x1bLua\x53 v2")):
             write_bytes(root, "lua/GameMain/ui2.viewwrapper.lua.bin", code)
         self.assertEqual(self.results()["UI2.ViewWrapper"], "changed")
         self.assertEqual(self.basis()["UI2.ViewWrapper"], ("changed", "bytecode"))
 
     def test_different_text_same_bytecode_is_same(self):
-        # the noise: the same bytecode decompiled differently by a re-export
         for root in (self.old, self.new):
             write_bytes(root, "lua/Content0/ui.controllers.frontendui.lua.bin", b"\x1bLua\x53 same")
         self.assertEqual(self.results()["UI.Controllers.FrontEndUI"], "same")
@@ -179,17 +174,15 @@ class CheckGameUpdate(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             cgu.main(["--old", self.old, "--new", self.new, "--pages", self.pages])
-        self.assertIn("text: no .bin in new", out.getvalue())
+        self.assertIn("text: no bytecode in new", out.getvalue())
         self.assertIn("by decompiled text", out.getvalue())
-        self.assertEqual(self.basis()["UI.Controllers.FrontEndUI"], ("changed", "text: no .bin in new"))
-        self.assertEqual(self.basis()["UI2.ViewWrapper"], ("same", "text: no .bin in either"))
+        self.assertEqual(self.basis()["UI.Controllers.FrontEndUI"], ("changed", "text: no bytecode in new"))
+        self.assertEqual(self.basis()["UI2.ViewWrapper"], ("same", "text: no bytecode in either"))
 
     def test_beast_pages_lists_every_hook(self):
-        # the real data module: every hooked module and the page files are in the list
         modules, files = cgu.dependencies(cgu.DEFAULT_PAGES)
         for m in ("UI2.ViewWrapper", "UI.Controllers.FrontEndUI", "UI.Controllers.HUDUI", "Game.GameScript", "Database.Main",
                   "Environment.Environment", "GameHelpers.ModeHelper",
-                  # the park guard's (phase 4 plan 3.12)
                   "Managers.HeatMapManager", "StartScreen.Shared.StartScreenHUD"):
             self.assertIn(m, modules)
         for f in ("ui/Frontend.html", "ui/HUD.html", "ui/js/common/lib/preact.js"):
