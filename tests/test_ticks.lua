@@ -149,7 +149,7 @@ game({ mod("Heavy", tick("H", "any", 2, 3)), mod("Light", tick("L", "any", nil, 
 G.advance(2)
 check(calls() == "H,L,H", "a heavy tick that goes first still runs, and the next one waits")
 
--- A tick that keeps failing or going over its budget is switched off
+-- A tick that keeps failing or going over twice its budget is switched off
 local nThrows = 0
 game({
 	mod("Thrower", { fn = function() nThrows = nThrows + 1; error("tick boom") end }),
@@ -180,14 +180,14 @@ for _, s in ipairs(Tick.Status()) do
 		tSlow = s
 	end
 end
-check(not tSlow.bOff, "after 19 runs over its budget the tick is still on")
+check(not tSlow.bOff, "after 19 runs over twice its budget the tick is still on")
 G.advance(1)
 for _, s in ipairs(Tick.Status()) do
 	if s.sMod == "Slow" then
 		tSlow = s
 	end
 end
-check(tSlow.bOff and G.logHas("over twice its budget of 0.25 ms on 20 of its last 30 runs"), "after 20 of its last 30 runs over its budget it is switched off")
+check(tSlow.bOff and G.logHas("over twice its budget of 0.25 ms on 20 of its last 30 runs"), "after 20 of its last 30 runs over twice its budget it is switched off")
 G.advance(60)
 local tHalf = nil
 for _, s in ipairs(Tick.Status()) do
@@ -195,7 +195,7 @@ for _, s in ipairs(Tick.Status()) do
 		tHalf = s
 	end
 end
-check(not tHalf.bOff and tHalf.nCalls == 80, "a tick over its budget every other run stays on: " .. tostring(tHalf.nCalls))
+check(not tHalf.bOff and tHalf.nCalls == 80, "a tick over twice its budget every other run stays on: " .. tostring(tHalf.nCalls))
 
 game({ mod("Hog", tick("hog", "any", 2, 6)) })
 G.advance(5)

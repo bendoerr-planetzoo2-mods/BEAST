@@ -145,7 +145,7 @@ for _, sHow in ipairs({ "dropped", "overlay skipped" }) do
 	G.advance(QUIET_FRAMES + 2)
 	tDisk = G.savePlayer()
 	check(tDisk.BEAST._settings.Tcm == "priceRule=fixed; recommendedPct=12; quiet=true" and tDisk.BEAST._settings.BEAST == "actionPause=3",
-		"a mod " .. sHow .. " after registering keeps its saved text")
+		"a mod that registered but was then left out keeps its saved text: " .. sHow)
 end
 
 -- A second profile starts from the defaults

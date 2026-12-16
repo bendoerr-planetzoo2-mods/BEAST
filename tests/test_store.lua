@@ -101,7 +101,7 @@ local function refused(v, sPart, sWhat)
 end
 local tSelf = {}
 tSelf.inner = { back = tSelf }
-refused({ f = print }, "a function can't be stored (at f)", "a function is refused, with where")
+refused({ f = print }, "a function can't be stored (at f)", "a function is refused, and the error says where")
 refused({ co = coroutine.create(function() end) }, "a thread can't be stored", "a thread is refused")
 refused({ n = 0 / 0 }, "NaN", "NaN is refused")
 refused({ n = math.huge }, "infinite", "infinity is refused")
@@ -341,7 +341,7 @@ badLoad("junk", "the slot is a string", "a slot that isn't a table")
 badLoad({ v = "1", n = "2", N = "1", P1 = "{}" }, "missing", "a record without its checksum")
 badLoad({ v = "1", sum = Text.Checksum("{}"), n = "3", N = "1", P1 = "{}" }, "the record says 3", "a length that doesn't match")
 badLoad({ v = "1", sum = Text.Checksum("{}"), n = "2", N = "2", P1 = "{}" }, "part 2 of 2 is a nil", "a missing part")
-badLoad({ v = "1", sum = Text.Checksum("{x}"), n = "3", N = "1", P1 = "{x}" }, "its text doesn't read", "text that doesn't read")
+badLoad({ v = "1", sum = Text.Checksum("{x}"), n = "3", N = "1", P1 = "{x}" }, "its text doesn't read", "text BEAST can't read")
 badLoad({ v = "1", sum = Text.Checksum("{}"), n = "2", N = "5000", P1 = "{}" }, "claims 5000 parts", "a record claiming too many parts")
 
 -- _aside isn't BEAST's, so the bad slot stays where it is
@@ -507,14 +507,14 @@ check(G.nSaveRequests == 1 and G.logHas("store: a profile save asked for (world 
 G.savePlayer()
 check(same(Text.Parse(G.tDisk.BEAST.Closer.P1), { closedAt = "park-close" }), "that save has what the mod stored as the park closed")
 
--- That also works with mods off
+-- Closing a world also asks for a save with mods off
 G.advance(1)
 tHandles.Keeper.store.Set({ late = true })
 require("BEAST.FailSafe").Stage("e", "test")
 G.GameScript:TransitionToNewWorld("startscreenglobe", "franchise")
 check(G.nSaveRequests == 2, "with mods off, closing a world still asks for a save")
 
--- A quit closes the world before the shutdown
+-- If the world never goes to none, a quit closes it at the shutdown
 game({ keeper() })
 G.loadPlayer({})
 G.advance(1)
@@ -630,7 +630,7 @@ check(string.find(sSmall, "at load: set aside: the slot is a string", 1, true) ~
 G.savePlayer()
 local sData = Store.DataText()
 check(string.find(sData, "BEAST data: 4 keys under tData.BEAST, ", 1, true) ~= nil and string.find(sData, " characters in all (X11 proved 1048576)", 1, true) ~= nil,
-	"Copy BEAST data counts the keys and the characters: " .. string.sub(sData, 1, 90))
+	"Copy BEAST data counts the keys (Keeper, Other, _aside, _last) and the characters: " .. string.sub(sData, 1, 90))
 check(string.find(sData, "\nBEAST's last save before this load: none recorded\n", 1, true) ~= nil
 	and string.find(sData, "BEAST's last save: start 1, load 1, SavePlayer call 1 that start, after the world event none (BEAST 0.1.0)", 1, true) ~= nil,
 	"Copy BEAST data shows the last save, and the last one before this load")
@@ -642,13 +642,13 @@ check(not G.logHas("characters under tData.BEAST"), "exactly 1 MB gives no warni
 tHandles.Keeper.store.Set({ more = "y" })
 G.savePlayer()
 check(G.logHas("store: 1048600 characters under tData.BEAST (at a save), past the 1048576 X11 proved (S5)"),
-	"a save over 1 MB gives a warning")
+	"a save over 1 MB gives a warning (Keeper's record adds 24 characters)")
 game({ keeper() })
 G.loadPlayer({ BEAST = { Other = string.rep("x", 1048577) } })
 check(G.logHas("store: 1048577 characters under tData.BEAST (at load), past the 1048576"), "loading over 1 MB gives a warning")
-check(string.find(sData, "Slot Keeper: v1, 15 characters, checksum ok\n{\"shown\"=\"yes\"}", 1, true) ~= nil, "it shows a slot's text, and that its checksum is right")
-check(string.find(sData, "Set aside Small (first, BEAST 0.1.0): the slot is a string", 1, true) ~= nil, "it shows the copies that were set aside, and why")
-check(string.find(sData, "Slot Other: bad record: the slot is a string", 1, true) ~= nil, "it shows a key that isn't a record")
+check(string.find(sData, "Slot Keeper: v1, 15 characters, checksum ok\n{\"shown\"=\"yes\"}", 1, true) ~= nil, "Copy BEAST data shows a slot's text, and that its checksum is right")
+check(string.find(sData, "Set aside Small (first, BEAST 0.1.0): the slot is a string", 1, true) ~= nil, "Copy BEAST data shows the copies that were set aside, and why")
+check(string.find(sData, "Slot Other: bad record: the slot is a string", 1, true) ~= nil, "Copy BEAST data shows a key that isn't a record")
 
 -- A page can read and write its mods' slots
 local function pageMod(sName, tStore)
@@ -751,7 +751,7 @@ game({
 require("BEAST.FailSafe").Stage("a", "test: registration threw")
 G.loadPlayer(G.deepCopy(tOldDisk))
 check(nMigrations == 0 and nReadies == 0, "with mods off, no migrate or onReady runs")
-check(G.logHas("store: mods are off (4.18): slots loaded and checked, but no migrate or onReady runs, and Sets are refused"), "that is logged once")
+check(G.logHas("store: mods are off (4.18): slots loaded and checked, but no migrate or onReady runs, and Sets are refused"), "that is logged")
 local sOff = require("BEAST.Store").Describe(require("BEAST.Core").Mod("Keeper"))
 check(string.find(sOff, "at load: not migrated: mods are off (data version 1, the mod's 2)", 1, true) ~= nil, "the slot's state says so: " .. sOff)
 check(type(G.tPlayer.tData.BEAST._aside.Small) == "table", "a bad slot is still set aside")
@@ -820,7 +820,7 @@ check(tQuitDisk.BEAST._last.after == "shutdown" and tQuitDisk.BEAST._last.start 
 game({ keeper() })
 G.loadPlayer(G.deepCopy(tQuitDisk))
 check(G.logHas("store: the last save before this load: start 1, load 1, SavePlayer call 1 that start, after the world event shutdown (BEAST 0.1.0); this is start 2"),
-	"the next load logs that record once, and counts itself as start 2")
+	"the next load logs that record, and counts itself as start 2")
 tHandles.Keeper.store.Set({ last = "after the restart" })
 G.advance(QUIET_FRAMES + 1)
 local tNextDisk = G.savePlayer()

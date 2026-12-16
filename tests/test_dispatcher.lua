@@ -127,7 +127,7 @@ check(nWatchErrors == 0 and not G.logHas("Watch's hook on Game.Thing.Fail switch
 Dispatcher = freshGame()
 Thing = require("Game.Thing")
 Dispatcher.Hook("Any", { module = "Game.Thing", func = "Probe", before = function() end, after = function() end })
-check(Thing:Probe() == false, "the original doesn't run inside a pcall")
+check(Thing:Probe() == false, "with only before and after hooks, the original doesn't run inside a pcall")
 
 -- A module that is already loaded can still be hooked
 Dispatcher = freshGame()
@@ -178,7 +178,7 @@ Thing2:Advance(1)
 check(calls() == "Keep,game2", "the new table's function is hooked")
 check(G.logHas("Game.Thing.Advance: dispatcher on the module's new table (table #2, require)"), "the new table is logged")
 Thing1:Advance(1)
-check(calls() == "Keep,game1", "the old table keeps its own hooks and original")
+check(calls() == "Keep,game1", "the old table still runs the hook and its own original")
 
 -- The table is replaced without a require. The next require of any module finds it.
 local Thing3 = buildThing()
@@ -227,11 +227,11 @@ check(Thing.Advance == fnForeign, "BEAST doesn't wrap another mod's wrapper")
 Thing:Advance(1)
 check(calls() == "Foreign,Keep,game1", "BEAST's hooks still run under the other mod's wrapper")
 local _, nLeft = string.gsub(G.logText(), "was wrapped over by another mod", "")
-check(nLeft == 1, "this is logged once, not on every require: " .. nLeft)
+check(nLeft == 1, "the other mod's wrapper is logged once, not on every require: " .. nLeft)
 
 -- Bad hooks are refused, and good ones survive BEAST's files running again
 Dispatcher = freshGame()
-check(Dispatcher.Hook("X", { module = "Game.Thing", func = "Advance" }) == false, "a hook without before or after is refused")
+check(Dispatcher.Hook("X", { module = "Game.Thing", func = "Advance" }) == false, "a hook without a before, after or around is refused")
 check(Dispatcher.Hook("X", { module = "Game.Thing", before = function() end }) == false, "a hook without a function name is refused")
 check(Dispatcher.Hook("X", { module = "Game.Thing", func = "Advance", before = "no" }) == false, "a before that isn't a function is refused")
 check(Dispatcher.Hook(nil, { module = "Game.Thing", func = "Advance", before = function() end }) == false, "a hook without a mod name is refused")

@@ -167,7 +167,7 @@ Profile.End(tB2, nB2, "Two", "values")
 -- The game's function counts towards the hook that called it
 Profile.Reset()
 local P = Profile.State()
-check(P.nOpen == 0 and P.nInner == 0, "with nothing being timed, the count is 0")
+check(P.nOpen == 0 and P.nInner == 0, "with nothing being timed, nOpen and nInner are 0")
 local tA, nA = Profile.Begin()            -- ModA's before hook calls a function ModB wraps
 G.nPerf = G.nPerf + 0.04                  -- ModA's own code
 local tW, nW = Profile.Begin()            -- ModB's around
@@ -183,7 +183,7 @@ check(near(nGame, 1.0), "Skip measures the game's function: " .. tostring(nGame)
 check(near(row(t6, "ModB", "around").nMs, 0.02), "the around takes its own 0.02 ms")
 check(near(row(t6, "ModA", "before").nMs, 1.04), "the hook that called the game's function pays for it: "
 	.. tostring(row(t6, "ModA", "before").nMs))
-check(P.nOpen == 0 and P.nInner == 0, "when the outermost time ends the count is back to 0, so it never grows too large for a 32-bit float")
+check(P.nOpen == 0 and P.nInner == 0, "when the outermost time ends both are 0 again, so nInner never grows too large for a 32-bit float")
 check(Profile.Report().nOpen == 0 and Profile.Lines()[1]:find("; open regions 0", 1, true) ~= nil, "the report shows how many times are still running")
 
 -- No time is counted twice, three levels deep or after a failed timer read
@@ -215,7 +215,7 @@ Profile.End(t1, n1, "Fail", "a")
 local t8 = Profile.Report()
 check(row(t8, "Fail", "b") == nil and near(row(t8, "Fail", "c").nMs, 0.1) and near(row(t8, "Fail", "a").nMs, 0.5),
 	"if a timer read fails, that time counts for the code around it, and nothing counts twice")
-check(P.nOpen == 0 and P.nInner == 0, "the count is back to 0")
+check(P.nOpen == 0 and P.nInner == 0, "nOpen and nInner are 0 again")
 
 -- A large total must still grow by 1 ms. A plain sum stops growing at 2^24 in 32-bit floats
 -- and 2^53 in doubles.

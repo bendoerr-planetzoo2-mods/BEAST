@@ -123,7 +123,7 @@ function world(n) {
     };
 }
 
-test('after a sort, each row shows the animal now in its slot, not the one it had before', () => {
+test("after a sort, a moved row shows its new slot's animal, not the one now in its old slot", () => {
     const w = world(6);
     w.fill([0, 1, 2, 3, 4, 5].map(animal));
     w.advance(800);
@@ -142,7 +142,7 @@ test('after a sort, each row shows the animal now in its slot, not the one it ha
     assert.equal(w.reports.filter(r => r.includes('matched the data layer')).length, 0, 'nothing is reported as missing');
 });
 
-test("after a filter, a moved row shows its new slot's animal, and nothing is reported as missing", () => {
+test("after a filter too, a moved row shows its new slot's animal", () => {
     const w = world(6);
     w.fill([0, 1, 2, 3, 4, 5].map(animal));
     w.advance(800);

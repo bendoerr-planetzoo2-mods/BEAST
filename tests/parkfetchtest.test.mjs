@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createParkData } from '../packs/BEAST/UI/UIGameface/js/beast/parkdata.js';
 import { install, summary, CHIP } from '../lab/ParkFetchTest/UI/UIGameface/js/mods/parkfetchtest/park.js';
 
-test('it asks for every group, and shows a snapshot on its chip and in the log', () => {
+test('ParkFetchTest asks for every group, and shows a snapshot on its chip and in the log', () => {
     const body = { children: [], appendChild(c) { this.children.push(c); return c; } };
     const doc = { body, createElement: () => ({ className: '', textContent: '', style: {} }) };
     const sent = [];

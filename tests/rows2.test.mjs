@@ -1,4 +1,4 @@
-// Test js/beast/rowcore.js with the data layer: which animal a row holds, badge places, row
+// Test js/beast/rowcore.js with a fake data layer: which animal a row holds, badge places, row
 // classes and timing.
 //
 // Usage: node --test tests/rows2.test.mjs
@@ -99,7 +99,7 @@ function fakeData() {
     return d;
 }
 
-// A page of n rows, with the columns badges can go in
+// A page of n rows, each with the name, portrait and maturity columns
 function fakePage(n = 2, list = MARKET, extra = {}) {
     let now = 1000;
     const frames = [];
@@ -369,7 +369,7 @@ test('refresh(mod) works every row out again within SCAN_SOON_MS', () => {
     assert.equal(p.reports.filter(r => r.startsWith('Nobody fail refreshRowBadges')).length, 1, 'reported once');
 });
 
-test('putting a badge back queues no repaint, or a badge dropped on every redraw would repaint forever', () => {
+test('putting a badge back in a redraw queues no repaint, or one dropped on every redraw would repaint forever', () => {
     const timers = [];
     const p = fakePage(1, MARKET, { setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });
     p.helper.addRowBadge({ mod: 'E', id: 'e', screens: ['market'], render: () => chip('E') });
@@ -378,7 +378,7 @@ test('putting a badge back queues no repaint, or a badge dropped on every redraw
     const host = p.q(0, HOST_SELECTOR);
     const sub = p.q(0, '.ListItem_subLabel');
     const queuedAtRender = p.helper._repaintsQueued();
-    assert.equal(queuedAtRender, 2 * REPAINT_MS.length, 'both new boxes are queued once');
+    assert.equal(queuedAtRender, 2 * REPAINT_MS.length, 'each new box is queued once for each REPAINT_MS time');
     // Every redraw drops the box. A repaint each time would overflow the queue.
     for (let i = 0; i < REPAINT_MAX; i++) {
         const box = host.childNodes[host.childNodes.indexOf(sub) - 1];
@@ -387,7 +387,7 @@ test('putting a badge back queues no repaint, or a badge dropped on every redraw
     }
     assert.equal(p.helper.stats().reattach, REPAINT_MAX, 'put back every time');
     assert.equal(p.helper._repaintsQueued(), queuedAtRender, "nothing new is queued, and the other box's repaints stay");
-    // Later put-backs queue no repaint either, because each one costs a slow frame
+    // Later put-backs queue no repaint either: each repaint costs a slow frame
     p.advance(REPAINT_MS[REPAINT_MS.length - 1] + 100);
     for (let k = 0; k < 10 && p.helper._repaintsQueued() > 0; k++) for (const t of timers.splice(0)) t.fn();
     assert.equal(p.helper._repaintsQueued(), 0, 'the first repaints ran');
@@ -396,7 +396,7 @@ test('putting a badge back queues no repaint, or a badge dropped on every redraw
         host.removeChild(box);
         p.options.afterUpdate({ base: sub });
     }
-    assert.equal(p.helper._repaintsQueued(), 0, 'putting the box back queues no repaint');
+    assert.equal(p.helper._repaintsQueued(), 0, 'putting it back in a redraw queues no repaint');
 });
 
 test('the data layer is told when a list comes on or off the screen', () => {

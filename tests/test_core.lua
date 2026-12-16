@@ -50,7 +50,7 @@ local tZulu = Core.Mods()[2]
 check(tZulu.sVersion == "0.2.0" and tZulu.sNeeds == "0.1.0", "versions are stored in full, such as 0.1.0")
 check(tZulu.tHub.tCss[1] == "css/mods/zulu.css" and tZulu.tHub.tScripts[1] == "js/mods/zulu/a.js" and tZulu.tPark.tScripts[1] == "js/mods/zulu/b.js",
 	"the mod's hub and park lists are copied")
-check(Core.Mods()[1].tHub == nil and type(tZulu.fnOnPage) == "function", "a mod without a hub table has none, and its onPage is kept")
+check(Core.Mods()[1].tHub == nil and type(tZulu.fnOnPage) == "function", "a mod without a hub table has none, and another mod's onPage is kept")
 check(G.logHas("BEAST 0.1.0 booted") and G.logHas("2 mods registered from 2 AddBEASTMod entries: AlphaMod 1.0.0, ZuluMod 0.2.0"),
 	"start-up and registration are logged")
 

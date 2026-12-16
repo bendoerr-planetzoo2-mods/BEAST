@@ -69,7 +69,7 @@ function setup() {
 const sections = s => s.sp.page().body.children;
 const rowsOf = sec => sec.children.filter(c => c.classList.contains('BEAST_setRow'));
 
-test('typed numbers and choices are turned into text that Lua can read', () => {
+test('a typed number is read or refused, and values become text that Lua can read', () => {
     assert.equal(parseNumber('2.5'), 2.5);
     assert.equal(parseNumber(' -3 '), -3);
     assert.equal(parseNumber('1,000,000'), 1000000);

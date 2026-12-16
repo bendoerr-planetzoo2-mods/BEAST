@@ -287,7 +287,7 @@ check(G.logHas("page work on the hub page: 0.005 ms a game frame over 600 game f
 G.advance(300)
 fnReport("BEAST\ttiming\twindow=5000 passes=300 passMs=1.500 passMax=0.100 calls=0 callMs=0.000 reattach=2500 reattachMs=3.000")
 local T = require("BEAST.Swap").State().tTiming.hub
-check(T.nFrames == 300 and math.abs(T.nPerFrame - 0.015) < 1e-6, "the next report counts only the frames since the last one")
+check(T.nFrames == 300 and math.abs(T.nPerFrame - 0.015) < 1e-6, "the next report counts the frames since the last one, and includes reattachMs when it is measured")
 -- The page query and the slowest row
 G.advance(100)
 fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 queryMs=0.120 queryMax=0.060 rowMax=0.090 rowMod=GeneLensMaster calls=3 callMs=0.100 reattach=0 reattachMs=-1")
@@ -321,7 +321,7 @@ check(G.logHas("slices 1.0 ms, slowest 1.0 ms; subscribers 1.0 ms, slowest 0.6 m
 	"subscribers have their own figure, with the slowest one's mod: " .. (G.logText():match("data layer on[^\n]*subscribers[^\n]*") or "none"))
 local Profile = require("BEAST.Profile")
 local tP = Profile.Report().tPages
-check(tP.hub and math.abs(tP.hub - (T.nPerFrame + D.nPerFrame)) < 1e-6, "the profiler's page time adds both together: " .. tostring(tP.hub))
+check(tP.hub and math.abs(tP.hub - (T.nPerFrame + D.nPerFrame)) < 1e-6, "the profiler's page time adds the row helper's and the data layer's: " .. tostring(tP.hub))
 
 -- The log names the last mod that asked for a refresh
 check(not G.logHas("refreshes (last"), "without refreshes, the log doesn't mention them")

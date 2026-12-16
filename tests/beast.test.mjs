@@ -224,7 +224,7 @@ test("without the game's engine, beast.js does nothing and its functions are saf
     assert.equal(modulePage().version, VERSION);
 });
 
-test("the line with the loaded mods shows only while the game's Build label does", async () => {
+test("the line with the loaded mods shows while the game's Build label does, or if there is no label", async () => {
     const { createModsLine, LABEL_SELECTOR, FALLBACK_MS, LINE_MS: FALLBACK_LINE_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/modsline.js');
     let now = 0;
     const timers = [];
@@ -247,7 +247,7 @@ test("the line with the loaded mods shows only while the game's Build label does
     label.hidden = false;
     tick();
     assert.equal(line.state().shown, true, 'shown again on the main menu');
-    // The game's Build label never appears
+    // If the Build label never appears, the line shows after FALLBACK_MS
     label = null;
     const line2 = createModsLine({ ...env, setInterval: fn => { timers.push(fn); return 1; } });
     timers.length = 0;
@@ -294,7 +294,7 @@ test("each script's start(mod) runs once, with the mod's page handle and store",
     assert.deepEqual(calls[0].store.get(), { dim: false });
 });
 
-test('mods are told whether the hub is open, at once and on each change', async () => {
+test("BEAST's page code is told whether the hub is open, when it starts listening and on each change", async () => {
     const f = fakePage();
     f.p.start();
     const heard = [];
@@ -306,7 +306,7 @@ test('mods are told whether the hub is open, at once and on each change', async 
     f.deliver('BEAST_World', { event: 'hub-open', hubOpen: true });
     f.deliver('BEAST_World', { event: 'hub-open', hubOpen: true });
     f.deliver('BEAST_World', JSON.stringify({ event: 'hub-close' }));
-    assert.deepEqual(heard, [false, true, false], 'each change is told once, whether it comes as JSON text or as a name');
+    assert.deepEqual(heard, [false, true, false], "each change is told once, even when it comes as text with only the event's name");
     const late = [];
     f.p.onHubGate(open => late.push(open));
     assert.deepEqual(late, [false], 'a listener added later is told at once');
@@ -336,7 +336,7 @@ test("each notice from Lua shows once in the page's banner", async () => {
     assert.equal(f.p.page().notices, 3);
 });
 
-test("a list that doesn't say whether the hub is open changes nothing, and an empty notices table works", () => {
+test("if the list doesn't say whether the hub is open, that stays unknown; an empty notices table works", () => {
     const f = fakePage();
     f.p.start();
     f.deliver('BEAST_List', { ...LIST, notices: {} });
@@ -372,7 +372,7 @@ test('on the hub page, only a mod that declared pages gets mod.pages', async () 
 });
 
 // Mods' own pages in the zoo
-test('on the park page, only a mod with park pages gets mod.pages', async () => {
+test("on the park page, mod.pages has the mod's park pages but not its hub pages", async () => {
     const calls = [];
     const park = fakePage({ 'js/mods/zbm/park.js': { ms: 5, module: { start: mod => { calls.push(mod); } } } });
     park.p.start();

@@ -115,10 +115,10 @@ test('a page is at most its declared width, and a width out of range is ignored'
     assert.equal(style.maxWidth, '98rem');
     assert.equal(style.left, '50%');
     assert.equal(style.transform, 'translateX(-50%)');
-    assert.ok(!h.get('TradesDesk').element.style.maxWidth, '500 rem is over WIDTH_MAX, so the card keeps its 92%');
+    assert.ok(!h.get('TradesDesk').element.style.maxWidth, '500 rem is over WIDTH_MAX, so the card stays 92% of the screen wide');
 });
 
-test('a page shows only while the trade centre is open, and closes with it', () => {
+test('a hub page shows only while the trade centre is open, and closes with it', () => {
     const s = setup();
     const p = s.pages.handle('Tcm').get('SalesDesk');
     const seen = [];
@@ -207,7 +207,7 @@ test("Esc in a page's text box only leaves the box", () => {
         const e = p.element.dispatch('keydown', { target, key, keyCode });
         assert.deepEqual([target.blurs, e.stopped], [blurs, blurs === 1], `${target.tagName} ${key}`);
     }
-    assert.equal(p.isShown(), true, 'the page stays open, and the next Esc closes it');
+    assert.equal(p.isShown(), true, 'the page stays open');
 });
 
 test('a message from the game shows above the page and gets the input', () => {
@@ -246,7 +246,7 @@ test("BEAST hooks the game's input once, when the first page is built", async ()
     assert.equal(added.length, 1);
     assert.equal(added[0], s.pages.blockInput);
     assert.equal(s.pages.useInput({ add: fn => added.push(fn) }), false, 'it is hooked once');
-    // Input.js has no signal
+    // An Input.js without onShouldBlockInput is reported
     const t = setup({ loadInput: async () => ({}) });
     t.pages.handle('Tcm').get('SalesDesk');
     await new Promise(r => setImmediate(r));
@@ -285,7 +285,7 @@ test('closing the hub closes the page with the reason "world", and a listener th
     s.pages.onHub(false);
     assert.equal(p.isShown(), false);
     assert.deepEqual(why, ['world']);
-    assert.ok(s.reports.some(r => r === 'Tcm error page hide listener: boom'), 'this is reported as an error, and the mod still runs');
+    assert.ok(s.reports.some(r => r === 'Tcm error page hide listener: boom'), 'the status is "error", not "fail", because the mod still runs');
     stop();
     p.show();
     p.hide();
@@ -409,7 +409,7 @@ test("in the trade centre, the Esc that closes the page doesn't also go back a s
     const s = setup({ now: () => now });
     s.d.open();
     const p = s.pages.handle('Tcm').get('SalesDesk');
-    // The gap starts after a slow onHide
+    // ESC_GAP_MS counts from the end of a slow onHide
     p.onHide(() => { now += ESC_GAP_MS + 50; });
     const pause = () => ({ inputName: PAUSE, button: { isPressed: () => true } });
     for (const [first, second] of [[pause, cancel], [cancel, pause]]) {

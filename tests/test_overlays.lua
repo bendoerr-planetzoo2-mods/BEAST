@@ -46,7 +46,7 @@ check(uiCalls() == "unmap AlphaModUI,unmap BEASTUI,unload AlphaModUI,unload BEAS
 check(not G.tOverlays.AlphaModUI.bMapped and G.tOverlays.BEASTUI.bUnloaded, "nothing is still mapped at the shutdown")
 G.tUiCalls = {}
 G.quit()
-check(uiCalls() == "game prepares to shut down", "a second OnPrepareToShutdown unmaps nothing again")
+check(uiCalls() == "game prepares to shut down", "a second OnPrepareToShutdown doesn't unmap the overlays again")
 
 -- One mod's broken overlay doesn't stop the others
 G.reset()
@@ -76,7 +76,7 @@ end)
 Overlays = require("BEAST.Overlays")
 tMods = modsByName()
 check(Overlays.OwnReady(), "BEAST itself is ready")
-check(tMods.Throws.sStatus == "skipped" and G.logHas("skipped mod Throws: its overlay Throws/UI/ThrowsUI failed: LoadOverlay failed"), "a mod whose overlay is missing is skipped, and that is logged")
+check(tMods.Throws.sStatus == "skipped" and G.logHas("skipped mod Throws: its overlay Throws/UI/ThrowsUI failed: LoadOverlay failed"), "a mod is skipped, and that is logged, if LoadOverlay throws for its overlay")
 check(tMods.MapFails.sStatus == "skipped" and G.logHas("skipped mod MapFails: its overlay MapFails/UI/MapFailsUI failed: MapResources failed"), "a mod whose overlay can't be mapped is skipped")
 check(tMods.NoUI.sStatus == "skipped" and G.logHas("overlay \"NoUI\" is not <Pack>/UI/<Pack>UI"), "a mod with a malformed overlay path is skipped")
 check(tMods.OddName.sStatus == "skipped" and G.logHas("overlay \"Fine/UI/OtherUI\" is not <Pack>/UI/<Pack>UI (Fine/UI/FineUI)"), "an overlay not named <Pack>UI is never loaded, and its mod is skipped")
@@ -104,16 +104,16 @@ G.tOverlayRules.BEASTUI = { bNeverLoads = true }
 G.start({ "BEAST" })
 Overlays = require("BEAST.Overlays")
 O = Overlays.State()
-check(not Overlays.OwnReady() and O.sOwnResult == "unmapped", "stage (b) is recorded when BEAST's overlay never maps")
+check(not Overlays.OwnReady() and O.sOwnResult == "unmapped", "BEAST isn't ready if its overlay never maps")
 check(G.nFrames == Overlays.MAP_FRAMES, "BEAST stops waiting for its overlay: " .. G.nFrames .. " frames")
-check(G.logHas("BEAST's overlay not mapped after 300 frames (loading); pages stay the game's"), "stage (b) is logged")
+check(G.logHas("BEAST's overlay not mapped after 300 frames (loading); pages stay the game's"), "the log says its overlay didn't map")
 check(#G.tViews == 0, "no check page opens without the overlay")
 
 G.reset()
 G.tOverlayRules.BEASTUI = { bLoadThrows = true }
 G.start({ "BEAST" })
 Overlays = require("BEAST.Overlays")
-check(not Overlays.OwnReady() and G.nFrames == 0, "stage (b) is recorded at once when LoadOverlay throws")
+check(not Overlays.OwnReady() and G.nFrames == 0, "BEAST isn't ready, and doesn't wait, if LoadOverlay throws")
 check(G.logHas("BEAST's overlay: LoadOverlay failed") and G.logHas("not mapped after 0 frames (failed"), "both errors are logged")
 
 G.reset()
@@ -121,12 +121,12 @@ G.bCheckSilent = true
 G.start({ "BEAST" })
 Overlays = require("BEAST.Overlays")
 O = Overlays.State()
-check(not Overlays.OwnReady() and O.sOwnResult == "nocheck", "stage (c) is recorded when the check page never answers")
+check(not Overlays.OwnReady() and O.sOwnResult == "nocheck", "BEAST isn't ready if the check page never answers")
 check(G.nFrames == 2 + Overlays.CHECK_FRAMES, "BEAST stops waiting for the check page: " .. G.nFrames .. " frames")
 check(G.tViews[1].bShut, "the silent check page is closed")
 G.tViews[1]:_Ready()
 check(not Overlays.OwnReady() and not O.bCheckOk, "an answer after BEAST gave up doesn't count")
-check(G.logHas("the check page sent no OnReady in 180 frames"), "stage (c) is logged")
+check(G.logHas("the check page sent no OnReady in 180 frames"), "the log says the check page didn't answer")
 
 -- Outside a coroutine BEAST can't wait for its overlay, so the game's pages stay
 G.reset()

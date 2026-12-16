@@ -84,7 +84,7 @@ local function skipWhy(sName)
 	return ""
 end
 
--- A declared page is on the hub page's list only, and its mod gets a handle for it
+-- A mod's hub page is on the hub page's list only, and the mod gets a handle for it
 game({ { "Tcm", mod("Tcm", PAGES) }, { "Plain", mod("Plain", nil) } })
 local oHub = page("UI.Controllers.FrontEndUI", HUB)
 local oPark = page("UI.Controllers.HUDUI", PARK)
@@ -115,7 +115,7 @@ local pDesk = h.page("SalesDesk")
 check(pDesk ~= nil and h:page("SalesDesk") == pDesk, "handle.page gives the same page with . and :")
 check(h.page("Nope") == nil and count("handle.page(Nope): no such page declared") == 1, "a page that wasn't declared is nil, and that is logged")
 
--- Show, Hide and Send reach the hub page only
+-- For a hub page, Show, Hide and Send reach the hub page only
 check(pDesk.Show({ species = "Cheetah" }) == true, "Show returns true")
 pDesk:Hide()
 pDesk:Send("prices", { n = 3 })

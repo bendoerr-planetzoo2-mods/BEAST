@@ -1,5 +1,5 @@
--- Test BEAST.FailSafe: when a start-up stage fails, the game's pages stay, mods are off and a
--- notice shows. The notice names the stage, (a) to (e).
+-- Test BEAST.FailSafe: when a start-up stage fails, mods are off, pages opened later are the
+-- game's and a notice shows. The notice names the stage, (a) to (e).
 --
 -- Usage: lua5.3 tests/test_failsafe.lua
 
@@ -154,14 +154,14 @@ G.advance(1)
 check(#G.tDialogs == 0, "a notice about a conflict also waits for the hub page")
 oOther:_Ready()
 G.advance(1)
-check(#G.tDialogs == 0, "BEAST can't tell when the other mod's hub page is ready")
+check(#G.tDialogs == 0, "no notice yet, because BEAST can't tell when the other mod's hub page is ready")
 G.advance(require("BEAST.FailSafe").FALLBACK_ADVANCES)
 check(#G.tDialogs == 1 and string.find(notice(), "the hub page: view FrontEnd opened coui://UIGameface/OtherFrontend.html", 1, true),
 	"the notice lists the conflict: " .. notice())
 check(not require("BEAST.FailSafe").ModsOff(), "a conflict doesn't switch off BEAST's other pages")
 check(G.tDialogs[1].tData.header == require("BEAST.FailSafe").Plain(require("BEAST.FailSafe").CONFLICT_HEADER)
 	and string.find(notice(), "Another mod swaps a page BEAST serves, so BEAST's mods are off on that page: the hub page: ", 1, true),
-	"with only a conflict, the notice doesn't say mods are off: " .. notice())
+	"with only a conflict, the notice says mods are off on that page only: " .. notice())
 oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
 check(oPark.sLoaded == "coui://UIGameface/BEASTHUD.html", "the park page is still BEAST's")
 

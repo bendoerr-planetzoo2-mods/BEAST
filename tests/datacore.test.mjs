@@ -133,7 +133,7 @@ test('nothing listens to the game until a mod asks, then one listener for each l
     assert.equal(g.calls.listen, 2);
 });
 
-test('reading 250 rows is spread over frames, each within SLICE_MS, and finishes once', () => {
+test('reading 250 rows is spread over frames, each at most one row over SLICE_MS, and finishes once', () => {
     const { g, d, notices, on } = setup();
     on('storage');
     g.fill('storage', animals(250));
@@ -248,7 +248,7 @@ test("a list that doesn't change is read again only every 10 s, and that finds c
     g.advance(REREAD_MS + 1500);
     const n = notices.pop();
     assert.equal(n.complete, true);
-    assert.equal(n.changed.length, 1, 'the second read reports the changed row');
+    assert.equal(n.changed.length, 1, 'the next read reports the changed row');
     assert.equal(n.changed[0], d.rows('storage').rows[3].key);
     assert.equal(d.rows('storage').rows[3].values.age, '[Age:99]');
 });
@@ -281,7 +281,7 @@ test('a field inside another value can be read, and adding a field reads the lis
     assert.equal(d.rows('market').rows[2].values.auctionPrice, 102);
 });
 
-test('a subscriber that throws is reported once and dropped after MAX_ERRORS errors; the others still hear', () => {
+test('a subscriber that throws is dropped after MAX_ERRORS errors, and the others still hear', () => {
     const { g, d, notices, on } = setup();
     let calls = 0;
     d.subscribe('market', [], () => { calls += 1; throw new Error('boom'); }, 'Bad');
@@ -320,7 +320,7 @@ test('an unknown list is reported, and nothing throws', () => {
     assert.deepEqual(d.rows('zoo'), { rows: [], complete: false, epoch: 0 });
 });
 
-test("a list whose rows can't be read is reported once, and what was known before is kept", () => {
+test("a list that can't be read is reported once, and the same rows don't count as changed afterwards", () => {
     const { g, d, notices, on } = setup();
     on('market');
     const list = animals(3);
@@ -461,7 +461,7 @@ test('a frame stops reading before the next row would take it past SLICE_MS', ()
     assert.ok(notices.some(n => n.complete), 'the read finished');
     const worst = Math.max(...g.frameMs);
     assert.ok(worst < SLICE_MS, `every frame is within SLICE_MS; the slowest took ${worst.toFixed(3)} ms`);
-    // The slowest slice's rows
+    // The report has the slowest frame's rows and read time
     g.advance(STATS_MS);
     const line = g.reports.find(r => r.startsWith('BEAST datatiming '));
     const num = k => Number(line.match(new RegExp(` ${k}=([0-9.]+)`))[1]);

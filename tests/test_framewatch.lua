@@ -143,9 +143,9 @@ check(screenRow("startscreenglobe / HubAnimalStorage+Overlay") ~= nil, "two help
 check(screenRow("startscreenglobe / HubTradeHistory") ~= nil, "a helper that throws is skipped, and the other names the screen")
 local tSpike = FrameWatchState.tSpikes[#FrameWatchState.tSpikes]
 check(tSpike and tSpike[2] >= 119 and tSpike[3] == "startscreenglobe / HubAnimalStorage" and tSpike[4] > 0.1 and tSpike[4] < 0.2,
-	"the 120 ms frame is listed with its screen and when it came")
+	"the 120 ms frame is listed with its screen and the time since that screen began")
 
--- A world change copies the report, and that slow frame isn't counted
+-- A world change copies the report, and the slow frame after the copy isn't counted
 tHelpers = { helper("Select") }
 sWorld = "sandbox"
 nCopiesBefore = nCopies

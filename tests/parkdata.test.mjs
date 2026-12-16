@@ -24,7 +24,7 @@ const parts = (seq, text, n) => {
     return Array.from({ length: n }, (_, i) => ({ seq, part: i + 1, parts: n, text: text.slice(i * size, (i + 1) * size) }));
 };
 
-test("subscribing asks Lua for the mod's groups, and the last unsubscribe ends that", () => {
+test("subscribing asks Lua for the mod's groups, and the last unsubscribe tells Lua to stop", () => {
     const s = setup();
     assert.deepEqual(GROUPS, ['list', 'genes', 'parents', 'bonds', 'growth']);
     const off1 = s.park.subscribe(['genes'], () => {}, 'Zbm');
@@ -60,7 +60,7 @@ test("a snapshot's parts are joined, and every subscriber gets it after the even
     assert.deepEqual(s.park.stats(), { mods: ['Zbm', 'Gl'], received: 1, seq: 4, animals: 2 });
 });
 
-test('a newer snapshot replaces an unfinished one, and old or broken parts are ignored', () => {
+test('a newer snapshot replaces an unfinished one, old parts are ignored, and broken JSON is reported', () => {
     const s = setup();
     const got = [];
     s.park.subscribe([], ({ seq }) => got.push(seq), 'Zbm');
@@ -134,7 +134,7 @@ test("a subscriber that subscribes again during a snapshot isn't called twice, a
     const all = { groups: ['list', 'genes', 'parents'] };
     let calls = 0;
     let off = null;
-    // Subscribes again from its own callback, 5 times at most
+    // Subscribes again from its own callback. Stops after 5 calls, so a bug can't hang the test.
     const widen = () => {
         calls += 1;
         if (calls >= 5) return;

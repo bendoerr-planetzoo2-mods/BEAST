@@ -152,11 +152,11 @@ G.startScreen(false)
 check(runs(2) == 2, "back in the park it runs")
 tWorld = sent(oHub, "BEAST_World")
 check(#tWorld == 4 and tWorld[4].event == "hub-close", "the hub page hears that the hub closed")
-check(#sent(oPark, "BEAST_World") == 0, "the park page hears no world event")
+check(#sent(oPark, "BEAST_World") == 0, "the park page doesn't hear the hub open or close")
 local sText = World.GuardText()
 check(string.find(sText, "park guard: open; heat map ", 1, true) == 1 and string.find(sText, "start screen down", 1, true) ~= nil,
 	"BEAST Debug says the guard is open: " .. sText)
-check(count("park features are off") == 0, "no warning while all three functions are there")
+check(count("park features are off") == 0, "no warning while the game has every function the guard hooks")
 
 -- If HeatMapManager.Advance is missing, park ticks stay off and the player is told once
 World = game(function() G.HeatMapManager.Advance = nil end)

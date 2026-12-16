@@ -121,7 +121,7 @@ test("mods' buttons look like the game's and sit above its tools column, with th
     assert.equal(dock.parentNode, s.body, "the dock is in the page's body, not in the game's column");
     assert.deepEqual(dock.style, { left: '10px', width: '50px', bottom: '380px' },
         "it lines up with the column's buttons, and its bottom touches the column's top");
-    assert.deepEqual(slots(s).map(label), ['ToolbarTest A', 'Zoo Breeding Master'], 'order 1 is nearest the column');
+    assert.deepEqual(slots(s).map(label), ['ToolbarTest A', 'Zoo Breeding Master'], 'order 1 comes first, which is nearest the column because the dock is drawn upwards');
     const r = root(slots(s)[1]);
     assert.equal(r.className, 'Button_root ToolsBar_bigButton round secondary horizontalHover');
     assert.deepEqual(r.children.map(c => c.className.split(' ')[0]), ['Button_bg', 'Button_bgPattern', 'ButtonOutline_root', 'Button_content'],
@@ -163,7 +163,7 @@ test('every part of a button shows hover, press and toggle, and the label shows 
     assert.deepEqual(carrying(slot, 'toggled'), PARTS, 'toggled at once after a click');
     on = false;
     s.tick();
-    assert.deepEqual(carrying(slot, 'toggled'), [], 'and on each tick');
+    assert.deepEqual(carrying(slot, 'toggled'), [], 'the toggle is also updated on each tick');
 });
 
 test('when a page covers a button, its hover, press and label are cleared', () => {

@@ -253,7 +253,7 @@ check(#chunks(oHub) == 0, "the hub page doesn't get it")
 check(has(sJson, '"scope":"park"') and has(sJson, '"park":"Test Park"') and has(sJson, '"mode":"franchise"'), "the snapshot has the park's name and mode")
 check(has(sJson, '"tradeCentre":{"id":"77","name":"Trade Centre"}'), "it has the trade centre")
 check(has(sJson, '"name":"A1"') and has(sJson, '"guid":"10001"') and has(sJson, '"hab":"101"') and has(sJson, '"loc":"Habitat 101"'), "it has an animal's name, ID and place")
-check(has(sJson, '"genes":{"F":"AAAAAAAAAAAA","I":"AAAAAAAAAAAA","L":"AAAAAAAAAAAA","S":"AAAAAAAAAAAA"}'), "genes are written as PZ2QoL's strings")
+check(has(sJson, '"genes":{"F":"AAAAAAAAAAAA","I":"AAAAAAAAAAAA","L":"AAAAAAAAAAAA","S":"AAAAAAAAAAAA"}'), "each gene is written as 12 letters, as the mod PZ2QoL writes them")
 check(has(sJson, '"par":["30001","40001"]'), "it has an animal's parents")
 check(has(sJson, '"anc":{') and has(sJson, '"30001":["40001"]'), "it has the parents of ancestors that aren't in the park")
 check(has(sJson, '"lt":"trade"') and has(sJson, '"name":"A900"'), "it has the animal at the trade centre")
@@ -273,7 +273,7 @@ check(has(sJson, '"id":"x7001"') and has(sJson, '"genes":{"F":"BBBBBBBBBBBB"'), 
 -- Fetches start at least 5 s apart
 ask(oPark, "Zbm\t\t0")
 G.advance(60)
-check(ParkFetch.State().nFetches == 1 and not ParkFetch.State().bJob, "a request 1 s after the last fetch started waits")
+check(ParkFetch.State().nFetches == 1 and not ParkFetch.State().bJob, "a request less than 5 s after the last fetch started has to wait")
 local nTo = 0
 while ParkFetch.State().nFetches < 2 and nTo < 600 do
 	G.advance(1)
@@ -351,7 +351,7 @@ check(ParkFetch.State().nAsks == 0 and count("a park fetch ask from the hub page
 ask(oPark, "garbled")
 check(count("a park fetch ask BEAST can't read") == 1, "a garbled request is logged")
 
--- The JSON matches PZ2QoL's
+-- The JSON sorts its keys and escapes text
 check(ParkFetch.Encode({ b = 1, a = { 1, 2 }, c = ParkFetch.Array(), d = "x\"y", e = 1.5, f = false }) ==
 	'{"a":[1,2],"b":1,"c":[],"d":"x\\"y","e":1.5,"f":false}', "the JSON has its keys in order")
 
@@ -475,7 +475,7 @@ local nExpect = 0
 for _ in pairs(BEASTState.tParkFetch.tAncestors) do
 	nExpect = nExpect + 1
 end
-check(nAnc == nExpect and nAnc > 3 * 20, "every ancestor is there once (" .. nAnc .. " of " .. nExpect .. ")")
+check(nAnc == nExpect and nAnc > 3 * 20, "every ancestor is there once, though they are written 20 a step (" .. nAnc .. " of " .. nExpect .. ")")
 check(not has(s, ",,") and not has(s, "{,") and not has(s, "[,") and not has(s, ",}") and not has(s, ",]")
 	and not has(s, "}{") and not has(s, ']"'), "the parts join without an extra or missing comma")
 

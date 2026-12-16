@@ -1,4 +1,4 @@
-// Test BEAST Debug's panel: the log, the packs, the mods and Copy.
+// Test BEAST Debug's panel: the log, the packs, the mods, the profiler and Copy.
 //
 // Usage: node --test tests/debug.test.mjs
 
@@ -64,7 +64,7 @@ test('BEAST Debug asks Lua for news only while it is open', () => {
     assert.equal(f.p.chip().style.display, 'flex');
 });
 
-test('the log shows a page at a time, newest first, and only newer lines are added', () => {
+test('the log shows a page at a time, newest page first, and only newer lines are added', () => {
     const f = fake();
     f.p.open();
     f.handlers.BEAST_Log({ beast: '0.1.0', seq: 30, dropped: 0, entries: entries(1, 30), packs: ['BEAST'], mods: [] });

@@ -87,7 +87,7 @@ for _, t in ipairs(Dispatcher.Status()) do
 end
 table.sort(tForms)
 check(table.concat(tForms, "; ") == "HookTestA before+after 10; HookTestB around 5",
-	"BEAST Debug lists each pack's hooks and calls, counting before and after separately: " .. table.concat(tForms, "; "))
+	"Status lists each pack's hooks and calls, counting before and after separately: " .. table.concat(tForms, "; "))
 
 -- On the first run the slots start empty, and world events log the counts
 G.loadPlayer({})
@@ -199,7 +199,7 @@ check(tA ~= nil and tA.nCalls == 100 and tA.nMs / tA.nCalls >= 0.1 and tA.nMs / 
 	"HookTestA's tick takes about 0.1 ms: " .. (tA and string.format("%d calls, %.3f ms a call", tA.nCalls, tA.nMs / tA.nCalls) or "no row"))
 check(tB ~= nil and tB.nCalls == 100 and tB.nMs / tB.nCalls < 0.05,
 	"HookTestB's tick takes almost no time: " .. (tB and string.format("%.3f ms a call", tB.nMs / tB.nCalls) or "no row"))
-check(require("BEAST.Core").Mod("HookTestA").sStatus == "ready", "HookTestA stays on, because it is within its 0.25 ms budget")
+check(require("BEAST.Core").Mod("HookTestA").sStatus == "ready", "HookTestA is still ready")
 G.nPerfStep = 0
 G.bNoPerfTimer = true
 G.advance(3)

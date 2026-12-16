@@ -1,4 +1,4 @@
-// Check fieldkit.css for CSS that is slow or doesn't work in the game.
+// Check fieldkit.css and BEAST's page scripts for CSS that is slow or doesn't work in the game.
 //
 // Usage: node --test tests/fieldkit.test.mjs
 

@@ -163,7 +163,7 @@ test('statements and await work, S is kept between lines, and $_ is the last res
     assert.equal(f.lines().at(-1), 'undefined', 'a line that ends in ; has no result');
 });
 
-test('errors show in red with their name, and the console goes on', async () => {
+test('errors show with their name, and the console goes on', async () => {
     const f = fake();
     f.c.open();
     await f.type('nope()');
@@ -211,7 +211,7 @@ test('elements, nested values, cycles, long arrays, maps and functions print rea
     assert.equal(format({ get x() { throw new Error('no'); } }), '{x: (throws no)}');
 });
 
-test('a long result is cut on the screen, but Copy has all of it and the time of each line', async () => {
+test('a long result is cut on the screen, but Copy has all of it and the time each typed line ran', async () => {
     const f = fake();
     f.c.open();
     await f.type('"x".repeat(500)');
@@ -223,7 +223,7 @@ test('a long result is cut on the screen, but Copy has all of it and the time of
     assert.ok(text.startsWith(`BEAST Console ${VERSION}: `) && text.includes('eval: Function') && text.includes('copied at page time 5.00 s'));
     assert.ok(text.includes('\nline 0\n') || text.includes('\tline 0\n'));
     assert.ok(text.includes('x'.repeat(500)), 'the whole result');
-    assert.ok(text.includes('5.00\t> 1+1') === false && text.includes('5.00\t> "x".repeat(500)'), 'each line has the time it ran');
+    assert.ok(text.includes('5.00\t> 1+1') === false && text.includes('5.00\t> "x".repeat(500)'), 'each typed line has the time it ran');
 });
 
 test('Copy sends the output to Lua and shows the result on its button; copy(x) copies one value', async () => {
@@ -391,7 +391,7 @@ test("first() gives the first visible row, with its badges' text and styles", ()
     assert.equal(h.first().box, 'outside its name column');
 });
 
-test('frames, wait and every wait as long as they should', async () => {
+test('frames() and wait() wait as long as asked, and every() takes samples at the time asked', async () => {
     const p = page();
     await p.h.frames(3);
     assert.equal(p.frames(), 3);

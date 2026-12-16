@@ -45,7 +45,7 @@ test('the two chips come last on the panel and stay there, even after the failin
     assert.deepEqual(h.stats().hooks, ['PanelHookTest:a', 'PanelHookTest:b', 'PanelHookTest:c (off)']);
     assert.equal(reports.length, 2);
     assert.ok(reports[1].startsWith(`PanelHookTest fail component hook c switched off after ${MAX_ERRORS} errors`));
-    // A redraw drops the chips
+    // A redraw drops the chips, and the next update puts them back
     p.actions.children.splice(1);
     options.afterUpdate(p.component);
     assert.deepEqual(p.actions.children.map(c => c.textContent), ['', 'PH-A', 'PH-B']);

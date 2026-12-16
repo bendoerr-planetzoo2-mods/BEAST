@@ -54,9 +54,9 @@ end
 local Log = require("BEAST.Log")
 oHub.tListeners.BEASTDebug_Get[1]("0")
 local t = lastLog()
-check(t ~= nil and t.beast == "0.1.0" and t.debug == "0.2.2", "the answer has both versions")
+check(t ~= nil and t.beast == "0.1.0" and t.debug == "0.2.2", "the answer has BEAST's and BEAST Debug's versions")
 check(t.seq == Log.Count() and #t.entries == Log.Count() and t.entries[1].n == 1, "the first answer has every log line: " .. tostring(t and #t.entries))
-check(type(t.entries[1].text) == "string" and t.entries[1].level ~= nil and t.entries[1].t ~= nil, "each line has its number, time, level, source and text")
+check(type(t.entries[1].text) == "string" and t.entries[1].level ~= nil and t.entries[1].t ~= nil, "a line has its text, level and time")
 check(#t.packs == 4 and t.packs[1] == "AlphaMod" and t.packs[4] == "Content0", "every loaded pack is listed, the game's too")
 local tMods = {}
 for _, m in ipairs(t.mods) do
@@ -65,7 +65,7 @@ end
 check(tMods.AlphaMod and tMods.AlphaMod.status == "ready" and tMods.BEASTDebug and tMods.BEASTDebug.status == "ready", "ready mods are listed")
 check(tMods.FutureMod and tMods.FutureMod.status == "skipped" and string.find(tMods.FutureMod.why, "needs BEAST 0.9.0", 1, true), "skipped mods are listed with the reason")
 check(type(t.guard) == "string" and string.find(t.guard, "park guard: ", 1, true) == 1, "the answer has the park guard's state: " .. tostring(t.guard))
-check(t.fetch == "park fetch: idle; mods asking 0; 0 fetches, 0 by a change, 0 dropped", "the answer has the park fetch's state, even before a page asks: " .. tostring(t.fetch))
+check(t.fetch == "park fetch: idle; mods asking 0; 0 fetches, 0 by a change, 0 dropped", "the answer has the park fetch's state, even before a mod asks for the park's animals: " .. tostring(t.fetch))
 
 local nSeq = t.seq
 oHub.tListeners.BEASTDebug_Get[1](tostring(nSeq))

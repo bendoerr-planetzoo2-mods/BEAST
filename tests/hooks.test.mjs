@@ -23,7 +23,7 @@ function fake(opts = {}) {
     return { h, options, reports, earlier, update };
 }
 
-test('a hook runs after each update of a component with its class, and gets the root element', () => {
+test("a hook runs after each update of a component whose root element has the hook's class", () => {
     const f = fake();
     const calls = [];
     assert.equal(f.h.addComponentHook({ mod: 'TCM', id: 'quick', root: 'Panel_root', after: (e, c) => calls.push([e, c]) }), true);
@@ -49,7 +49,7 @@ test("preact isn't touched until a hook is added, and a component without a root
     assert.equal(n, 0);
 });
 
-test('hooks on one panel run by order, then mod, then ID, after any earlier afterUpdate', () => {
+test('hooks on one panel run by order, then mod, then ID, and an earlier afterUpdate still runs', () => {
     const f = fake({ previous: true });
     const order = [];
     f.h.addComponentHook({ mod: 'Zed', id: 'b', root: 'Panel_root', order: 5, after: () => order.push('Zed:b') });
@@ -62,7 +62,7 @@ test('hooks on one panel run by order, then mod, then ID, after any earlier afte
     assert.deepEqual(f.earlier, [panel], 'the earlier afterUpdate still sees every update');
 });
 
-test('a hook that throws is reported once and switched off after MAX_ERRORS errors; the others go on', () => {
+test('a hook that throws MAX_ERRORS times in a row is switched off, and the others go on', () => {
     const f = fake();
     let good = 0;
     let bad = 0;

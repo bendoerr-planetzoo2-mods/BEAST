@@ -229,7 +229,8 @@ function G.subclass(super)
 	return setmetatable(class, { __index = super })
 end
 
--- The parts of UI2.ViewWrapper BEAST uses
+-- The parts of UI2.ViewWrapper BEAST uses. As in the game, Init calls Load before it adds the
+-- game's ready callback.
 G.tViews = {}
 local function makeViewWrapper()
 	local ViewWrapper = {}

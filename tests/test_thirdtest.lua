@@ -1,4 +1,4 @@
--- Test ThirdTest: it is on both pages' lists, and answers its page event.
+-- Test ThirdTest: the hub page lists it, and it answers its page event.
 --
 -- Usage: lua5.3 tests/test_thirdtest.lua
 

@@ -7,7 +7,7 @@ G.DIRS[#G.DIRS + 1] = "lab/FailTest/Main/"
 G.DIRS[#G.DIRS + 1] = "packs/BEASTDebug/Main/"
 local check = G.check
 
--- The game module FailHook and FailAround hook
+-- The game module that FailHook and FailAround both hook
 local nAdvance = 0
 local function modeHelper()
 	package.loaded["gamehelpers.modehelper"] = {
@@ -82,7 +82,7 @@ check(G.logHas("FailHook's hook on GameHelpers.ModeHelper.Advance switched off a
 check(G.logHas("FailHook: a deliberate error in a before hook") and G.logHas("FailAround: a deliberate error before fnNext"),
 	"their errors are logged")
 
--- Each timer read adds 0.1 ms, which puts FailTick over its budget
+-- Each timer read adds 0.1 ms, which puts FailTick over twice its budget
 G.nPerfStep = 0.1
 G.advance(40)
 G.nPerfStep = 0
@@ -93,7 +93,7 @@ for _, t in ipairs(require("BEAST.Tick").Status()) do
 	end
 end
 check(tTick ~= nil and tTick.bOff and G.logHas("FailTick") and G.logHas("tick switched off for this run: over twice its budget of 0.15 ms"),
-	"FailTick is switched off for going over its budget: " .. tostring(tTick and tTick.nCalls) .. " calls")
+	"FailTick is switched off for going over twice its budget: " .. tostring(tTick and tTick.nCalls) .. " calls")
 
 -- The world change breaks FailCorrupt's checksum and gives FailMigrate a version 1 record
 G.savePlayer()

@@ -1,4 +1,5 @@
-// Test js/beast/rowcore.js: mods' badges on the Market's and Storage's rows.
+// Test js/beast/rowcore.js: mods' badges on the Market's and Storage's rows. Also the error
+// banner (banner.js).
 //
 // Usage: node --test tests/rows.test.mjs
 
@@ -288,7 +289,7 @@ test("a badge that throws is reported and switched off after MAX_ERRORS errors, 
     assert.match(p.box(0).childNodes[0].textContent, /^AlphaMod:/);
 });
 
-test('every row is worked out again every REWORK_MS, or when a value the mod named changes', () => {
+test('every row is worked out again every REWORK_MS, and one row when a value its mod named changes', () => {
     const p = fakePage(2);
     const a = { n: 0 };
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a, ['market'], { identity: ['age'] }));
@@ -372,7 +373,7 @@ test('a pass stops after PASS_BUDGET_MS, and the next passes do the other rows',
     for (let i = 0; i < 10; i++) assert.ok(p.box(i), `row ${i} has its badge`);
 });
 
-test('an update outside a row searches for nothing, and a scan follows within SCAN_SOON_MS', async () => {
+test('an update outside a row searches for nothing, and brings a scan SCAN_SOON_MS after the last one', async () => {
     const { SCAN_SOON_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
     const p = fakePage();
     const a = { n: 0 };
@@ -386,7 +387,7 @@ test('an update outside a row searches for nothing, and a scan follows within SC
     for (let k = 0; k < 50; k++) p.options.afterUpdate({ base: list });   // only the list updates
     assert.equal(searches, 0, "the hook doesn't search for rows");
     p.frame();
-    assert.equal(a.n, 3, 'not before SCAN_SOON_MS');
+    assert.equal(a.n, 3, 'no scan until SCAN_SOON_MS after the last one');
     p.advance(SCAN_SOON_MS);
     p.frame();
     assert.equal(searches, 1, 'one scan');

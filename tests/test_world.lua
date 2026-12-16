@@ -73,7 +73,7 @@ check(events() == "", "nothing comes after shutdown")
 
 check(table.concat(tSeenAt, ",") == "hub-open@startscreenglobe,hub-close@startscreenglobe,park-open@franchise,"
 	.. "hub-open@startscreenglobe,hub-close@franchise,park-close@franchise,hub-open@startscreenglobe,hub-close@startscreenglobe,shutdown@startscreenglobe",
-	"a close handler runs while its world is still active: " .. table.concat(tSeenAt, ","))
+	"a close handler runs while its world is active, except when going back to the park: " .. table.concat(tSeenAt, ","))
 check(G.logHas("world event park-open (franchise)") and G.logHas("world change startscreenglobe -> franchise"),
 	"events and world changes are logged by name")
 check(G.logHas("world loadingscreen (ticks see \"loading\")"), "the loading screen is logged by name")
