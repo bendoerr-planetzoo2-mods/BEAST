@@ -629,7 +629,7 @@ check(string.find(sSmall, "at load: set aside: the slot is a string", 1, true) ~
 	"for a slot that was set aside, it shows why and the copy's size: " .. sSmall)
 G.savePlayer()
 local sData = Store.DataText()
-check(string.find(sData, "BEAST data: 4 keys under tData.BEAST, ", 1, true) ~= nil and string.find(sData, " characters in all (X11 proved 1048576)", 1, true) ~= nil,
+check(string.find(sData, "BEAST data: 4 keys under tData.BEAST, ", 1, true) ~= nil and string.find(sData, " characters in all (1048576 tested in the game)", 1, true) ~= nil,
 	"Copy BEAST data counts the keys (Keeper, Other, _aside, _last) and the characters: " .. string.sub(sData, 1, 90))
 check(string.find(sData, "\nBEAST's last save before this load: none recorded\n", 1, true) ~= nil
 	and string.find(sData, "BEAST's last save: start 1, load 1, SavePlayer call 1 that start, after the world event none (BEAST 0.1.0)", 1, true) ~= nil,
@@ -641,11 +641,11 @@ G.loadPlayer({ BEAST = { Other = string.rep("x", 1048576) } })
 check(not G.logHas("characters under tData.BEAST"), "exactly 1 MB gives no warning")
 tHandles.Keeper.store.Set({ more = "y" })
 G.savePlayer()
-check(G.logHas("store: 1048600 characters under tData.BEAST (at a save), past the 1048576 X11 proved (S5)"),
+check(G.logHas("store: 1048600 characters under tData.BEAST (at a save), more than the 1048576 tested in the game"),
 	"a save over 1 MB gives a warning (Keeper's record adds 24 characters)")
 game({ keeper() })
 G.loadPlayer({ BEAST = { Other = string.rep("x", 1048577) } })
-check(G.logHas("store: 1048577 characters under tData.BEAST (at load), past the 1048576"), "loading over 1 MB gives a warning")
+check(G.logHas("store: 1048577 characters under tData.BEAST (at load), more than the 1048576"), "loading over 1 MB gives a warning")
 check(string.find(sData, "Slot Keeper: v1, 15 characters, checksum ok\n{\"shown\"=\"yes\"}", 1, true) ~= nil, "Copy BEAST data shows a slot's text, and that its checksum is right")
 check(string.find(sData, "Set aside Small (first, BEAST 0.1.0): the slot is a string", 1, true) ~= nil, "Copy BEAST data shows the copies that were set aside, and why")
 check(string.find(sData, "Slot Other: bad record: the slot is a string", 1, true) ~= nil, "Copy BEAST data shows a key that isn't a record")
@@ -717,7 +717,7 @@ check(tMsgs[2].mod == "Nobody" and tMsgs[2].ok == false and tMsgs[2].why == "no 
 G.advance(1)
 storeMsgs()
 oView.tListeners.BEAST_StoreSet[1]("garbage")
-check(#storeMsgs() == 0 and G.logHas("store: a page write that isn't one: garbage"), "a garbled write is logged and gets no answer")
+check(#storeMsgs() == 0 and G.logHas("store: a page write BEAST can't read: garbage"), "a garbled write is logged and gets no answer")
 
 for i = 1, 5 do
 	tHandles.Paged.store.Set({ n = i })
@@ -751,12 +751,12 @@ game({
 require("BEAST.FailSafe").Stage("a", "test: registration threw")
 G.loadPlayer(G.deepCopy(tOldDisk))
 check(nMigrations == 0 and nReadies == 0, "with mods off, no migrate or onReady runs")
-check(G.logHas("store: mods are off (4.18): slots loaded and checked, but no migrate or onReady runs, and Sets are refused"), "that is logged")
+check(G.logHas("store: mods are off: slots loaded and checked, but no migrate or onReady runs, and Sets are refused"), "that is logged")
 local sOff = require("BEAST.Store").Describe(require("BEAST.Core").Mod("Keeper"))
 check(string.find(sOff, "at load: not migrated: mods are off (data version 1, the mod's 2)", 1, true) ~= nil, "the slot's state says so: " .. sOff)
 check(type(G.tPlayer.tData.BEAST._aside.Small) == "table", "a bad slot is still set aside")
 local bOffSet, sOffSet = tHandles.Keeper.store.Set({ new = true })
-check(bOffSet == nil and sOffSet == "mods are off (BEAST's fail-safe, 4.18)", "Set is refused: " .. tostring(sOffSet))
+check(bOffSet == nil and sOffSet == "mods are off (BEAST's fail-safe)", "Set is refused: " .. tostring(sOffSet))
 tDisk = G.savePlayer()
 check(same(tDisk.BEAST.Keeper, tOldKeeper), "the older slot stays unchanged after a save")
 game({ keeper({ version = 2, migrate = function(t) nMigrations = nMigrations + 1; t.migrated = true; return t end }) })

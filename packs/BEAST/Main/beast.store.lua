@@ -1,91 +1,45 @@
------------------------------------------------------------------------
---  BEAST.Store: a save slot per mod in the player profile (spec 4.12;
---  phase 2 plan step 4, 3.12, 3.13, G6).
+-- BEAST.Store: save each mod's data in the player profile.
 --
---  A mod registers, in AddBEASTMod,
---    store = { budget = 4000, version = 1,
---              migrate = function(t, from, to) return t end,
---              onReady = function(t) end }
---  and reaches its slot only through the handle add() returns:
---  handle.store.Get(), .Set(t), .Ready(). There is no lookup by name, so
---  one mod can't open another's slot (3.13).
---  - Get() gives a fresh copy of the slot's table ({} when empty), read
---    from the slot's text, so it is what a restart would give; or nil and
---    why ("not loaded"). Call it once and keep the table, not every frame.
---  - Set(t) stores a copy of t at once, in one call (4.12c): true, or nil
---    and why (not loaded, over budget, a value that can't be stored). A
---    refusal is logged (the first REFUSALS_LOGGED a mod, then counted).
---  - Ready() is true once the slot has loaded.
---  - budget: the slot's most characters of text (4.12b), DEFAULT_BUDGET
---    when absent, at most MAX_BUDGET. version: the data's version, a whole
---    number from 1 (4.12f). migrate(t, from, to) returns the table for a
---    slot stored by an older version. onReady(t) runs after each load.
+-- A mod declares its slot in AddBEASTMod:
+--   store = { budget = 4000, version = 1,
+--             migrate = function(t, from, to) return t end,
+--             onReady = function(t) end }
+-- budget   the most characters the data may take as text. Default 4000, at most 262144
+-- version  the version of the data's layout, a whole number from 1. Default 1
+-- migrate  gets data of an older version, and returns it in the current one
+-- onReady  gets the data each time the player profile loads
 --
---  Where: tData.BEAST.<mod> in the player profile (4.12a), which the game
---  saves and loads whole (2.29). A slot is text (BEAST.StoreText) in a
---  record of strings only, the shape X11 proved (S5): { v = the data
---  version, sum = the checksum, n = the text's length, N = the number of
---  parts, P1 .. PN = parts of at most PART characters } (profile strings
---  carry a 2-byte length). Plan deviation 9.4.
---  Set-aside copies (3.12): tData.BEAST._aside.<mod> = { first = copy,
---  newest = copy }, each copy { why, beast = BEAST's version, record =
---  the slot's record unchanged }. The first is never replaced; a later bad
---  slot replaces the newest. After a migration, the record from before it
---  is kept once as _aside.<mod>.premigrate { from, beast, record }, replaced
---  by the next migration. Other keys under tData.BEAST are left alone.
---  Past TOTAL_WARN characters under tData.BEAST in all, a warning (once).
---  Each save also writes BEAST's own tData.BEAST._last { load, saves,
---  after, beast }: whether a save ran after the quit's world events.
---  Mods off (a fail-safe stage, 4.18): slots still load and are checked (a
---  bad one is still set aside), but no migrate or onReady runs (an older
---  slot stays in place, unread, never saved over) and Sets are refused.
+-- It uses the slot through the handle that add() returned, so it can't reach another mod's:
+--   handle.store.Get()
+--       Returns a new copy of the data, {} if there is none, or nil and the reason. Call it once
+--       and keep the table, not every frame.
+--   handle.store.Set(t)
+--       Keeps a copy of t, to be saved later (see below). t can hold numbers, strings, booleans
+--       and tables (BEAST.StoreText). Returns true, or nil and the reason.
+--   handle.store.Ready()
+--       Whether the data has loaded. The profile loads after all mods have registered. Until then
+--       Get and Set return nil and the reason.
+-- The mod's pages use the same slot through js/beast/storecore.js.
 --
---  Load: BEAST's LoadPlayer pack hook (2.28, 4.11a), after Setup (S2). The
---  data comes from the loader, which the game's own LoadPlayer also puts
---  in tPlayer.tData, in an order the game doesn't promise
---  (database.mainplayer.lua). Per mod: the record's parts, length and
---  checksum, then the text read, then its version (migrate from an older
---  one), then onReady. A slot that fails any of these is set aside
---  unchanged, reported, and the mod starts empty (4.12c). Before the load,
---  Get gives nil, "not loaded" and Set is refused: BEAST never writes a slot
---  it hasn't loaded.
+-- When it is saved: BEAST asks the game to save the profile when changes have stopped for QUIET
+-- seconds, at the latest MAX_WAIT seconds after the first one, and when a world closes. If the
+-- player quits or the game crashes, changes since the last save are lost, also those that a mod
+-- makes when the worlds close for the quit.
 --
---  Save (4.12d): a Set changes the slot in memory only. BEAST asks for a
---  profile save (api.save.RequestSaveMainPlayer, 2.30) once changes have
---  stopped for QUIET s, at most MAX_WAIT s after the first unsaved one,
---  and at once at every world close (BEAST.World, after the mods' own
---  close handlers, so their last changes go too). The game merges requests
---  only while a save runs (2.65), so this keeps a busy mod from saving the
---  profile every frame. The SavePlayer pack hook copies the changed slots
---  into tData.BEAST; the game's saver gets that same table
---  (database.mainplayer.lua), so the order of the packs' hooks doesn't
---  matter. At the quit no save starts once the world has gone to none
---  (2.83: S20 and its rerun), so a clean quit loses what changed since the
---  last save, as a crash does: usually the last 4 s, at most 30 s, and
---  what mods write at the quit's closes (4.12d; owner, runbook 8.11).
---  The game's own quit save from a park runs before none and carries
---  every change until then (SavePlayer copies it in). BEAST.World still
---  closes the open worlds when the world goes to none (info.quitting,
---  plan deviation 9.7), and those closes ask for a save like any other;
---  BEAST doesn't drive the game's scheduler (the rerun's drive never
---  started one). Nothing more is asked for at shutdown.
+-- In the profile, where every value is a string:
+--   tData.BEAST.<mod>         { v = version, sum = checksum, n = length, N = number of parts,
+--                             P1, P2 ... = the text, PART characters each }
+--   tData.BEAST._aside.<mod>  { first, newest, premigrate }
+--   tData.BEAST._last         BEAST's note about the last save
+--   tData.BEAST._settings     BEAST.Settings
 --
---  RemovePlayer (the game loading the profile again, or the exit): changes
---  still waiting are copied in and a save is asked for, logged; then the
---  slots are dropped until the next LoadPlayer, which loads them again and
---  runs onReady again.
+-- Data that is damaged, can't be migrated or has a newer version than the mod declares moves
+-- unchanged to _aside, and the mod starts empty. first is never replaced, newest is. premigrate
+-- is the data from before the last migration. BEAST never writes over data that it hasn't
+-- loaded.
 --
---  The page store (D3; js/beast/storecore.js): a mod with page scripts
---  reaches the same slot on its pages. BEAST.Swap attaches each view
---  (AttachView), which gets { mod, ready, text } for each of its mods'
---  slots, and again whenever the slot loads, is dropped, or Lua code
---  changes it (at most once a frame, from the frame hook). A page's write
---  comes as BEAST_StoreSet "mod\tid\ttext" (PageSet): read with
---  BEAST.StoreText, then Set like Lua's, and answered to that view with
---  { mod, id, ok, why, ready, text }, Lua's value after the write. Views
---  are held only weakly (4.18).
---  State: BEASTState.tStore, and each mod record's tStore (2.46).
------------------------------------------------------------------------
+-- While the mods are off, the data is loaded, but migrate and onReady don't run and Set is refused.
+
 local global   = _G
 local api      = global.api
 local pcall    = global.pcall
@@ -102,18 +56,18 @@ local math     = global.math
 
 local Store = module(...)
 
-local PART            = 4000     -- characters a part (X11; profile strings carry a 2-byte length)
-local MAX_PARTS       = 1000     -- a record claiming more is bad
-local DEFAULT_BUDGET  = 4000     -- a slot's characters when the mod declares none
-local MAX_BUDGET      = 262144   -- one mod's most; X11 read back 1 MB in all (S5)
-local QUIET           = 4        -- s without a change before a save is asked for (4.12d)
-local MAX_WAIT        = 30       -- s after the first unsaved change, at most
-local RETRY           = 30       -- s: ask again when a save asked for hasn't come
-local REFUSALS_LOGGED = 3        -- a mod's refused Sets that are logged; later ones are counted
-local TOTAL_WARN      = 1048576  -- characters under tData.BEAST in all: X11 read back 1 MB (S5); past it, a warning
+local PART            = 4000     -- characters per part. The game stores a string's length in 2 bytes
+local MAX_PARTS       = 1000     -- a record that says it has more is damaged
+local DEFAULT_BUDGET  = 4000     -- characters, for a mod that doesn't declare a budget
+local MAX_BUDGET      = 262144   -- characters, the most a mod can declare
+local QUIET           = 4        -- s without a change before BEAST asks for a save
+local MAX_WAIT        = 30       -- s after the first unsaved change, at the latest
+local RETRY           = 30       -- s before asking again if no save came
+local REFUSALS_LOGGED = 3        -- refused Sets to log per mod. Later ones are only counted
+local TOTAL_WARN      = 1048576  -- characters in all of tData.BEAST: the most that was tested in the game. Above it BEAST warns
 local FIELDS          = { budget = true, version = true, migrate = true, onReady = true }
 local ASIDE           = "_aside"
-local LAST            = "_last"    -- BEAST's record of its last save (writeLast)
+local LAST            = "_last"    -- BEAST's note about its last save (writeLast)
 
 Store.PART = PART
 Store.DEFAULT_BUDGET = DEFAULT_BUDGET
@@ -135,7 +89,7 @@ if type(S.tStore) ~= "table" then
 		bFailedLogged = false, bOtherTableLogged = false }
 end
 local St = S.tStore
--- the page store's views (view -> "hub" or "park"), held weakly (4.18)
+-- The page views that get store data: view -> "hub" or "park"
 if type(St.tViews) ~= "table" then
 	St.tViews = setmetatable({}, { __mode = "k" })
 	St.bPushDue, St.nPushes, St.nPageSets = false, 0, 0
@@ -148,7 +102,7 @@ local function whole(v)
 	return type(v) == "number" and v == math.floor(v) and v or nil
 end
 
--- the game's clock; without one, frames at 60 a second (logged once)
+-- In seconds. If the game's clock gives no time, count the frames, 60 to a second.
 local function now()
 	local bOk, n = pcall(function() return api.time.GetTotalTimeUnscaled() end)
 	if bOk and type(n) == "number" then
@@ -172,17 +126,13 @@ local function storeMods()
 	return tOut
 end
 
--- mods off (a fail-safe stage, 4.18; stages a and b are decided at Setup,
--- before LoadPlayer): the store runs no mod code (migrate, onReady) and
--- takes no mod writes, as hooks, ticks, world events and pages don't
+-- While the mods are off, the store runs none of their code and refuses their changes
 local function modsOff()
 	local FailSafe = need("BEAST.FailSafe")
 	return FailSafe ~= nil and FailSafe.ModsOff() == true
 end
 
--- why this mod's store code mustn't run now, or nil: mods are off, or the
--- mod was skipped after fnAdd gave it its handle (an overlay that failed;
--- 3.13: a skipped mod gets nothing)
+-- Why this mod's migrate and onReady must not run now, or nil
 local function noModCode(tRec)
 	if tRec.sStatus == "skipped" then
 		return "the mod was skipped"
@@ -192,7 +142,7 @@ local function noModCode(tRec)
 	return nil
 end
 
--- tData.BEAST, made when bMake and missing; nil when it isn't a table
+-- tData.BEAST, made if bMake is true and it is missing. nil if it isn't a table.
 local function area(bMake)
 	local tData = St.tData
 	if type(tData) ~= "table" then
@@ -206,19 +156,16 @@ local function area(bMake)
 	return type(tArea) == "table" and tArea or nil
 end
 
------------------------------------------------------------------------
--- The page store's pushes
------------------------------------------------------------------------
+-- Sending data to the pages
 
--- the mod has scripts on this page. With mods off, a page that loaded
--- before the stage keeps getting its slot's pushes (reading changes
--- nothing), but its writes are refused by Set
+-- Whether the mod has scripts on this page. While the mods are off, pages still get the data, but
+-- Set refuses their changes.
 local function onPage(tRec, sWhere)
 	local tSpec = (sWhere == "hub" and tRec.tHub) or (sWhere == "park" and tRec.tPark) or nil
 	return tSpec ~= nil and tRec.sStatus == "ready" and type(tSpec.tScripts) == "table" and #tSpec.tScripts > 0
 end
 
--- the slot as the page gets it; with an answer to its write when nId
+-- Send a mod's data to a page. nId is set if this answers a change from that page.
 local function pushTo(oView, tRec, nId, bOk, sWhy)
 	local t = tRec.tStore
 	local tMsg = { mod = tRec.sName, ready = St.bLoaded and t.bReady and not tRec.bDropped, text = t.sText or "{}" }
@@ -234,7 +181,7 @@ local function pushDue(tRec)
 	St.bPushDue = true
 end
 
--- every slot due, to every view with the mod's page (the frame hook)
+-- Send the slots that have changed to the pages that use them, at most once a frame
 local function pushAll()
 	St.bPushDue = false
 	if St.bStopped then
@@ -253,16 +200,15 @@ local function pushAll()
 	end
 end
 
------------------------------------------------------------------------
 -- Saving
------------------------------------------------------------------------
+
 local function changed()
 	local nNow = now()
 	St.nFirstUnsaved = St.nFirstUnsaved or nNow
 	St.nLastChange = nNow
 end
 
--- BEAST's settings (BEAST.Settings, TCM plan B5): saved values changed since the last save
+-- Whether BEAST.Settings has something to save
 local function settingsDirty()
 	local Settings = need("BEAST.Settings")
 	return Settings ~= nil and Settings.Dirty ~= nil and Settings.Dirty() == true
@@ -281,7 +227,7 @@ local function waiting()
 	return n
 end
 
--- the mods whose slots have changed since the last save, for the log
+-- Which mods have unsaved changes, for the log
 local function waitingNames()
 	local t = {}
 	for _, tRec in ipairs(storeMods()) do
@@ -295,12 +241,9 @@ local function waitingNames()
 	return #t > 0 and table.concat(t, ", ") or "none marked"
 end
 
--- only asks: the game's scheduler starts the save (2.30). BEAST never calls
--- the scheduler step itself (runbook 8.11: at the quit it started none).
--- bQuitting (the quit's closes): no save starts once the world has gone to
--- none (2.83), so the line is a warn that says the changes are lost and
--- whose they are: a mod author's log tells them a mod wrote too late
--- (4.12d)
+-- Ask the game to save the profile. It only notes this, and starts the save later.
+-- bQuitting: the world is already gone, so no save will start. The log says whose changes are
+-- lost.
 local function requestSave(sWhy, bQuitting)
 	local sMods = bQuitting and waitingNames() or nil
 	St.nFirstUnsaved, St.nLastChange = nil, nil
@@ -309,7 +252,7 @@ local function requestSave(sWhy, bQuitting)
 	local bOk, sErr = pcall(function() api.save.RequestSaveMainPlayer() end)
 	if bOk and bQuitting then
 		log("warn", "BEAST", "store: changes waiting at the quit are lost (" .. sWhy .. "; mods: " .. sMods
-			.. "): a save was asked for, but none starts once the world has gone to none (4.12d)")
+			.. "): a save was asked for, but the game starts none once the world is gone")
 	elseif bOk then
 		log("info", "BEAST", "store: a profile save asked for (" .. sWhy .. ")")
 	else
@@ -329,7 +272,7 @@ local function record(t)
 	return tRecord
 end
 
--- the changed slots into tData.BEAST; how many
+-- Copy the changed slots and settings into tData.BEAST. Returns how many.
 local function copyIn()
 	local nCopied = 0
 	for _, tRec in ipairs(storeMods()) do
@@ -344,7 +287,6 @@ local function copyIn()
 			nCopied = nCopied + 1
 		end
 	end
-	-- BEAST's settings, into their own key (BEAST.Settings.SaveInto)
 	if settingsDirty() then
 		local tArea = area(true)
 		local Settings = need("BEAST.Settings")
@@ -361,18 +303,17 @@ local function copyIn()
 	return nCopied
 end
 
--- a change outside the slots (BEAST's settings): saved on the same pace (4.12d)
+-- For BEAST.Settings: something outside the slots has to be saved
 Store.Changed = function()
 	if St.bLoaded then
 		changed()
 	end
 end
 
------------------------------------------------------------------------
 -- Loading
------------------------------------------------------------------------
 
--- the record's text, or nil and why
+-- Check a record's parts, length and checksum. Returns its text, nil and its version, or nil and
+-- the reason.
 local function readRecord(tRecord)
 	if type(tRecord) ~= "table" then
 		return nil, "the slot is a " .. type(tRecord) .. ", not BEAST's record"
@@ -421,16 +362,15 @@ local function recordSize(v)
 	return n
 end
 
--- every character under tData.BEAST, set-aside copies included; a warning
--- once past TOTAL_WARN, the most X11 proved
+-- Count the characters of everything in tData.BEAST, and warn once if it is over TOTAL_WARN
 local function checkTotal(sWhen)
 	local n = recordSize(area(false))
 	St.nTotal = n
 	if n > TOTAL_WARN then
 		if not St.bTotalWarned then
 			St.bTotalWarned = true
-			log("warn", "BEAST", "store: " .. n .. " characters under tData.BEAST (" .. sWhen .. "), past the "
-				.. TOTAL_WARN .. " X11 proved (S5); BEAST Debug shows each slot's size")
+			log("warn", "BEAST", "store: " .. n .. " characters under tData.BEAST (" .. sWhen .. "), more than the "
+				.. TOTAL_WARN .. " tested in the game; BEAST Debug shows each slot's size")
 		end
 	else
 		St.bTotalWarned = false
@@ -442,8 +382,7 @@ local function beastVersion()
 	return Core and Core.VERSION or "?"
 end
 
--- the mod's table under tData.BEAST._aside, made when missing; nil when
--- _aside or the mod's entry there isn't BEAST's (a table)
+-- tData.BEAST._aside.<mod>, made if it is missing. nil if something else is there.
 local function asideOf(tRec)
 	local tArea = area(true)
 	local tAside = tArea and tArea[ASIDE]
@@ -459,9 +398,7 @@ local function asideOf(tRec)
 	return type(tMine) == "table" and tMine or nil
 end
 
--- the record as it was before a migration, kept once and replaced by the
--- next migration: a way back from a migrate that returns wrong data.
--- Copy BEAST data shows it
+-- Keep the record from before a migration, in case migrate returned wrong data
 local function keepPremigrate(tRec, tRecord, nFrom)
 	local tMine = asideOf(tRec)
 	if tMine == nil then
@@ -471,9 +408,8 @@ local function keepPremigrate(tRec, tRecord, nFrom)
 	tMine.premigrate = { from = string.format("%d", nFrom), beast = beastVersion(), record = tRecord }
 end
 
--- the slot moved, unchanged, to tData.BEAST._aside.<mod>; false when it
--- can't be (then it stays where it is, and is never written over: the
--- mod's Sets are refused)
+-- Move a bad record to _aside. If that isn't possible, return false: the record then stays where
+-- it is, and the mod's Sets are refused.
 local function setAside(tRec, tRecord, sWhy)
 	local tArea = area(true)
 	local tMine = asideOf(tRec)
@@ -493,21 +429,19 @@ local function setAside(tRec, tRecord, sWhy)
 	tArea[tRec.sName] = nil
 	log("error", tRec.sName, "store: slot set aside as the " .. sWhich .. " copy, " .. recordSize(tRecord)
 		.. " characters, unchanged: " .. sWhy .. ". The mod starts empty; BEAST Debug's Copy BEAST data copies it")
-	-- the move reaches the disk with the next save
+	-- So that the move is saved
 	changed()
 	return true
 end
 
--- BEAST's _last record as one line
+-- The _last record as one line
 local function lastText(t)
 	return "start " .. tostring(t.start or "?") .. ", load " .. tostring(t.load) .. ", SavePlayer call " .. tostring(t.saves)
 		.. " that start, after the world event " .. tostring(t.after) .. " (BEAST " .. tostring(t.beast) .. ")"
 end
 
--- the _last record the last save before this load wrote, kept before any
--- save here can replace it (the first ordinary save comes a few seconds
--- after the load) and logged once: how the previous run's quit save went.
--- The start count goes on from it, once a game start
+-- Read what _last says about the previous save, before a new save replaces it. Also counts how
+-- often the game has started.
 local function keepPrevLast()
 	local tArea = area(false)
 	local tLast = tArea and tArea[LAST] or nil
@@ -548,8 +482,7 @@ local function loadSlot(tRec)
 		elseif t.fnMigrate == nil then
 			sWhy = "its data version " .. nFrom .. " is older than the mod's " .. t.nVersion .. ", and the mod has no migrate"
 		elseif noModCode(tRec) then
-			-- a migration is mod code: the slot stays in place, unread, never
-			-- saved over; the next load with the mod running migrates it
+			-- migrate is the mod's code. The record stays as it is until the mod runs again.
 			t.bNoSave, t.bReady = true, true
 			t.sState = "not migrated: " .. noModCode(tRec) .. " (data version " .. nFrom .. ", the mod's " .. t.nVersion .. ")"
 			return
@@ -626,9 +559,8 @@ local function readyNow(tRec)
 	end
 end
 
------------------------------------------------------------------------
--- The handle's functions
------------------------------------------------------------------------
+-- handle.store
+
 local function refuse(tRec, sWhy)
 	local t = tRec.tStore
 	t.nRefused = t.nRefused + 1
@@ -652,10 +584,9 @@ local function set(tRec, tValue)
 		return refuse(tRec, "the mod was skipped (see BEAST Debug's Mods view)")
 	end
 	if modsOff() then
-		return refuse(tRec, "mods are off (BEAST's fail-safe, 4.18)")
+		return refuse(tRec, "mods are off (BEAST's fail-safe)")
 	end
-	-- the bad record stays in place and is never written over, so a change
-	-- could never be saved: refused, not taken in memory only
+	-- The bad record is still in place, and is never written over, so nothing can be saved
 	if t.bNoSave then
 		return refuse(tRec, "the slot's bad record couldn't be set aside, so nothing is saved over it (see BEAST Debug)")
 	end
@@ -681,8 +612,7 @@ local function set(tRec, tValue)
 	return true
 end
 
--- a mod's handle.store: Get, Set and Ready, called with . or :. Never
--- raises into the mod's code
+-- A mod's handle.store. Works with a dot or a colon, and never throws into the mod's code.
 Store.Handle = function(tRec)
 	local tHandle = {}
 	local function guarded(fn, ...)
@@ -708,9 +638,6 @@ Store.Handle = function(tRec)
 	return tHandle
 end
 
------------------------------------------------------------------------
--- Registration (called by BEAST.Core's checkMod)
------------------------------------------------------------------------
 Store.Check = function(v)
 	if type(v) ~= "table" then
 		return nil, "store is a " .. type(v) .. ", not a table"
@@ -747,7 +674,8 @@ Store.Check = function(v)
 		nSets = 0, nRefused = 0, sLastRefusal = nil, nReadyErrors = 0 }
 end
 
--- a mod registered after the profile loaded (not seen: Setup comes first, S2)
+-- Called when a mod registers. If the profile has already loaded (not seen so far), load its data
+-- now.
 Store.Added = function(tRec)
 	if St.bLoaded and tRec.tStore ~= nil then
 		loadSlot(tRec)
@@ -755,15 +683,15 @@ Store.Added = function(tRec)
 	end
 end
 
------------------------------------------------------------------------
--- From the game (BEAST's pack hooks and frame hook; BEAST.Core)
------------------------------------------------------------------------
+-- Called from the game, through BEAST.Core
+
 Store.LoadPlayer = function(tPlayer, loader)
 	if St.bLoaded then
 		log("warn", "BEAST", "store: LoadPlayer " .. (rawequal(tPlayer, St.tPlayer) and "again for the loaded player" or "for a second player")
 			.. " without RemovePlayer; the loaded slots are kept")
 		return
 	end
+	-- The game also puts loader.Data in tPlayer.tData, but maybe only after this call
 	local tData = nil
 	local bOk, v = pcall(function() return loader.Data end)
 	if bOk and type(v) == "table" then
@@ -798,12 +726,11 @@ Store.LoadPlayer = function(tPlayer, loader)
 		.. (nAside > 0 and (", " .. nAside .. " set aside") or ""))
 	checkTotal("at load")
 	if modsOff() then
-		log("warn", "BEAST", "store: mods are off (4.18): slots loaded and checked, but no migrate or onReady runs, and Sets are refused")
+		log("warn", "BEAST", "store: mods are off: slots loaded and checked, but no migrate or onReady runs, and Sets are refused")
 	end
 	for _, tRec in ipairs(tMods) do
 		readyNow(tRec)
 	end
-	-- BEAST's settings, from their own key (BEAST.Settings, TCM plan B5)
 	local Settings = need("BEAST.Settings")
 	if Settings ~= nil and Settings.Load ~= nil then
 		local bSet, sErr = pcall(Settings.Load, tData.BEAST)
@@ -813,11 +740,8 @@ Store.LoadPlayer = function(tPlayer, loader)
 	end
 end
 
--- BEAST's own record of each save, tData.BEAST._last { start, load, saves,
--- after, beast }: the game start (counted on from the record), the load
--- count and SavePlayer calls of that start, and the last world event BEAST
--- had sent. Whether a save ran after the quit's world events (after =
--- "shutdown") tells a lost quit save's two causes apart
+-- Write tData.BEAST._last. Its "after" is the last world event that BEAST had sent: "shutdown"
+-- means that a save still ran after that.
 local function writeLast()
 	local tArea = area(true)
 	if tArea == nil then
@@ -834,7 +758,7 @@ Store.SavePlayer = function(tPlayer, saver)
 	if not St.bLoaded or not rawequal(tPlayer, St.tPlayer) then
 		return
 	end
-	-- the table the game's saver gets (database.mainplayer.lua SavePlayer)
+	-- The game saves this table
 	local tData = type(tPlayer) == "table" and tPlayer.tData or nil
 	if type(tData) == "table" and not rawequal(tData, St.tData) then
 		if not St.bOtherTableLogged then
@@ -846,11 +770,11 @@ Store.SavePlayer = function(tPlayer, saver)
 	if copyIn() > 0 then
 		checkTotal("at a save")
 	end
-	-- only where a mod uses the store: BEAST alone adds nothing to the profile
+	-- If no mod uses the store, add nothing to the profile
 	if #storeMods() > 0 then
 		writeLast()
 	end
-	-- everything waiting is in this save, set-aside moves included
+	-- This save has everything that was waiting
 	St.nFirstUnsaved, St.nLastChange, St.nAskedAt = nil, nil, nil
 end
 
@@ -874,7 +798,7 @@ Store.RemovePlayer = function(tPlayer)
 	log("info", "BEAST", "store: player removed; slots dropped until the next LoadPlayer")
 end
 
--- every game frame (BEAST's before-hook on GameScript.OnAdvance): the paced save
+-- Every game frame: update the pages, and ask for a save if it is time
 local function frame()
 	St.nFrames = St.nFrames + 1
 	if St.bPushDue then
@@ -903,11 +827,9 @@ Store.Frame = function()
 	end
 end
 
------------------------------------------------------------------------
--- The page store (BEAST.Swap)
------------------------------------------------------------------------
+-- The pages
 
--- a page view BEAST serves: its mods' slots now, and later pushes
+-- Send a new page its mods' data, and remember it for later changes
 Store.AttachView = function(oView, sWhere)
 	if St.bStopped then
 		return
@@ -932,7 +854,7 @@ local function pageSet(oView, v)
 		sName, sId, sText = string.match(v, "^([^\t]*)\t(%d+)\t(.*)$")
 	end
 	if sName == nil then
-		log("warn", "BEAST", "store: a page write that isn't one: " .. string.sub(tostring(v), 1, 80))
+		log("warn", "BEAST", "store: a page write BEAST can't read: " .. string.sub(tostring(v), 1, 80))
 		return
 	end
 	local nId = tonumber(sId)
@@ -942,9 +864,8 @@ local function pageSet(oView, v)
 	if tRec == nil or tRec.tStore == nil then
 		sWhyNot = "no store slot for " .. sName
 	else
-		-- a mod's slot is written only from a page its scripts are on: not a
-		-- guard (one page, one engine), one less way for one mod's bug to land
-		-- in another's slot
+		-- Take changes only from a page where the mod has scripts. This isn't for security: it keeps some
+		-- mistakes in one mod from changing another's data.
 		local sWhere = St.tViews[oView]
 		if not onPage(tRec, sWhere) then
 			sWhyNot = sName .. " has no scripts on the " .. tostring(sWhere) .. " page"
@@ -952,7 +873,7 @@ local function pageSet(oView, v)
 		end
 	end
 	if sWhyNot ~= nil then
-		-- answered anyway, so the page's promise settles; the slot's value isn't sent
+		-- Answer anyway, because the page is waiting for it
 		pcall(oView.TriggerEventAtNextAdvance, oView, "BEAST_Store",
 			{ mod = sName, id = nId, ok = false, why = sWhyNot, ready = false, text = "{}" })
 		return
@@ -968,7 +889,7 @@ local function pageSet(oView, v)
 	pushTo(oView, tRec, nId, bSet, sWhy)
 end
 
--- a page's write, BEAST_StoreSet "mod\tid\ttext" (storecore.js)
+-- Handle BEAST_StoreSet, "mod<TAB>id<TAB>text", from storecore.js
 Store.PageSet = function(oView, v)
 	local bOk, sErr = pcall(pageSet, oView, v)
 	if not bOk then
@@ -976,10 +897,7 @@ Store.PageSet = function(oView, v)
 	end
 end
 
--- no more pushes to page views that may be gone: a park's
--- views at its close (its page goes with its world; the next park's view
--- attaches at its own ready), and every view at shutdown, after which the
--- page store stops (a view alive into the quit crashes it, 2.62)
+-- Stop sending to the pages of sWhere, or to all of them, because they may be gone
 local function dropViews(sWhere)
 	for oView, s in pairs(St.tViews) do
 		if sWhere == nil or s == sWhere then
@@ -988,14 +906,8 @@ local function dropViews(sWhere)
 	end
 end
 
--- BEAST.World, after the mods' handlers: a save at every world close (4.12d).
--- A quit's closes (tInfo.quitting) come when the world goes to none (plan
--- deviation 9.7), or as the fallback inside OnPrepareToShutdown
--- (tInfo.atShutdown); they ask like any other close, but no save starts
--- after none, so what they write is lost (2.83; runbook 8.11), and the log
--- says so as a warn, with the mods (requestSave).
--- Every page view goes then too: the hub page has shut down before
--- OnPrepareToShutdown (2.63)
+-- When a world closes, ask for a save if data has changed. Stop sending to the park page when the
+-- park closes, and to every page when the game quits. The hub page stays loaded in a park.
 Store.OnWorld = function(sEvent, tInfo)
 	local bQuitting = type(tInfo) == "table" and tInfo.quitting == true
 	local bAtShutdown = type(tInfo) == "table" and tInfo.atShutdown == true
@@ -1012,9 +924,8 @@ Store.OnWorld = function(sEvent, tInfo)
 	end
 end
 
------------------------------------------------------------------------
 -- For BEAST Debug
------------------------------------------------------------------------
+
 local function number(n)
 	local s = string.format("%d", n)
 	local sOut = string.gsub(string.reverse(s), "(%d%d%d)", "%1,")
@@ -1022,7 +933,7 @@ local function number(n)
 	return (string.gsub(sOut, "^,", ""))
 end
 
--- one line on a mod's slot
+-- One line about a mod's slot
 Store.Describe = function(tRec)
 	local t = tRec.tStore
 	if t == nil then
@@ -1066,7 +977,7 @@ local function recordText(tRecord)
 	if sText ~= nil then
 		return "v" .. nVersion .. ", " .. #sText .. " characters, checksum ok\n" .. sText
 	end
-	-- a bad record: its parts as they are
+	-- A damaged record: show its fields as they are
 	local tLines = { "bad record: " .. tostring(sWhy) }
 	if type(tRecord) == "table" then
 		local tKeys = {}
@@ -1085,8 +996,7 @@ local function recordText(tRecord)
 	return table.concat(tLines, "\n")
 end
 
--- everything under tData.BEAST as text, set-aside copies included (3.5);
--- a slot changed since the last save as it is in memory, marked so
+-- Everything in tData.BEAST as text, with the data set aside and the changes not saved yet
 Store.DataText = function()
 	if not St.bLoaded then
 		return "BEAST data: the profile isn't loaded"
@@ -1112,9 +1022,9 @@ Store.DataText = function()
 		return "BEAST data: nothing stored yet"
 	end
 	table.sort(tNames)
-	local tOut = { "BEAST data: " .. #tNames .. " keys under tData.BEAST, " .. recordSize(area(false)) .. " characters in all (X11 proved "
-		.. TOTAL_WARN .. ")",
-		-- kept at the load, before this start's saves replaced it
+	local tOut = { "BEAST data: " .. #tNames .. " keys under tData.BEAST, " .. recordSize(area(false)) .. " characters in all ("
+		.. TOTAL_WARN .. " tested in the game)",
+		-- Read when the profile loaded, before new saves replaced it
 		"BEAST's last save before this load: " .. (St.tPrevLast and lastText(St.tPrevLast) or "none recorded") }
 	for _, sName in ipairs(tNames) do
 		local v = tArea[sName]

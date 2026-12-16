@@ -242,7 +242,7 @@ check(quitEvents() == "hub-open,hub-close,park-open,hub-open(kept)", "Exit to Ma
 G.sWorld, G.bNoWorldScript = "", true
 G.advance(1)
 check(quitEvents() == "hub-close(quitting),park-close(quitting)", "when the world goes to none, the hub closes, then the park")
-check(G.logHas("the world went to none: the quit's first sign (2.83); the open worlds close now")
+check(G.logHas("the game is quitting: the active world is gone, so the open worlds close now")
 	and G.logHas("world event park-close (franchise, quitting)"), "the log says the game is quitting")
 G.advance(5)
 check(quitEvents() == "", "the next frames send nothing more")
@@ -273,7 +273,7 @@ quitEvents()
 game({ mod("Quitter", quitWatcher) })
 G.sWorld, G.bNoWorldScript = "", true
 G.advance(3)
-check(quitEvents() == "" and not G.logHas("the world went to none"), "a world of none sends nothing if no world is open")
+check(quitEvents() == "" and not G.logHas("the game is quitting"), "a world of none sends nothing if no world is open")
 
 -- If a world comes back after none, events go on. The game has never done this.
 game({ mod("Quitter", quitWatcher) })
@@ -283,7 +283,7 @@ G.sWorld, G.bNoWorldScript = "", true
 G.advance(1)
 G.sWorld, G.bNoWorldScript = "startscreenglobe", false
 G.advance(1)
-check(quitEvents() == "hub-close(quitting),hub-open" and G.logHas("a world came back after the world went to none: not a quit after all"),
+check(quitEvents() == "hub-close(quitting),hub-open" and G.logHas("a world came back, so the game isn't quitting after all"),
 	"if a world comes back after none, the hub opens again, and that is logged")
 
 -- If the world never goes to none, the worlds close at the shutdown

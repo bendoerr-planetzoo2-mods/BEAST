@@ -1,10 +1,8 @@
------------------------------------------------------------------------
---  BEAST.Modules: how BEAST's files look up each other's modules.
+-- BEAST.Modules: look up BEAST's other modules.
 --
---  BEAST hooks the game's require and re-checks every hooked module after
---  each call, so a require every frame would cost time. Loader returns a
---  lookup that requires each module once and then remembers it.
------------------------------------------------------------------------
+-- BEAST re-checks every hooked module after each require, which is too slow to do every
+-- frame. Loader returns a lookup that requires each module only once.
+
 local global   = _G
 local pcall    = global.pcall
 local type     = global.type
@@ -14,12 +12,10 @@ local Modules = module(...)
 
 local log = global.require("BEAST.Log").Logger("BEAST")
 
-local tLogged = {}   -- modules whose failure is already in the log
+local tLogged = {}   -- modules whose failed load is already logged
 
--- Returns need(sName): the module, or nil if it didn't load. A failure is
--- remembered too, and logged once however many files ask.
--- Each file has its own lookup: a file can run more than once during
--- start-up, and then starts with nothing remembered.
+-- Returns need(sName), which gives the module, or nil if it didn't load. Each lookup tries
+-- a module once. A failed load is logged once for all files.
 Modules.Loader = function()
 	local tModules = {}
 	return function(sName)

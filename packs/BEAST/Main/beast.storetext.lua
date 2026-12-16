@@ -1,34 +1,20 @@
------------------------------------------------------------------------
---  BEAST.StoreText: a store slot's text (phase 2 plan 3.12, step 4).
+-- BEAST.StoreText: write a mod's table as text for BEAST.Store, and read it back.
 --
---  Serialise(t) turns a mod's table into BEAST's fixed text form; Parse(s)
---  turns that text back into a table; Checksum(s) sums the text. A slot's
---  checksum covers its text, so the same table must always give the same
---  text.
+-- The same table always gives the same text, so that its checksum stays the same.
+-- Example: {1=10,2=2.5,"name"="Fola","sub"={"on"=true}}
 --
---  The form, no spaces:
---  - a table: { entries joined by , }; an entry: key=value
---  - keys: every number key first, in numeric order, then every string
---    key, in byte order (table.sort can't compare a number with a string)
---  - integers (math.type "integer") as %d, so the game's 64-bit ids come
---    back exact (2.73); floats as %.9g, which a 32-bit float needs to read
---    back exactly (2.73), with ".0" after a whole number, so 3.0 comes back
---    a float, not the integer 3 (plan deviation 9.4)
---  - strings in double quotes: \ and " escaped as \\ and \", and every
---    byte outside 32..126 as \ and three digits, so the text is printable
---    ASCII, the kind X11 stored (S5)
---  - true and false
---  Example: {1=10,2=2.5,"name"="Fola","sub"={"on"=true}}
+-- keys      numbers first, in order, then strings in byte order (table.sort can't compare a
+--           number with a string)
+-- integers  written in full, so the game's 64-bit ids stay exact
+-- floats    9 digits, enough for the game's 32-bit floats. 3.0 is written as 3.0, because 3
+--           would come back as an integer
+-- strings   in double quotes. \ and " become \\ and \", and a byte outside printable ASCII becomes
+--           \ and its code in three digits
 --
---  Refused, with a reason: keys other than strings and numbers; values
---  other than strings, numbers, booleans and tables (functions, userdata);
---  NaN and infinities; a table inside itself; nesting deeper than
---  MAX_DEPTH. A table met twice (not inside itself) is written twice.
---
---  The checksum is 32-bit FNV-1a in integer steps only (~, *, &), exact on
---  the game's 64-bit integers whatever its 32-bit floats do (2.73),
---  written as 8 hex digits.
------------------------------------------------------------------------
+-- Not possible: keys that aren't numbers or strings, values that aren't numbers, strings, booleans
+-- or tables, NaN, infinity, a table inside itself, and tables nested deeper than MAX_DEPTH. A
+-- table that appears twice is written twice.
+
 local global   = _G
 local pcall    = global.pcall
 local error    = global.error
@@ -43,12 +29,12 @@ local math     = global.math
 
 local StoreText = module(...)
 
-local MAX_DEPTH = 32       -- tables inside tables
-local CHUNK     = 4000     -- bytes the checksum reads at once
+local MAX_DEPTH = 32       -- levels of nested tables
+local CHUNK     = 4000     -- bytes the checksum reads at a time
 
 StoreText.MAX_DEPTH = MAX_DEPTH
 
--- math.type is Lua 5.3's; the game's 64-bit integers say it is 5.3 (2.73)
+-- math.type is in Lua 5.3, which the game seems to use. This is for a game without it.
 local mathType = math.type or function(x)
 	if x == math.floor(x) and x >= -2 ^ 53 and x <= 2 ^ 53 then
 		return "integer"
@@ -56,8 +42,7 @@ local mathType = math.type or function(x)
 	return "float"
 end
 
--- errors inside the writer and the reader carry this marker, so a bug
--- (any other error) is told apart from a refusal
+-- Throw the reason why a table or text is refused. why() can tell it from a bug in this file.
 local function fail(sWhy)
 	error({ sBEASTWhy = sWhy }, 0)
 end
@@ -69,9 +54,6 @@ local function why(e)
 	return "BEAST's store text failed: " .. tostring(e)
 end
 
------------------------------------------------------------------------
--- Writing
------------------------------------------------------------------------
 local function escapeByte(c)
 	if c == "\\" then
 		return "\\\\"
@@ -85,7 +67,7 @@ local function quote(s)
 	return "\"" .. (string.gsub(s, "[%c\\\"\127-\255]", escapeByte)) .. "\""
 end
 
--- a number as text, or nil and why
+-- A number as text, or nil and the reason
 local function numberText(n)
 	if n ~= n then
 		return nil, "NaN can't be stored"
@@ -176,7 +158,7 @@ writeValue = function(v, tOut, tOnPath, tPath, nDepth)
 	end
 end
 
--- the table's text, or nil and why
+-- A table as text, or nil and the reason
 StoreText.Serialise = function(t)
 	if type(t) ~= "table" then
 		return nil, "a store slot holds a table, not a " .. type(t)
@@ -189,9 +171,8 @@ StoreText.Serialise = function(t)
 	return table.concat(tOut)
 end
 
------------------------------------------------------------------------
--- Reading. Strict: only the form above, which BEAST alone writes.
------------------------------------------------------------------------
+-- Reading accepts the keys in any order, because js/beast/storecore.js writes them unsorted
+
 local readValue
 
 local function readString(s, i)
@@ -232,7 +213,7 @@ local function readNumber(s, i)
 	if n == nil then
 		fail("a bad number \"" .. sNum .. "\" at character " .. i)
 	end
-	-- %d text reads back an integer; a float's text always has ., e or E
+	-- Without a ., e or E it was an integer. If it didn't come back as one, it was too big.
 	if string.find(sNum, "^%-?%d+$") and mathType(n) ~= "integer" then
 		fail("an integer too big to read back exactly at character " .. i)
 	end
@@ -290,7 +271,7 @@ readValue = function(s, i, nDepth)
 	return readNumber(s, i)
 end
 
--- the table the text holds, or nil and why
+-- The table in the text, or nil and the reason
 StoreText.Parse = function(s)
 	if type(s) ~= "string" then
 		return nil, "the slot's text is a " .. type(s)
@@ -308,9 +289,7 @@ StoreText.Parse = function(s)
 	return t
 end
 
------------------------------------------------------------------------
--- The checksum
------------------------------------------------------------------------
+-- 32-bit FNV-1a, as 8 hex digits. It uses only integers, because the game's floats are 32-bit.
 StoreText.Checksum = function(s)
 	local h = 2166136261
 	local nLen = #s
