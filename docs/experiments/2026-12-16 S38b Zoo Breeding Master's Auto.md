@@ -8,9 +8,9 @@
 
 | # | Fault | Cause | Fix | In the game |
 |---|---|---|---|---|
-| 1 | **An animal moved again within its year,** after a quit cut a run off | The year's hold is noted as a move is made, but the zoo is saved only at a run's start and end (found in review) | `5bb39ce`: noted again as the zoo opens | Pass (start 4). The fault itself shows too: 4.3 |
-| 2 | **A send to the trade centre marked as failed** after 12 s while the zoo was paused, though the game made it | BEAST's park tick comes while the zoo is paused; the game takes the send then and makes it once time runs | `fae8848`: a run waits while the zoo is paused | Pass (start 3) |
-| 3 | "Breeding programme" as a reason told nothing | The mate was too young, or there was none | `1d26385`: names the mate and the age, or says who makes room | Pass (start 2) |
+| 1 | **An animal moved again within its year,** after a quit cut a run off | The year's hold is noted as a move is made, but Zoo Breeding Master saves its own records only at a run's start and end (found in review) | `5bb39ce`: noted again as the zoo opens | Pass (start 4). The fault itself shows too: 4.3 |
+| 2 | **A send to the trade center marked as failed** after 12 s while the zoo was paused, though the game made it | BEAST's park tick comes while the zoo is paused; the game takes the send then and makes it once time runs | `fae8848`: a run waits while the zoo is paused | Pass (start 3) |
+| 3 | "Breeding program" as a reason told nothing | The mate was too young, or there was none | `1d26385`: names the mate and the age, or says who makes room | Pass (start 2) |
 | 4 | A reason too long for its row was cut | | `56057e0`: a few words in the row, the whole reason on hover | Pass (start 4) |
 
 1.3. Four quits and one Exit to Main Menu, all clean: no dump, no application event.
@@ -45,7 +45,7 @@
 | The zoo paused, by its button and by the Esc menu | Pass: "0 of 4 · the zoo is paused" for 45 s, then 4 of 4 |
 | A quit in the middle of an Auto run | Pass: "stopped, 23 of 29 moved"; the next start moved the last six by itself |
 | **A quit in the middle of a Run now** | Pass: "stopped, 9 of 17 moved"; about a minute after the zoo opened, the other eight were planned and moved. None of the nine was moved again |
-| **No animal moved twice in its year** (both runs' records compared by GUID) | Pass for every hold kept since the fix. One held animal was moved, as the rule has it: the gazelle Madu was over the game's own limit of one breeding male for his group |
+| **No animal moved twice in its year** (both runs' records compared by GUID) | Pass for every hold kept since the fix. One held animal was moved, as the rule has it: the gazelle Madu was over the game's own limit of one breeding male for his group. For the holds lost before the fix, see 4.3 |
 | Exit to Main Menu in the middle of a Manual run | Pass: no error. The save has the run as it began, as after a quit. How its card settles wasn't seen |
 | Tooltips: wrapped, a line a sentence, upwards low on the page, kept while the page redraws | Pass |
 | Switching Auto off | Pass: all eight, and the save says so |
@@ -68,11 +68,11 @@ Three more runs, all the wildebeest's, had nothing to move. The hippos' Manual r
 
 ## 4. Facts
 
-4.1. **BEAST's park tick comes while the zoo is paused,** by its button or by the Esc menu, and the page's timers go on (proven). The game takes a send to the trade centre then, and makes it once time runs.
+4.1. **BEAST's park tick comes while the zoo is paused,** by its button or by the Esc menu, and the page's timers go on (proven). The game takes a send to the trade center then, and makes it once time runs.
 
-4.2. **A zoo left mid-run is saved as it was when the run began,** by a quit and by Exit to Main Menu alike (proven, from the saves). What a page writes as it closes doesn't reach the save.
+4.2. **After leaving a zoo mid-run, the save has the run's record as it was when the run began,** by a quit and by Exit to Main Menu alike (proven, from the saves). What a page writes as it closes doesn't reach the save. The animals stay where they were moved, so the next start can tell which moves were made.
 
-4.3. **What the lost hold does in play:** the gazelles' run cut off in start 2 was settled by a build without the fix. Nine of its 23 animals were moved again three park months later, in start 4, and one more was sent to the trade centre.
+4.3. **What the lost hold does in play:** the gazelles' run cut off in start 2 was settled by a build without the fix. Nine of its 23 animals were moved again three park months later, in start 4, and one more was sent to the trade center.
 
 4.4. `IsPlayerAnimalMovementEnabled` is a scenario's rule, not whether the player is moving animals (offline).
 
@@ -80,7 +80,7 @@ Three more runs, all the wildebeest's, had nothing to move. The hippos' Manual r
 
 ## 5. For the owner
 
-5.1. **The card can make a good run look like a loss.** Its figures count the animals that breed today; the planner also counts those that will within half a year. On a saved herd the gemsboks' pairs go 25 to 17 on the card, and 29 to 28 with those young counted.
+5.1. **The card can make a good run look like a loss.** Its figures count the animals that breed today; the planner also counts those that will within half a year. On a saved herd the gemsboks' pairs go 25 to 17 on the card, and 29 to 28 with those young counted. The card stays as it is.
 
 5.2. Auto is off for all eight species, and the wildebeest are back to every 3 months. The animals are where the runs put them.
 
@@ -89,6 +89,6 @@ Three more runs, all the wildebeest's, had nothing to move. The hippos' Manual r
 | Item | Why |
 |---|---|
 | Frame times | Remote desktop. They need the profiler at the PC |
-| A refusal by the game itself | None came up. One send wasn't confirmed (a Masai giraffe to the trade centre, start 1): the animal was still in its habitat, and start 4's run sent it |
-| A pause just after the game took a move | Fixed after the last start, from the reviews; tests have it |
+| A refusal by the game itself | None came up. One send wasn't confirmed (a Masai giraffe to the trade center, start 1): the animal was still in its habitat, and start 4's run sent it |
+| A pause just after the game took a move | Fixed after the last start, from the reviews (`e58023d`); tests have it |
 | An older save loaded | Tests have it |
