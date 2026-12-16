@@ -1,11 +1,11 @@
 -----------------------------------------------------------------------
---  Offline test of ThirdTest (lab/p1/ThirdTest; plan 9.4) with BEAST:
+--  Offline test of ThirdTest (lab/ThirdTest; plan 9.4) with BEAST:
 --  it registers, its overlay loads, it is on both pages' lists, and its
 --  onPage registers a page event that answers.
 --  Run:  lua.exe tests\test_thirdtest.lua
 -----------------------------------------------------------------------
 local G = dofile("tests/standins.lua")
-G.DIRS[#G.DIRS + 1] = "lab/p1/ThirdTest/Main/"
+G.DIRS[#G.DIRS + 1] = "lab/ThirdTest/Main/"
 local check = G.check
 
 G.reset()

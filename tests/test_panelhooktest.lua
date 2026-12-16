@@ -1,11 +1,11 @@
 -----------------------------------------------------------------------
---  Offline test of PanelHookTest (lab/p4/PanelHookTest; Trade Center
+--  Offline test of PanelHookTest (lab/PanelHookTest; Trade Center
 --  Master release 1 plan B3) with BEAST: it registers, its overlay
 --  loads, and its hub script is on the hub page's list.
 --  Run from the repo root:  lua.exe tests\test_panelhooktest.lua
 -----------------------------------------------------------------------
 local G = dofile("tests/standins.lua")
-G.DIRS[#G.DIRS + 1] = "lab/p4/PanelHookTest/Main/"
+G.DIRS[#G.DIRS + 1] = "lab/PanelHookTest/Main/"
 local check = G.check
 
 G.reset()

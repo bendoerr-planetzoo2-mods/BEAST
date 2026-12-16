@@ -1,12 +1,12 @@
-// PageTest's hub page (lab/p4/PageTest; Trade Center Master release 1 plan B4) with BEAST's real pages (pages.js) and
+// PageTest's hub page (lab/PageTest; Trade Center Master release 1 plan B4) with BEAST's real pages (pages.js) and
 // component hooks (hookcore.js), on a small fake DOM: the chips open their pages; Ping goes to Lua; Lua's pong shows.
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHooks } from '../packs/BEAST/UI/UIGameface/js/beast/hookcore.js';
 import { createPages, TRADE_ROOT } from '../packs/BEAST/UI/UIGameface/js/beast/pages.js';
-import { install, ROOT, ACTIONS } from '../lab/p4/PageTest/UI/UIGameface/js/mods/pagetest/hub.js';
-import { install as installPark, CHIP } from '../lab/p4/PageTest/UI/UIGameface/js/mods/pagetest/park.js';
+import { install, ROOT, ACTIONS } from '../lab/PageTest/UI/UIGameface/js/mods/pagetest/hub.js';
+import { install as installPark, CHIP } from '../lab/PageTest/UI/UIGameface/js/mods/pagetest/park.js';
 
 function node() {
     const classes = new Set();

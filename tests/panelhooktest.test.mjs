@@ -1,9 +1,9 @@
-// PanelHookTest's hub page (lab/p4/PanelHookTest; Trade Center Master release 1 plan B3) with BEAST's real component
+// PanelHookTest's hub page (lab/PanelHookTest; Trade Center Master release 1 plan B3) with BEAST's real component
 // hooks (hookcore.js), on a fake panel. Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHooks, MAX_ERRORS } from '../packs/BEAST/UI/UIGameface/js/beast/hookcore.js';
-import { install, ROOT, ACTIONS } from '../lab/p4/PanelHookTest/UI/UIGameface/js/mods/panelhooktest/hub.js';
+import { install, ROOT, ACTIONS } from '../lab/PanelHookTest/UI/UIGameface/js/mods/panelhooktest/hub.js';
 
 // a small DOM: elements with classes, children and the two queries the page uses
 function node(className = '') {

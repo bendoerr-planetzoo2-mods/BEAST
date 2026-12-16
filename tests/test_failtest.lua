@@ -1,12 +1,12 @@
 -----------------------------------------------------------------------
---  Offline test of FailTest (lab/p1/FailTest; S19 test equipment) with
+--  Offline test of FailTest (lab/FailTest; S19 test equipment) with
 --  BEAST: the mod needing 0.2 is skipped with its reason; FailOnPage's error is logged and the other
 --  mods still get onPage; the hub list holds the four script mods in
 --  order, FailHang before FailAfter.
 --  Run:  lua.exe tests\test_failtest.lua
 -----------------------------------------------------------------------
 local G = dofile("tests/standins.lua")
-G.DIRS[#G.DIRS + 1] = "lab/p1/FailTest/Main/"
+G.DIRS[#G.DIRS + 1] = "lab/FailTest/Main/"
 G.DIRS[#G.DIRS + 1] = "packs/BEASTDebug/Main/"
 local check = G.check
 
