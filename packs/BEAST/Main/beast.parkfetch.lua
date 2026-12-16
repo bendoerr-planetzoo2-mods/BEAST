@@ -95,10 +95,7 @@ if type(S.tParkFetch) ~= "table" then
 end
 local F = S.tParkFetch
 
-local Log = global.require("BEAST.Log")
-local function log(sLevel, sText)
-	Log.Append(sLevel, "BEAST", sText)
-end
+local log = global.require("BEAST.Log").Logger("BEAST")
 
 local function need(sName)
 	local bOk, t = pcall(global.require, sName)

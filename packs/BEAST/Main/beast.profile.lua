@@ -59,10 +59,7 @@ P.tRows = P.tRows or {}
 P.nInner = P.nInner or 0
 P.nOpen = P.nOpen or 0   -- regions open now
 
-local Log = global.require("BEAST.Log")
-local function log(sLevel, sText)
-	Log.Append(sLevel, "BEAST", sText)
-end
+local log = global.require("BEAST.Log").Logger("BEAST")
 
 local tModules = {}
 local function need(sName)

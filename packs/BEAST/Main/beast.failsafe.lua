@@ -88,9 +88,7 @@ end
 local F = S.tFailSafe
 
 local Log = global.require("BEAST.Log")
-local function log(sLevel, sText)
-	Log.Append(sLevel, "fail-safe", sText)
-end
+local log = Log.Logger("fail-safe")
 
 -- BEAST's modules, looked up once: require is BEAST's own wrapper, which
 -- re-checks every hooked module after each call, and the frame watch runs

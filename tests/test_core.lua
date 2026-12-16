@@ -228,23 +228,25 @@ G.nTime = 12.5
 Log.Append("info", "test", "timed")
 check(select(1, Log.ReadAll())[Log.MAX].nTime == 12.5, "each line has the game time")
 
--- a line that can't be turned into text is dropped, not thrown at the caller
+-- A line that can't be turned into text is dropped, and nothing throws
 local nLines = Log.Count()
 Log.Append("info", "test", setmetatable({}, { __tostring = function() error("no text") end }))
 Log.Append("info", "test", "after it")
 local tLast = Log.ReadAll()
-check(tLast[#tLast].sText == "after it" and Log.Count() > nLines, "Append never throws, and the log goes on")
+check(tLast[#tLast].sText == "after it" and Log.Count() > nLines, "Append never throws, and later lines are still logged")
+Log.Logger("overlays")("warn", "from a logger")
+tLast = Log.ReadAll()
+check(tLast[#tLast].sLevel == "warn" and tLast[#tLast].sSource == "overlays" and tLast[#tLast].sText == "from a logger",
+	"Logger gives a log function that fills in the source")
 
------------------------------------------------------------------------
--- 8. BEAST.Log can't load: BEAST stays out, and the game starts without it
------------------------------------------------------------------------
+-- If BEAST.Log fails to load, the game runs as without BEAST
 G.reset()
 package.preload["BEAST.Log"] = function() error("log broken on purpose") end
 local nSetups = 0
 G.addPack("AlphaMod", { AddContentToCall = function(tList) tList[#tList + 1] = { Setup = function() nSetups = nSetups + 1 end } end })
 bOk = pcall(G.start, { "BEAST", "AlphaMod" })
-check(bOk and nSetups == 1, "the game starts, and the other pack is set up")
-check(BEASTState.tEntry == nil and api.beast == nil, "BEAST joins nothing")
+check(bOk and nSetups == 1, "the game starts, and the other mod is set up")
+check(BEASTState.tEntry == nil and api.beast == nil, "BEAST doesn't start")
 check(string.find(tostring(BEASTState.sBootError), "log broken on purpose", 1, true) ~= nil, "the reason is kept: " .. tostring(BEASTState.sBootError))
 
 G.done("test_core")

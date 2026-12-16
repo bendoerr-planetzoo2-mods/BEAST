@@ -63,6 +63,13 @@ Log.Append = function(sLevel, sSource, sText)
 	pcall(append, sLevel, sSource, sText)
 end
 
+-- Returns a log function for one source: Log.Logger("overlays")("warn", "text")
+Log.Logger = function(sSource)
+	return function(sLevel, sText)
+		Log.Append(sLevel, sSource, sText)
+	end
+end
+
 -- every entry kept, oldest first, and how many were dropped before them
 Log.ReadAll = function()
 	local L = S.tLog

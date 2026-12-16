@@ -96,10 +96,7 @@ end
 
 Dispatcher.MAX_ERRORS = MAX_ERRORS
 
-local Log = global.require("BEAST.Log")
-local function log(sLevel, sText)
-	Log.Append(sLevel, "dispatcher", sText)
-end
+local log = global.require("BEAST.Log").Logger("dispatcher")
 
 -----------------------------------------------------------------------
 -- Running the hooks
