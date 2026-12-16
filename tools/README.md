@@ -14,8 +14,6 @@ python tools/export_game_source.py --cobra-tools DIR --game DIR --out DIR
 python tools/check_game_update.py --old EXPORT --new EXPORT
 ```
 
-The first two need Windows and [cobra-tools](https://github.com/OpenNaja/cobra-tools) with its Python packages.
-
-Exports are Frontier's material. Never commit or publish them.
+Exports are Frontier's material, copyrighted and owned by them. Never commit or publish them.
 
 Full usage is at the top of each file.
