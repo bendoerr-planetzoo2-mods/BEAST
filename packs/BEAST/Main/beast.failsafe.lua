@@ -253,7 +253,7 @@ local function tick()
 					F.sNoticeState = "failed"
 					log("error", "no world could show the notice in "
 						.. (bClock and (WAIT_ADVANCES .. " frames and " .. WAIT_SECONDS .. " s")
-							or (WAIT_NOCLOCK_ADVANCES .. " frames (the game clock gave no time)")) .. "; this log is the record (3.13)")
+							or (WAIT_NOCLOCK_ADVANCES .. " frames (the game clock gave no time)")) .. "; only this log has the reasons")
 				end
 			end
 			return
@@ -266,7 +266,7 @@ local function tick()
 			F.nShowTries = F.nShowTries + 1
 			if F.nShowTries >= SHOW_TRIES then
 				F.sNoticeState = "failed"
-				log("error", "the notice couldn't be shown (" .. tostring(sResult) .. "); this log is the record (3.13)")
+				log("error", "the notice couldn't be shown (" .. tostring(sResult) .. "); only this log has the reasons")
 			end
 		end
 	end

@@ -469,8 +469,8 @@ Dispatcher.Hook = function(sMod, tSpec)
 	target.tActive = nil
 	local tLoaded = loadedModule(tMod)
 	if sMod ~= "BEAST" and tLoaded ~= nil then
-		log("warn", sMod .. "'s hook on " .. target.sName .. ": the module was already loaded, so callers that cached the function"
-			.. " before now may never reach it (2.40); its call count in BEAST Debug shows whether it runs")
+		log("warn", sMod .. "'s hook on " .. target.sName .. ": the module was already loaded, so code that copied the function"
+			.. " earlier doesn't run the hook; its call count in BEAST Debug shows whether it runs")
 	end
 	ensure(tMod, tLoaded, "already loaded")
 	return true

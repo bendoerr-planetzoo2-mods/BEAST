@@ -193,7 +193,7 @@ G.DialogStack.ShowDialog = function() error("ShowDialog failed") end
 oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
 oHub:_Ready()
 bOk, sErr = pcall(G.advance, FailSafe.SHOW_TRIES + 5)
-check(bOk and FailSafe.State().sNoticeState == "failed" and G.logHas("the notice couldn't be shown (") and G.logHas("this log is the record"),
+check(bOk and FailSafe.State().sNoticeState == "failed" and G.logHas("the notice couldn't be shown (") and G.logHas("only this log has the reasons"),
 	"if the dialog throws, BEAST stops after SHOW_TRIES frames and logs it")
 G.DialogStack.ShowDialog = fnShow
 G.advance(10)

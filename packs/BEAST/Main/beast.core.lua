@@ -457,7 +457,7 @@ local function checkHook(tOwn, tSpec)
 	end
 	-- A hook here would escape the ticks' time limit, and could run before the fail-safe
 	if string.lower(tSpec.module) == "game.gamescript" and tSpec.func == "OnAdvance" then
-		return nil, "Game.GameScript.OnAdvance can't be hooked by a mod: use a tick (4.11), which runs within the frame budget"
+		return nil, "Game.GameScript.OnAdvance can't be hooked by a mod: use a tick instead, which has a time limit"
 	end
 	local bFns = true
 	for _, s in ipairs({ "before", "after", "around" }) do

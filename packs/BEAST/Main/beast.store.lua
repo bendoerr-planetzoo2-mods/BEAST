@@ -252,7 +252,7 @@ local function requestSave(sWhy, bQuitting)
 	local bOk, sErr = pcall(function() api.save.RequestSaveMainPlayer() end)
 	if bOk and bQuitting then
 		log("warn", "BEAST", "store: changes waiting at the quit are lost (" .. sWhy .. "; mods: " .. sMods
-			.. "): a save was asked for, but none starts once the world has gone to none (4.12d)")
+			.. "): a save was asked for, but the game starts none once the world is gone")
 	elseif bOk then
 		log("info", "BEAST", "store: a profile save asked for (" .. sWhy .. ")")
 	else
@@ -369,8 +369,8 @@ local function checkTotal(sWhen)
 	if n > TOTAL_WARN then
 		if not St.bTotalWarned then
 			St.bTotalWarned = true
-			log("warn", "BEAST", "store: " .. n .. " characters under tData.BEAST (" .. sWhen .. "), past the "
-				.. TOTAL_WARN .. " X11 proved (S5); BEAST Debug shows each slot's size")
+			log("warn", "BEAST", "store: " .. n .. " characters under tData.BEAST (" .. sWhen .. "), more than the "
+				.. TOTAL_WARN .. " tested in the game; BEAST Debug shows each slot's size")
 		end
 	else
 		St.bTotalWarned = false
@@ -584,7 +584,7 @@ local function set(tRec, tValue)
 		return refuse(tRec, "the mod was skipped (see BEAST Debug's Mods view)")
 	end
 	if modsOff() then
-		return refuse(tRec, "mods are off (BEAST's fail-safe, 4.18)")
+		return refuse(tRec, "mods are off (BEAST's fail-safe)")
 	end
 	-- The bad record is still in place, and is never written over, so nothing can be saved
 	if t.bNoSave then
@@ -726,7 +726,7 @@ Store.LoadPlayer = function(tPlayer, loader)
 		.. (nAside > 0 and (", " .. nAside .. " set aside") or ""))
 	checkTotal("at load")
 	if modsOff() then
-		log("warn", "BEAST", "store: mods are off (4.18): slots loaded and checked, but no migrate or onReady runs, and Sets are refused")
+		log("warn", "BEAST", "store: mods are off: slots loaded and checked, but no migrate or onReady runs, and Sets are refused")
 	end
 	for _, tRec in ipairs(tMods) do
 		readyNow(tRec)
@@ -854,7 +854,7 @@ local function pageSet(oView, v)
 		sName, sId, sText = string.match(v, "^([^\t]*)\t(%d+)\t(.*)$")
 	end
 	if sName == nil then
-		log("warn", "BEAST", "store: a page write that isn't one: " .. string.sub(tostring(v), 1, 80))
+		log("warn", "BEAST", "store: a page write BEAST can't read: " .. string.sub(tostring(v), 1, 80))
 		return
 	end
 	local nId = tonumber(sId)
@@ -1022,8 +1022,8 @@ Store.DataText = function()
 		return "BEAST data: nothing stored yet"
 	end
 	table.sort(tNames)
-	local tOut = { "BEAST data: " .. #tNames .. " keys under tData.BEAST, " .. recordSize(area(false)) .. " characters in all (X11 proved "
-		.. TOTAL_WARN .. ")",
+	local tOut = { "BEAST data: " .. #tNames .. " keys under tData.BEAST, " .. recordSize(area(false)) .. " characters in all ("
+		.. TOTAL_WARN .. " tested in the game)",
 		-- Read when the profile loaded, before new saves replaced it
 		"BEAST's last save before this load: " .. (St.tPrevLast and lastText(St.tPrevLast) or "none recorded") }
 	for _, sName in ipairs(tNames) do

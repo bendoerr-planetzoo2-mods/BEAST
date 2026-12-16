@@ -300,7 +300,7 @@ hookPack("LateMod", { mod("LateMod") }, function(fnAdd)
 	fnAdd({ module = "Game.Thing", func = "Advance", before = function() rec("L") end })
 end)
 Dispatcher = freshGame({ "BEAST", "LateMod" }, function() require("Game.Thing") end)
-check(G.logHas("LateMod's hook on Game.Thing.Advance: the module was already loaded, so callers that cached the function before now may never reach it (2.40)"),
+check(G.logHas("LateMod's hook on Game.Thing.Advance: the module was already loaded, so code that copied the function earlier doesn't run the hook"),
 	"hooking a module that is already loaded gives a warning")
 require("Game.Thing"):Advance(1)
 check(calls() == "L,game(1)" and status("LateMod").nCalls == 1, "the hook still works, and its call count shows it")
@@ -334,7 +334,7 @@ check(calls() == "One,TwoB,game(1)", "only the hooks BEAST accepted run: " .. ta
 check(G.logHas("this pack registered 2 mods; name the hook's owner with mod = \"<name>\""), "a pack with two mods must say which one owns a hook")
 check(G.logHas("mod OneMod isn't one this pack registered"), "a hook can't name another pack's mod")
 check(G.logHas("BEAST's own modules can't be hooked"), "BEAST's own modules can't be hooked")
-check(G.logHas("Game.GameScript.OnAdvance can't be hooked by a mod: use a tick (4.11)"), "OnAdvance can't be hooked, because mods should use a tick")
+check(G.logHas("Game.GameScript.OnAdvance can't be hooked by a mod: use a tick instead"), "OnAdvance can't be hooked, because mods should use a tick")
 check(G.logHas("unknown hook field priority"), "a hook with an unknown field is refused")
 check(G.logHas("a hook needs a before, after or around function"), "a hook without a function is refused")
 check(G.logHas("hook refused (): this pack has no mod BEAST kept"), "a skipped mod's hooks are refused")

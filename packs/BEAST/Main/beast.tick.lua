@@ -254,8 +254,8 @@ local function run(nDelta)
 	if nSpent > FRAME_REPORT_MS then
 		T.nSlow = T.nSlow + 1
 		if T.nLastReport == nil or T.nFrames - T.nLastReport >= REPORT_EVERY then
-			log("warn", "BEAST", "mods' ticks took " .. string.format("%.2f", nSpent) .. " ms in one game frame, over 5.4b's "
-				.. FRAME_REPORT_MS .. " ms (" .. T.nSlow .. " such frames so far)")
+			log("warn", "BEAST", "mods' ticks took " .. string.format("%.2f", nSpent) .. " ms in one game frame, over the "
+				.. FRAME_REPORT_MS .. " ms limit (" .. T.nSlow .. " such frames so far)")
 			T.nLastReport = T.nFrames
 		end
 	end

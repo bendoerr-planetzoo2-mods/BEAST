@@ -199,9 +199,9 @@ check(not tHalf.bOff and tHalf.nCalls == 80, "a tick over twice its budget every
 
 game({ mod("Hog", tick("hog", "any", 2, 6)) })
 G.advance(5)
-check(countLog("mods' ticks took 6.00 ms in one game frame, over 5.4b's 5 ms (1 such frames so far)") == 1,
+check(countLog("mods' ticks took 6.00 ms in one game frame, over the 5 ms limit (1 such frames so far)") == 1,
 	"a frame over 5 ms is logged")
-check(countLog("over 5.4b's 5 ms") == 1, "it is logged at most once every REPORT_EVERY frames")
+check(countLog("over the 5 ms limit") == 1, "it is logged at most once every REPORT_EVERY frames")
 
 -- BEAST's own errors, mods off, bad ticks and no timer never stop the game
 Tick = game({ mod("Fine", tick("F", "any")) })

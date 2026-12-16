@@ -50,10 +50,10 @@ test('a refused write is reported with the reason', async () => {
     startPageStore({ name: 'HookTestB', store: f.stores.handle('HookTestB') }, f.report);
     f.stores.onPush({ mod: 'HookTestB', ready: true, text: '{"runs"=1}' });
     f.run();
-    f.stores.onPush({ mod: 'HookTestB', id: 1, ok: false, why: 'mods are off (BEAST\'s fail-safe, 4.18)', ready: true, text: '{"runs"=1}' });
+    f.stores.onPush({ mod: 'HookTestB', id: 1, ok: false, why: 'mods are off (BEAST\'s fail-safe)', ready: true, text: '{"runs"=1}' });
     f.run();
     await f.settle();
-    assert.equal(f.reports.at(-1), 'HookTestB warn page store write refused: mods are off (BEAST\'s fail-safe, 4.18)');
+    assert.equal(f.reports.at(-1), 'HookTestB warn page store write refused: mods are off (BEAST\'s fail-safe)');
 });
 
 test('a mod without a store is reported, and nothing is written', () => {

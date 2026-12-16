@@ -426,7 +426,7 @@ Swap.Conflict = function(sWhere, sWhat)
 	W.tConflicts[sKey] = true
 	W.nConflicts = (W.nConflicts or 0) + 1
 	log("warn", "BEAST", "conflict on the " .. sWhere .. " page: " .. sWhat .. ". Another mod swaps this page itself;"
-		.. " BEAST's mods are off on it, and which page shows depends on load order (4.5)")
+		.. " BEAST's mods are off on it, and which page shows depends on load order")
 	local FailSafe = need("BEAST.FailSafe")
 	if FailSafe ~= nil then
 		FailSafe.Conflict(sWhere, sWhat)

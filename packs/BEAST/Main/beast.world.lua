@@ -205,7 +205,7 @@ local function frame()
 	if w == nil or sRaw == "" then
 		if not W.bQuitClosed and (W.bHubOpen or W.sPark ~= nil) then
 			W.bQuitClosed = true
-			log("info", "BEAST", "the world went to none: the quit's first sign (2.83); the open worlds close now")
+			log("info", "BEAST", "the game is quitting: the active world is gone, so the open worlds close now")
 			closeAll(true)
 		end
 		return
@@ -213,8 +213,8 @@ local function frame()
 	if W.bQuitClosed then
 		-- Not seen so far: a world came back, so the game isn't quitting
 		W.bQuitClosed = false
-		log("warn", "BEAST", "a world came back after the world went to none: not a quit after all; world events go on, "
-			.. "but the closes were sent as quitting, a kept park now reads as closed, and the store's page views were dropped")
+		log("warn", "BEAST", "a world came back, so the game isn't quitting after all; world events go on, "
+			.. "but the closes were sent as quitting, a park that stayed loaded now counts as closed, and the store's page views were dropped")
 	end
 	if sWhere == "hub" then
 		if not W.bHubOpen then
@@ -335,7 +335,7 @@ local function tellMissing(sFunc)
 	end
 	Gd.tTold[sFunc] = true
 	log("error", "BEAST", "park features are off: the game's " .. sFunc .. " isn't hooked or gives nothing (absent, renamed, or its "
-		.. "module never loaded), so BEAST's park guard keeps every park tick from running (phase 4 plan 3.12); the update check lists it")
+		.. "module never loaded), so no park tick runs")
 	local Swap = need("BEAST.Swap")
 	if Swap ~= nil and Swap.Notice ~= nil then
 		pcall(Swap.Notice, "BEAST", "park features are off: " .. sFunc .. " is missing")

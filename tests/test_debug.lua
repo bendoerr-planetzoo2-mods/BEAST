@@ -134,7 +134,7 @@ for _, e in ipairs(oHub.tSent) do
 		sDataResult = e[2]
 	end
 end
-check(sClipboard == "BEAST data: 2 keys under tData.BEAST, 12 characters in all (X11 proved 1048576)\nBEAST's last save before this load: none recorded\nSlot Gone: bad record: the slot is a string, not BEAST's record\nSlot Keeper: v1, 13 characters, not saved yet\n{\"kept\"=true}",
+check(sClipboard == "BEAST data: 2 keys under tData.BEAST, 12 characters in all (1048576 tested in the game)\nBEAST's last save before this load: none recorded\nSlot Gone: bad record: the slot is a string, not BEAST's record\nSlot Keeper: v1, 13 characters, not saved yet\n{\"kept\"=true}",
 	"Copy BEAST data copies everything under tData.BEAST, with changes not saved yet: " .. tostring(sClipboard))
 check(sDataResult == "copied BEAST data (" .. #sClipboard .. " characters)", "the page is told the copy worked: " .. tostring(sDataResult))
 G.savePlayer()
