@@ -123,7 +123,7 @@ function world(n) {
     };
 }
 
-test('an element moved to another slot while it is unread shows its new slot\'s animal, not its old one\'s (Old Man on #37)', () => {
+test('after a sort, each row shows the animal now in its slot, not the one it had before', () => {
     const w = world(6);
     w.fill([0, 1, 2, 3, 4, 5].map(animal));
     w.advance(800);
@@ -134,15 +134,15 @@ test('an element moved to another slot while it is unread shows its new slot\'s 
     w.move(w.rowEls[0], 5);
     w.move(w.rowEls[5], 0);
     w.advance(700);
-    assert.equal(w.badge(w.rowEls[0]), null, 'unread: nothing shown');
+    assert.equal(w.badge(w.rowEls[0]), null, 'nothing shows while the slot is unread');
     w.fill([5, 4, 3, 2, 1, 0].map(animal));
     w.advance(800);
-    assert.equal(w.badge(w.rowEls[0]), 'A0', 'element 0, now in slot 5, shows slot 5\'s animal (A0), not slot 0\'s (A5)');
-    assert.equal(w.badge(w.rowEls[5]), 'A5', 'element 5, now in slot 0, shows A5');
-    assert.equal(w.reports.filter(r => r.includes('matched the data layer')).length, 0, 'no miss report');
+    assert.equal(w.badge(w.rowEls[0]), 'A0', 'element 0 is now in slot 5, so it shows A0 and not A5');
+    assert.equal(w.badge(w.rowEls[5]), 'A5', 'element 5 is now in slot 0, so it shows A5');
+    assert.equal(w.reports.filter(r => r.includes('matched the data layer')).length, 0, 'nothing is reported as missing');
 });
 
-test('a filter that shrinks the list: an element moved to a slot that exists shows its animal; no false miss report', () => {
+test("after a filter, a moved row shows its new slot's animal, and nothing is reported as missing", () => {
     const w = world(6);
     w.fill([0, 1, 2, 3, 4, 5].map(animal));
     w.advance(800);
@@ -154,6 +154,6 @@ test('a filter that shrinks the list: an element moved to a slot that exists sho
     w.advance(500);
     w.fill([7, 8, 9].map(animal));
     w.advance(20000);
-    assert.equal(w.badge(w.rowEls[5]), 'A7', 'element 5, now in slot 0, shows A7 and keeps it');
-    assert.equal(w.reports.filter(r => r.includes('matched the data layer')).length, 0, 'no miss report blaming the key shape');
+    assert.equal(w.badge(w.rowEls[5]), 'A7', 'element 5 is now in slot 0, so it shows A7 and keeps it');
+    assert.equal(w.reports.filter(r => r.includes('matched the data layer')).length, 0, 'nothing is reported as missing');
 });

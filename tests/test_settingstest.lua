@@ -18,11 +18,11 @@ end
 
 G.reset()
 G.start({ "BEAST", "SettingsTest" })
-check(lines("reads mode calm, level 3, loud false; BEAST's action pause 1.5 s") == 1, "it reads its defaults and the pause")
+check(lines("reads mode calm, level 3, loud false; BEAST's action pause 1.5 s") == 1, "SettingsTest reads its defaults and BEAST's pause")
 local Settings = require("BEAST.Settings")
 Settings.Set("SettingsTest", "level", 7)
 Settings.Set("BEAST", "actionPause", 0.2)
 check(lines("own setting changed: level = 7") == 1, "it hears its own change")
-check(lines("BEAST's setting changed: actionPause = 1") == 1, "and BEAST's, held to the 1 s floor")
+check(lines("BEAST's setting changed: actionPause = 1") == 1, "it hears BEAST's change, kept to at least 1 s")
 
 G.done("settingstest")

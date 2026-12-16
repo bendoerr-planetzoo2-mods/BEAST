@@ -74,76 +74,76 @@ function setup(extra = {}) {
 // The game's Cancel input
 const cancel = (pressed = true) => ({ inputName: CANCEL, button: { isPressed: () => pressed } });
 
-test('a page is built when its mod asks for it: the frame in the page, hidden; null for a page not declared', () => {
+test('a page is built, hidden, when its mod first asks for it; an undeclared page is null', () => {
     const s = setup();
-    assert.equal(s.d.doc.body.children.length, 1, 'nothing built before a mod asks');
+    assert.equal(s.d.doc.body.children.length, 1, 'nothing is built before a mod asks');
     const h = s.pages.handle('Tcm');
     assert.deepEqual(h.names(), ['SalesDesk', 'TradesDesk']);
     const p = h.get('SalesDesk');
-    assert.equal(h.get('SalesDesk'), p, 'the same page each time');
+    assert.equal(h.get('SalesDesk'), p, 'asking again gives the same page');
     assert.equal(s.d.doc.body.children.length, 3, 'a dim layer and the card');
     const [scrim, root] = s.d.doc.body.children.slice(1);
     assert.ok(scrim.classList.contains('BEAST_pageScrim') && scrim.classList.contains('BEAST_pageOff'));
     assert.ok(root.classList.contains('BEAST_page') && root.classList.contains('BEAST_pageOff'));
     assert.equal(root.querySelector('.BEAST_pageTitle').textContent, 'Trade Center Master - Sales Desk');
     const x = root.querySelector('.BEAST_pageClose');
-    assert.ok(x.classList.contains('BEAST_round'), 'the X is the game\'s round button');
-    assert.ok(x.querySelector('.BEAST_iconClose'), 'with the game\'s close icon');
-    assert.ok(root.querySelector('.BEAST_pageHead').querySelector('.BEAST_pageSplatter'), 'the game\'s header splatter');
+    assert.ok(x.classList.contains('BEAST_round'), "the X is the game's round button");
+    assert.ok(x.querySelector('.BEAST_iconClose'), "it has the game's close icon");
+    assert.ok(root.querySelector('.BEAST_pageHead').querySelector('.BEAST_pageSplatter'), "the header has the game's splatter");
     assert.equal(root.querySelector('.BEAST_pageBody'), p.body, 'the mod fills the body');
     assert.equal(h.get('Nope'), null);
     assert.deepEqual(s.pages.handle('Plain').names(), []);
-    assert.equal(s.pages.handle('Plain').get('SalesDesk'), null, 'another mod\'s page is not this mod\'s');
+    assert.equal(s.pages.handle('Plain').get('SalesDesk'), null, "a mod can't get another mod's page");
 });
 
-test('a page\'s icon, as the game\'s card header draws one: before the title; none when left out or not one of the game\'s', () => {
+test("a page's icon shows before its title, if it is one of the game's", () => {
     const s = setup();
     const h = s.pages.handle('Tcm');
     const head = h.get('SalesDesk').element.querySelector('.BEAST_pageHead');
     const icon = head.querySelector('.BEAST_pageIcon');
-    assert.ok(icon, 'drawn');
+    assert.ok(icon, 'the icon shows');
     assert.equal(icon.style.backgroundImage, 'url(/img/icons/IconTrade.svg)');
     const order = head.children.map(c => c.className);
-    assert.ok(order.indexOf('BEAST_pageIcon') < order.indexOf('BEAST_pageTitle'), 'before the title');
-    assert.equal(h.get('TradesDesk').element.querySelector('.BEAST_pageIcon'), null, 'a path outside the game\'s icons: none');
+    assert.ok(order.indexOf('BEAST_pageIcon') < order.indexOf('BEAST_pageTitle'), 'it comes before the title');
+    assert.equal(h.get('TradesDesk').element.querySelector('.BEAST_pageIcon'), null, "a path outside the game's icons shows nothing");
 });
 
-test('a page\'s width: the card at most that many rem wide, centred; none when left out or out of range (UI list item 34)', () => {
+test('a page is at most its declared width, and a width out of range is ignored', () => {
     const s = setup();
     const h = s.pages.handle('Tcm');
     const style = h.get('SalesDesk').element.style;
     assert.equal(style.maxWidth, '98rem');
     assert.equal(style.left, '50%');
     assert.equal(style.transform, 'translateX(-50%)');
-    assert.ok(!h.get('TradesDesk').element.style.maxWidth, '500 rem is past WIDTH_MAX: the 92% card');
+    assert.ok(!h.get('TradesDesk').element.style.maxWidth, '500 rem is over WIDTH_MAX, so the card keeps its 92%');
 });
 
-test('show only while the trade centre is open; the page closes with it ("closed")', () => {
+test('a page shows only while the trade centre is open, and closes with it', () => {
     const s = setup();
     const p = s.pages.handle('Tcm').get('SalesDesk');
     const seen = [];
     p.onShow(data => seen.push(['show', data]));
     p.onHide(why => seen.push(['hide', why]));
-    assert.equal(p.show(), false, 'closed: not shown');
+    assert.equal(p.show(), false, "it doesn't show while the trade centre is closed");
     assert.ok(s.reports.some(r => r.includes('not shown, Animal Trading & Storage is closed')));
     assert.equal(p.isShown(), false);
     s.d.open();
     assert.equal(p.show({ species: 'Cheetah' }), true);
     assert.equal(p.isShown(), true);
     assert.equal(p.element.classList.contains('BEAST_pageOff'), false);
-    assert.equal(s.timers.size, 1, 'the trade centre is watched while it shows');
+    assert.equal(s.timers.size, 1, 'BEAST watches the trade centre while the page shows');
     assert.equal([...s.timers.values()][0].n, OPEN_CHECK_MS);
     s.tick();
-    assert.equal(p.isShown(), true, 'still open: still shown');
+    assert.equal(p.isShown(), true, 'it still shows while the trade centre is open');
     s.d.close();
     s.tick();
     assert.equal(p.isShown(), false);
     assert.equal(p.element.classList.contains('BEAST_pageOff'), true);
-    assert.equal(s.timers.size, 0, 'not watched once closed');
+    assert.equal(s.timers.size, 0, 'BEAST stops watching once the page closes');
     assert.deepEqual(seen, [['show', { species: 'Cheetah' }], ['hide', 'closed']]);
 });
 
-test('one page at a time: showing one closes the other ("another"); hide() and the X close it', () => {
+test('only one page shows at a time, and hide() and the X close it', () => {
     const s = setup();
     s.d.open();
     const a = s.pages.handle('Tcm').get('SalesDesk');
@@ -157,7 +157,7 @@ test('one page at a time: showing one closes the other ("another"); hide() and t
     assert.equal(b.isShown(), true);
     assert.equal(s.pages.shown(), b);
     assert.equal(b.hide(), true);
-    assert.equal(b.hide(), false, 'already hidden');
+    assert.equal(b.hide(), false, 'it is already hidden');
     a.show();
     a.element.querySelector('.BEAST_pageClose').dispatch('click');
     assert.equal(a.isShown(), false);
@@ -168,35 +168,35 @@ test('one page at a time: showing one closes the other ("another"); hide() and t
     assert.equal(w.stopped && w.prevented, true);
     // The wheel mustn't scroll the hub page. Clicks must still work in the page's text boxes.
     const cw = a.element.dispatch('wheel');
-    assert.equal(cw.stopped && cw.prevented, true, 'the card\'s wheel scrolls nothing behind it');
+    assert.equal(cw.stopped && cw.prevented, true, "the wheel doesn't scroll what is behind the card");
     const cc = a.element.dispatch('click');
     const cd = a.element.dispatch('mousedown');
-    assert.equal(cc.prevented || cd.prevented, false, 'the card\'s clicks and presses keep their default');
+    assert.equal(cc.prevented || cd.prevented, false, 'clicks and presses still work in the card');
 });
 
-test('Esc: while a page shows, the Cancel input closes it and every game input is blocked; otherwise the game has them', () => {
+test('while a page shows, Esc closes it and the game gets no input', () => {
     let now = 1000;
     const s = setup({ now: () => now });
     s.d.open();
     const p = s.pages.handle('Tcm').get('SalesDesk');
     const why = [];
     p.onHide(w => why.push(w));
-    assert.equal(s.pages.blockInput(cancel()), false, 'no page shown: the game closes the trade centre');
+    assert.equal(s.pages.blockInput(cancel()), false, 'with no page, Esc goes to the game');
     p.show();
-    assert.equal(s.pages.blockInput({ inputName: 'UI_Select', button: { isPressed: () => true } }), true, 'other game inputs are blocked too (Kitten on #76)');
+    assert.equal(s.pages.blockInput({ inputName: 'UI_Select', button: { isPressed: () => true } }), true, 'other inputs are blocked too');
     assert.equal(s.pages.blockInput({ inputName: 'UI_Tab_Next', axis: {} }), true);
-    assert.equal(p.isShown(), true, 'and close nothing');
-    assert.equal(s.pages.blockInput(cancel(false)), true, 'a Cancel that isn\'t the press is blocked too');
-    assert.equal(p.isShown(), true, 'and closes nothing');
-    assert.equal(s.pages.blockInput(cancel(true)), true, 'the press is blocked');
-    assert.equal(p.isShown(), false, 'and closes the page');
+    assert.equal(p.isShown(), true, 'they close nothing');
+    assert.equal(s.pages.blockInput(cancel(false)), true, 'letting go of Esc is blocked too');
+    assert.equal(p.isShown(), true, 'it closes nothing');
+    assert.equal(s.pages.blockInput(cancel(true)), true, 'pressing Esc is blocked');
+    assert.equal(p.isShown(), false, 'it closes the page');
     assert.deepEqual(why, ['esc']);
     now += ESC_GAP_MS;
-    assert.equal(s.pages.blockInput(cancel(true)), false, 'the next Esc is the game\'s: it closes the trade centre');
+    assert.equal(s.pages.blockInput(cancel(true)), false, 'the next Esc goes to the game');
     assert.equal(s.pages.blockInput(null), false);
 });
 
-test('Esc in a text box of a page takes the caret out; other keys, and Esc elsewhere, are left alone (S37)', () => {
+test("Esc in a page's text box only leaves the box", () => {
     const s = setup();
     s.d.open();
     const p = s.pages.handle('Tcm').get('SalesDesk');
@@ -207,10 +207,10 @@ test('Esc in a text box of a page takes the caret out; other keys, and Esc elsew
         const e = p.element.dispatch('keydown', { target, key, keyCode });
         assert.deepEqual([target.blurs, e.stopped], [blurs, blurs === 1], `${target.tagName} ${key}`);
     }
-    assert.equal(p.isShown(), true, 'the page stays; the next Esc closes it');
+    assert.equal(p.isShown(), true, 'the page stays open, and the next Esc closes it');
 });
 
-test('a message of the game over a page: it has the game\'s inputs, and it is drawn above the page (S37: "Quit Planet Zoo 2?" behind it)', () => {
+test('a message from the game shows above the page and gets the input', () => {
     let now = 1000;
     const s = setup({ now: () => now });
     s.d.open();
@@ -220,32 +220,32 @@ test('a message of the game over a page: it has the game\'s inputs, and it is dr
     const layers = body.appendChild(node()), tooltip = layers.appendChild(node());
     layers.className = LAYERS;
     tooltip.className = 'Layer_background';
-    assert.equal(s.pages.blockInput({ inputName: 'UI_Select' }), true, 'a tooltip or the saving sign: the page keeps the inputs');
+    assert.equal(s.pages.blockInput({ inputName: 'UI_Select' }), true, 'for a tooltip or the saving sign, the page keeps the input');
     const message = layers.appendChild(node());
     message.className = `Layer_background ${DARKEN}`;
     assert.equal(s.pages.blockInput({ inputName: 'UI_Select' }), false);
     assert.equal(s.pages.blockInput(cancel()), false, 'Esc answers the message');
-    assert.equal(p.isShown(), true, 'and leaves the page');
+    assert.equal(p.isShown(), true, 'the page stays open');
     layers.classList.add('hideAllLayers');
-    assert.equal(s.pages.blockInput({ inputName: 'UI_Select' }), true, 'the game hides its layers');
+    assert.equal(s.pages.blockInput({ inputName: 'UI_Select' }), true, 'when the game hides its layers, the page gets the input again');
     const css = readFileSync(new URL('../packs/BEAST/UI/UIGameface/css/beast/fieldkit.css', import.meta.url), 'utf8');
     const z = rule => Number(css.match(new RegExp(`\\n${rule.replace(/\./g, '\\.')} \\{[^}]*z-index: (\\d+)`))[1]);
     assert.ok(z('.LayerCollection') > z('.BEAST_page.BEAST_pageOver') && z('.BEAST_page.BEAST_pageOver') > z('.BEAST_page'));
 });
 
-test('the game\'s onShouldBlockInput is hooked once, when the first page is built', async () => {
+test("BEAST hooks the game's input once, when the first page is built", async () => {
     const added = [];
     let loads = 0;
     const s = setup({ loadInput: async () => { loads += 1; return { onShouldBlockInput: { add: fn => added.push(fn) } }; } });
     await new Promise(r => setImmediate(r));
-    assert.equal(loads, 0, 'no page, no import');
+    assert.equal(loads, 0, 'without a page, nothing is imported');
     s.pages.handle('Tcm').get('SalesDesk');
     s.pages.handle('Tcm').get('TradesDesk');
     await new Promise(r => setImmediate(r));
     assert.equal(loads, 1);
     assert.equal(added.length, 1);
     assert.equal(added[0], s.pages.blockInput);
-    assert.equal(s.pages.useInput({ add: fn => added.push(fn) }), false, 'once');
+    assert.equal(s.pages.useInput({ add: fn => added.push(fn) }), false, 'it is hooked once');
     // Input.js has no signal
     const t = setup({ loadInput: async () => ({}) });
     t.pages.handle('Tcm').get('SalesDesk');
@@ -253,7 +253,7 @@ test('the game\'s onShouldBlockInput is hooked once, when the first page is buil
     assert.ok(t.reports.some(r => r.includes('onShouldBlockInput is missing')));
 });
 
-test('Lua\'s Show, Hide and Send (BEAST_Page); the page\'s send to Lua (BEAST_PageEvent)', () => {
+test('Lua can show, hide and message a page, and the page can message Lua', () => {
     const s = setup();
     s.d.open();
     const p = s.pages.handle('Tcm').get('SalesDesk');
@@ -272,7 +272,7 @@ test('Lua\'s Show, Hide and Send (BEAST_Page); the page\'s send to Lua (BEAST_Pa
     assert.deepEqual(s.sent, [['BEAST_PageEvent', 'Tcm\tSalesDesk\tlist\t12'], ['BEAST_PageEvent', 'Tcm\tSalesDesk\ta b\ttext\twith a tab']]);
 });
 
-test('Lua\'s hub-close closes the page ("world"); a listener that throws is reported and the others run', () => {
+test('closing the hub closes the page with the reason "world", and a listener that throws doesn\'t stop the others', () => {
     const s = setup();
     s.d.open();
     const p = s.pages.handle('Tcm').get('SalesDesk');
@@ -281,18 +281,18 @@ test('Lua\'s hub-close closes the page ("world"); a listener that throws is repo
     const stop = p.onHide(w => why.push(w));
     p.show();
     s.pages.onHub(true);
-    assert.equal(p.isShown(), true, 'hub-open changes nothing');
+    assert.equal(p.isShown(), true, 'opening the hub changes nothing');
     s.pages.onHub(false);
     assert.equal(p.isShown(), false);
     assert.deepEqual(why, ['world']);
-    assert.ok(s.reports.some(r => r === 'Tcm error page hide listener: boom'), 'an error, not a fail: the mod still runs');
+    assert.ok(s.reports.some(r => r === 'Tcm error page hide listener: boom'), 'this is reported as an error, and the mod still runs');
     stop();
     p.show();
     p.hide();
     assert.deepEqual(why, ['world'], 'a removed listener hears nothing');
 });
 
-test('a listener that throws is switched off after MAX_ERRORS errors, reported twice; the others keep running', () => {
+test('a listener that throws is reported twice and switched off after MAX_ERRORS errors; the others go on', () => {
     const s = setup();
     s.d.open();
     const p = s.pages.handle('Tcm').get('SalesDesk');
@@ -318,32 +318,32 @@ function parkSetup() {
     return s;
 }
 
-test('on the park page: only park pages are built; on the hub page, only hub pages', () => {
+test('the park page builds only park pages, and the hub page only hub pages', () => {
     const s = parkSetup();
     assert.equal(s.pages.where(), 'park');
     const h = s.pages.handle('Zbm');
     assert.deepEqual(h.names(), ['Main']);
-    assert.equal(h.get('Desk'), null, 'a hub page is not built on the park page');
+    assert.equal(h.get('Desk'), null, "a hub page isn't built on the park page");
     assert.ok(h.get('Main'));
     const hub = setup();
     hub.pages.onList(PARK_MODS, 'hub');
     assert.deepEqual(hub.pages.handle('Zbm').names(), ['Desk']);
-    assert.equal(hub.pages.handle('Zbm').get('Main'), null, 'a park page is not built on the hub page');
+    assert.equal(hub.pages.handle('Zbm').get('Main'), null, "a park page isn't built on the hub page");
 });
 
-test('a park page shows with no trade centre, needs no watch, and closes on X, Esc, park-close; the hub gate leaves it', () => {
+test('a park page shows without the trade centre, and closes on the X, on Esc and when the park closes', () => {
     const s = parkSetup();
     const p = s.pages.handle('Zbm').get('Main');
     const why = [];
     p.onHide(w => why.push(w));
     assert.equal(s.pages.tradeOpen(), false);
-    assert.equal(p.show({ species: 'Cheetah' }), true, 'shows in the zoo');
+    assert.equal(p.show({ species: 'Cheetah' }), true, 'it shows in the zoo');
     assert.equal(p.isShown(), true);
-    assert.equal(s.timers.size, 0, 'no trade-centre watch');
+    assert.equal(s.timers.size, 0, "BEAST doesn't watch the trade centre for it");
     s.tick();
     s.pages.onHub(false);
-    assert.equal(p.isShown(), true, 'hub-close is not the park\'s');
-    assert.equal(s.pages.blockInput(cancel()), true, 'Esc is blocked from the game');
+    assert.equal(p.isShown(), true, "closing the hub doesn't close it");
+    assert.equal(s.pages.blockInput(cancel()), true, "the game doesn't get the Esc");
     assert.equal(p.isShown(), false);
     p.show();
     s.pages.onPark(false);
@@ -354,13 +354,13 @@ test('a park page shows with no trade centre, needs no watch, and closes on X, E
     assert.equal(p.element.style.maxWidth, '98rem');
 });
 
-test('park-close leaves a hub page alone; Lua\'s pushes reach a park page', () => {
+test("closing the park leaves a hub page open, and Lua's messages reach a park page", () => {
     const hub = setup();
     hub.d.open();
     const desk = hub.pages.handle('Tcm').get('SalesDesk');
     desk.show();
     hub.pages.onPark(false);
-    assert.equal(desk.isShown(), true, 'park-close is not the hub\'s');
+    assert.equal(desk.isShown(), true, 'the hub page stays open');
     const s = parkSetup();
     const p = s.pages.handle('Zbm').get('Main');
     const seen = [];
@@ -376,7 +376,7 @@ test('park-close leaves a hub page alone; Lua\'s pushes reach a park page', () =
     assert.deepEqual(s.sent.at(-1), ['BEAST_PageEvent', 'Zbm\tMain\trun\tCheetah']);
 });
 
-test('Esc in a zoo is the game\'s PauseMenu input: it closes a park page; one press closes one page (S37a)', () => {
+test('in a zoo, Esc closes the park page instead of opening the pause menu, and one press closes one page', () => {
     let now = 1000;
     const s = setup({ now: () => now });
     s.pages.onList(PARK_MODS, 'park');
@@ -385,7 +385,7 @@ test('Esc in a zoo is the game\'s PauseMenu input: it closes a park page; one pr
     p.onHide(w => why.push(w));
     p.show();
     const pause = { inputName: PAUSE, button: { isPressed: () => true } };
-    assert.equal(s.pages.blockInput(pause), true, 'blocked: no pause menu');
+    assert.equal(s.pages.blockInput(pause), true, "the pause menu doesn't open");
     assert.equal(p.isShown(), false);
     assert.deepEqual(why, ['esc']);
     // One Esc press can send both Cancel and PauseMenu, and must close only the top page
@@ -396,15 +396,15 @@ test('Esc in a zoo is the game\'s PauseMenu input: it closes a park page; one pr
     s.pages.blockInput(cancel());
     s.pages.blockInput(pause);
     assert.equal(over.isShown(), false);
-    assert.equal(p.isShown(), true, 'the second input of the same press closes nothing');
+    assert.equal(p.isShown(), true, 'the second input from the same press closes nothing');
     now += ESC_GAP_MS;
     s.pages.blockInput(pause);
-    assert.equal(p.isShown(), false, 'the next press closes the mod\'s page');
+    assert.equal(p.isShown(), false, "the next press closes the mod's page");
     now += ESC_GAP_MS;
-    assert.equal(s.pages.blockInput({ inputName: PAUSE, button: { isPressed: () => false } }), false, 'no page: the game\'s own');
+    assert.equal(s.pages.blockInput({ inputName: PAUSE, button: { isPressed: () => false } }), false, 'with no page, the game gets the input');
 });
 
-test('Esc in the trade centre sends PauseMenu then Cancel: the press that closes the page doesn\'t go Back as well (S37b)', () => {
+test("in the trade centre, the Esc that closes the page doesn't also go back a screen", () => {
     let now = 1000;
     const s = setup({ now: () => now });
     s.d.open();
@@ -415,12 +415,12 @@ test('Esc in the trade centre sends PauseMenu then Cancel: the press that closes
     for (const [first, second] of [[pause, cancel], [cancel, pause]]) {
         p.show();
         assert.equal(s.pages.blockInput(first()), true);
-        assert.equal(p.isShown(), false, 'the first closes the page');
+        assert.equal(p.isShown(), false, 'the first input closes the page');
         now += 1;
-        assert.equal(s.pages.blockInput(second()), true, 'the second of the same press stays blocked');
-        assert.equal(s.pages.blockInput({ inputName: 'UI_Select', button: { isPressed: () => true } }), false, 'other inputs are the game\'s again');
+        assert.equal(s.pages.blockInput(second()), true, 'the second input from the same press is still blocked');
+        assert.equal(s.pages.blockInput({ inputName: 'UI_Select', button: { isPressed: () => true } }), false, 'the game gets other inputs again');
         now += ESC_GAP_MS;
-        assert.equal(s.pages.blockInput(second()), false, 'the next press is the game\'s');
+        assert.equal(s.pages.blockInput(second()), false, 'the game gets the next press');
     }
     // A page closed without Esc
     p.show();

@@ -74,20 +74,20 @@ const LIST = {
     ],
 };
 
-test('the list by push: reports wait for it, "BEAST started" first, mods load in order', async () => {
+test('when Lua sends the list, beast.js reports that it started, then loads the mods in order', async () => {
     const f = fakePage();
     f.p.start();
     f.p.report('Early', 'info', 'before the list');
     await f.advance(10);
-    assert.equal(f.reports().length, 0, 'nothing is sent before a list arrives (Lua not listening yet)');
+    assert.equal(f.reports().length, 0, 'nothing is sent before a list arrives, because Lua may not be listening yet');
     f.deliver('BEAST_List', LIST);
-    assert.equal(f.imported.length, 0, 'nothing loads inside the engine.on handler');
+    assert.equal(f.imported.length, 0, "nothing loads while the engine's event is being handled");
     await f.advance(ASK_MS + 50);
     const r = f.reports();
-    assert.match(r[0], /^Early\tinfo\tbefore the list$/, 'queued reports are flushed first');
+    assert.match(r[0], /^Early\tinfo\tbefore the list$/, 'waiting reports are sent first');
     assert.match(r[1], new RegExp(`^BEAST\tstarted\tbeast.js ${VERSION} on the hub page: 2 mods via push`));
     assert.deepEqual(f.imported, ['js/mods/alpha/a.js', 'js/mods/alpha/b.js', 'js/mods/zulu/z.js']);
-    assert.deepEqual(f.styles, ['css/beast/fieldkit.css', 'css/mods/alpha.css'], 'the field kit first, then each mod stylesheet');
+    assert.deepEqual(f.styles, ['css/beast/fieldkit.css', 'css/mods/alpha.css'], "BEAST's stylesheet loads first, then each mod's");
     assert.match(r[2], /^AlphaMod\tloaded\t0\.1\.0: 3 files in /);
     assert.match(r[3], /^ZuluMod\tloaded\t0\.2\.0: 1 files in /);
     assert.match(r[4], /^BEAST\tloaded\t2 of 2 mods loaded on the hub page; imports took .* ms, BEAST's own page work .* ms$/);
@@ -95,7 +95,7 @@ test('the list by push: reports wait for it, "BEAST started" first, mods load in
     assert.equal(f.p.page().status.get('ZuluMod'), 'loaded');
 });
 
-test('the list by ask: BEAST_Hello every ASK_MS until it arrives', async () => {
+test('beast.js asks Lua for the list every ASK_MS until it comes', async () => {
     const f = fakePage();
     f.p.start();
     await f.advance(ASK_MS * 3);
@@ -103,12 +103,12 @@ test('the list by ask: BEAST_Hello every ASK_MS until it arrives', async () => {
     assert.equal(f.sent.find(e => e[0] === 'BEAST_Hello')[1], VERSION);
     f.deliver('BEAST_List', { ...LIST, via: 'ask' });
     await f.advance(ASK_MS * 4);
-    assert.equal(f.asks(), 3, 'no more asks once the list is in');
+    assert.equal(f.asks(), 3, 'it stops asking once the list is in');
     assert.match(f.reports()[0], /via ask .* 3 asks$/);
     assert.equal(f.imported.length, 3);
 });
 
-test('a second list (ready firing again, 2.58) loads nothing again', async () => {
+test('a second list loads nothing again', async () => {
     const f = fakePage();
     f.p.start();
     f.deliver('BEAST_List', LIST);
@@ -116,13 +116,13 @@ test('a second list (ready firing again, 2.58) loads nothing again', async () =>
     await f.advance(ASK_MS + 50);
     f.deliver('BEAST_List', LIST);
     await f.advance(100);
-    assert.deepEqual(f.imported, ['js/mods/alpha/a.js', 'js/mods/alpha/b.js', 'js/mods/zulu/z.js'], 'each script imported once');
-    assert.deepEqual(f.styles, ['css/beast/fieldkit.css', 'css/mods/alpha.css'], 'each stylesheet added once');
+    assert.deepEqual(f.imported, ['js/mods/alpha/a.js', 'js/mods/alpha/b.js', 'js/mods/zulu/z.js'], 'each script is imported once');
+    assert.deepEqual(f.styles, ['css/beast/fieldkit.css', 'css/mods/alpha.css'], 'each stylesheet is added once');
     assert.equal(f.p.page().extraLists, 2);
     assert.equal(f.reports().filter(l => l.startsWith('BEAST\tstarted')).length, 1);
 });
 
-test('a failing import: that mod fails, the next one loads', async () => {
+test("if a mod's script fails to load, the next mod still loads", async () => {
     const f = fakePage({ 'js/mods/alpha/a.js': { ms: 3, fail: 'SyntaxError: bad token' } });
     f.p.start();
     f.deliver('BEAST_List', LIST);
@@ -135,12 +135,12 @@ test('a failing import: that mod fails, the next one loads', async () => {
     assert.equal(f.p.page().status.get('AlphaMod'), 'failed');
 });
 
-test('an import that never settles is given up after LOAD_MS; the next mod then loads', async () => {
+test('a script that never finishes loading is given up after LOAD_MS, and the next mod loads', async () => {
     const f = fakePage({ 'js/mods/alpha/b.js': { never: true } });
     f.p.start();
     f.deliver('BEAST_List', LIST);
     await f.advance(ASK_MS + LOAD_MS - 100);
-    assert.ok(!f.imported.includes('js/mods/zulu/z.js'), 'waiting on the stuck import');
+    assert.ok(!f.imported.includes('js/mods/zulu/z.js'), 'the stuck script holds up the next mod');
     await f.advance(200);
     assert.ok(f.imported.includes('js/mods/zulu/z.js'), 'the next mod loads after the limit');
     await f.advance(50);
@@ -148,7 +148,7 @@ test('an import that never settles is given up after LOAD_MS; the next mod then 
     assert.match(f.reports().find(l => l.startsWith('ZuluMod')), /^ZuluMod\tloaded/);
 });
 
-test('a missing stylesheet is reported and blocks nothing', async () => {
+test('a missing stylesheet is reported, and everything else still loads', async () => {
     const f = fakePage();
     f.p.start();
     f.deliver('BEAST_List', { where: 'park', via: 'push', mods: [{ name: 'Styled', version: '1', css: ['css/mods/missing.css'], scripts: ['js/mods/s/s.js'] }] });
@@ -157,14 +157,14 @@ test('a missing stylesheet is reported and blocks nothing', async () => {
     assert.deepEqual(f.imported, ['js/mods/s/s.js']);
 });
 
-test('no list within GIVE_UP_MS: asking stops, a late list still loads', async () => {
+test('beast.js stops asking after GIVE_UP_MS, but a late list still loads', async () => {
     const f = fakePage();
     f.p.start();
     await f.advance(GIVE_UP_MS + ASK_MS * 2);
     const nAsks = f.asks();
     await f.advance(ASK_MS * 4);
-    assert.equal(f.asks(), nAsks, 'no asks after giving up');
-    assert.equal(f.reports().length, 0, 'the give-up report waits for Lua to listen');
+    assert.equal(f.asks(), nAsks, "it doesn't ask again after giving up");
+    assert.equal(f.reports().length, 0, 'the report about giving up waits until Lua listens');
     f.deliver('BEAST_List', LIST);
     await f.advance(ASK_MS + 50);
     const r = f.reports();
@@ -173,7 +173,7 @@ test('no list within GIVE_UP_MS: asking stops, a late list still loads', async (
     assert.equal(f.imported.length, 3);
 });
 
-test('lists that aren\'t one are reported and ignored; a JSON string and an object for an empty table work', async () => {
+test('a bad list is reported and ignored, and a list sent as JSON text still works', async () => {
     const f = fakePage();
     f.p.start();
     f.deliver('BEAST_List', 42);
@@ -187,7 +187,7 @@ test('lists that aren\'t one are reported and ignored; a JSON string and an obje
     assert.match(r[3], /0 of 0 mods loaded on the park page/);
 });
 
-test('report fields: tabs and newlines become spaces, long text is cut', async () => {
+test('tabs and newlines in a report become spaces, and long text is cut', async () => {
     const f = fakePage();
     f.p.start();
     f.deliver('BEAST_List', { where: 'hub', mods: [] });
@@ -200,7 +200,7 @@ test('report fields: tabs and newlines become spaces, long text is cut', async (
     assert.equal(line[2].length, 400);
 });
 
-test('the loaded-mods line (4.6): on the hub page only, with failed and skipped mods', async () => {
+test('the hub page shows a line with the loaded, failed and skipped mods', async () => {
     const f = fakePage({ 'js/mods/zulu/z.js': { ms: 2, fail: 'boom' } });
     f.p.start();
     f.deliver('BEAST_List', { ...LIST, skipped: [{ name: 'GoneMod', why: 'its overlay Gone/UI/GoneUI failed: LoadOverlay failed: no such overlay Gone/UI/GoneUI' }] });
@@ -212,19 +212,19 @@ test('the loaded-mods line (4.6): on the hub page only, with failed and skipped 
     g.p.start();
     g.deliver('BEAST_List', { ...LIST, where: 'park' });
     await g.advance(ASK_MS + 50);
-    assert.equal(g.lines.length, 0, 'no line on the park page');
+    assert.equal(g.lines.length, 0, 'the park page has no such line');
     assert.equal(modsLine({ beast: '1.0.0', mods: [], skipped: [] }, new Map()), 'BEAST 1: no mods');
     assert.equal(modsLine({ beast: '0.10.0', mods: [{ name: 'A', version: '2.3.1' }], skipped: [] }, new Map()), 'BEAST 0.10: A 2.3.1');
 });
 
-test('without the game\'s engine the module starts nothing; its exports are safe to call', () => {
+test("without the game's engine, beast.js does nothing and its functions are safe to call", () => {
     assert.equal(globalThis.engine, undefined);
     moduleReport('X', 'info', 'nobody listens');
     assert.equal(modulePage().where, null);
     assert.equal(modulePage().version, VERSION);
 });
 
-test('the loaded-mods line follows the game\'s Build label (S17 8.3)', async () => {
+test("the line with the loaded mods shows only while the game's Build label does", async () => {
     const { createModsLine, LABEL_SELECTOR, FALLBACK_MS, LINE_MS: FALLBACK_LINE_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/modsline.js');
     let now = 0;
     const timers = [];
@@ -236,17 +236,17 @@ test('the loaded-mods line follows the game\'s Build label (S17 8.3)', async () 
     const tick = () => timers.slice().forEach(fn => fn());
     const line = createModsLine(env);
     line.show('BEAST 0.1: ThirdTest 0.1');
-    assert.equal(line.state().shown, false, 'no label yet (loading): hidden');
+    assert.equal(line.state().shown, false, 'hidden while there is no label yet');
     label = { classList: { contains: c => c === 'hidden' && label.hidden }, hidden: false };
     tick();
     assert.equal(line.state().shown, true, 'shown while the Build label shows');
-    assert.equal(body.children[0].style.cssText.includes('bottom:2.2rem'), true, 'above the label');
+    assert.equal(body.children[0].style.cssText.includes('bottom:2.2rem'), true, 'it sits above the label');
     label.hidden = true;
     tick();
-    assert.equal(line.state().shown, false, 'hidden with the label (hub screens, a park)');
+    assert.equal(line.state().shown, false, 'hidden when the label is, as in a park');
     label.hidden = false;
     tick();
-    assert.equal(line.state().shown, true, 'back on the main menu');
+    assert.equal(line.state().shown, true, 'shown again on the main menu');
     // The game's Build label never appears
     label = null;
     const line2 = createModsLine({ ...env, setInterval: fn => { timers.push(fn); return 1; } });
@@ -259,7 +259,7 @@ test('the loaded-mods line follows the game\'s Build label (S17 8.3)', async () 
     assert.equal(FALLBACK_LINE_MS, 20000);
 });
 
-test('start(mod): called once per script after its import, with the mod\'s page handle and store (phase 2 step 4)', async () => {
+test("each script's start(mod) runs once, with the mod's page handle and store", async () => {
     const calls = [];
     const f = fakePage({
         'js/mods/paged/main.js': { ms: 5, module: { start: mod => { calls.push(mod); } } },
@@ -281,48 +281,48 @@ test('start(mod): called once per script after its import, with the mod\'s page 
     assert.equal(calls[0].name, 'Paged');
     assert.equal(calls[0].version, '0.2.0');
     assert.equal(calls[0].where, 'hub');
-    assert.deepEqual(calls[0].store.get(), { dim: true }, 'a push that came before the list is kept for the mod');
+    assert.deepEqual(calls[0].store.get(), { dim: true }, 'a store value that came before the list is kept for the mod');
     assert.equal(calls[1].store, null, 'a mod without a store gets store: null');
     const r = f.reports();
     assert.ok(r.some(l => /^Paged\tloaded\t/.test(l)));
     assert.ok(r.some(l => /^Broken\tfail\tjs\/mods\/broken\/main\.js: start threw: start boom$/.test(l)), r.join('\n'));
     const write = calls[0].store.set({ dim: false });
-    assert.deepEqual(f.sent.at(-1), ['BEAST_StoreSet', 'Paged\t1\t{"dim"=false}'], 'a page write goes to Lua as BEAST_StoreSet');
+    assert.deepEqual(f.sent.at(-1), ['BEAST_StoreSet', 'Paged\t1\t{"dim"=false}'], "a page's write goes to Lua as BEAST_StoreSet");
     f.deliver('BEAST_Store', { mod: 'Paged', id: 1, ok: true, why: '', ready: true, text: '{"dim"=false}' });
     await f.advance(5);
     await write;
     assert.deepEqual(calls[0].store.get(), { dim: false });
 });
 
-test('the hub gate: the list\'s hubOpen, then BEAST_World; listeners hear each change and at once when they register (5a a)', async () => {
+test('mods are told whether the hub is open, at once and on each change', async () => {
     const f = fakePage();
     f.p.start();
     const heard = [];
     const off = f.p.onHubGate(open => heard.push(open));
-    assert.equal(f.p.hubOpen(), null, 'not said yet (counts as open)');
-    assert.deepEqual(heard, [], 'nothing to tell yet');
+    assert.equal(f.p.hubOpen(), null, "Lua hasn't said yet, which counts as open");
+    assert.deepEqual(heard, [], 'there is nothing to tell yet');
     f.deliver('BEAST_List', { ...LIST, hubOpen: false });
-    assert.deepEqual(heard, [false], 'the list says closed, at once (event order)');
+    assert.deepEqual(heard, [false], 'the list says the hub is closed');
     f.deliver('BEAST_World', { event: 'hub-open', hubOpen: true });
     f.deliver('BEAST_World', { event: 'hub-open', hubOpen: true });
     f.deliver('BEAST_World', JSON.stringify({ event: 'hub-close' }));
-    assert.deepEqual(heard, [false, true, false], 'each change once; a JSON string and an event name alone work');
+    assert.deepEqual(heard, [false, true, false], 'each change is told once, whether it comes as JSON text or as a name');
     const late = [];
     f.p.onHubGate(open => late.push(open));
-    assert.deepEqual(late, [false], 'a listener registered later hears the state at once');
+    assert.deepEqual(late, [false], 'a listener added later is told at once');
     off();
     f.deliver('BEAST_World', { event: 'hub-open', hubOpen: true });
-    assert.deepEqual(heard, [false, true, false], 'a stopped listener hears nothing more');
+    assert.deepEqual(heard, [false, true, false], 'a removed listener hears nothing more');
     assert.deepEqual(late, [false, true]);
     assert.equal(f.p.page().worldEvents, 4);
     f.p.onHubGate(() => { throw new Error('boom'); });
     f.deliver('BEAST_World', { event: 'hub-close', hubOpen: false });
     await f.advance(ASK_MS + 50);
     assert.ok(f.reports().some(r => /^BEAST\tfail\tthe hub gate's listener: boom$/.test(r)), 'a listener that throws is reported');
-    assert.deepEqual(late, [false, true, false], 'and the others still hear');
+    assert.deepEqual(late, [false, true, false], 'the other listeners still hear');
 });
 
-test('notices: the list\'s and BEAST_Notice go to the banner, each once a page (park guard, 3.12)', async () => {
+test("each notice from Lua shows once in the page's banner", async () => {
     const f = fakePage();
     const banners = [];
     f.env.showBanner = (mod, text) => banners.push(`${mod}: ${text}`);
@@ -336,7 +336,7 @@ test('notices: the list\'s and BEAST_Notice go to the banner, each once a page (
     assert.equal(f.p.page().notices, 3);
 });
 
-test('a list with no hubOpen leaves the gate unsaid; Lua\'s empty notices table as an object works', () => {
+test("a list that doesn't say whether the hub is open changes nothing, and an empty notices table works", () => {
     const f = fakePage();
     f.p.start();
     f.deliver('BEAST_List', { ...LIST, notices: {} });
@@ -344,7 +344,7 @@ test('a list with no hubOpen leaves the gate unsaid; Lua\'s empty notices table 
 });
 
 // Mods' own pages
-test('start(mod): mod.pages on the hub page for a mod that declared pages (Lua\'s empty-table forms too), null otherwise', async () => {
+test('on the hub page, only a mod that declared pages gets mod.pages', async () => {
     const calls = [];
     const f = fakePage({
         'js/mods/tcm/hub.js': { ms: 5, module: { start: mod => { calls.push(mod); } } },
@@ -372,7 +372,7 @@ test('start(mod): mod.pages on the hub page for a mod that declared pages (Lua\'
 });
 
 // Mods' own pages in the zoo
-test('start(mod): mod.pages on the park page for a mod with park pages; its hub pages stay off it', async () => {
+test('on the park page, only a mod with park pages gets mod.pages', async () => {
     const calls = [];
     const park = fakePage({ 'js/mods/zbm/park.js': { ms: 5, module: { start: mod => { calls.push(mod); } } } });
     park.p.start();
@@ -383,7 +383,7 @@ test('start(mod): mod.pages on the park page for a mod with park pages; its hub 
     assert.equal(calls.length, 1);
     assert.deepEqual(calls[0].pages.names(), ['Main']);
     park.deliver('BEAST_World', { event: 'park-close' });
-    assert.equal(park.p.page().hubOpen, null, 'park-close is not the hub gate');
+    assert.equal(park.p.page().hubOpen, null, "closing the park doesn't change whether the hub is open");
 });
 
 // A small DOM for pages.js
@@ -405,7 +405,7 @@ function pageDoc() {
     return { body, createElement: () => node(), querySelector: () => null };
 }
 
-test('park-close from Lua closes an open park page, why world (ZBM B6: the wiring in beast.js)', async () => {
+test('when the park closes, its open page closes with the reason "world"', async () => {
     let mod = null;
     const park = fakePage({ 'js/mods/zbm/park.js': { ms: 5, module: { start: m => { mod = m; } } } }, { document: pageDoc() });
     park.p.start();
@@ -417,7 +417,7 @@ test('park-close from Lua closes an open park page, why world (ZBM B6: the wirin
     page.onHide(w => why.push(w));
     assert.equal(page.show(), true);
     park.deliver('BEAST_World', { event: 'hub-close', hubOpen: false });
-    assert.equal(page.isShown(), true, 'the hub gate leaves a park page');
+    assert.equal(page.isShown(), true, 'closing the hub leaves a park page open');
     park.deliver('BEAST_World', { event: 'park-close' });
     assert.equal(page.isShown(), false);
     assert.deepEqual(why, ['world']);

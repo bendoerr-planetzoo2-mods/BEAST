@@ -111,21 +111,21 @@ const shown = s => slots(s).filter(c => !c.classList.contains('BEAST_toolOff'));
 const label = slot => slot.children[1].textContent;
 const root = slot => slot.children[0];
 
-test('two buttons: a dock above the tools column, across on its buttons, the game\'s round tool button parts; lowest order nearest it', () => {
+test("mods' buttons look like the game's and sit above its tools column, with the lowest order nearest to it", () => {
     const s = setup();
     let clicks = 0;
     s.bar.addToolbarButton({ mod: 'Zbm', id: 'main', icon: 'img/icons/Icon_Heart.svg', label: 'Zoo Breeding Master', order: 10, onClick: () => clicks++ });
     s.bar.addToolbarButton({ mod: 'Pt', id: 'a', icon: 'img/icons/IconAnimals.svg', label: 'ToolbarTest A', order: 1, onClick: () => {} });
     const dock = s.bar.dock();
     assert.ok(dock.classList.contains('BEAST_toolDock') && !dock.classList.contains('BEAST_toolDockOff'));
-    assert.equal(dock.parentNode, s.body, 'under the page\'s body, not in the game\'s column');
+    assert.equal(dock.parentNode, s.body, "the dock is in the page's body, not in the game's column");
     assert.deepEqual(dock.style, { left: '10px', width: '50px', bottom: '380px' },
-        'across on the column\'s buttons (ToolsBar_buttons, past the root\'s left padding); its bottom on the column\'s top (1080 - 700)');
-    assert.deepEqual(slots(s).map(label), ['ToolbarTest A', 'Zoo Breeding Master'], 'order 1 first: nearest the column (column-reverse)');
+        "it lines up with the column's buttons, and its bottom touches the column's top");
+    assert.deepEqual(slots(s).map(label), ['ToolbarTest A', 'Zoo Breeding Master'], 'order 1 is nearest the column');
     const r = root(slots(s)[1]);
     assert.equal(r.className, 'Button_root ToolsBar_bigButton round secondary horizontalHover');
     assert.deepEqual(r.children.map(c => c.className.split(' ')[0]), ['Button_bg', 'Button_bgPattern', 'ButtonOutline_root', 'Button_content'],
-        'Button.js\'s order: the outline between the pattern and the content');
+        "the parts are in the order the game's button has them");
     assert.equal(r.children[2].className, 'ButtonOutline_root round secondary horizontalHover');
     const icon = r.children[3].children[0];
     assert.equal(icon.className, 'Icon_root Button_icon round secondary horizontalHover');
@@ -134,13 +134,13 @@ test('two buttons: a dock above the tools column, across on its buttons, the gam
     assert.equal(clicks, 1);
     assert.equal(s.timers.size, 1);
     assert.equal([...s.timers.values()][0].ms, TICK_MS);
-    assert.ok(dock.fire('click').stopped, 'the game under the dock doesn\'t hear its clicks');
+    assert.ok(dock.fire('click').stopped, "the game doesn't get clicks on the dock");
     s.tools.removeChild(s.toolButtons);
     s.tick();
-    assert.deepEqual(dock.style, { left: '0px', width: '60px', bottom: '380px' }, 'no ToolsBar_buttons (a game update): the root\'s box');
+    assert.deepEqual(dock.style, { left: '0px', width: '60px', bottom: '380px' }, "if the game has no ToolsBar_buttons, the column's own box is used");
 });
 
-test('hover, down and toggled reach every part, the outline too; the label shows on hover', () => {
+test('every part of a button shows hover, press and toggle, and the label shows on hover', () => {
     const s = setup();
     let on = false;
     s.bar.addToolbarButton({ mod: 'Zbm', id: 'main', icon: 'img/icons/Icon_Heart.svg', label: 'ZBM', onClick: () => { on = !on; }, isOn: () => on });
@@ -149,24 +149,24 @@ test('hover, down and toggled reach every part, the outline too; the label shows
     assert.deepEqual(carrying(slot, 'hover'), PARTS);
     assert.ok(slot.classList.contains('BEAST_toolHover'));
     slot.fire('mousedown', { button: 0 });
-    assert.deepEqual(carrying(slot, 'down'), PARTS, 'down while the left button is held');
+    assert.deepEqual(carrying(slot, 'down'), PARTS, 'pressed while the left button is held');
     slot.fire('mouseup', { button: 0 });
-    assert.deepEqual(carrying(slot, 'down'), [], 'off at its release');
+    assert.deepEqual(carrying(slot, 'down'), [], 'not once it is released');
     slot.fire('mousedown', { button: 2 });
-    assert.deepEqual(carrying(slot, 'down'), [], 'the right button: no down (ButtonBehaviour.js isLeftClick)');
+    assert.deepEqual(carrying(slot, 'down'), [], "the right button doesn't press it");
     slot.fire('mousedown', { button: 0 });
     slot.fire('mouseleave');
-    assert.deepEqual(carrying(slot, 'down'), [], 'off at leaving, the button still held');
+    assert.deepEqual(carrying(slot, 'down'), [], 'leaving the button ends the press, even while it is held');
     assert.deepEqual(carrying(slot, 'hover'), []);
     assert.ok(!slot.classList.contains('BEAST_toolHover'));
     slot.fire('click');
     assert.deepEqual(carrying(slot, 'toggled'), PARTS, 'toggled at once after a click');
     on = false;
     s.tick();
-    assert.deepEqual(carrying(slot, 'toggled'), [], 'and each tick');
+    assert.deepEqual(carrying(slot, 'toggled'), [], 'and on each tick');
 });
 
-test('a BEAST page over the dock: no hover, press or label left, at once from a click, on the tick from elsewhere (S37)', () => {
+test('when a page covers a button, its hover, press and label are cleared', () => {
     const s = setup();
     s.bar.addToolbarButton(button('a', { order: 1, onClick: () => { s.page.shown = true; }, isOn: () => s.page.shown }));
     s.bar.addToolbarButton(button('b', { order: 2 }));
@@ -195,10 +195,10 @@ test('a BEAST page over the dock: no hover, press or label left, at once from a 
     s.page.shown = false;
     s.tick();
     a.fire('mouseenter');
-    assert.deepEqual(left(a), [PARTS, [], true], 'the page closed: hover as before');
+    assert.deepEqual(left(a), [PARTS, [], true], 'hover works again once the page closes');
 });
 
-test('wildArea on every part while the HUD is in a Release-to-Wild area (HUD_root RTW), as the game\'s tool buttons', () => {
+test("in a Release-to-Wild area, buttons get the game's wildArea look", () => {
     const s = setup();
     s.bar.addToolbarButton(button('a', { order: 1 }));
     const a = slots(s)[0];
@@ -207,14 +207,14 @@ test('wildArea on every part while the HUD is in a Release-to-Wild area (HUD_roo
     s.tick();
     assert.deepEqual(carrying(a, 'wildArea'), PARTS);
     s.bar.addToolbarButton(button('b', { order: 2 }));
-    assert.deepEqual(carrying(slots(s)[1], 'wildArea'), PARTS, 'a button added there: at once');
+    assert.deepEqual(carrying(slots(s)[1], 'wildArea'), PARTS, 'a button added there gets it at once');
     s.hud.classList.remove(WILD_AREA);
     s.tick();
     assert.deepEqual(carrying(a, 'wildArea'), []);
     assert.deepEqual(carrying(slots(s)[1], 'wildArea'), []);
 });
 
-test('hidden with the column; the alert buttons keep their room: the highest order goes first, then the dock', () => {
+test('the dock hides with the tools column, and gives up buttons to make room for alerts', () => {
     const s = setup();
     for (const [id, order] of [['a', 1], ['b', 2], ['c', 3]]) {
         s.bar.addToolbarButton({ mod: 'Pt', id, icon: 'img/icons/IconAnimals.svg', label: id, order, onClick: () => {} });
@@ -229,7 +229,7 @@ test('hidden with the column; the alert buttons keep their room: the highest ord
     assert.ok(s.bar.dock().classList.contains('BEAST_toolDockOff'));
     assert.equal(s.bar.stats().hiddenBy, 'no column');
     assert.deepEqual([carrying(a, 'hover'), carrying(a, 'down'), a.classList.contains('BEAST_toolHover')], [[], [], false],
-        'no hover, down or label left over');
+        'no hover, press or label is left');
     s.tools.classList.remove('hidden');
     const c = slots(s)[2];
     c.fire('mouseenter');
@@ -237,22 +237,22 @@ test('hidden with the column; the alert buttons keep their room: the highest ord
     alerts.className = ALERTS_ROOT;
     alerts.box = { left: 0, top: 500, width: 60, height: 96, bottom: 596 };   // 100 px: room for two slots
     s.tick();
-    assert.deepEqual(shown(s).map(label), ['a', 'b'], 'c, the highest order, gives way');
-    assert.deepEqual([carrying(c, 'hover'), c.classList.contains('BEAST_toolHover')], [[], false], 'c\'s hover cleared as it goes');
+    assert.deepEqual(shown(s).map(label), ['a', 'b'], 'c has the highest order, so it goes first');
+    assert.deepEqual([carrying(c, 'hover'), c.classList.contains('BEAST_toolHover')], [[], false], "c's hover is cleared");
     const b = slots(s)[1];
     b.fire('mouseenter');
     alerts.box = { left: 0, top: 500, width: 60, height: 180, bottom: 680 };   // 16 px: room for none
     s.tick();
     assert.ok(s.bar.dock().classList.contains('BEAST_toolDockOff'));
     assert.equal(s.bar.stats().hiddenBy, 'no room');
-    assert.deepEqual([carrying(b, 'hover'), b.classList.contains('BEAST_toolHover')], [[], false], 'and b\'s as the dock goes');
+    assert.deepEqual([carrying(b, 'hover'), b.classList.contains('BEAST_toolHover')], [[], false], "b's hover is cleared as the dock goes");
     alerts.box = null;                                                          // no alerts
     s.tick();
     assert.equal(shown(s).length, 3);
     assert.ok(!s.bar.dock().classList.contains('BEAST_toolDockOff'));
 });
 
-test('each mod\'s code in its own try/catch: a failing button is off after MAX_ERRORS in a row, the other is kept', () => {
+test('a button that throws is switched off after MAX_ERRORS errors in a row, and the others stay', () => {
     const s = setup();
     let good = 0;
     s.bar.addToolbarButton({ mod: 'Good', id: 'a', icon: 'img/icons/IconAnimals.svg', label: 'A', onClick: () => good++ });
@@ -261,21 +261,21 @@ test('each mod\'s code in its own try/catch: a failing button is off after MAX_E
     for (let i = 0; i < MAX_ERRORS; i++) b.fire('click');
     assert.deepEqual(s.reports, ['Bad error toolbar button b: onClick: boom',
         `Bad error toolbar button b switched off for the run after ${MAX_ERRORS} errors in a row; last: onClick: boom`]);
-    assert.deepEqual(slots(s).map(label), ['A'], 'removed from the dock');
+    assert.deepEqual(slots(s).map(label), ['A'], 'it is gone from the dock');
     b.fire('click');
-    assert.equal(s.reports.length, 2, 'off: its code no longer runs');
+    assert.equal(s.reports.length, 2, 'its code no longer runs');
     slots(s)[0].fire('click');
-    assert.equal(good, 1, 'the other is kept');
+    assert.equal(good, 1, 'the other button still works');
     // isOn throws
     const s2 = setup();
     s2.bar.addToolbarButton({ mod: 'Bad', id: 'c', icon: 'img/icons/IconAnimals.svg', label: 'C', onClick: () => {}, isOn: () => { throw new Error('nope'); } });
     for (let i = 0; i < MAX_ERRORS; i++) s2.tick();
     assert.equal(slots(s2).length, 0);
     assert.ok(s2.reports.some(r => r.includes('toolbar button c: isOn: nope')));
-    assert.equal(s2.timers.size, 0, 'no buttons: the tick stops');
+    assert.equal(s2.timers.size, 0, 'without buttons, the tick stops');
 });
 
-test('errors count in a row: a call that succeeds starts the count again', () => {
+test('a call that works starts the count of errors again', () => {
     const s = setup();
     // x throws, o succeeds
     const plan = 'xxo'.repeat(4) + 'x'.repeat(MAX_ERRORS);
@@ -287,14 +287,14 @@ test('errors count in a row: a call that succeeds starts the count again', () =>
     } }));
     for (let i = 0; i < 12; i++) s.tick();
     assert.equal(calls, 12);
-    assert.deepEqual(s.bar.stats().ids, ['Pt:a'], 'still on');
-    assert.equal(s.reports.length, 4, 'one report for each run of errors');
+    assert.deepEqual(s.bar.stats().ids, ['Pt:a'], 'it is still on');
+    assert.equal(s.reports.length, 4, 'each run of errors is reported once');
     for (let i = 0; i < MAX_ERRORS; i++) s.tick();
-    assert.deepEqual(s.bar.stats().ids, [], 'off after MAX_ERRORS in a row');
+    assert.deepEqual(s.bar.stats().ids, [], 'it is switched off after MAX_ERRORS errors in a row');
     assert.ok(s.reports.at(-1).endsWith(`after ${MAX_ERRORS} errors in a row; last: isOn: no ${plan.length}`), s.reports.at(-1));
 });
 
-test('onClick and isOn count apart: a throwing onClick is off after MAX_ERRORS clicks, its isOn working between them', () => {
+test("a working isOn doesn't reset the count of onClick's errors", () => {
     const s = setup();
     let isOn = 0;
     s.bar.addToolbarButton(button('a', { onClick: () => { throw new Error('boom'); }, isOn: () => { isOn += 1; return false; } }));
@@ -303,12 +303,12 @@ test('onClick and isOn count apart: a throwing onClick is off after MAX_ERRORS c
         a.fire('click');
         s.tick();
     }
-    assert.ok(isOn >= 2 * (MAX_ERRORS - 1), `isOn ran between the clicks (${isOn})`);
+    assert.ok(isOn >= 2 * (MAX_ERRORS - 1), `isOn ran ${isOn} times between the clicks`);
     assert.deepEqual(s.bar.stats().ids, []);
     assert.ok(s.reports.at(-1).endsWith('last: onClick: boom'), s.reports.at(-1));
 });
 
-test('adding buttons runs no button\'s isOn; a click runs its own; each tick runs every button\'s', () => {
+test("isOn runs on each tick and after the button's own click, but not when a button is added", () => {
     const s = setup();
     const ran = { a: 0, b: 0, c: 0 };
     // Both callbacks throw
@@ -316,17 +316,17 @@ test('adding buttons runs no button\'s isOn; a click runs its own; each tick run
         isOn: () => { ran.a += 1; throw new Error('not ready'); } }));
     s.bar.addToolbarButton(button('b', { order: 2, isOn: () => { ran.b += 1; return false; } }));
     s.bar.addToolbarButton(button('c', { order: 3, isOn: () => { ran.c += 1; return false; } }));
-    assert.deepEqual(ran, { a: 0, b: 0, c: 0 }, 'no isOn from an add');
+    assert.deepEqual(ran, { a: 0, b: 0, c: 0 }, "adding buttons doesn't run isOn");
     assert.deepEqual(s.reports, []);
     slots(s)[1].fire('click');
-    assert.deepEqual(ran, { a: 0, b: 1, c: 0 }, 'a click: its own button\'s');
+    assert.deepEqual(ran, { a: 0, b: 1, c: 0 }, "a click runs only its own button's");
     slots(s)[0].fire('click');
-    assert.deepEqual(s.bar.stats().ids, ['Pt:a', 'Pt:b', 'Pt:c'], 'a: one onClick error and one isOn error, with no tick elapsed: still on');
+    assert.deepEqual(s.bar.stats().ids, ['Pt:a', 'Pt:b', 'Pt:c'], 'a has one error from onClick and one from isOn, so it is still on');
     s.tick();
-    assert.deepEqual(ran, { a: 2, b: 2, c: 1 }, 'a tick: every button\'s');
+    assert.deepEqual(ran, { a: 2, b: 2, c: 1 }, "a tick runs every button's");
 });
 
-test('switched off for the run: the same mod and id refused if added again, reported; its remover does nothing', () => {
+test("a button that was switched off can't be added again, and its remover does nothing", () => {
     const s = setup();
     const bad = button('x', { mod: 'Bad', onClick: () => { throw new Error('boom'); } });
     const remove = s.bar.addToolbarButton(bad);
@@ -338,12 +338,12 @@ test('switched off for the run: the same mod and id refused if added again, repo
     assert.equal(s.reports.at(-1), `Bad fail toolbar button x: switched off for the run after ${MAX_ERRORS} errors in a row`);
     assert.deepEqual(s.bar.stats().ids, []);
     remove();
-    assert.equal(typeof s.bar.addToolbarButton(button('y', { mod: 'Bad' })), 'function', 'another id of the same mod is a button of its own');
+    assert.equal(typeof s.bar.addToolbarButton(button('y', { mod: 'Bad' })), 'function', 'the same mod can add a button with another ID');
     assert.equal(s.bar.addToolbarButton(bad), null, 'still refused');
     assert.deepEqual(s.bar.stats().ids, ['Bad:y']);
 });
 
-test('an onClick that removes its button and adds it again, then is switched off: the new button keeps its place', () => {
+test('if onClick replaces its own button and the old one is switched off, the new one stays', () => {
     const s = setup();
     let clicks = 0;
     let removeOld = null;
@@ -360,16 +360,16 @@ test('an onClick that removes its button and adds it again, then is switched off
     const old = slots(s)[0];
     for (let i = 0; i < MAX_ERRORS; i++) old.fire('click');
     assert.ok(s.reports.at(-1).includes('switched off for the run'), 'the old one is off');
-    assert.deepEqual(s.bar.stats().ids, ['Pt:x'], 'the new one is still registered');
+    assert.deepEqual(s.bar.stats().ids, ['Pt:x'], 'the new one is registered');
     assert.equal(slots(s).length, 1);
-    assert.notEqual(slots(s)[0], old, 'its slot is in the dock');
+    assert.notEqual(slots(s)[0], old, 'it is in the dock');
     assert.equal(s.timers.size, 1, 'the tick goes on');
     removeNew();
     assert.equal(slots(s).length, 0, 'its remover works');
     assert.equal(s.timers.size, 0);
 });
 
-test('what a button needs, refused for its mod; added twice refused; the remover', () => {
+test('a button without what it needs is refused, and so is one added twice', () => {
     const s = setup();
     const base = { mod: 'Zbm', id: 'main', icon: 'img/icons/Icon_Heart.svg', label: 'ZBM', onClick: () => {} };
     const bad = [
@@ -396,15 +396,15 @@ test('what a button needs, refused for its mod; added twice refused; the remover
     assert.equal(slots(s).length, 0);
     assert.equal(s.timers.size, 0);
     assert.ok(s.bar.dock().classList.contains('BEAST_toolDockOff'));
-    assert.equal(typeof s.bar.addToolbarButton(base), 'function', 'added again after its removal');
+    assert.equal(typeof s.bar.addToolbarButton(base), 'function', 'it can be added again after it was removed');
     assert.deepEqual(s.bar.stats().ids, ['Zbm:main']);
 });
 
-test('under the game\'s layers: before LayerCollection in the body, whichever came first; no z-index (S37b: bright over the pause menu)', () => {
+test("the dock stays under the game's menus and messages, whichever was added first", () => {
     const order = s => s.body.children.map(c => c.className.split(' ')[0]);
     const s = setup();
     s.bar.addToolbarButton(button('a'));
-    assert.deepEqual(order(s), [HUD_ROOT, 'BEAST_toolDock'], 'no layer yet: after the HUD');
+    assert.deepEqual(order(s), [HUD_ROOT, 'BEAST_toolDock'], 'with no layers yet, it comes after the HUD');
     // The game adds its layers last in the body
     const layers = s.body.appendChild(node());
     layers.className = LAYERS;
@@ -414,7 +414,7 @@ test('under the game\'s layers: before LayerCollection in the body, whichever ca
     s.body.insertBefore = (c, b) => { moves += 1; return insert(c, b); };
     s.tick();
     assert.deepEqual(order(s), [HUD_ROOT, 'BEAST_toolDock', LAYERS]);
-    assert.equal(moves, 0, 'already before them: not moved');
+    assert.equal(moves, 0, "it is already before them, so it isn't moved");
     // Move the dock after the layers
     s.body.appendChild(dock);
     s.tick();
@@ -427,14 +427,14 @@ test('under the game\'s layers: before LayerCollection in the body, whichever ca
     assert.doesNotMatch(css.match(/\.BEAST_toolDock \{[^}]*\}/)[0], /z-index/);
 });
 
-test('hidden while the Zoopedia shows over the column, back when it shuts', () => {
+test('the dock hides while the Zoopedia shows', () => {
     const s = setup();
     const zoopedia = s.hud.appendChild(node());
     zoopedia.className = `${ZOOPEDIA} hidden`;
     zoopedia.box = { left: 0, top: 0, width: 1920, height: 1080, bottom: 1080 };
     s.bar.addToolbarButton(button('a'));
     const off = () => s.bar.dock().classList.contains('BEAST_toolDockOff');
-    assert.equal(off(), false, 'shut: the dock shows');
+    assert.equal(off(), false, 'the dock shows while the Zoopedia is shut');
     zoopedia.classList.remove('hidden');
     s.tick();
     assert.equal(off(), true);

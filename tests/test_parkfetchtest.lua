@@ -9,8 +9,8 @@ local check = G.check
 G.reset()
 G.start({ "BEAST", "ParkFetchTest" })
 local tRec = require("BEAST.Core").Mod("ParkFetchTest")
-check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.1.0", "ParkFetchTest registered and ready")
+check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.1.0", "ParkFetchTest is registered and ready")
 local tPark = require("BEAST.Swap").ListFor("park", "push")
-check(#tPark.mods == 1 and tPark.mods[1].scripts[1] == "js/mods/parkfetchtest/park.js", "its park script on the park page's list")
+check(#tPark.mods == 1 and tPark.mods[1].scripts[1] == "js/mods/parkfetchtest/park.js", "the park page's list has its park script")
 
 G.done("parkfetchtest")

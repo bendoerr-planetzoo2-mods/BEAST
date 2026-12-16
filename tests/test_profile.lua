@@ -67,16 +67,16 @@ end
 
 -- While off, the profiler reads no timer
 local Profile, Thing = game()
-check(not Profile.IsOn(), "off by default")
+check(not Profile.IsOn(), "the profiler starts off")
 nReads = 0
 for _ = 1, 5 do
 	Thing:Advance(1)
 end
-check(nReads == 0, "off: five hooked calls (before, around, after, a nested hook) read no timer: " .. nReads)
+check(nReads == 0, "while off, five hooked calls read no timer: " .. nReads)
 nReads = 0
 G.advance(1)
 local nTickReads = nReads
-check(nTickReads == 2, "off: a frame reads the timer only for the tick's budget (2): " .. nTickReads)
+check(nTickReads == 2, "while off, a frame reads the timer twice, for the tick's budget: " .. nTickReads)
 
 -- Each hook and tick gets its own time, and the times add up
 Profile.On()
@@ -86,30 +86,30 @@ for _ = 1, 10 do
 	Thing:Advance(1)
 end
 local t = Profile.Report()
-check(t.bOn and t.nFrames == 10, "on for 10 game frames: " .. tostring(t.nFrames))
+check(t.bOn and t.nFrames == 10, "it counts 10 game frames: " .. tostring(t.nFrames))
 local rBefore = row(t, "ProfMod", "Game.Thing.Advance before")
 local rAround = row(t, "ProfMod", "Game.Thing.Advance around")
 local rAfter = row(t, "ProfMod", "Game.Thing.Advance after")
 local rNest = row(t, "NestMod", "Game.Other.Ping before")
 local rTick = row(t, "ProfMod", "tick")
 check(rBefore and rBefore.nCalls == 20 and near(rBefore.nMs, 6.0) and near(rBefore.nPerFrame, 0.6) and near(rBefore.nMaxMs, 0.3),
-	"before: 20 calls, 0.3 ms each, 0.6 ms a game frame")
-check(rAround and near(rAround.nMs, 4.0), "around: its own 0.2 ms a call, not the game's 1 ms inside fnNext: "
+	"before takes 0.3 ms a call and 0.6 ms a frame")
+check(rAround and near(rAround.nMs, 4.0), "around takes its own 0.2 ms a call, without the 1 ms of the game's function: "
 	.. tostring(rAround and rAround.nMs))
-check(rAfter and near(rAfter.nMs, 2.0), "after: its own 0.1 ms a call, without the hook it called into: " .. tostring(rAfter and rAfter.nMs))
-check(rNest and rNest.nCalls == 20 and near(rNest.nMs, 1.0), "the nested hook counted for its own mod")
-check(rTick and rTick.nCalls == 10 and near(rTick.nPerFrame, 0.5), "the tick: 0.5 ms a game frame")
+check(rAfter and near(rAfter.nMs, 2.0), "after takes its own 0.1 ms a call, without the hook that ran inside it: " .. tostring(rAfter and rAfter.nMs))
+check(rNest and rNest.nCalls == 20 and near(rNest.nMs, 1.0), "the hook inside it counts for its own mod")
+check(rTick and rTick.nCalls == 10 and near(rTick.nPerFrame, 0.5), "the tick takes 0.5 ms a frame")
 local rRunner = row(t, "BEAST", "Game.GameScript.OnAdvance before")
-check(rRunner == nil or near(rRunner.nMs, 0), "BEAST's tick runner shows its own work, not the ticks': "
+check(rRunner == nil or near(rRunner.nMs, 0), "BEAST's tick runner doesn't count the ticks it runs: "
 	.. tostring(rRunner and rRunner.nMs))
-check(near(t.nMods, 1.8), "the mods' code adds up: 0.6 + 0.4 + 0.2 + 0.1 + 0.5 = 1.8 ms a game frame: " .. tostring(t.nMods))
-check(t.tRows[1].sMod == "ProfMod" and t.tRows[1].sWhat == "Game.Thing.Advance before", "slowest first")
+check(near(t.nMods, 1.8), "the mods' times add up to 1.8 ms a frame: " .. tostring(t.nMods))
+check(t.tRows[1].sMod == "ProfMod" and t.tRows[1].sWhat == "Game.Thing.Advance before", "the slowest comes first")
 nReads = 0
 G.advance(1)
-check(nReads > nTickReads, "on: the profiler reads the timer too (" .. nReads .. " reads)")
+check(nReads > nTickReads, "while on, the profiler reads the timer too (" .. nReads .. " reads)")
 local tLines = Profile.Lines(3)
 check(tLines[1]:find("profiler on: 11 game frames; mods ", 1, true) ~= nil and tLines[#tLines]:find("more", 1, true) ~= nil,
-	"Lines: a head and at most 3 rows: " .. tLines[1])
+	"Lines gives a heading and at most 3 rows: " .. tLines[1])
 
 -- Off again, the profiler counts nothing more
 Profile.Off()
@@ -117,8 +117,8 @@ local nBefore = row(Profile.Report(), "ProfMod", "Game.Thing.Advance before").nC
 nReads = 0
 Thing:Advance(1)
 check(nReads == 0 and row(Profile.Report(), "ProfMod", "Game.Thing.Advance before").nCalls == nBefore,
-	"off again: no reads, no counts; the report stays")
-check(G.logHas("profiler on") and G.logHas("profiler off after"), "on and off are logged")
+	"off again, it reads and counts nothing, and keeps the report")
+check(G.logHas("profiler on") and G.logHas("profiler off after"), "turning it on and off is logged")
 Profile.Reset()
 check(#Profile.Report().tRows == 0, "Reset empties the report")
 
@@ -127,12 +127,12 @@ local tTarget = BEASTState.tDispatch.tModules["game.thing"].tTargets.Advance
 Thing:Advance(1)
 local tFirst = tTarget.tActive
 Thing:Advance(1)
-check(type(tFirst) == "table" and tTarget.tActive == tFirst and #tFirst == 1, "the active around list is built once and kept")
+check(type(tFirst) == "table" and tTarget.tActive == tFirst and #tFirst == 1, "the list of arounds is built once and kept")
 require("BEAST.Dispatcher").SwitchOffMod("ProfMod", "test")
-check(tTarget.tActive == nil, "a hook switched off drops it")
+check(tTarget.tActive == nil, "switching a hook off clears the list")
 local nPerf = G.nPerf
 Thing:Advance(1)
-check(tTarget.tActive == false and near(G.nPerf - nPerf, 1.0), "built again: no around left; only the game's 1 ms ran")
+check(tTarget.tActive == false and near(G.nPerf - nPerf, 1.0), "the list is built again, and only the game's function runs")
 
 -- Reset, Off and On don't spoil a time that is being measured
 Profile.On()
@@ -152,22 +152,22 @@ Profile.End(tO, nO, "Outer", "z")
 local tR = Profile.Report()
 local rOuter = row(tR, "Outer", "z")
 check(rOuter and near(rOuter.nMs, 3.0) and near(rOuter.nMaxMs, 3.0),
-	"Reset inside an open region: its own 3 ms, not 3 plus the earlier 100: " .. tostring(rOuter and rOuter.nMs))
-check(row(tR, "Early", "x") == nil and near(row(tR, "Inner", "y").nMs, 1.0), "the rows before the Reset are gone; the inner region 1 ms")
+	"after a Reset halfway, the time is its own 3 ms, without the 100 ms before it: " .. tostring(rOuter and rOuter.nMs))
+check(row(tR, "Early", "x") == nil and near(row(tR, "Inner", "y").nMs, 1.0), "the rows from before the Reset are gone, and the inner time is 1 ms")
 local tO2, nO2 = Profile.Begin()
 G.nPerf = G.nPerf + 2
 Profile.Off()
 Profile.On()
 Profile.End(tO2, nO2, "Across", "on")
-check(near(row(Profile.Report(), "Across", "on").nMs, 2.0), "Off and On inside an open region: its own 2 ms")
+check(near(row(Profile.Report(), "Across", "on").nMs, 2.0), "after Off and On halfway, the time is its own 2 ms")
 local tB2, nB2 = Profile.Begin()
-check(tB2 ~= nil and nB2 ~= nil, "Begin gives two values, no table (Kitten on #36)")
+check(tB2 ~= nil and nB2 ~= nil, "Begin returns two values, not a table")
 Profile.End(tB2, nB2, "Two", "values")
 
 -- The game's function counts towards the hook that called it
 Profile.Reset()
 local P = Profile.State()
-check(P.nOpen == 0 and P.nInner == 0, "no region open: the count is 0")
+check(P.nOpen == 0 and P.nInner == 0, "with nothing being timed, the count is 0")
 local tA, nA = Profile.Begin()            -- ModA's before hook calls a function ModB wraps
 G.nPerf = G.nPerf + 0.04                  -- ModA's own code
 local tW, nW = Profile.Begin()            -- ModB's around
@@ -176,15 +176,15 @@ local tN, nN = Profile.Begin()            -- its fnNext
 G.nPerf = G.nPerf + 1.0                   -- the game's function
 local nGame = Profile.Skip(tN, nN)
 Profile.End(tW, nW, "ModB", "around", nGame)
-check(P.nOpen == 1, "the outer region still open")
+check(P.nOpen == 1, "the outer time is still running")
 Profile.End(tA, nA, "ModA", "before")
 local t6 = Profile.Report()
-check(near(nGame, 1.0), "Skip measures the game code fnNext ran: " .. tostring(nGame))
-check(near(row(t6, "ModB", "around").nMs, 0.02), "the around: its own 0.02 ms")
-check(near(row(t6, "ModA", "before").nMs, 1.04), "the caller pays for the game code it caused, as without the around: "
+check(near(nGame, 1.0), "Skip measures the game's function: " .. tostring(nGame))
+check(near(row(t6, "ModB", "around").nMs, 0.02), "the around takes its own 0.02 ms")
+check(near(row(t6, "ModA", "before").nMs, 1.04), "the hook that called the game's function pays for it: "
 	.. tostring(row(t6, "ModA", "before").nMs))
-check(P.nOpen == 0 and P.nInner == 0, "the outermost region closed: the count back to 0, so it never grows large (32-bit floats, 2.73)")
-check(Profile.Report().nOpen == 0 and Profile.Lines()[1]:find("; open regions 0", 1, true) ~= nil, "the report shows the open regions (Kitten on #37)")
+check(P.nOpen == 0 and P.nInner == 0, "when the outermost time ends the count is back to 0, so it never grows too large for a 32-bit float")
+check(Profile.Report().nOpen == 0 and Profile.Lines()[1]:find("; open regions 0", 1, true) ~= nil, "the report shows how many times are still running")
 
 -- No time is counted twice, three levels deep or after a failed timer read
 Profile.Reset()
@@ -199,7 +199,7 @@ Profile.End(t2, n2, "Deep", "b")
 Profile.End(t1, n1, "Deep", "a")
 local t7 = Profile.Report()
 check(near(row(t7, "Deep", "a").nMs, 1.0) and near(row(t7, "Deep", "b").nMs, 0.5) and near(row(t7, "Deep", "c").nMs, 0.25),
-	"three levels: each its own time (a " .. tostring(row(t7, "Deep", "a").nMs) .. ")")
+	"three levels deep, each has its own time (a " .. tostring(row(t7, "Deep", "a").nMs) .. ")")
 Profile.Reset()
 t1, n1 = Profile.Begin()
 G.nPerf = G.nPerf + 0.3
@@ -214,8 +214,8 @@ G.bNoPerfTimer = false
 Profile.End(t1, n1, "Fail", "a")
 local t8 = Profile.Report()
 check(row(t8, "Fail", "b") == nil and near(row(t8, "Fail", "c").nMs, 0.1) and near(row(t8, "Fail", "a").nMs, 0.5),
-	"a failed timer read: that region is dropped, its own time falls to the region around it, nothing is counted twice")
-check(P.nOpen == 0 and P.nInner == 0, "and the count is back to 0")
+	"if a timer read fails, that time counts for the code around it, and nothing counts twice")
+check(P.nOpen == 0 and P.nInner == 0, "the count is back to 0")
 
 -- A large total must still grow by 1 ms. A plain sum stops growing at 2^24 in 32-bit floats
 -- and 2^53 in doubles.
@@ -230,7 +230,7 @@ for _ = 1, 10 do
 	G.nPerf = G.nPerf + 1.0
 	Profile.End(tK, nK, "Kahan", "x")
 end
-check(rK.nMs - nWarm == 10, "ten 1 ms calls on a " .. tostring(nWarm) .. " ms total add 10 ms (a plain sum adds 0): " .. tostring(rK.nMs - nWarm))
+check(rK.nMs - nWarm == 10, "ten 1 ms calls add 10 ms to a total of " .. tostring(nWarm) .. " ms: " .. tostring(rK.nMs - nWarm))
 Profile.Off()
 
 G.done("test_profile")

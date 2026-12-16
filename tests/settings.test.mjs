@@ -12,9 +12,9 @@ const LIST_SETTINGS = [
     { owner: 'Tcm', fields: { 1: { key: 'duration', type: 'choice', options: ['longest', 'default'], default: 'longest' } }, values: { duration: 'longest' } },
 ];
 
-test('the list\'s settings: values and fields per owner; Lua\'s empty-table objects read as lists', () => {
+test("the list brings each mod's settings and fields, and an empty Lua table works as a list", () => {
     const s = createSettings();
-    assert.equal(s.get('BEAST', 'actionPause'), undefined, 'nothing before the list');
+    assert.equal(s.get('BEAST', 'actionPause'), undefined, 'nothing is known before the list');
     s.onList(LIST_SETTINGS);
     assert.equal(s.get('BEAST', 'actionPause'), 1.5);
     assert.equal(s.handle('Tcm').get('duration'), 'longest');
@@ -24,7 +24,7 @@ test('the list\'s settings: values and fields per owner; Lua\'s empty-table obje
     assert.equal(s.get('BEAST', 'actionPause'), 1.5, 'an empty list changes nothing');
 });
 
-test('a push changes the value and tells that owner\'s listeners; the same value again tells nobody', () => {
+test("a change from Lua reaches that mod's listeners, and the same value again reaches nobody", () => {
     const s = createSettings();
     s.onList(LIST_SETTINGS);
     const heard = [];
@@ -36,14 +36,14 @@ test('a push changes the value and tells that owner\'s listeners; the same value
     assert.deepEqual(heard, ['actionPause=2', 'tcm:duration=default']);
     stop();
     s.onPush({ owner: 'BEAST', key: 'actionPause', value: 3 });
-    assert.deepEqual(heard, ['actionPause=2', 'tcm:duration=default'], 'removed');
+    assert.deepEqual(heard, ['actionPause=2', 'tcm:duration=default'], 'a removed listener hears nothing');
     assert.equal(s.get('BEAST', 'actionPause'), 3);
     s.onPush('not json');
     s.onPush({ owner: 'BEAST' });
-    assert.equal(s.get('BEAST', 'actionPause'), 3, 'a push that isn\'t one is ignored');
+    assert.equal(s.get('BEAST', 'actionPause'), 3, 'a bad message from Lua is ignored');
 });
 
-test('a listener registered before the list hears the list\'s values; one that throws is reported, the next still runs', () => {
+test("a listener added before the list hears its values, and one that throws doesn't stop the next", () => {
     const reports = [];
     const s = createSettings({ report: (mod, st, text) => reports.push(`${mod}\t${st}\t${text}`) });
     const heard = [];
@@ -54,7 +54,7 @@ test('a listener registered before the list hears the list\'s values; one that t
     assert.deepEqual(reports, ['BEAST\tfail\ta settings listener: boom']);
 });
 
-test('beastSettings reads the active page\'s BEAST settings; with none, undefined and a no-op', () => {
+test("beastSettings reads BEAST's settings on the open page, and is safe to use without one", () => {
     setActive(null);
     assert.equal(beastSettings.get('actionPause'), undefined);
     assert.equal(typeof beastSettings.onChange(() => {}), 'function');
@@ -103,7 +103,7 @@ function fakePage(scripts) {
     return { p: createPage(env), advance, deliver: (n, a) => handlers[n](a), sent };
 }
 
-test('beast.js: start(mod) gets its settings, read before it starts; a push reaches it; a mod without settings gets null', async () => {
+test("start(mod) can already read the mod's settings, hears changes, and gets null if it has none", async () => {
     const seen = [];
     let tcm = null;
     const f = fakePage({
@@ -125,5 +125,5 @@ test('beast.js: start(mod) gets its settings, read before it starts; a push reac
     tcm.settings.onChange((k, v) => heard.push(`${k}=${v}`));
     f.deliver('BEAST_Settings', { owner: 'Tcm', key: 'duration', value: 'default' });
     assert.deepEqual(heard, ['duration=default']);
-    assert.equal(f.p.settings.get('BEAST', 'actionPause'), 1.5, 'BEAST\'s own on the page');
+    assert.equal(f.p.settings.get('BEAST', 'actionPause'), 1.5, "BEAST's own settings are on the page");
 });

@@ -34,14 +34,14 @@ function panel() {
     return { root, actions, component: { base: root } };
 }
 
-test('two chips at the end of the panel\'s actions, in hook order; the failing hook off after three, the chips kept', () => {
+test('the two chips come last on the panel and stay there, even after the failing hook is switched off', () => {
     const options = {};
     const reports = [];
     const h = createHooks({ options, report: (m, s, t) => reports.push(`${m} ${s} ${t}`), now: () => 0 });
     assert.deepEqual(install(h.addComponentHook, doc), [true, true, true]);
     const p = panel();
     for (let i = 0; i < 5; i++) options.afterUpdate(p.component);
-    assert.deepEqual(p.actions.children.map(c => c.textContent), ['', 'PH-A', 'PH-B'], 'each chip once, after the game\'s buttons');
+    assert.deepEqual(p.actions.children.map(c => c.textContent), ['', 'PH-A', 'PH-B'], "each chip is there once, after the game's buttons");
     assert.deepEqual(h.stats().hooks, ['PanelHookTest:a', 'PanelHookTest:b', 'PanelHookTest:c (off)']);
     assert.equal(reports.length, 2);
     assert.ok(reports[1].startsWith(`PanelHookTest fail component hook c switched off after ${MAX_ERRORS} errors`));
@@ -51,7 +51,7 @@ test('two chips at the end of the panel\'s actions, in hook order; the failing h
     assert.deepEqual(p.actions.children.map(c => c.textContent), ['', 'PH-A', 'PH-B']);
 });
 
-test('a panel without its actions yet: nothing added, nothing thrown', () => {
+test('on a panel without its buttons yet, nothing is added and nothing throws', () => {
     const options = {};
     const h = createHooks({ options, report: () => {}, now: () => 0 });
     install(h.addComponentHook, doc);

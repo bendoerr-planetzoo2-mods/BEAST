@@ -11,16 +11,16 @@ PageTestState = nil
 G.start({ "BEAST", "PageTest" })
 local Core = require("BEAST.Core")
 local tRec = Core.Mod("PageTest")
-check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.2.0", "PageTest registered and ready")
-check(G.tOverlays.PageTestUI and G.tOverlays.PageTestUI.bMapped, "its overlay mapped")
+check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.2.0", "PageTest is registered and ready")
+check(G.tOverlays.PageTestUI and G.tOverlays.PageTestUI.bMapped, "its overlay is mapped")
 local tList = require("BEAST.Swap").ListFor("hub", "push")
-check(#tList.mods == 1 and tList.mods[1].scripts[1] == "js/mods/pagetest/hub.js", "its hub script on the hub page's list")
+check(#tList.mods == 1 and tList.mods[1].scripts[1] == "js/mods/pagetest/hub.js", "the hub page's list has its hub script")
 check(#tList.mods[1].pages == 2 and tList.mods[1].pages[1].title == "PageTest - One" and tList.mods[1].pages[2].name == "Two",
-	"with its two hub pages")
+	"the hub page's list has its two hub pages")
 local tParkList = require("BEAST.Swap").ListFor("park", "push")
-check(#tParkList.mods == 1 and tParkList.mods[1].scripts[1] == "js/mods/pagetest/park.js", "its park script on the park page's list")
+check(#tParkList.mods == 1 and tParkList.mods[1].scripts[1] == "js/mods/pagetest/park.js", "the park page's list has its park script")
 check(#tParkList.mods[1].pages == 1 and tParkList.mods[1].pages[1].name == "Zoo" and tParkList.mods[1].pages[1].where == "park",
-	"with its park page (ZBM plan B6)")
+	"the park page's list has its park page")
 
 -- The hub page
 package.preload["UI.Controllers.FrontEndUI"] = function() return G.subclass(require("UI2.ViewWrapper")) end
@@ -36,8 +36,8 @@ for _, e in ipairs(o.tSent) do
 		tPong = e[2]
 	end
 end
-check(tPong ~= nil and tPong.page == "Two" and tPong.op == "send" and tPong.event == "pong" and tPong.data == "Two-1", "the pong, to page Two")
-check(PageTestState.nPings == 1, "one ping counted")
+check(tPong ~= nil and tPong.page == "Two" and tPong.op == "send" and tPong.event == "pong" and tPong.data == "Two-1", "page Two gets the pong")
+check(PageTestState.nPings == 1, "one ping is counted")
 
 -- The park page
 package.preload["UI.Controllers.HUDUI"] = function() return G.subclass(require("UI2.ViewWrapper")) end
@@ -53,10 +53,10 @@ for _, e in ipairs(oPark.tSent) do
 		tParkPong = e[2]
 	end
 end
-check(tParkPong ~= nil and tParkPong.page == "Zoo" and tParkPong.event == "pong" and tParkPong.data == "Zoo-1", "the pong, to page Zoo on the park page")
-check(PageTestState.nPings == 2, "two pings counted")
-check(tList.mods[1].settings == true and require("BEAST.Settings").Get("PageTest", "count") == 3, "its settings registered, at their defaults")
+check(tParkPong ~= nil and tParkPong.page == "Zoo" and tParkPong.event == "pong" and tParkPong.data == "Zoo-1", "page Zoo gets the pong, on the park page")
+check(PageTestState.nPings == 2, "two pings are counted")
+check(tList.mods[1].settings == true and require("BEAST.Settings").Get("PageTest", "count") == 3, "its settings start at their defaults")
 require("BEAST.Settings").Set("PageTest", "count", 5)
-check(G.logHas("PageTest: setting count is now 5"), "a change is logged")
+check(G.logHas("PageTest: setting count is now 5"), "a changed setting is logged")
 
 G.done("pagetest")

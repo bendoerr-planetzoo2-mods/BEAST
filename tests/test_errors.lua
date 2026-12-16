@@ -86,70 +86,70 @@ end
 
 -- Every mod's listener hears a server error, with its name
 local Errors = game()
-check(#G.tReceivers == 1 and G.tReceivers[1].nType == api.messaging.MsgType_DatabaseErrorMessage, "one receiver, for database error messages")
-check(Errors.State().bInstalled == true, "installed")
-check(#Errors.State().tListeners == 3, "three listeners: a colon call and a dot call both work")
+check(#G.tReceivers == 1 and G.tReceivers[1].nType == api.messaging.MsgType_DatabaseErrorMessage, "BEAST registers one receiver for database errors")
+check(Errors.State().bInstalled == true, "BEAST.Errors is installed")
+check(#Errors.State().tListeners == 3, "three listeners are added, with : or .")
 local oHub = page("UI.Controllers.FrontEndUI", HUB)
 
 G.serverError({ { nError = 8, nRequestType = 3 } })
-check(heard() == "ModA:8:NotEnoughCC:3,ModB:8:NotEnoughCC:3,ModC:8:NotEnoughCC:3", "each listener hears it, in order, with its name")
+check(heard() == "ModA:8:NotEnoughCC:3,ModB:8:NotEnoughCC:3,ModC:8:NotEnoughCC:3", "each listener hears the error, in order, with its name")
 local tFlash = sent(oHub, "BEAST_Notice")
-check(#tFlash == 1 and tFlash[1].mod == "BEAST" and tFlash[1].text == "Server error: NotEnoughCC", "a banner line on the hub page")
-check(#require("BEAST.Swap").ListFor("hub", "ask").notices == 0, "not kept among BEAST's notices (no cap used, no later page told)")
-check(count("server error: NotEnoughCC (request 3)") == 1, "logged")
+check(#tFlash == 1 and tFlash[1].mod == "BEAST" and tFlash[1].text == "Server error: NotEnoughCC", "the hub page shows a banner")
+check(#require("BEAST.Swap").ListFor("hub", "ask").notices == 0, "the error isn't kept as a notice, so pages opened later don't show it")
+check(count("server error: NotEnoughCC (request 3)") == 1, "the error is logged")
 
 -- Ok isn't an error, and one message can hold several errors
 G.serverError({ { nError = 0, nRequestType = 3 } })
-check(heard() == "" and #sent(oHub, "BEAST_Notice") == 1, "Ok: no listener, no banner")
+check(heard() == "" and #sent(oHub, "BEAST_Notice") == 1, "Ok reaches no listener and shows no banner")
 G.serverError({ { nError = 99, nRequestType = 1 }, { nError = 6, nRequestType = 2 } })
 check(heard() == "ModA:99:nil:1,ModB:99:nil:1,ModC:99:nil:1,ModA:6:NotAllowed:2,ModB:6:NotAllowed:2,ModC:6:NotAllowed:2",
-	"an unknown code: no name; both errors of one message, in order")
+	"an unknown code has no name, and both errors arrive in order")
 tFlash = sent(oHub, "BEAST_Notice")
-check(tFlash[#tFlash - 1].text == "Server error: code 99" and tFlash[#tFlash].text == "Server error: NotAllowed", "the banner names the code when it has no name")
+check(tFlash[#tFlash - 1].text == "Server error: code 99" and tFlash[#tFlash].text == "Server error: NotAllowed", "the banner shows the code when there is no name")
 G.serverError("not a list")
 G.serverError({ "not a message" })
-check(heard() == "", "anything that isn't a message list is ignored")
+check(heard() == "", "anything that isn't a list of errors is ignored")
 
 -- A listener that throws is switched off after 3 errors, and the others still run
 check(nFails == 3, "ModC's listener has thrown 3 times")
 local tC = Errors.State().tListeners[3]
-check(tC.sMod == "ModC" and tC.bOff == true and tC.nErrors == 3, "ModC's listener is off for the run")
-check(count("server-error listener switched off for this run: 3 errors") == 1, "logged once")
-check(count("server-error listener failed: ") == 1, "its first failure logged")
+check(tC.sMod == "ModC" and tC.bOff == true and tC.nErrors == 3, "ModC's listener is switched off")
+check(count("server-error listener switched off for this run: 3 errors") == 1, "that is logged once")
+check(count("server-error listener failed: ") == 1, "its first error is logged")
 G.serverError({ { nError = 7, nRequestType = 4 } })
-check(heard() == "ModA:7:NotAuthorised:4,ModB:7:NotAuthorised:4", "ModC's listener isn't called again; the others are")
-check(nFails == 3, "ModC's listener has still thrown only 3 times")
+check(heard() == "ModA:7:NotAuthorised:4,ModB:7:NotAuthorised:4", "only the other listeners are called")
+check(nFails == 3, "ModC's listener isn't called again")
 
 -- With mods off, no listener runs, but the player still sees the banner
 Errors = game()
 oHub = page("UI.Controllers.FrontEndUI", HUB)
 require("BEAST.FailSafe").Stage("e", "a test")
 G.serverError({ { nError = 8, nRequestType = 3 } })
-check(heard() == "", "mods off: no listener")
-check(#sent(oHub, "BEAST_Notice") >= 1 and count("server error: NotEnoughCC") == 1, "still logged and shown")
-check(Errors.State().nHeard == 1 and Errors.State().nPassed == 0, "heard, not passed")
+check(heard() == "", "no listener runs while mods are off")
+check(#sent(oHub, "BEAST_Notice") >= 1 and count("server error: NotEnoughCC") == 1, "the error is still logged and shown")
+check(Errors.State().nHeard == 1 and Errors.State().nPassed == 0, "BEAST counts the error as heard but not passed on")
 
 -- BEAST copes with missing game functions and bad listeners
 Errors = game()
-check(Errors.Install() == true and #G.tReceivers == 1, "installing again registers nothing more")
-check(tHandles.ModA:AddServerErrorListener("not a function") == false, "a value that isn't a function is refused")
-check(count("AddServerErrorListener needs a function, not a string") == 1, "and logged")
+check(Errors.Install() == true and #G.tReceivers == 1, "installing again adds no second receiver")
+check(tHandles.ModA:AddServerErrorListener("not a function") == false, "a listener that isn't a function is refused")
+check(count("AddServerErrorListener needs a function, not a string") == 1, "the refusal is logged")
 
 Errors = game(function() G.bNoMessaging = true end)
-check(Errors.State().bInstalled == false and #G.tReceivers == 0, "no messaging: not installed")
-check(count("server errors won't reach mods: ") == 1, "logged")
-check(#Errors.State().tListeners == 3, "listeners can still be added")
+check(Errors.State().bInstalled == false and #G.tReceivers == 0, "without the game's messaging, nothing is installed")
+check(count("server errors won't reach mods: ") == 1, "that is logged")
+check(#Errors.State().tListeners == 3, "mods can still add listeners")
 
 Errors = game()
 local tSaved = G.tFranchise
 G.tFranchise = nil
 G.serverError({ { nError = 8, nRequestType = 3 } })
 G.tFranchise = tSaved
-check(heard() == "ModA:8:nil:3,ModB:8:nil:3,ModC:8:nil:3", "no franchise API: the code, without a name")
+check(heard() == "ModA:8:nil:3,ModB:8:nil:3,ModC:8:nil:3", "without the franchise API, the code comes without a name")
 G.tFranchise = nil
 G.serverError({ { nError = 0, nRequestType = 3 } })
 G.tFranchise = tSaved
-check(heard() == "ModA:0:nil:3,ModB:0:nil:3,ModC:0:nil:3", "no franchise API: even Ok's code has no name and is passed on, as PZ2QoL did")
+check(heard() == "ModA:0:nil:3,ModB:0:nil:3,ModC:0:nil:3", "without the franchise API, even Ok's code is passed on, without a name")
 
 -- A dropped mod hears nothing, and a removed listener stops
 local tLate = {}
@@ -165,24 +165,24 @@ end))
 G.start({ "BEAST", "ModA", "Late" })
 Errors = require("BEAST.Errors")
 G.serverError({ { nError = 8, nRequestType = 3 } })
-check(heard() == "ModA:8:NotEnoughCC:3", "a mod BEAST dropped hears nothing; the others do")
-check(tLate.handle:AddServerErrorListener(function() end) == false, "and it can't add another")
-check(count("AddServerErrorListener refused: BEAST dropped this mod") == 1, "logged")
+check(heard() == "ModA:8:NotEnoughCC:3", "a dropped mod hears nothing, and the others still do")
+check(tLate.handle:AddServerErrorListener(function() end) == false, "a dropped mod can't add a listener")
+check(count("AddServerErrorListener refused: BEAST dropped this mod") == 1, "that is logged")
 
 local n = 0
 local fnOnce = function() n = n + 1 end
 local fnStop = tHandles.ModA:AddServerErrorListener(fnOnce)
 local fnStop2 = tHandles.ModA.AddServerErrorListener(fnOnce)
-check(type(fnStop) == "function" and type(fnStop2) == "function", "adding returns the function that removes it")
+check(type(fnStop) == "function" and type(fnStop2) == "function", "adding a listener returns a function that removes it")
 local nListeners = #Errors.State().tListeners
 G.serverError({ { nError = 6, nRequestType = 1 } })
-check(n == 1, "the same function added twice is one listener")
+check(n == 1, "a function added twice is called once")
 fnStop()
 G.serverError({ { nError = 6, nRequestType = 1 } })
-check(n == 1, "removed, it hears no more")
-check(#Errors.State().tListeners == nListeners and Errors.State().tListeners[nListeners].bRemoved == true, "shown as removed")
-check(heard() == "ModA:6:NotAllowed:1,ModA:6:NotAllowed:1", "the other listener still hears both")
+check(n == 1, "a removed listener hears nothing more")
+check(#Errors.State().tListeners == nListeners and Errors.State().tListeners[nListeners].bRemoved == true, "the listener shows as removed")
+check(heard() == "ModA:6:NotAllowed:1,ModA:6:NotAllowed:1", "the other listener still hears both errors")
 tHandles.ModA:AddServerErrorListener(function() end)
-check(#Errors.State().tListeners == nListeners, "the next add clears the removed one out: the list doesn't grow")
+check(#Errors.State().tListeners == nListeners, "adding another clears the removed one, so the list doesn't grow")
 
 G.done("errors")

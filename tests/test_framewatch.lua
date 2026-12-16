@@ -93,15 +93,15 @@ end
 -- FrameWatch loads and makes its first copy
 local Pack = assert(loadfile(DIR .. "database.framewatchluadatabase.lua"))("Database.FrameWatchLuaDatabase")
 Pack = Pack or package.loaded["database.framewatchluadatabase"]
-check(type(Pack.AddContentToCall) == "function", "FrameWatch's database module loads")
-check(GameScript.OnAdvance ~= nil and FrameWatchState.tWrapped[GameScript] == true, "OnAdvance wrapped at load")
+check(type(Pack.AddContentToCall) == "function", "FrameWatch's database file loads")
+check(GameScript.OnAdvance ~= nil and FrameWatchState.tWrapped[GameScript] == true, "FrameWatch wraps OnAdvance as it loads")
 local tContent = {}
 Pack.AddContentToCall(tContent)
 Pack.AddContentToCall(tContent)
-check(#tContent == 1 and type(tContent[1].Setup) == "function" and type(tContent[1].Shutdown) == "function", "one entry with Setup and Shutdown, once")
-check(tContent[1].Setup() == nil, "Setup returns nothing (true would count as expensive, spec 2.41)")
-check(nCopies == 1 and string.find(sClipboard, "copy #1 at", 1, true) and string.find(sClipboard, "Setup (FrameWatch is running)", 1, true), "a first copy at Setup")
-check(string.find(sClipboard, "mods: FrameWatch, PZ2Guardian, PZ2QoL", 1, true) ~= nil, "the mods listed")
+check(#tContent == 1 and type(tContent[1].Setup) == "function" and type(tContent[1].Shutdown) == "function", "it adds itself once, with Setup and Shutdown")
+check(tContent[1].Setup() == nil, "Setup returns nothing, because the game counts true as slow")
+check(nCopies == 1 and string.find(sClipboard, "copy #1 at", 1, true) and string.find(sClipboard, "Setup (FrameWatch is running)", 1, true), "Setup makes the first copy")
+check(string.find(sClipboard, "mods: FrameWatch, PZ2Guardian, PZ2QoL", 1, true) ~= nil, "the copy lists the mods")
 frames(3)
 check(nGameTicks == 3, "the game's own OnAdvance still runs every frame")
 
@@ -110,10 +110,10 @@ package.loaded["gamehelpers.modehelper"] = ModeHelper
 sWorld = "startscreenglobe"
 local nCopiesBefore = nCopies
 frame()
-check(nCopies == nCopiesBefore + 1 and string.find(sClipboard, "world introsequence -> startscreenglobe", 1, true), "a copy when the world changes")
+check(nCopies == nCopiesBefore + 1 and string.find(sClipboard, "world introsequence -> startscreenglobe", 1, true), "a world change makes a copy")
 frames(150)
-check(FrameWatchState.tWrapped[ModeHelper] == true, "ModeHelper.Advance wrapped by a later check")
-check(string.find(table.concat(FrameWatchState.tHooks, ";"), "ModeHelper.Advance wrapped (checked again", 1, true) ~= nil, "the hook recorded")
+check(FrameWatchState.tWrapped[ModeHelper] == true, "ModeHelper.Advance is wrapped after it loads")
+check(string.find(table.concat(FrameWatchState.tHooks, ";"), "ModeHelper.Advance wrapped (checked again", 1, true) ~= nil, "the hook is recorded")
 tHelpers = { helper("HubAnimalMarket") }
 frames(60)
 check(nAdvances == 60, "the game's own Advance still runs")
@@ -136,25 +136,25 @@ local function screenRow(sLabel)
 end
 local tMarket = screenRow("startscreenglobe / HubAnimalMarket")
 local tStorage = screenRow("startscreenglobe / HubAnimalStorage")
-check(tMarket and tMarket.nFrames == 60 and tMarket.nVisits == 1, "the Market's frames counted: " .. tostring(tMarket and tMarket.nFrames))
+check(tMarket and tMarket.nFrames == 60 and tMarket.nVisits == 1, "every frame on the Market is counted: " .. tostring(tMarket and tMarket.nFrames))
 check(tStorage and tStorage.nMax >= 119 and tStorage.n100 == 1 and tStorage.n33 == 1 and tStorage.nFrames == 17,
-	"the Storage screen: 17 frames, one of 120 ms (frames without a helper keep the label): " .. tostring(tStorage and tStorage.nFrames))
-check(screenRow("startscreenglobe / HubAnimalStorage+Overlay") ~= nil, "two helpers make one label")
-check(screenRow("startscreenglobe / HubTradeHistory") ~= nil, "a helper that raises is skipped, the other still names the screen")
+	"the Storage screen has 17 frames, one of them 120 ms: " .. tostring(tStorage and tStorage.nFrames))
+check(screenRow("startscreenglobe / HubAnimalStorage+Overlay") ~= nil, "two helpers at once share one label")
+check(screenRow("startscreenglobe / HubTradeHistory") ~= nil, "a helper that throws is skipped, and the other names the screen")
 local tSpike = FrameWatchState.tSpikes[#FrameWatchState.tSpikes]
 check(tSpike and tSpike[2] >= 119 and tSpike[3] == "startscreenglobe / HubAnimalStorage" and tSpike[4] > 0.1 and tSpike[4] < 0.2,
-	"the 120 ms frame listed with its screen and time since the screen began")
+	"the 120 ms frame is listed with its screen and when it came")
 
 -- A world change copies the report, and that slow frame isn't counted
 tHelpers = { helper("Select") }
 sWorld = "sandbox"
 nCopiesBefore = nCopies
 frame()
-check(nCopies == nCopiesBefore + 1 and string.find(sClipboard, "world startscreenglobe -> sandbox", 1, true), "a copy when the park opens")
+check(nCopies == nCopiesBefore + 1 and string.find(sClipboard, "world startscreenglobe -> sandbox", 1, true), "opening a park makes a copy")
 local nSkipped = FrameWatchState.nSkipped
 frame(400)
-check(FrameWatchState.nSkipped == nSkipped + 1, "the frame after a copy is left out")
-check((screenRow("sandbox / Select") or {}).nMax < 400, "the copy frame is not in the screen's numbers")
+check(FrameWatchState.nSkipped == nSkipped + 1, "the frame after a copy isn't counted")
+check((screenRow("sandbox / Select") or {}).nMax < 400, "that frame isn't in the screen's numbers")
 frames(30)
 
 -- A replaced ModeHelper is hooked again
@@ -162,19 +162,19 @@ local ModeHelper2 = makeModeHelper()
 package.loaded["gamehelpers.modehelper"] = ModeHelper2
 tHelpers = { setmetatable({ sMode = "SelectMode" }, ModeHelper2) }
 frames(150)
-check(FrameWatchState.tWrapped[ModeHelper2] == true, "the new ModeHelper table wrapped")
+check(FrameWatchState.tWrapped[ModeHelper2] == true, "the new ModeHelper is wrapped")
 check(screenRow("sandbox / SelectMode") ~= nil, "its helpers name the screen")
 
 -- The quit copies the whole report
 sWorld = "nil"
 frame()
-check(string.find(sClipboard, "world sandbox -> nil", 1, true) ~= nil, "a copy when the world ends at the quit")
+check(string.find(sClipboard, "world sandbox -> nil", 1, true) ~= nil, "the world change at the quit makes a copy")
 check(tContent[1].Shutdown() == nil, "Shutdown returns nothing")
-check(string.find(sClipboard, "quit: Shutdown hook", 1, true) ~= nil, "the last copy at the Shutdown hook")
-check(string.find(sClipboard, "\nstartscreenglobe / HubAnimalStorage | 1 | 17 | ", 1, true) ~= nil, "the report's screen row: " .. (string.match(sClipboard, "\n(startscreenglobe / HubAnimalStorage |[^\n]*)") or "missing"))
-check(string.find(sClipboard, "| 120 | startscreenglobe / HubAnimalStorage | +0.1", 1, true) ~= nil, "the report's long frame line")
-check(string.find(sClipboard, "screen changes (game time s | screen)", 1, true) ~= nil and string.find(sClipboard, "| sandbox / Select\n", 1, true) ~= nil, "the screen changes listed")
-check(string.find(sClipboard, "skipped (copy frames)", 1, true) ~= nil, "the copy frames counted in the header")
+check(string.find(sClipboard, "quit: Shutdown hook", 1, true) ~= nil, "Shutdown makes the last copy")
+check(string.find(sClipboard, "\nstartscreenglobe / HubAnimalStorage | 1 | 17 | ", 1, true) ~= nil, "the report has the screen's row: " .. (string.match(sClipboard, "\n(startscreenglobe / HubAnimalStorage |[^\n]*)") or "missing"))
+check(string.find(sClipboard, "| 120 | startscreenglobe / HubAnimalStorage | +0.1", 1, true) ~= nil, "the report has the long frame")
+check(string.find(sClipboard, "screen changes (game time s | screen)", 1, true) ~= nil and string.find(sClipboard, "| sandbox / Select\n", 1, true) ~= nil, "the report has the screen changes")
+check(string.find(sClipboard, "skipped (copy frames)", 1, true) ~= nil, "the report says how many frames weren't counted")
 
 print(string.format("session: %d passed, %d failed", nPassed, nFailed))
 if nFailed > 0 then

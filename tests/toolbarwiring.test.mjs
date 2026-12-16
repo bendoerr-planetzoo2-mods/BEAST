@@ -41,7 +41,7 @@ function node(tag = 'div') {
 const kept = { setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval };
 after(() => Object.assign(globalThis, kept));
 
-test('a page in the zoo, a mod\'s or BEAST\'s settings page: pageShown() follows it, and the button under it loses its hover', async () => {
+test("when a mod's page or BEAST's settings page opens, the button under it loses its hover", async () => {
     const body = node('body');
     const handlers = {};
     const ticks = new Map();
@@ -70,7 +70,7 @@ test('a page in the zoo, a mod\'s or BEAST\'s settings page: pageShown() follows
     slot.fire('mouseenter');
     assert.equal(labelled(), true);
     slot.fire('click');
-    assert.deepEqual([pageShown(), labelled()], [true, false], 'the click that opens the mod\'s page');
+    assert.deepEqual([pageShown(), labelled()], [true, false], "a click opens the mod's page");
     page('hide');
     assert.equal(pageShown(), false);
 

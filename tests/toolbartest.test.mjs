@@ -33,7 +33,7 @@ function node() {
     return n;
 }
 
-test('TT Good and TT Bad above the column; Good toggles; Bad switched off after MAX_ERRORS, Good kept', () => {
+test('Good toggles and keeps working, and Bad is switched off after MAX_ERRORS errors', () => {
     const body = node();
     const doc = { body, createElement: () => node(), querySelector: sel => body.querySelector(sel) };
     const tools = body.appendChild(node());

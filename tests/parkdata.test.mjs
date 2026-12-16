@@ -24,7 +24,7 @@ const parts = (seq, text, n) => {
     return Array.from({ length: n }, (_, i) => ({ seq, part: i + 1, parts: n, text: text.slice(i * size, (i + 1) * size) }));
 };
 
-test('a subscription asks Lua with the mod\'s groups and watch; the last unsubscribe ends the mod\'s asks', () => {
+test("subscribing asks Lua for the mod's groups, and the last unsubscribe ends that", () => {
     const s = setup();
     assert.deepEqual(GROUPS, ['list', 'genes', 'parents', 'bonds', 'growth']);
     const off1 = s.park.subscribe(['genes'], () => {}, 'Zbm');
@@ -35,13 +35,13 @@ test('a subscription asks Lua with the mod\'s groups and watch; the last unsubsc
     off2();
     assert.deepEqual(s.sent.at(-1), ['BEAST_ParkAsk', 'Zbm\t-']);
     off2();
-    assert.equal(s.sent.length, 4, 'ending twice says nothing more');
+    assert.equal(s.sent.length, 4, 'unsubscribing twice sends nothing more');
     s.park.subscribe([], () => {}, 'Other');
     s.park.refresh('Other');
     assert.deepEqual(s.sent.slice(-2), [['BEAST_ParkAsk', 'Other\tlist\t1'], ['BEAST_ParkAsk', 'Other\tlist\t1']]);
 });
 
-test('a snapshot\'s parts, joined and read, go to every subscriber after the handler; rows has the last', () => {
+test("a snapshot's parts are joined, and every subscriber gets it after the event", () => {
     const s = setup();
     const got = [];
     s.park.subscribe(['genes'], ({ seq, snapshot }) => got.push(`a ${seq} ${snapshot.animals.length}`), 'Zbm');
@@ -50,9 +50,9 @@ test('a snapshot\'s parts, joined and read, go to every subscriber after the han
     const p = parts(4, json, 3);
     s.park.onChunk(p[2]);
     s.park.onChunk(p[0]);
-    assert.equal(got.length, 0, 'not whole yet');
+    assert.equal(got.length, 0, 'not every part is here yet');
     s.park.onChunk(p[1]);
-    assert.equal(got.length, 0, 'whole: given after the event\'s handler, not inside it');
+    assert.equal(got.length, 0, "subscribers get it after the event's handler, not inside it");
     s.flush();
     assert.deepEqual(got, ['a 4 2', 'b 4']);
     assert.equal(s.park.latest().snapshot.animals[1].name, 'Zuri');
@@ -60,7 +60,7 @@ test('a snapshot\'s parts, joined and read, go to every subscriber after the han
     assert.deepEqual(s.park.stats(), { mods: ['Zbm', 'Gl'], received: 1, seq: 4, animals: 2 });
 });
 
-test('a newer seq starts over; an older or a broken one is left; bad parts are ignored', () => {
+test('a newer snapshot replaces an unfinished one, and old or broken parts are ignored', () => {
     const s = setup();
     const got = [];
     s.park.subscribe([], ({ seq }) => got.push(seq), 'Zbm');
@@ -71,10 +71,10 @@ test('a newer seq starts over; an older or a broken one is left; bad parts are i
     s.park.onChunk(a[1]);
     s.park.onChunk(b[1]);
     s.flush();
-    assert.deepEqual(got, [6], 'seq 6 replaced the unfinished 5');
+    assert.deepEqual(got, [6], 'snapshot 6 replaced the unfinished 5');
     s.park.onChunk(parts(3, '{}', 1)[0]);
     s.flush();
-    assert.deepEqual(got, [6], 'an older seq is left');
+    assert.deepEqual(got, [6], 'an older snapshot is ignored');
     s.park.onChunk({ seq: 7, part: 1, parts: 1, text: '{not json' });
     s.flush();
     assert.ok(s.reports.some(r => r.startsWith('BEAST fail park data: snapshot 7 isn\'t JSON')));
@@ -83,13 +83,13 @@ test('a newer seq starts over; an older or a broken one is left; bad parts are i
     assert.deepEqual(got, [6]);
 });
 
-test('bad subscriptions are refused, reported; a failing subscriber is dropped after MAX_ERRORS, the others kept', () => {
+test('a bad subscription is refused, and a subscriber that throws is dropped after MAX_ERRORS errors', () => {
     const s = setup();
     assert.equal(s.park.subscribe(['genes', 'teeth'], () => {}, 'Zbm'), null);
     assert.ok(s.reports.at(-1).includes('no such field group: teeth'));
     assert.equal(s.park.subscribe(['genes'], 'fn', 'Zbm'), null);
     assert.equal(s.park.subscribe(['genes'], () => {}, ''), null);
-    assert.equal(s.sent.length, 0, 'nothing asked');
+    assert.equal(s.sent.length, 0, "Lua isn't asked for anything");
     let good = 0;
     s.park.subscribe([], () => { throw new Error('bad'); }, 'Bad');
     s.park.subscribe([], () => { good += 1; }, 'Good');
@@ -103,13 +103,13 @@ test('bad subscriptions are refused, reported; a failing subscriber is dropped a
     assert.equal(good, MAX_ERRORS + 1);
     assert.ok(s.reports.includes('Bad error park data subscriber: bad'));
     assert.ok(s.reports.includes(`Bad error park data subscriber dropped after ${MAX_ERRORS} errors; last: bad`));
-    assert.deepEqual(s.park.stats().mods, ['Good', 'Mixed'], 'the dropped mod\'s empty list went');
-    assert.ok(s.sent.some(([n, v]) => n === 'BEAST_ParkAsk' && v === 'Bad\t-'), 'Lua told the mod no longer asks: it stops fetching for it');
-    assert.deepEqual(s.sent.at(-1), ['BEAST_ParkAsk', 'Mixed\tlist\t1'], 'Mixed asks again, without the dropped subscriber\'s genes');
-    assert.equal(s.sent.filter(([, v]) => v.startsWith('Bad')).length, 2, 'Bad: its subscribe and its stop, nothing more');
+    assert.deepEqual(s.park.stats().mods, ['Good', 'Mixed'], 'the dropped mod is no longer listed');
+    assert.ok(s.sent.some(([n, v]) => n === 'BEAST_ParkAsk' && v === 'Bad\t-'), 'Lua is told to stop fetching for the mod');
+    assert.deepEqual(s.sent.at(-1), ['BEAST_ParkAsk', 'Mixed\tlist\t1'], "Mixed asks again, without the dropped subscriber's genes");
+    assert.equal(s.sent.filter(([, v]) => v.startsWith('Bad')).length, 2, 'Bad sent only its subscribe and its stop');
 });
 
-test('a snapshot goes only to the subscribers whose groups it holds; the others get the next one', () => {
+test('a subscriber gets only snapshots with the groups it asked for', () => {
     const s = setup();
     const got = [];
     s.park.subscribe(['genes'], ({ seq }) => got.push(`genes ${seq}`), 'A');
@@ -120,16 +120,16 @@ test('a snapshot goes only to the subscribers whose groups it holds; the others 
         s.flush();
     };
     send(1, { groups: ['list', 'genes'] });
-    assert.deepEqual(got, ['genes 1', 'list 1'], 'B asked for parents: a snapshot without them isn\'t given to it');
+    assert.deepEqual(got, ['genes 1', 'list 1'], "B asked for parents, so it doesn't get a snapshot without them");
     send(2, { groups: ['list', 'genes', 'parents'] });
-    assert.deepEqual(got.slice(2), ['genes 2', 'parents 2', 'list 2'], 'the next one holds parents: B has it');
+    assert.deepEqual(got.slice(2), ['genes 2', 'parents 2', 'list 2'], 'the next snapshot has parents, so B gets it');
     got.length = 0;
     send(3, {});
-    assert.deepEqual(got, ['list 3'], 'a snapshot that names no groups holds the list only');
+    assert.deepEqual(got, ['list 3'], 'a snapshot that names no groups holds only the list');
     assert.equal(s.park.latest().seq, 3, 'latest() is the last snapshot, whatever it holds');
 });
 
-test('a subscriber that unsubscribes and subscribes again in its callback is called once; one ended by an earlier callback isn\'t called', () => {
+test("a subscriber that subscribes again during a snapshot isn't called twice, and one that was ended isn't called", () => {
     const s = setup();
     const all = { groups: ['list', 'genes', 'parents'] };
     let calls = 0;
@@ -152,16 +152,16 @@ test('a subscriber that unsubscribes and subscribes again in its callback is cal
     offLater = s.park.subscribe([], () => { later += 1; }, 'Later');
     s.park.onChunk({ seq: 1, part: 1, parts: 1, text: JSON.stringify({ seq: 1, animals: [], ...all }) });
     s.flush();
-    assert.equal(calls, 1, 'called once for the snapshot');
-    assert.equal(later, 0, 'Ender ended Later\'s subscription before its turn: not called');
-    assert.equal(second, 0, 'nor Ender\'s own second one');
+    assert.equal(calls, 1, 'it is called once for the snapshot');
+    assert.equal(later, 0, "Ender ended Later's subscription before its turn");
+    assert.equal(second, 0, "Ender's own second subscription isn't called either");
     s.park.onChunk({ seq: 2, part: 1, parts: 1, text: JSON.stringify({ seq: 2, animals: [], ...all }) });
     s.flush();
-    assert.equal(calls, 2, 'the new subscription has the next snapshot');
-    assert.deepEqual(s.park.stats().mods, ['Ender', 'Zbm'], 'Later went with its last subscription; Zbm, subscribed again, is last');
+    assert.equal(calls, 2, 'the new subscription gets the next snapshot');
+    assert.deepEqual(s.park.stats().mods, ['Ender', 'Zbm'], 'Later is gone, and Zbm is last because it subscribed again');
 });
 
-test('the snapshot is one shared object: every subscriber and latest() get the same one, so it is read-only', () => {
+test("every subscriber and latest() get the same snapshot object, so mods mustn't change it", () => {
     const s = setup();
     const seen = [];
     // Changes the shared snapshot, which mods mustn't do
@@ -173,7 +173,7 @@ test('the snapshot is one shared object: every subscriber and latest() get the s
     s.park.onChunk({ seq: 1, part: 1, parts: 1, text: JSON.stringify({ seq: 1, animals: [{ name: 'Zuri' }, { name: 'Hondo' }] }) });
     s.flush();
     assert.equal(seen.length, 2);
-    assert.equal(seen[0], seen[1], 'the same object to each mod');
-    assert.equal(seen[1], s.park.latest().snapshot, 'and to latest() (rows(\'park\'))');
-    assert.equal(seen[1].animals[0].name, 'Hondo', 'so the Reader sees the Sorter\'s change: subscribers must not change it');
+    assert.equal(seen[0], seen[1], 'each mod gets the same object');
+    assert.equal(seen[1], s.park.latest().snapshot, 'so does latest()');
+    assert.equal(seen[1].animals[0].name, 'Hondo', 'Reader sees what Sorter changed');
 });

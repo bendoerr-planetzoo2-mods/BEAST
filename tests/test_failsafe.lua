@@ -47,26 +47,26 @@ end
 -- When a stage fails before any page opens, the game's pages stay and one notice shows
 local function checkEarlyStage(sStage, sWhy)
 	local FailSafe = require("BEAST.FailSafe")
-	check(FailSafe.ModsOff() and FailSafe.State().tStages[sStage] ~= nil, "stage (" .. sStage .. ") recorded; mods off")
-	check(G.logHas("stage (" .. sStage .. "): ") and G.logHas(sWhy), "stage (" .. sStage .. ") logged")
+	check(FailSafe.ModsOff() and FailSafe.State().tStages[sStage] ~= nil, "stage (" .. sStage .. ") is recorded, and mods are off")
+	check(G.logHas("stage (" .. sStage .. "): ") and G.logHas(sWhy), "stage (" .. sStage .. ") is logged")
 	G.advance(5)
-	check(#G.tDialogs == 0, "(" .. sStage .. ") no notice before the hub page is ready")
+	check(#G.tDialogs == 0, "(" .. sStage .. ") no notice shows before the hub page is ready")
 	local oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
 	check(oHub.sLoaded == HUB, "(" .. sStage .. ") the game's hub page stays")
 	oHub:_Ready()
-	check(#G.tDialogs == 0, "(" .. sStage .. ") nothing shown inside the view callback")
+	check(#G.tDialogs == 0, "(" .. sStage .. ") no notice shows while the page's ready callback runs")
 	G.advance(1)
 	check(#G.tDialogs == 1 and G.tDialogs[1].tData.header == "[STRING_LITERAL:Value=|" .. FailSafe.NOTICE_HEADER .. "|]" and G.tDialogs[1].nPriority == 4,
-		"(" .. sStage .. ") one notice through the dialog stack, at the next frame")
+		"(" .. sStage .. ") one notice shows in the next frame")
 	local tData = G.tDialogs[1] and G.tDialogs[1].tData or { items = { {} } }
 	check(string.find(tostring(tData.secondaryLabel), "^%[STRING_LITERAL:Value=|[^|%[%]{}]+|%]$") ~= nil
 		and tData.items[1].label == "[STRING_LITERAL:Value=|OK|]",
-		"(" .. sStage .. ") plain text in the game's literal key, no | [ ] { } inside (S17b 9.5)")
+		"(" .. sStage .. ") the notice has no characters the game would read as formatting")
 	check(string.find(notice(), "(" .. sStage .. ") ", 1, true) ~= nil, "(" .. sStage .. ") the notice names the stage: " .. notice())
 	local oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
 	oPark:_Ready()
 	G.advance(50)
-	check(oPark.sLoaded == PARK and #G.tDialogs == 1 and nOnPage == 0, "(" .. sStage .. ") the park page stays the game's; no second notice; no onPage")
+	check(oPark.sLoaded == PARK and #G.tDialogs == 1 and nOnPage == 0, "(" .. sStage .. ") the game's park page stays, with no second notice and no onPage")
 end
 
 -- (a) Registration throws
@@ -99,10 +99,10 @@ G.start({ "AlphaMod", "BEAST" })
 require("UI2.ViewWrapper")
 G.advance(1)
 local FailSafe = require("BEAST.FailSafe")
-check(FailSafe.State().tStages.d ~= nil and FailSafe.ModsOff(), "stage (d): the hook on UI2.ViewWrapper.Load isn't in place")
-check(#G.tDialogs == 0, "(d) waits: BEAST never sees the hub page get ready")
+check(FailSafe.State().tStages.d ~= nil and FailSafe.ModsOff(), "(d) is recorded when ViewWrapper.Load can't be hooked")
+check(#G.tDialogs == 0, "(d) no notice yet, because BEAST can't tell when the hub page is ready")
 G.advance(FailSafe.FALLBACK_ADVANCES)
-check(#G.tDialogs == 1 and string.find(notice(), "(d) ", 1, true), "(d) the notice is tried after the fallback frames: " .. notice())
+check(#G.tDialogs == 1 and string.find(notice(), "(d) ", 1, true), "(d) the notice shows after FALLBACK_ADVANCES frames: " .. notice())
 
 -- (e) beast.js doesn't report "started"
 G.reset()
@@ -110,18 +110,18 @@ packs()
 G.start({ "AlphaMod", "BEAST" })
 FailSafe = require("BEAST.FailSafe")
 local oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
-check(oHub.sLoaded == "coui://UIGameface/BEASTFrontend.html", "(e) the hub page was swapped")
+check(oHub.sLoaded == "coui://UIGameface/BEASTFrontend.html", "(e) the hub page is BEAST's")
 oHub:_Ready()
-check(sentLists(oHub) == 1 and nOnPage == 1, "(e) list pushed")
+check(sentLists(oHub) == 1 and nOnPage == 1, "(e) the page gets the list of mods")
 G.advance(FailSafe.E_ADVANCES + 2)
-check(not FailSafe.ModsOff() and #G.tDialogs == 0, "(e) not after E_ADVANCES frames alone: 10 s at 60 fps is under E_SECONDS (a fast machine, review B)")
+check(not FailSafe.ModsOff() and #G.tDialogs == 0, "(e) E_ADVANCES frames alone aren't enough, because a fast computer gets there too soon")
 G.advance(math.ceil((FailSafe.E_SECONDS - FailSafe.E_ADVANCES / 60) * 60) + 2)
-check(FailSafe.State().tStages.e ~= nil and FailSafe.ModsOff(), "(e) recorded once both E_ADVANCES frames and E_SECONDS seconds passed with no 'started'")
-check(G.logHas("stage (e): beast.js on the hub page didn't start within 600 frames and 20 s of its list"), "(e) logged")
+check(FailSafe.State().tStages.e ~= nil and FailSafe.ModsOff(), "(e) is recorded once both E_ADVANCES frames and E_SECONDS seconds have passed")
+check(G.logHas("stage (e): beast.js on the hub page didn't start within 600 frames and 20 s of its list"), "(e) is logged")
 G.advance(1)
-check(#G.tDialogs == 1 and string.find(notice(), "(e) ", 1, true), "(e) one notice (the hub page is ready)")
+check(#G.tDialogs == 1 and string.find(notice(), "(e) ", 1, true), "(e) one notice shows")
 local oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
-check(oPark.sLoaded == PARK, "(e) later pages stay the game's")
+check(oPark.sLoaded == PARK, "(e) pages opened later are the game's")
 
 -- If beast.js starts, no notice shows
 G.reset()
@@ -132,11 +132,11 @@ oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
 oHub:_Ready()
 G.advance(30)
 oHub.tListeners.BEAST_Report[1]("BEAST\tstarted\tbeast.js 0.1.0 on the hub page: 1 mods via push")
-check(G.logHas("beast.js started on the hub page 30 frames and 0.50 s after its list (stage e needs 600 frames and 20 s)"), "the push-to-started gap is logged in frames and seconds")
+check(G.logHas("beast.js started on the hub page 30 frames and 0.50 s after its list (stage e needs 600 frames and 20 s)"), "the log says how long beast.js took to start, in frames and seconds")
 G.advance(FailSafe.E_ADVANCES + FailSafe.E_SECONDS * 60 + 10)
-check(not FailSafe.ModsOff() and #G.tDialogs == 0 and next(FailSafe.State().tWatch) == nil, "a started beast.js: no stage, no notice, watch cleared")
+check(not FailSafe.ModsOff() and #G.tDialogs == 0 and next(FailSafe.State().tWatch) == nil, "once beast.js has started, BEAST stops watching and shows no notice")
 oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
-check(oPark.sLoaded == "coui://UIGameface/BEASTHUD.html", "the park page is swapped as usual")
+check(oPark.sLoaded == "coui://UIGameface/BEASTHUD.html", "the park page is BEAST's")
 
 -- The notice also lists conflicts with other mods
 G.reset()
@@ -151,17 +151,17 @@ end
 local oOther = Other:new()
 oOther:Init({ sViewName = "FrontEnd", sViewAddress = HUB })
 G.advance(1)
-check(#G.tDialogs == 0, "a conflict's notice also waits for the hub page")
+check(#G.tDialogs == 0, "a notice about a conflict also waits for the hub page")
 oOther:_Ready()
 G.advance(1)
-check(#G.tDialogs == 0, "BEAST doesn't hear the other mod's hub page get ready")
+check(#G.tDialogs == 0, "BEAST can't tell when the other mod's hub page is ready")
 G.advance(require("BEAST.FailSafe").FALLBACK_ADVANCES)
 check(#G.tDialogs == 1 and string.find(notice(), "the hub page: view FrontEnd opened coui://UIGameface/OtherFrontend.html", 1, true),
-	"the conflict is in the notice: " .. notice())
-check(not require("BEAST.FailSafe").ModsOff(), "a conflict doesn't switch BEAST's other pages off")
+	"the notice lists the conflict: " .. notice())
+check(not require("BEAST.FailSafe").ModsOff(), "a conflict doesn't switch off BEAST's other pages")
 check(G.tDialogs[1].tData.header == require("BEAST.FailSafe").Plain(require("BEAST.FailSafe").CONFLICT_HEADER)
 	and string.find(notice(), "Another mod swaps a page BEAST serves, so BEAST's mods are off on that page: the hub page: ", 1, true),
-	"a conflict alone says so, not 'mods are off for this run': " .. notice())
+	"with only a conflict, the notice doesn't say mods are off: " .. notice())
 oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
 check(oPark.sLoaded == "coui://UIGameface/BEASTHUD.html", "the park page is still BEAST's")
 
@@ -175,12 +175,12 @@ FailSafe = require("BEAST.FailSafe")
 oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
 oHub:_Ready()
 local bOk, sErr = pcall(G.advance, FailSafe.SHOW_TRIES + 5)
-check(bOk, "a missing dialog stack never raises into the game: " .. tostring(sErr))
+check(bOk, "a missing dialog stack never causes an error in the game: " .. tostring(sErr))
 check(FailSafe.State().sNoticeState == "pending" and G.logHas("the notice waits for a world that can show a dialog"),
-	"no world that can show a dialog (the intro, S19): the notice waits, past SHOW_TRIES")
+	"the notice waits while no world can show it, even past SHOW_TRIES")
 G.bNoDialogStack = false
 G.advance(1)
-check(#G.tDialogs == 1 and FailSafe.State().sNoticeState == "shown", "shown as soon as a world can show it")
+check(#G.tDialogs == 1 and FailSafe.State().sNoticeState == "shown", "the notice shows as soon as a world can show it")
 
 -- If the dialog throws, BEAST stops trying and logs it
 G.reset()
@@ -194,10 +194,10 @@ oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
 oHub:_Ready()
 bOk, sErr = pcall(G.advance, FailSafe.SHOW_TRIES + 5)
 check(bOk and FailSafe.State().sNoticeState == "failed" and G.logHas("the notice couldn't be shown (") and G.logHas("this log is the record"),
-	"a dialog that throws: given up after SHOW_TRIES frames and logged")
+	"if the dialog throws, BEAST stops after SHOW_TRIES frames and logs it")
 G.DialogStack.ShowDialog = fnShow
 G.advance(10)
-check(#G.tDialogs == 0, "and not shown later")
+check(#G.tDialogs == 0, "the notice doesn't show later")
 
 -- If no world can ever show the notice, BEAST gives up and logs it
 G.reset()
@@ -213,10 +213,10 @@ for _ = 1, FailSafe.WAIT_ADVANCES + 5 do
 	G.advance(1)
 	G.nTime = G.nTime - (1 / 60 - 1 / 144)
 end
-check(FailSafe.State().sNoticeState == "pending", "WAIT_ADVANCES frames in under WAIT_SECONDS: still waiting")
+check(FailSafe.State().sNoticeState == "pending", "BEAST still waits while WAIT_SECONDS hasn't passed")
 G.advance(math.ceil(FailSafe.WAIT_SECONDS * 60))
 check(FailSafe.State().sNoticeState == "failed" and G.logHas("no world could show the notice in 36000 frames and 600 s"),
-	"never a world that can show it: given up once both WAIT_ADVANCES and WAIT_SECONDS passed, logged")
+	"BEAST gives up once both WAIT_ADVANCES frames and WAIT_SECONDS have passed, and logs it")
 G.bNoDialogStack = false
 
 -- Without a game clock BEAST counts frames instead, so its limits still work
@@ -226,30 +226,30 @@ G.bNoClock = true
 G.start({ "AlphaMod", "BEAST" })
 FailSafe = require("BEAST.FailSafe")
 check(FailSafe.E_NOCLOCK_ADVANCES == 3 * FailSafe.E_ADVANCES and FailSafe.WAIT_NOCLOCK_ADVANCES == 3 * FailSafe.WAIT_ADVANCES,
-	"the frames-only limits are three times the frame limits")
+	"without a clock the limits are three times as many frames")
 oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
 oHub:_Ready()
 G.advance(FailSafe.E_NOCLOCK_ADVANCES - 10)
-check(not FailSafe.ModsOff() and #G.tDialogs == 0, "(e) without a clock: not before E_NOCLOCK_ADVANCES frames")
+check(not FailSafe.ModsOff() and #G.tDialogs == 0, "(e) without a clock, nothing is recorded before E_NOCLOCK_ADVANCES frames")
 check(G.logHas("the game clock (api.time.GetTotalTimeUnscaled) gave no time: stage (e) counts 1800 frames only, and the notice's wait 108000"),
-	"a missing clock is logged")
+	"the missing clock is logged")
 G.advance(20)
 check(FailSafe.State().tStages.e ~= nil and G.logHas("didn't start within 1800 frames (the game clock gave no time) of its list"),
-	"(e) without a clock: recorded after E_NOCLOCK_ADVANCES frames, and says why")
+	"(e) without a clock, it is recorded after E_NOCLOCK_ADVANCES frames, and the log says why")
 G.advance(1)
-check(#G.tDialogs == 1 and string.find(notice(), "(e) ", 1, true), "(e) without a clock: one notice")
+check(#G.tDialogs == 1 and string.find(notice(), "(e) ", 1, true), "(e) without a clock, one notice shows")
 local sNoClockCopy = nil
 api.input = { CopyToClipboard = function(s) sNoClockCopy = s end }
 G.tDialogs[1].fnCallback(G.tDialogs[1].tSelf, "copy")
 check(type(sNoClockCopy) == "string" and string.find(sNoClockCopy, "^BEAST log, copied from BEAST's notice at %? s: ") ~= nil,
-	"Copy works without a clock: " .. tostring(sNoClockCopy and string.sub(sNoClockCopy, 1, 60)))
+	"the notice's Copy works without a clock: " .. tostring(sNoClockCopy and string.sub(sNoClockCopy, 1, 60)))
 local nLogged = 0
 for _, e in ipairs((require("BEAST.Log").ReadAll())) do
 	if string.find(e.sText, "gave no time: stage (e) counts", 1, true) then
 		nLogged = nLogged + 1
 	end
 end
-check(nLogged == 1, "the missing clock is logged once a run, not every frame: " .. nLogged)
+check(nLogged == 1, "the missing clock is logged once, not every frame: " .. nLogged)
 
 -- Without a clock, BEAST also gives up on a notice no world can show
 G.reset()
@@ -262,10 +262,10 @@ FailSafe = require("BEAST.FailSafe")
 oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
 oHub:_Ready()
 G.advance(FailSafe.WAIT_ADVANCES + 5)
-check(FailSafe.State().sNoticeState == "pending", "the wait without a clock: WAIT_ADVANCES frames alone aren't enough")
+check(FailSafe.State().sNoticeState == "pending", "without a clock, WAIT_ADVANCES frames aren't enough to give up")
 G.advance(FailSafe.WAIT_NOCLOCK_ADVANCES - FailSafe.WAIT_ADVANCES)
 check(FailSafe.State().sNoticeState == "failed" and G.logHas("no world could show the notice in 108000 frames (the game clock gave no time)"),
-	"the wait without a clock: given up after WAIT_NOCLOCK_ADVANCES frames, logged")
+	"without a clock, BEAST gives up after WAIT_NOCLOCK_ADVANCES frames, and logs it")
 G.bNoDialogStack = false
 G.bNoClock = false
 
@@ -278,7 +278,7 @@ G.advance(3)
 local F = require("BEAST.FailSafe").State()
 local nBefore = F.nAdvances
 G.advance(100)
-check(F.nAdvances == nBefore, "idle frames do no fail-safe work")
+check(F.nAdvances == nBefore, "with nothing pending, the fail-safe does no work each frame")
 
 -- The notice can copy BEAST's log, because BEAST Debug is off too
 G.reset()
@@ -292,7 +292,7 @@ G.advance(2)
 local tDlg = G.tDialogs[1]
 check(tDlg ~= nil and #tDlg.tData.items == 2 and tDlg.tData.items[2].id == "copy"
 	and tDlg.tData.items[2].label == FailSafe.Plain("Copy BEAST's log") and string.find(notice(), "Copy BEAST's log for the details.", 1, true) ~= nil,
-	"the notice offers Copy BEAST's log and says so: " .. notice())
+	"the notice offers to copy BEAST's log: " .. notice())
 local sCopied = nil
 api.input = { CopyToClipboard = function(s) sCopied = s end }
 tDlg.fnCallback(tDlg.tSelf, "ok")
@@ -301,7 +301,7 @@ tDlg.fnCallback(tDlg.tSelf, "copy")
 check(type(sCopied) == "string" and string.find(sCopied, "^BEAST log, copied from BEAST's notice at ") ~= nil
 	and string.find(sCopied, "stage (b)", 1, true) ~= nil, "Copy puts BEAST's log on the clipboard: " .. tostring(sCopied and string.sub(sCopied, 1, 80)))
 
-check(FailSafe.Plain("a {b} [c] |d|") == "[STRING_LITERAL:Value=|a /b/ /c/ /d/|]", "Plain replaces | [ ] { } with /: " .. FailSafe.Plain("a {b} [c] |d|"))
-check(FailSafe.Plain(12) == "[STRING_LITERAL:Value=|12|]", "Plain takes any value as text")
+check(FailSafe.Plain("a {b} [c] |d|") == "[STRING_LITERAL:Value=|a /b/ /c/ /d/|]", "Plain replaces | [ ] { and } with /: " .. FailSafe.Plain("a {b} [c] |d|"))
+check(FailSafe.Plain(12) == "[STRING_LITERAL:Value=|12|]", "Plain turns any value into text")
 
 G.done("test_failsafe")

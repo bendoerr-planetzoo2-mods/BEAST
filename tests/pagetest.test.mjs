@@ -33,7 +33,7 @@ function node() {
     return n;
 }
 
-test('PT-1 and PT-2 open pages One and Two; Ping goes to Lua and the pong shows on the page', () => {
+test('PT-1 and PT-2 open pages One and Two, and a ping to Lua shows its pong', () => {
     const body = node();
     const doc = { body, createElement: () => node(), querySelector: sel => body.querySelector(sel) };
     const market = body.appendChild(node());
@@ -63,7 +63,7 @@ test('PT-1 and PT-2 open pages One and Two; Ping goes to Lua and the pong shows 
     assert.equal(one.body.children[1].textContent, 'shown | ping One-1 | pong: One-1');
 });
 
-test('PT-Z, on the park page, opens page Zoo with no trade centre; Ping goes to Lua (ZBM plan B6)', () => {
+test('PT-Z opens page Zoo on the park page, without the trade centre', () => {
     const body = node();
     const doc = { body, createElement: () => node(), querySelector: sel => body.querySelector(sel) };
     const sent = [];
@@ -72,7 +72,7 @@ test('PT-Z, on the park page, opens page Zoo with no trade centre; Ping goes to 
     const zoo = installPark(doc, pages.handle('PageTest'));
     installPark(doc, pages.handle('PageTest'));
     const chips = body.children.filter(c => c.classList.contains(CHIP));
-    assert.equal(chips.length, 1, 'one chip, however often installed');
+    assert.equal(chips.length, 1, 'one chip, however often it is installed');
     assert.equal(chips[0].textContent, 'PT-Z');
     chips[0].click();
     assert.equal(zoo.isShown(), true);
@@ -80,5 +80,5 @@ test('PT-Z, on the park page, opens page Zoo with no trade centre; Ping goes to 
     assert.deepEqual(sent, [['BEAST_PageEvent', 'PageTest\tZoo\tping\tZoo-1']]);
     const hub = createPages({ document: doc, report: () => {}, trigger: () => {}, setInterval: () => 1, clearInterval: () => {} });
     hub.onList([{ name: 'PageTest', pages: [{ name: 'Zoo', title: 'PageTest - Zoo', where: 'park' }] }], 'hub');
-    assert.throws(() => installPark(doc, hub.handle('PageTest')), /no page Zoo/, 'not on the hub page');
+    assert.throws(() => installPark(doc, hub.handle('PageTest')), /no page Zoo/, "it isn't on the hub page");
 });

@@ -11,8 +11,8 @@ ThirdTestState = nil
 G.start({ "BEAST", "ThirdTest" })
 local Core = require("BEAST.Core")
 local tRec = Core.Mod("ThirdTest")
-check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.3.0", "ThirdTest registered and ready")
-check(G.tOverlays.ThirdTestUI and G.tOverlays.ThirdTestUI.bMapped, "its overlay mapped")
+check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.3.0", "ThirdTest is registered and ready")
+check(G.tOverlays.ThirdTestUI and G.tOverlays.ThirdTestUI.bMapped, "its overlay is mapped")
 
 package.preload["UI.Controllers.FrontEndUI"] = function() return G.subclass(require("UI2.ViewWrapper")) end
 local oHub = require("UI.Controllers.FrontEndUI"):new()
@@ -25,8 +25,8 @@ for _, e in ipairs(oHub.tSent) do
 	end
 end
 check(tList ~= nil and #tList.mods == 1 and tList.mods[1].name == "ThirdTest"
-	and tList.mods[1].scripts[1] == "js/mods/thirdtest/hub.js" and tList.mods[1].css[1] == "css/mods/thirdtest.css", "on the hub list")
-check(ThirdTestState.nOnPage == 1 and oHub.tListeners.ThirdTest_Ping ~= nil, "onPage ran once and registered its page event")
+	and tList.mods[1].scripts[1] == "js/mods/thirdtest/hub.js" and tList.mods[1].css[1] == "css/mods/thirdtest.css", "the hub page lists it")
+check(ThirdTestState.nOnPage == 1 and oHub.tListeners.ThirdTest_Ping ~= nil, "onPage runs once and adds its page event")
 oHub.tListeners.ThirdTest_Ping[1]("hub")
 local sPong = nil
 for _, e in ipairs(oHub.tSent) do
@@ -34,7 +34,7 @@ for _, e in ipairs(oHub.tSent) do
 		sPong = e[2]
 	end
 end
-check(sPong == "pong 1 from Lua on the hub page (onPage call 1)", "the page event answers: " .. tostring(sPong))
+check(sPong == "pong 1 from Lua on the hub page (onPage call 1)", "the page event is answered: " .. tostring(sPong))
 
 -- The "Copy BEAST log" button
 local sClipboard = nil
@@ -47,7 +47,7 @@ for _, e in ipairs(oHub.tSent) do
 	end
 end
 check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST log copied by ThirdTest at ") ~= nil
-	and string.find(sClipboard, "\tinfo\tBEAST\tBEAST 0.1.0 booted", 1, true) ~= nil, "the log is on the clipboard, one tab-separated line per entry")
-check(sResult ~= nil and string.find(sResult, "^copied %d+ log lines") ~= nil, "the page hears the result: " .. tostring(sResult))
+	and string.find(sClipboard, "\tinfo\tBEAST\tBEAST 0.1.0 booted", 1, true) ~= nil, "the clipboard has the log, one line for each entry")
+check(sResult ~= nil and string.find(sResult, "^copied %d+ log lines") ~= nil, "the page is told the copy worked: " .. tostring(sResult))
 
 G.done("test_thirdtest")

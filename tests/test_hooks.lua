@@ -127,14 +127,14 @@ hookPack("ZuluMod", { mod("ZuluMod") }, function(fnAdd)
 		after = function() rec("Z.after") end })
 end)
 local Dispatcher = freshGame({ "AlphaMod", "BEAST", "ZuluMod" })
-check(G.logHas("2 mod hooks added from 2 AddBEASTHooks entries"), "hooks collected in Setup: " .. G.logText():sub(-300))
-check(G.logHas("hooks Game.Thing.Advance (before+around+after, order 20)"), "BEAST logs which mod hooks which function")
-check(not G.logHas("AlphaMod's hook on Game.Thing.Advance: the module was already loaded"), "no warning: the module loads later")
+check(G.logHas("2 mod hooks added from 2 AddBEASTHooks entries"), "Setup collects the mods' hooks: " .. G.logText():sub(-300))
+check(G.logHas("hooks Game.Thing.Advance (before+around+after, order 20)"), "the log says which mod hooks which function")
+check(not G.logHas("AlphaMod's hook on Game.Thing.Advance: the module was already loaded"), "no warning, because the module hasn't loaded yet")
 local Thing = require("Game.Thing")
 local a, b = Thing:Advance(7)
-check(a == 7 and b == "two", "results come through the chain")
+check(a == 7 and b == "two", "the results come back through every hook")
 check(calls() == "Z.before,A.before,Z.in,A.in,game(7),A.out,Z.out,Z.after,A.after",
-	"befores by order, arounds lower order outside, the original innermost, then afters")
+	"hooks run in order: befores, arounds with the lowest order outermost, the original, afters")
 
 -- An around can change arguments and results, skip the original and catch its error
 local tMode = {}
@@ -157,15 +157,15 @@ Dispatcher = freshGame({ "BEAST", "PowerMod" })
 Thing = require("Game.Thing")
 tMode = { scale = 10 }
 a, b = Thing:Advance(3)
-check(a == 30 and b == "changed" and calls() == "game(30)", "an around changes the arguments and the results")
+check(a == 30 and b == "changed" and calls() == "game(30)", "an around can change the arguments and results")
 tMode = { add = 1 }
 a = Thing:Advance(3)
-check(a == 4 and calls() == "game(3)", "an around changes the result")
+check(a == 4 and calls() == "game(3)", "an around can change the result")
 tMode = { skip = true }
 a = Thing:Advance(3)
-check(a == "skipped" and calls() == "", "an around skips the original")
-check(Thing:Fail("boom") == "guarded: boom" and calls() == "fail", "an around catches the original's error")
-check(status("PowerMod", "Game.Thing.Fail").nErrors == 0, "catching the original's error isn't a fault")
+check(a == "skipped" and calls() == "", "an around can skip the original")
+check(Thing:Fail("boom") == "guarded: boom" and calls() == "fail", "an around can catch the original's error")
+check(status("PowerMod", "Game.Thing.Fail").nErrors == 0, "catching that error doesn't count against the mod")
 
 -- If an around throws, the original still runs, and only once
 local sWhen = "before"
@@ -187,20 +187,20 @@ end)
 Dispatcher = freshGame({ "BEAST", "ThrowMod" })
 Thing = require("Game.Thing")
 a, b = Thing:Advance(5)
-check(a == 5 and b == "two" and calls() == "game(5)", "thrown before fnNext: BEAST calls it once itself; the caller gets its results")
+check(a == 5 and b == "two" and calls() == "game(5)", "if an around throws before fnNext, BEAST calls the original itself and returns its results")
 sWhen = "after"
 a, b = Thing:Advance(6)
-check(a == 6 and b == "two" and calls() == "game(6)", "thrown after fnNext: the caller gets fnNext's results, the original ran once")
-check(status("ThrowMod").nErrors == 2, "both count against the mod: " .. tostring(status("ThrowMod").nErrors))
+check(a == 6 and b == "two" and calls() == "game(6)", "if an around throws after fnNext, the caller gets fnNext's results and the original ran once")
+check(status("ThrowMod").nErrors == 2, "both errors count against the mod: " .. tostring(status("ThrowMod").nErrors))
 sWhen = "twice"
 a = Thing:Advance(8)
-check(a == 8 and calls() == "game(8)", "fnNext called twice: the original still runs once")
+check(a == 8 and calls() == "game(8)", "calling fnNext twice still runs the original once")
 sWhen = "before"
 Thing:Advance(9)
 calls()
 check(status("ThrowMod").bOff and G.logHas("ThrowMod's hook on Game.Thing.Advance switched off after 3 errors (around)"),
-	"off after 3 errors")
-check(Thing:Advance(10) == 10 and calls() == "game(10)", "once off, the call goes straight to the original")
+	"the around is switched off after 3 errors")
+check(Thing:Advance(10) == 10 and calls() == "game(10)", "once it is off, calls go straight to the original")
 
 -- The original's own errors reach the caller unchanged and count against no mod
 local bReplace = false
@@ -220,14 +220,14 @@ local tErr = { "the game's own error object" }
 local bOk, e = pcall(Thing.Fail, Thing, tErr)
 check(not bOk and e == tErr, "the original's error object passes through an around unchanged")
 bOk, e = pcall(Thing.Fail, Thing, "plain message")
-check(not bOk and e == "plain message", "a string error is unchanged too (no position added): " .. tostring(e))
+check(not bOk and e == "plain message", "a string error is unchanged too, with no position added: " .. tostring(e))
 check(status("PassMod", "Game.Thing.Fail").nErrors == 0, "the original's error counts against no mod")
 bReplace = true
 bOk, e = pcall(Thing.Fail, Thing, tErr)
-check(not bOk and e == tErr, "a mod that replaces the original's error: the caller still gets the original's")
-check(status("PassMod", "Game.Thing.Fail").nErrors == 1, "and the replacement counts against the mod")
+check(not bOk and e == tErr, "if a mod replaces the original's error, the caller still gets the original's")
+check(status("PassMod", "Game.Thing.Fail").nErrors == 1, "replacing the error counts against the mod")
 calls()
-check(Thing:Probe() == false, "before and after only: the original runs outside any pcall (4.10a)")
+check(Thing:Probe() == false, "with only before and after, the original doesn't run inside a pcall")
 
 -- error(e) adds a position to a string, but it is still the original's error
 hookPack("RethrowMod", { mod("RethrowMod") }, function(fnAdd)
@@ -243,10 +243,10 @@ Thing = require("Game.Thing")
 for _ = 1, 3 do
 	bOk, e = pcall(Thing.Fail, Thing, "plain message")
 end
-check(not bOk and e == "plain message", "a plain error(e) rethrow: the caller gets the original's string, no prefix: " .. tostring(e))
+check(not bOk and e == "plain message", "after error(e), the caller gets the original's string without a position: " .. tostring(e))
 bOk, e = pcall(Thing.Fail, Thing, tErr)
-check(not bOk and e == tErr, "and a table error is the same table")
-check(status("RethrowMod").nErrors == 0 and not status("RethrowMod").bOff, "the rethrows count against no mod, and it stays on")
+check(not bOk and e == tErr, "a table error is still the same table")
+check(status("RethrowMod").nErrors == 0 and not status("RethrowMod").bOff, "passing the error on counts against no mod")
 calls()
 
 -- The game's code runs on coroutines, so it must be able to yield through an around
@@ -262,9 +262,9 @@ Dispatcher = freshGame({ "BEAST", "YieldMod" })
 Thing = require("Game.Thing")
 local co = coroutine.create(function() return Thing:Yielder(5) end)
 local bR1, v1 = coroutine.resume(co)
-check(bR1 and v1 == "paused", "the original yields through the around: " .. tostring(v1))
+check(bR1 and v1 == "paused", "the original can yield through an around: " .. tostring(v1))
 local bR2, v2 = coroutine.resume(co, 10)
-check(bR2 and v2 == 30 and calls() == "Y.in,Y.out", "and resumes: (5 + 10) * 2 = " .. tostring(v2))
+check(bR2 and v2 == 30 and calls() == "Y.in,Y.out", "it then resumes: (5 + 10) * 2 = " .. tostring(v2))
 
 -- Hooks reach modules the game loads or replaces without require
 hookPack("RouteMod", { mod("RouteMod") }, function(fnAdd)
@@ -276,14 +276,14 @@ local Env = package.loaded["environment.environment"]
 local Mgr = Env:_LoadManagerModule("Managers.TestManager")
 Mgr = package.loaded["managers.testmanager"]
 Mgr:Advance(1)
-check(calls() == "R.mgr,gameM(1)", "a manager loaded through the environment is hooked (re-checked after the load)")
+check(calls() == "R.mgr,gameM(1)", "a manager the game loads through its environment is hooked")
 local ModeHelper = package.loaded["gamehelpers.modehelper"]
 ModeHelper:SetModes(1)
 package.loaded["game.other"]:Advance(2)
-check(calls() == "R.other,gameO1(2)", "a table the game swaps in during SetModes is hooked after it (2.57)")
+check(calls() == "R.other,gameO1(2)", "a table the game swaps in during SetModes is hooked")
 ModeHelper:SetModes(2)
 package.loaded["game.other"]:Advance(3)
-check(calls() == "R.other,gameO2(3)", "and again on the next SetModes")
+check(calls() == "R.other,gameO2(3)", "so is the one from the next SetModes")
 local tPages = require("BEAST.Pages").tHooks
 local tWant = { ["Environment.Environment._LoadManagerModule"] = false, ["GameHelpers.ModeHelper.SetModes"] = false }
 for _, t in ipairs(tPages) do
@@ -293,7 +293,7 @@ for _, t in ipairs(tPages) do
 	end
 end
 check(tWant["Environment.Environment._LoadManagerModule"] and tWant["GameHelpers.ModeHelper.SetModes"],
-	"BEAST.Pages lists the routes' functions, so the update check covers them (G11)")
+	"BEAST.Pages lists these functions, so the update check covers them")
 
 -- A module that is already loaded can be hooked, with a warning that some callers may miss it
 hookPack("LateMod", { mod("LateMod") }, function(fnAdd)
@@ -301,9 +301,9 @@ hookPack("LateMod", { mod("LateMod") }, function(fnAdd)
 end)
 Dispatcher = freshGame({ "BEAST", "LateMod" }, function() require("Game.Thing") end)
 check(G.logHas("LateMod's hook on Game.Thing.Advance: the module was already loaded, so callers that cached the function before now may never reach it (2.40)"),
-	"a hook on an already-loaded module is warned of")
+	"hooking a module that is already loaded gives a warning")
 require("Game.Thing"):Advance(1)
-check(calls() == "L,game(1)" and status("LateMod").nCalls == 1, "it is still wrapped, and its call count shows it ran")
+check(calls() == "L,game(1)" and status("LateMod").nCalls == 1, "the hook still works, and its call count shows it")
 
 -- A mod can add hooks only in its own name, and bad hooks are refused
 local bThrown = false
@@ -330,15 +330,15 @@ end)
 hookPack("NamedBEAST", { mod("BEAST") }, nil)
 Dispatcher = freshGame({ "BEAST", "HalfMod", "NamedBEAST", "OldMod", "OneMod", "TwoMods" })
 require("Game.Thing"):Advance(1)
-check(calls() == "One,TwoB,game(1)", "only the owned hooks of kept mods run: " .. table.concat(tCalls, ","))
-check(G.logHas("this pack registered 2 mods; name the hook's owner with mod = \"<name>\""), "a pack with two mods must name the owner")
-check(G.logHas("mod OneMod isn't one this pack registered"), "a hook can't claim another pack's mod")
-check(G.logHas("BEAST's own modules can't be hooked"), "BEAST's modules are refused")
-check(G.logHas("Game.GameScript.OnAdvance can't be hooked by a mod: use a tick (4.11)"), "the frame itself is refused: mods use a tick (Old Man on #27)")
-check(G.logHas("unknown hook field priority"), "an unknown field is refused")
-check(G.logHas("a hook needs a before, after or around function"), "a hook with no function is refused")
+check(calls() == "One,TwoB,game(1)", "only the hooks of registered mods run: " .. table.concat(tCalls, ","))
+check(G.logHas("this pack registered 2 mods; name the hook's owner with mod = \"<name>\""), "a pack with two mods must say which one owns a hook")
+check(G.logHas("mod OneMod isn't one this pack registered"), "a hook can't name another pack's mod")
+check(G.logHas("BEAST's own modules can't be hooked"), "BEAST's own modules can't be hooked")
+check(G.logHas("Game.GameScript.OnAdvance can't be hooked by a mod: use a tick (4.11)"), "OnAdvance can't be hooked, because mods should use a tick")
+check(G.logHas("unknown hook field priority"), "a hook with an unknown field is refused")
+check(G.logHas("a hook needs a before, after or around function"), "a hook without a function is refused")
 check(G.logHas("hook refused (): this pack has no mod BEAST kept"), "a skipped mod's hooks are refused")
-check(bThrown and G.logHas("an AddBEASTHooks threw (HalfMod); none of its 1 hooks were added"), "a pack whose AddBEASTHooks throws adds none")
+check(bThrown and G.logHas("an AddBEASTHooks threw (HalfMod); none of its 1 hooks were added"), "if AddBEASTHooks throws, none of that pack's hooks are added")
 check(G.logHas("skipped mod BEAST: BEAST is BEAST's own name"), "a mod can't be named BEAST")
 
 -- The fail-safe switches off every mod's hooks, but not BEAST's
@@ -352,12 +352,12 @@ Dispatcher = freshGame({ "BEAST", "OffA", "OffB" })
 Thing = require("Game.Thing")
 Thing:Advance(1)
 check(calls() == "OffA,OffB,game(1)", "both mods' hooks run")
-check(Dispatcher.SwitchOffMod("OffA", "test: skipped") == 1 and G.logHas("OffA's hooks switched off (1): test: skipped"), "one mod's hooks off")
+check(Dispatcher.SwitchOffMod("OffA", "test: skipped") == 1 and G.logHas("OffA's hooks switched off (1): test: skipped"), "one mod's hooks can be switched off")
 Thing:Advance(2)
-check(calls() == "OffB,game(2)", "the other's still run")
+check(calls() == "OffB,game(2)", "the other mod's hooks still run")
 require("BEAST.FailSafe").Stage("e", "test stage")
 Thing:Advance(3)
-check(calls() == "game(3)" and G.logHas("every mod's hooks switched off (1): fail-safe stage (e)"), "a fail-safe stage switches every mod's hooks off")
+check(calls() == "game(3)" and G.logHas("every mod's hooks switched off (1): fail-safe stage (e)"), "the fail-safe switches off every mod's hooks")
 local bBeastOn = false
 for _, t in ipairs(Dispatcher.Status()) do
 	for _, h in ipairs(t.tHooks) do
@@ -367,6 +367,6 @@ for _, t in ipairs(Dispatcher.Status()) do
 	end
 end
 check(bBeastOn, "BEAST's own hooks stay on")
-check(status("OffB").sForms == "around", "Status names each hook's forms")
+check(status("OffB").sForms == "around", "Status says which kinds of hook a mod has")
 
 G.done("test_hooks")

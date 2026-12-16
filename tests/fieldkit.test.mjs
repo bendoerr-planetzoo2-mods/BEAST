@@ -16,7 +16,7 @@ export function universalKeyed(selector) {
     return !/>\s*\*(:[^\s>+~]*)?$/.test(s);
 }
 
-test('the check catches every spelling of a universal key but `> *` (S25)', () => {
+test('the check finds every way to end a selector in `*`, and allows `> *`', () => {
     for (const s of ['.a *', '.a *:hover', '.a *::before', '*', '.a + *', '.a ~ *', '.a * .b *']) {
         assert.equal(universalKeyed(s), true, s);
     }
@@ -25,7 +25,7 @@ test('the check catches every spelling of a universal key but `> *` (S25)', () =
     }
 });
 
-test('no field kit selector is keyed on a universal `*`, except `> *` (S25)', () => {
+test('no selector in fieldkit.css ends in `*`, except after `>`', () => {
     const selectors = css.replace(/\/\*[\s\S]*?\*\//g, '').split('{').slice(0, -1)
         .map(s => s.slice(s.lastIndexOf('}') + 1)).flatMap(s => s.split(',')).map(s => s.trim());
     assert.ok(selectors.length > 5, `selectors read: ${selectors.join(' | ')}`);
@@ -36,16 +36,16 @@ test('no field kit selector is keyed on a universal `*`, except `> *` (S25)', ()
 // shorthand like border.
 const declarations = css.replace(/\/\*[\s\S]*?\*\//g, '').split(/[;{}]/).map(d => d.trim()).filter(d => d.includes(':'));
 
-test('no var() fallback in the field kit (Kitten on #87)', () => {
+test('fieldkit.css has no var() fallback', () => {
     assert.deepEqual(declarations.filter(d => /var\(\s*--[\w-]+\s*,/.test(d)), []);
 });
 
-test('no variable inside a shorthand: border-color, border, border-<side> (Kitten on #87)', () => {
+test('fieldkit.css has no variable in a shorthand such as border or margin', () => {
     const shorthand = /^(border|border-color|border-(top|right|bottom|left)|background|font|margin|padding|outline)\s*:/;
     assert.deepEqual(declarations.filter(d => shorthand.test(d) && d.includes('var(')), []);
 });
 
-test("no var() fallback in BEAST's page code's inline styles either (the Old Man on #87)", () => {
+test("BEAST's page scripts have no var() fallback in their styles", () => {
     const dir = new URL('../packs/BEAST/UI/UIGameface/js/beast/', import.meta.url);
     const found = readdirSync(dir).filter(f => f.endsWith('.js'))
         .filter(f => /var\(\s*--[\w-]+\s*,/.test(readFileSync(new URL(f, dir), 'utf8')));

@@ -153,20 +153,20 @@ function chip(text) {
 
 const boxIn = (parent, place) => parent.childNodes.find(c => c.className === (place ? `${BOX_CLASS} ${PLACE_CLASS}${place}` : BOX_CLASS)) || null;
 
-test('one move for mods: a v1 badge (no place) works unchanged, in the name column, from the data layer\'s values', () => {
+test('a badge without a place goes in the name column, with values from the data layer', () => {
     const p = fakePage(2);
     const seen = [];
     assert.equal(p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], identity: ['age'],
         render: row => { seen.push([row.key, row.get('name'), row.get('auctionPrice')]); return chip(row.get('name')); } }), true);
     p.frame(SCAN_MS);
     const box = boxIn(p.q(0, HOST_SELECTOR));
-    assert.ok(box, 'the box sits in the name column, as in phase 1');
+    assert.ok(box, 'the box is in the name column');
     assert.equal(box.childNodes[0].textContent, 'A0');
-    assert.deepEqual(seen[0], ['Warthog|A0', 'A0', 'read:auctionPrice'], 'row.key is the animal\'s; a field the data layer didn\'t read is read directly');
-    assert.ok(p.data.subs.some(s => s.screen === 'market' && s.fields.includes('age')), 'identity fields go to the data layer');
+    assert.deepEqual(seen[0], ['Warthog|A0', 'A0', 'read:auctionPrice'], "row.key is the animal's, and a field the data layer didn't read is read directly");
+    assert.ok(p.data.subs.some(s => s.screen === 'market' && s.fields.includes('age')), 'the data layer is asked for the fields the mod named');
 });
 
-test('a slot that now holds another animal is worked out again; a slot not yet read shows nothing', () => {
+test('a row with another animal is worked out again, and an unread row shows nothing', () => {
     const p = fakePage(2);
     p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], render: row => chip(row.get('name')) });
     p.frame(SCAN_MS);
@@ -175,7 +175,7 @@ test('a slot that now holds another animal is worked out again; a slot not yet r
     p.data.drop(p.ctxKey(0));
     p.data.notify({ epoch: 2, complete: false, changed: [] });
     p.frame(SCAN_MS);
-    assert.equal(boxIn(p.q(0, HOST_SELECTOR)), null, 'unread: the last animal\'s badge is gone');
+    assert.equal(boxIn(p.q(0, HOST_SELECTOR)), null, "the last animal's badge is gone while the slot is unread");
     // Slot 0 now holds another animal
     p.data.set(p.ctxKey(0), 'Warthog|A7', { name: 'A7' });
     p.data.notify({ epoch: 2, complete: true, changed: ['Warthog|A7'] });
@@ -183,22 +183,22 @@ test('a slot that now holds another animal is worked out again; a slot not yet r
     assert.equal(boxIn(p.q(0, HOST_SELECTOR)).childNodes[0].textContent, 'A7');
 });
 
-test('two mods in two places on one row; two mods in one place in order', () => {
+test('mods can put badges in different places on a row, and share a place in order', () => {
     const p = fakePage(1);
     p.helper.addRowBadge({ mod: 'Zed', id: 'z', screens: ['market'], order: 5, render: () => chip('Z') });
     p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], order: 5, render: () => chip('G') });
     p.helper.addRowBadge({ mod: 'Age', id: 'a', screens: ['market'], place: 'maturity', render: () => chip('M') });
     p.frame(SCAN_MS);
     const name = boxIn(p.q(0, HOST_SELECTOR));
-    assert.deepEqual(name.childNodes.map(c => c.textContent), ['G', 'Z'], 'same order: by mod name');
+    assert.deepEqual(name.childNodes.map(c => c.textContent), ['G', 'Z'], 'by mod name when the order is the same');
     const mat = p.q(0, '.MarketAnimalListItem_container.maturity');
     const box = boxIn(mat, 'maturity');
     assert.ok(box, 'the maturity column has its own box');
-    assert.equal(mat.childNodes[mat.childNodes.length - 1], box, 'at its end');
+    assert.equal(mat.childNodes[mat.childNodes.length - 1], box, 'the box comes last');
     assert.deepEqual(box.childNodes.map(c => c.textContent), ['M']);
 });
 
-test('a place missing in a row is skipped there and reported once', () => {
+test("a place that a row doesn't have is skipped and reported once", () => {
     const p = fakePage(3);
     p.helper.addRowBadge({ mod: 'Loc', id: 'l', screens: ['market'], place: 'location', render: () => chip('L') });
     p.frame(SCAN_MS);
@@ -210,7 +210,7 @@ test('a place missing in a row is skipped there and reported once', () => {
     assert.equal(p.root.querySelectorAll(`.${PLACE_CLASS}location`).length, 0);
 });
 
-test('a mod\'s own anchor: placed as asked and kept there through the game\'s redraws', () => {
+test('a mod can place its badge next to any element, and it stays there through redraws', () => {
     const p = fakePage(1);
     assert.equal(p.helper.addRowBadge({ mod: 'Own', id: 'o', screens: ['market'], place: { anchor: '.ListItem_subLabel', at: 'after' },
         render: () => chip('O') }), true);
@@ -218,14 +218,14 @@ test('a mod\'s own anchor: placed as asked and kept there through the game\'s re
     const host = p.q(0, HOST_SELECTOR);
     const sub = p.q(0, '.ListItem_subLabel');
     const box = sub.nextSibling;
-    assert.equal(box && box.className, `${BOX_CLASS} ${PLACE_CLASS}own`, 'right after the anchor');
+    assert.equal(box && box.className, `${BOX_CLASS} ${PLACE_CLASS}own`, 'right after the element');
     // A redraw drops the box
     host.removeChild(box);
     p.options.afterUpdate({ base: sub });
-    assert.equal(sub.nextSibling, box, 'put back in the same update, without the mod\'s code');
+    assert.equal(sub.nextSibling, box, "put back in the same redraw, without the mod's code");
 });
 
-test('a row class survives a re-render and goes when the mod returns none; only the mod\'s own classes', () => {
+test('a class a mod adds to a row stays through redraws, and goes when the mod stops giving it', () => {
     const p = fakePage(1);
     let dim = true;
     p.helper.addRowBadge({ mod: 'Gene', id: 'dim', screens: ['market'], identity: ['age'],
@@ -233,7 +233,7 @@ test('a row class survives a re-render and goes when the mod returns none; only 
     p.frame(SCAN_MS);
     const row = p.rowEls[0];
     assert.ok(row.classList.contains('Gene_dim'));
-    assert.ok(!row.classList.contains('selected'), 'a class without the mod\'s name is not added');
+    assert.ok(!row.classList.contains('selected'), "a class without the mod's name isn't added");
     assert.equal(p.reports.filter(r => r.includes('row class "selected" ignored')).length, 1);
     // A redraw resets the classes
     row.className = ROW_SELECTOR.slice(1);
@@ -242,18 +242,18 @@ test('a row class survives a re-render and goes when the mod returns none; only 
     dim = false;
     p.data.set(p.ctxKey(0), 'Warthog|A0', { name: 'A0', age: 4 });
     p.frame(SCAN_MS);
-    assert.ok(!row.classList.contains('Gene_dim'), 'gone when the mod returns none');
-    assert.equal(p.reports.filter(r => r.includes('row class "selected" ignored')).length, 1, 'told once');
+    assert.ok(!row.classList.contains('Gene_dim'), 'gone when the mod gives none');
+    assert.equal(p.reports.filter(r => r.includes('row class "selected" ignored')).length, 1, 'reported once');
 });
 
-test('a bad place is refused with the list of places', () => {
+test('an unknown place is refused, and the report lists the places', () => {
     const p = fakePage(1);
     assert.equal(p.helper.addRowBadge({ mod: 'X', id: 'x', screens: ['market'], place: 'price', render: () => chip('x') }), false);
     assert.equal(p.helper.addRowBadge({ mod: 'X', id: 'y', screens: ['market'], place: { anchor: '.a', at: 'middle' }, render: () => chip('x') }), false);
     assert.ok(p.reports.some(r => r.includes('place must be one of name-end, portrait')));
 });
 
-test('the timing line has the scan\'s page query apart and the slowest row with its mod', () => {
+test('the timing report has the page query, and the slowest row with its mod', () => {
     const p = fakePage(2);
     p.helper.addRowBadge({ mod: 'Slow', id: 's', screens: ['market'], render: () => { p.advance(0.4); return chip('s'); } });
     p.frame(SCAN_MS);
@@ -274,21 +274,21 @@ test('the timing line has the scan\'s page query apart and the slowest row with 
     assert.match(next, / refreshes=2 refreshMod=Slow putBackMs=[\d.]+ putBackMax=[\d.]+ scanPutBacks=\d+ passPutBacks=\d+$/);
 });
 
-test('one data layer subscription a screen: the old one goes when the fields change or the source does (Kitten on #34)', () => {
+test('each list has one data layer subscription, replaced when the fields or the source change', () => {
     const p = fakePage(1);
     p.helper.addRowBadge({ mod: 'A', id: 'a', screens: ['market', 'storage'], fields: ['x'], render: () => chip('a') });
     p.helper.addRowBadge({ mod: 'B', id: 'b', screens: ['market', 'storage'], fields: ['y'], render: () => chip('b') });
     p.helper.addRowBadge({ mod: 'C', id: 'c', screens: ['market', 'storage'], identity: ['z'], render: () => chip('c') });
-    assert.equal(p.data.subs.length, 2, 'one a screen');
+    assert.equal(p.data.subs.length, 2, 'one for each list');
     assert.equal(p.data.calls.subscribe - p.data.calls.off, 2);
     assert.deepEqual(p.data.subs.find(x => x.screen === 'market').fields.sort(), ['x', 'y', 'z']);
     const other = fakeData();
     p.helper.setRowSource(dataSource(other, () => undefined));
-    assert.equal(p.data.subs.length, 0, 'the old source\'s subscriptions are gone');
+    assert.equal(p.data.subs.length, 0, "the old source's subscriptions are gone");
     assert.equal(other.subs.length, 2);
 });
 
-test('rows on screen that never match a complete data layer list are told once, with both keys (Kitten on #34)', () => {
+test("if no row on the screen matches the data layer's list, that is reported once, with both keys", () => {
     const p = fakePage(2);
     p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], render: row => chip(row.get('name')) });
     p.data.keyShape = k => k.replace(/\//g, '.');     // a different key format
@@ -300,7 +300,7 @@ test('rows on screen that never match a complete data layer list are told once, 
     assert.match(told[0], /^BEAST fail row badges: no market row on screen matched the data layer's 2 rows in 2 scans \(a row's slot "hubAnimalsData\/animalMarketData\/list\/animal_\d", the data layer's first "hubAnimalsData\/animalMarketData\/list\/animal_0"\)/);
 });
 
-test('an unread epoch is a passing miss, not told', () => {
+test("rows the data layer hasn't read yet aren't reported as missing", () => {
     const p = fakePage(2);
     p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], render: row => chip(row.get('name')) });
     p.frame(SCAN_MS);
@@ -311,7 +311,7 @@ test('an unread epoch is a passing miss, not told', () => {
     assert.equal(p.reports.filter(r => r.includes('matched the data layer')).length, 0);
 });
 
-test('start and before keep their position when the game inserts a sibling, not only their parent (Lilith on #37)', () => {
+test('a badge placed first or before an element stays there when the game inserts another element', () => {
     const p = fakePage(1);
     p.helper.addRowBadge({ mod: 'S', id: 's', screens: ['market'], place: { anchor: HOST_SELECTOR, at: 'start' }, render: () => chip('S') });
     p.helper.addRowBadge({ mod: 'B', id: 'b', screens: ['market'], place: { anchor: '.ListItem_subLabel', at: 'before' }, render: () => chip('B') });
@@ -319,18 +319,18 @@ test('start and before keep their position when the game inserts a sibling, not 
     const host = p.q(0, HOST_SELECTOR);
     const sub = p.q(0, '.ListItem_subLabel');
     const startBox = host.firstChild;
-    assert.equal(startBox.childNodes[0].textContent, 'S', 'start: first in the name column');
+    assert.equal(startBox.childNodes[0].textContent, 'S', '"start" comes first in the name column');
     const beforeBox = host.childNodes[host.childNodes.indexOf(sub) - 1];
-    assert.equal(beforeBox.childNodes[0].textContent, 'B', 'before: right before the sub-label');
+    assert.equal(beforeBox.childNodes[0].textContent, 'B', '"before" comes right before the sub-label');
     // The game inserts elements around the boxes
     host.insertBefore(new El('MarketAnimalListItem_newTag'), host.firstChild);
     host.insertBefore(new El('Game_inserted'), sub);
     p.options.afterUpdate({ base: sub });
-    assert.equal(host.firstChild, startBox, 'start: first again');
-    assert.equal(host.childNodes[host.childNodes.indexOf(sub) - 1], beforeBox, 'before: right before its anchor again');
+    assert.equal(host.firstChild, startBox, '"start" is first again');
+    assert.equal(host.childNodes[host.childNodes.indexOf(sub) - 1], beforeBox, '"before" is right before its element again');
 });
 
-test('the miss guard still looks when the page query is slow (the row budget starts after it; Lilith on #37)', () => {
+test('rows that match nothing are still reported when the page query is slow', () => {
     const p = fakePage(2);
     p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], render: row => chip(row.get('name')) });
     p.data.keyShape = k => k.split('/').join('.');
@@ -342,7 +342,7 @@ test('the miss guard still looks when the page query is slow (the row budget sta
     assert.equal(p.reports.filter(r => r.includes('matched the data layer')).length, 1, p.reports.join('\n'));
 });
 
-test('refresh(mod): every row worked out again within SCAN_SOON_MS, for a badge that depends on more than its row (S21 build 2.1)', () => {
+test('refresh(mod) works every row out again within SCAN_SOON_MS', () => {
     const p = fakePage(2);
     let best = 'A0';
     let dim = false;
@@ -355,21 +355,21 @@ test('refresh(mod): every row worked out again within SCAN_SOON_MS, for a badge 
     best = 'A1';
     dim = true;
     p.frame(SCAN_MS);
-    assert.deepEqual([text(0), text(1)], ['A0 *', 'A1'], 'without a refresh: nothing changes before the 10 s rework');
+    assert.deepEqual([text(0), text(1)], ['A0 *', 'A1'], 'without a refresh nothing changes before the 10 s rework');
     assert.equal(p.helper.refresh('Gene'), true);
     p.frame(SCAN_SOON_MS);
     assert.deepEqual([text(0), text(1)], ['A0', 'A1 *'], 'worked out again at the next scan');
-    assert.ok(p.rowEls[0].classList.contains('Gene_dim') && p.rowEls[1].classList.contains('Gene_dim'), 'row classes too');
+    assert.ok(p.rowEls[0].classList.contains('Gene_dim') && p.rowEls[1].classList.contains('Gene_dim'), 'the row classes change too');
     best = 'none';
     p.helper.refresh('Gene');
     p.frame(SCAN_SOON_MS);
     assert.equal(text(1), 'A1');
-    assert.equal(p.helper.refresh('Nobody'), false, 'a mod with no badge');
+    assert.equal(p.helper.refresh('Nobody'), false, 'a mod without badges');
     p.helper.refresh('Nobody');
-    assert.equal(p.reports.filter(r => r.startsWith('Nobody fail refreshRowBadges')).length, 1, 'told once');
+    assert.equal(p.reports.filter(r => r.startsWith('Nobody fail refreshRowBadges')).length, 1, 'reported once');
 });
 
-test('a put-back queues no repaint, so a box preact drops on every redraw neither floods the queue nor repaints forever (S21, S23)', () => {
+test('putting a badge back queues no repaint, or a badge dropped on every redraw would repaint forever', () => {
     const timers = [];
     const p = fakePage(1, MARKET, { setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });
     p.helper.addRowBadge({ mod: 'E', id: 'e', screens: ['market'], render: () => chip('E') });
@@ -378,7 +378,7 @@ test('a put-back queues no repaint, so a box preact drops on every redraw neithe
     const host = p.q(0, HOST_SELECTOR);
     const sub = p.q(0, '.ListItem_subLabel');
     const queuedAtRender = p.helper._repaintsQueued();
-    assert.equal(queuedAtRender, 2 * REPAINT_MS.length, 'both new boxes queued once');
+    assert.equal(queuedAtRender, 2 * REPAINT_MS.length, 'both new boxes are queued once');
     // Every redraw drops the box. A repaint each time would overflow the queue.
     for (let i = 0; i < REPAINT_MAX; i++) {
         const box = host.childNodes[host.childNodes.indexOf(sub) - 1];
@@ -386,69 +386,69 @@ test('a put-back queues no repaint, so a box preact drops on every redraw neithe
         p.options.afterUpdate({ base: sub });
     }
     assert.equal(p.helper.stats().reattach, REPAINT_MAX, 'put back every time');
-    assert.equal(p.helper._repaintsQueued(), queuedAtRender, 'no new entries; the end box\'s entries stay');
+    assert.equal(p.helper._repaintsQueued(), queuedAtRender, "nothing new is queued, and the other box's repaints stay");
     // Later put-backs queue no repaint either, because each one costs a slow frame
     p.advance(REPAINT_MS[REPAINT_MS.length - 1] + 100);
     for (let k = 0; k < 10 && p.helper._repaintsQueued() > 0; k++) for (const t of timers.splice(0)) t.fn();
-    assert.equal(p.helper._repaintsQueued(), 0, 'the render\'s repaints ran');
+    assert.equal(p.helper._repaintsQueued(), 0, 'the first repaints ran');
     for (let i = 0; i < 50; i++) {
         const box = host.childNodes[host.childNodes.indexOf(sub) - 1];
         host.removeChild(box);
         p.options.afterUpdate({ base: sub });
     }
-    assert.equal(p.helper._repaintsQueued(), 0, 'put-backs queue no repaint');
+    assert.equal(p.helper._repaintsQueued(), 0, 'putting the box back queues no repaint');
 });
 
-test('the scan tells the data layer whether a screen has rows on screen, on a change only (plan 12.3 d)', () => {
+test('the data layer is told when a list comes on or off the screen', () => {
     const p = fakePage(2);
     p.helper.addRowBadge({ mod: 'G', id: 'g', screens: ['market', 'storage'], render: () => chip('G') });
     p.frame(SCAN_MS);
     p.frame(SCAN_MS);
-    assert.deepEqual(p.data.shownCalls, ['market true', 'storage false'], 'told once each, after the first scan');
+    assert.deepEqual(p.data.shownCalls, ['market true', 'storage false'], 'told once for each list, after the first scan');
     for (const el of p.rowEls) p.root.removeChild(el);
     p.frame(SCAN_MS);
     p.frame(SCAN_MS);
-    assert.deepEqual(p.data.shownCalls.slice(2), ['market false'], 'the list closed: told once');
+    assert.deepEqual(p.data.shownCalls.slice(2), ['market false'], 'told once that the list closed');
 });
 
-test('the hub gate: no scan or pass while the hub is closed; open again, a scan comes soon (phase 4 plan 5a a)', () => {
+test('no scan or pass runs while the hub is closed, and a scan follows soon after it opens', () => {
     const p = fakePage(2);
     p.helper.addRowBadge({ mod: 'G', id: 'g', screens: ['market'], render: () => chip('G') });
     p.frame(SCAN_MS);
-    assert.equal(p.helper.hubOpen(), true, 'open until Lua says');
+    assert.equal(p.helper.hubOpen(), true, 'the hub counts as open until Lua says otherwise');
     const scans = p.helper.stats().scans;
     p.helper.gate(false);
     for (let i = 0; i < 5; i++) p.frame(SCAN_MS);
-    assert.equal(p.helper.stats().scans, scans, 'no scan while closed (the hidden hub page keeps its rows)');
+    assert.equal(p.helper.stats().scans, scans, 'no scan while it is closed, though the hidden page still has rows');
     p.helper.gate(true);
     p.frame(SCAN_SOON_MS);
-    assert.equal(p.helper.stats().scans, scans + 1, 'a scan within SCAN_SOON_MS of hub-open');
+    assert.equal(p.helper.stats().scans, scans + 1, 'a scan within SCAN_SOON_MS of opening');
 });
 
-test('the hub gate closes the stalled-frame interval too: no scan from it while the hub is closed (S24 10.8 a)', () => {
+test('the timer that scans when frames stall also stops while the hub is closed', () => {
     const intervals = [];
     const p = fakePage(2, MARKET, { setInterval: fn => { intervals.push(fn); return intervals.length; } });
     p.helper.addRowBadge({ mod: 'G', id: 'g', screens: ['market'], render: () => chip('G') });
     p.frame(SCAN_MS);
-    assert.equal(intervals.length, 1, 'one interval, set at install');
+    assert.equal(intervals.length, 1, 'one timer, set at the start');
     const scans = p.helper.stats().scans;
     p.helper.gate(false);
     for (let i = 0; i < 5; i++) {
         p.advance(SCAN_MS);
         intervals[0]();
     }
-    assert.equal(p.helper.stats().scans, scans, 'no scan from the interval while closed');
+    assert.equal(p.helper.stats().scans, scans, "the timer doesn't scan while the hub is closed");
     p.helper.gate(true);
     p.advance(SCAN_MS);
     intervals[0]();
-    assert.equal(p.helper.stats().scans, scans + 1, 'open again, the interval scans');
+    assert.equal(p.helper.stats().scans, scans + 1, 'the timer scans again once it opens');
 });
 
-test('scan and pass put-backs are counted on the timing line; a new or changed box is placed, not counted (phase 4 plan 5a g)', () => {
+test('the timing report counts badges that a scan or a pass put back, but not new ones', () => {
     const p = fakePage(1);
     p.helper.addRowBadge({ mod: 'E', id: 'e', screens: ['market'], render: () => chip('E') });
     p.frame(SCAN_MS);
-    assert.equal(p.helper.stats().scanPutBacks, 0, 'the first placement is no put-back');
+    assert.equal(p.helper.stats().scanPutBacks, 0, "placing it the first time doesn't count");
     const host = p.q(0, HOST_SELECTOR);
     const box = boxIn(host);
     host.removeChild(box);                           // dropped, and BEAST isn't told
@@ -461,7 +461,7 @@ test('scan and pass put-backs are counted on the timing line; a new or changed b
     assert.match(line, / scanPutBacks=1 passPutBacks=0$/);
 });
 
-test('a scan judges the next row by the slowest of the last ROW_WINDOW rows, not the last alone (phase 4 plan 5a c; S23 4c)', () => {
+test('a scan stays within PASS_BUDGET_MS even when slow and fast rows alternate', () => {
     const p = fakePage(9);
     // Every third row is slow
     p.helper.addRowBadge({ mod: 'S', id: 's', screens: ['market'], render: row => {
@@ -469,5 +469,5 @@ test('a scan judges the next row by the slowest of the last ROW_WINDOW rows, not
         return chip('s');
     } });
     p.frame(SCAN_MS);
-    assert.ok(p.helper.stats().scanMax <= PASS_BUDGET_MS, `scanMax ${p.helper.stats().scanMax.toFixed(3)} ms`);
+    assert.ok(p.helper.stats().scanMax <= PASS_BUDGET_MS, `the longest scan took ${p.helper.stats().scanMax.toFixed(3)} ms`);
 });

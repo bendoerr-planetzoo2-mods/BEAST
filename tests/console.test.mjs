@@ -117,33 +117,33 @@ function fake({ blocked = false, helpers = {} } = {}) {
     };
 }
 
-test('start: a JS chip, the panel hidden, eval through Function; open focuses the box', () => {
+test('the console starts as a button, and opening it puts the cursor in its box', () => {
     const f = fake();
     assert.equal(f.c.chip().textContent, 'JS');
     assert.equal(f.c.root().style.display, 'none');
     assert.equal(f.c.state.mode, 'Function');
-    assert.equal(f.timeouts.size, 0, 'closed, nothing runs');
+    assert.equal(f.timeouts.size, 0, 'nothing runs while it is closed');
     f.c.open();
     assert.equal(f.c.root().style.display, 'flex');
     assert.equal(f.c.chip().style.display, 'none');
-    assert.ok(f.c.input().focused, 'the box has focus');
+    assert.ok(f.c.input().focused, 'the box has the cursor');
     assert.ok(f.c.root().childNodes[0].textContent.startsWith(`BEAST Console ${VERSION} · eval: Function · `));
     f.c.close();
     assert.equal(f.c.root().style.display, 'none');
     assert.equal(f.c.input().focused, false);
 });
 
-test('Enter runs an expression; the box empties; the result shows under the line', async () => {
+test('Enter runs the line, empties the box and shows the result', async () => {
     const f = fake();
     f.c.open();
     const e = await f.type('1+1');
-    assert.ok(e.stopped && e.prevented, 'Enter stays in the box');
+    assert.ok(e.stopped && e.prevented, "the game doesn't see the Enter");
     assert.equal(f.c.input().value, '');
     assert.deepEqual(f.lines().slice(-2), ['> 1+1', '2']);
     assert.deepEqual(f.shown().slice(-2), ['> 1+1', '2']);
 });
 
-test('statements, await, S kept between lines, $_ the last result', async () => {
+test('statements and await work, S is kept between lines, and $_ is the last result', async () => {
     const f = fake();
     f.c.open();
     await f.type('let a = 2; return a * 3');
@@ -154,16 +154,16 @@ test('statements, await, S kept between lines, $_ the last result', async () => 
     await f.type('S.x * 2');
     assert.equal(f.lines().at(-1), '10');
     await f.type('await Promise.resolve("done")');
-    assert.equal(f.lines().at(-1), 'done', 'a string at the top shows as it is');
+    assert.equal(f.lines().at(-1), 'done', 'a text result shows without quotes');
     await f.type('const t = await Promise.resolve(4); t + 1');
-    assert.equal(f.lines().at(-1), '5', 'statements, then the part after the last ";" as the result');
+    assert.equal(f.lines().at(-1), '5', 'the part after the last ; is the result');
     await f.type('const u = "a;b"; u.split(";").length');
-    assert.equal(f.lines().at(-1), '2', 'a ";" in a string or brackets is not a cut');
+    assert.equal(f.lines().at(-1), '2', "a ; inside text or brackets doesn't split the line");
     await f.type('S.y = 1;');
-    assert.equal(f.lines().at(-1), 'undefined', 'ending in ";": plain statements');
+    assert.equal(f.lines().at(-1), 'undefined', 'a line that ends in ; has no result');
 });
 
-test('errors show in red with their name; a syntax error too; the console carries on', async () => {
+test('errors show in red with their name, and the console goes on', async () => {
     const f = fake();
     f.c.open();
     await f.type('nope()');
@@ -175,7 +175,7 @@ test('errors show in red with their name; a syntax error too; the console carrie
     assert.equal(f.lines().at(-1), '3');
 });
 
-test('log() prints as the line runs; help() lists helpers and the console\'s own names', async () => {
+test('log() prints while the line runs, and help() lists every helper', async () => {
     const f = fake({ helpers: { first: () => 1 } });
     f.c.open();
     await f.type('log("a", { b: 1 }); 9');
@@ -185,16 +185,16 @@ test('log() prints as the line runs; help() lists helpers and the console\'s own
     assert.ok(text.includes('first()  the first row') && text.includes('copy(x)') && text.includes('$_'));
 });
 
-test('lastSemicolon: outside strings, brackets and comments', () => {
+test('the last ; is found outside text, brackets and comments', () => {
     assert.equal(lastSemicolon('a; b'), 1);
     assert.equal(lastSemicolon('f("x;y")'), -1);
     assert.equal(lastSemicolon('for (let i = 0; i < 2; i++) {}'), -1);
     assert.equal(lastSemicolon("a; 'b;c'"), 1);
     assert.equal(lastSemicolon('a; b // c; d'), 1);
-    assert.equal(lastSemicolon('a; "q\\";"; b'), 9, 'an escaped quote stays in the string');
+    assert.equal(lastSemicolon('a; "q\\";"; b'), 9, "an escaped quote doesn't end the text");
 });
 
-test('format: elements, nesting, cycles, long arrays, maps, functions', () => {
+test('elements, nested values, cycles, long arrays, maps and functions print readably', () => {
     const d = el('div', 'A B');
     assert.equal(format(d), '<div.A.B>');
     assert.equal(format(new Text('hi')), '#text "hi"');
@@ -211,11 +211,11 @@ test('format: elements, nesting, cycles, long arrays, maps, functions', () => {
     assert.equal(format({ get x() { throw new Error('no'); } }), '{x: (throws no)}');
 });
 
-test('long results: the screen shows the last lines, cut; Copy has them whole, each line run with its time', async () => {
+test('a long result is cut on the screen, but Copy has all of it and the time of each line', async () => {
     const f = fake();
     f.c.open();
     await f.type('"x".repeat(500)');
-    assert.equal(f.shown().at(-1).length, SHOW_CHARS + 1, 'cut on screen with …');
+    assert.equal(f.shown().at(-1).length, SHOW_CHARS + 1, 'cut on the screen with …');
     await f.type('Array.from({ length: 40 }, (x, i) => "line " + i).join("\\n")');
     assert.equal(f.shown().length, SHOW_LINES);
     assert.equal(f.shown().at(-1), 'line 39');
@@ -223,10 +223,10 @@ test('long results: the screen shows the last lines, cut; Copy has them whole, e
     assert.ok(text.startsWith(`BEAST Console ${VERSION}: `) && text.includes('eval: Function') && text.includes('copied at page time 5.00 s'));
     assert.ok(text.includes('\nline 0\n') || text.includes('\tline 0\n'));
     assert.ok(text.includes('x'.repeat(500)), 'the whole result');
-    assert.ok(text.includes('5.00\t> 1+1') === false && text.includes('5.00\t> "x".repeat(500)'), 'each line run with its page time');
+    assert.ok(text.includes('5.00\t> 1+1') === false && text.includes('5.00\t> "x".repeat(500)'), 'each line has the time it ran');
 });
 
-test('Copy sends the output to Lua; the result shows on the button for a while; copy(x) copies one value', async () => {
+test('Copy sends the output to Lua and shows the result on its button; copy(x) copies one value', async () => {
     const f = fake();
     f.c.open();
     await f.type('1+1');
@@ -239,13 +239,13 @@ test('Copy sends the output to Lua; the result shows on the button for a while; 
     f.handlers.BEASTConsole_CopyResult('copied 120 characters');
     assert.equal(copyButton.textContent, 'copied 120 characters');
     f.fireTimeouts();
-    assert.equal(copyButton.textContent, 'Copy', `back after ${COPY_SHOW_MS} ms`);
+    assert.equal(copyButton.textContent, 'Copy', `the button goes back after ${COPY_SHOW_MS} ms`);
     await f.type('copy({ a: [1, 2] })');
     assert.deepEqual(f.sent.at(-1), ['BEASTConsole_Copy', '{a: [1, 2]}']);
     assert.equal(f.lines().at(-1), 'copying 11 characters');
 });
 
-test('Up and Down recall earlier lines; other keys stay in the box; Escape leaves it', async () => {
+test('Up and Down bring back earlier lines, and Escape leaves the box', async () => {
     const f = fake();
     f.c.open();
     await f.type('1');
@@ -255,19 +255,19 @@ test('Up and Down recall earlier lines; other keys stay in the box; Escape leave
     f.c._onKey({ keyCode: KEY.UP });
     assert.equal(f.c.input().value, '1');
     f.c._onKey({ keyCode: KEY.UP });
-    assert.equal(f.c.input().value, '1', 'stops at the oldest');
+    assert.equal(f.c.input().value, '1', 'it stops at the oldest line');
     f.c._onKey({ keyCode: KEY.DOWN });
     assert.equal(f.c.input().value, '2');
     f.c._onKey({ keyCode: KEY.DOWN });
     assert.equal(f.c.input().value, '');
     const letter = { keyCode: 65, stopped: false, prevented: false, stopPropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; } };
     f.c._onKey(letter);
-    assert.ok(letter.stopped && !letter.prevented, 'a letter is typed and doesn\'t reach the window');
+    assert.ok(letter.stopped && !letter.prevented, "a typed letter doesn't reach the game");
     f.c._onKey({ keyCode: KEY.ESCAPE });
     assert.equal(f.c.input().focused, false);
 });
 
-test('a line still running after RUN_MS is dropped; one at a time', async () => {
+test('a line that runs longer than RUN_MS is dropped, and only one runs at a time', async () => {
     const f = fake();
     f.c.open();
     const p = f.c.run('new Promise(() => {})');
@@ -279,7 +279,7 @@ test('a line still running after RUN_MS is dropped; one at a time', async () => 
     assert.equal(f.c.state.busy, false);
 });
 
-test('code from text blocked: commands only, a helper and its arguments', async () => {
+test("if the page can't build code from text, only helper commands run", async () => {
     let got = null;
     const f = fake({ blocked: true, helpers: { dump: (sel, depth) => { got = [sel, depth]; return 'tree'; }, first: () => ({ i: 0 }) } });
     f.c.open();
@@ -346,7 +346,7 @@ function page() {
     return { h, body, rows, imports, ran: () => ran, frames: () => frame };
 }
 
-test('helpers: $, $$, rect, text, describe, dump, style', () => {
+test('the helpers $, $$, rect, text, describe, dump and style work', () => {
     const { h, rows } = page();
     assert.equal(h.$$(ROW).length, 5);
     assert.equal(h.$('.GeneLensMaster_score').textContent, '60');
@@ -356,12 +356,12 @@ test('helpers: $, $$, rect, text, describe, dump, style', () => {
     assert.equal(h.describe('.GeneLensMaster_score'), '<div.GeneLensMaster_score "60" 0x20 @ 340,200>');
     const tree = h.dump(h.$(BOX), 3).split('\n');
     assert.equal(tree[0], '<div.BEAST_rowBadges "60B" 50x40 @ 340,200>');
-    assert.ok(tree.includes('      "60" (2 chars)'), 'text nodes with their values, indented');
+    assert.ok(tree.includes('      "60" (2 chars)'), 'text nodes show their values, indented');
     assert.deepEqual(h.style('.GeneLensMaster_score', 'color', 'width'), { color: 'rgb(1, 2, 3)', width: '0px' });
     assert.ok(HELP['rows()'] && HELP['first()'] && HELP['inspector()']);
 });
 
-test('rows(): top first, with animal id, shown in the list or not, transform, box and badges', () => {
+test('rows() lists the rows from the top, with their animal, position, box and badges', () => {
     const { h } = page();
     const r = h.rows();
     assert.deepEqual(r.map(x => x.id), ['id1', 'id2', 'id0', 'id4', 'id3']);
@@ -369,11 +369,11 @@ test('rows(): top first, with animal id, shown in the list or not, transform, bo
     assert.equal(r[0].transform, 'translate(0px,-30px)');
     assert.deepEqual(r[1].box, { x: 340, y: 140, w: 50, h: 40 });
     assert.deepEqual(r[1].badges, [{ cls: 'GeneLensMaster_badge.tier_3', text: '62B', rect: { x: 340, y: 140, w: 50, h: 20 } }]);
-    assert.ok(r[0].el && !Object.keys(r[0]).includes('el'), 'the row element is there but not printed');
+    assert.ok(r[0].el && !Object.keys(r[0]).includes('el'), "the row element is there but isn't printed");
     assert.ok(!format(r[0]).includes('MarketAnimalListItem_root'));
 });
 
-test('first(): the first row shown, its badges\' text elements and their styles; a box outside its column', () => {
+test("first() gives the first visible row, with its badges' text and styles", () => {
     const { h, rows } = page();
     const f = h.first();
     assert.equal(f.id, 'id1');
@@ -391,7 +391,7 @@ test('first(): the first row shown, its badges\' text elements and their styles;
     assert.equal(h.first().box, 'outside its name column');
 });
 
-test('waits and sampling: frames, wait, every', async () => {
+test('frames, wait and every wait as long as they should', async () => {
     const p = page();
     await p.h.frames(3);
     assert.equal(p.frames(), 3);
@@ -405,7 +405,7 @@ test('waits and sampling: frames, wait, every', async () => {
     assert.equal(t[1].t, 100);
 });
 
-test('game modules and Frontier\'s debug actions; the Render Visualiser refused', async () => {
+test("the helpers reach the game's modules and debug actions, but refuse the Render Visualiser", async () => {
     const p = page();
     assert.deepEqual(await p.h.game('common/lib/preact'), { path: '/js/common/lib/preact.js' });
     await p.h.game('/js/common/core/DataStore.js');
