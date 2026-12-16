@@ -2,9 +2,9 @@
 --  BEAST.World: where the player is, and world events for mods (spec
 --  4.13; phase 2 plan step 3, deviation 9.3).
 --
---  A mod registers  onWorld = function(sEvent, tInfo) end  in AddBEASTMod.
+--  A mod registers  onWorld = function(event, info) end  in AddBEASTMod.
 --  Events: hub-open, hub-close, park-open, park-close, shutdown.
---  tInfo: { world = <the world's name>, parkKept = true when the hub opened
+--  info: { world = <the world's name>, parkKept = true when the hub opened
 --  over a park that stays loaded, quitting = true on the closes of a quit
 --  and on shutdown }.
 --
@@ -28,7 +28,7 @@
 --    under the menu (2.82), so the hub opens with parkKept.
 --  - The quit: the world goes to none, outside a switch, 0.9-2.8 s before
 --    OnPrepareToShutdown, and never anywhere else (2.83). The frame check
---    closes the open worlds then (tInfo.quitting), the first sign of the
+--    closes the open worlds then (info.quitting), the first sign of the
 --    quit; the close before OnPrepareToShutdown is the fallback (plan
 --    deviation 9.7). A close handler at the quit runs after the world it
 --    closes is gone, and no save starts after none (2.83): what it writes

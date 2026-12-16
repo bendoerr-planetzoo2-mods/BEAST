@@ -39,6 +39,15 @@ Read this first. Updated: 2026-12-15.
 
 2.8.1. Example: `✨ Let mods add a button to the zoo's left toolbar (#98)`, not `B7: a button in the zoo's left toolbar (E8 in the zoo)`.
 
+2.9. Names in Lua:
+
+| Where | Names | Example |
+|---|---|---|
+| BEAST's own code | A prefix for the type, as in the game's Lua: `n` number, `s` string, `b` boolean, `t` table, `fn` function, `o` object | `nDelta`, `sWhere`, `fnAdd` |
+| What a mod's author types: the fields BEAST reads, and the variables in examples (README, spec, file headers) | Plain | `budgetMs`, `function(delta, where)` |
+
+2.9.1. Single letters (`i`, `t`), the game's and Lua's own names (`api`, `pcall`) and modules (`Store`) have no prefix. Never rename a field mods already use.
+
 ## 3. Environment
 
 | Item | Path |

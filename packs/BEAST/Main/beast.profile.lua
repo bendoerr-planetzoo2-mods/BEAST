@@ -16,7 +16,7 @@
 --    while it ran. So BEAST's own OnAdvance hook that runs the ticks shows
 --    BEAST's work, not the ticks'; a mod's hook that calls a function
 --    another mod hooked shows its own code; and an around's time leaves
---    out what fnNext ran: the next arounds (their own mods' time) and the
+--    out what callNext ran: the next arounds (their own mods' time) and the
 --    game's original (Skip() measures that game time). The game time stays
 --    with the regions around the around: a mod's hook that calls a
 --    function another mod wraps still pays for the game code it caused

@@ -1,19 +1,20 @@
 -----------------------------------------------------------------------
 --  BEAST.Tick: a tick per mod (spec 4.11; phase 2 plan step 2, 3.3).
 --
---  A mod registers  tick = { fn = function(nDelta, sWhere) end,
+--  A mod registers  tick = { fn = function(delta, where) end,
 --  where = "hub" | "park" | "any", budgetMs = 0.25 }  in AddBEASTMod.
 --  BEAST calls it from its own before-hook on Game.GameScript.OnAdvance,
 --  which the game calls every frame everywhere (2.37, 2.49), after the
 --  fail-safe's frame watch.
 --
---  - sWhere: "intro" (world introsequence), "hub" (startscreenglobe: the
---    main menu, franchise screens, and Trading & Storage from a park,
---    2.50), "loading" (another world with no script), else "park". In the
---    intro and on a loading screen only where = "any" ticks run. BEAST.World
---    works the place out once a frame from one world handle (GetActive)
---    and logs each change with its name (S20 checks the names).
---  - nDelta: OnAdvance's argument, summed over any frames the budget
+--  - where, as fn gets it: "intro" (world introsequence), "hub"
+--    (startscreenglobe: the main menu, franchise screens, and Trading &
+--    Storage from a park, 2.50), "loading" (another world with no script),
+--    else "park". In the intro and on a loading screen only where = "any"
+--    ticks run. BEAST.World works the place out once a frame from one world
+--    handle (GetActive) and logs each change with its name (S20 checks the
+--    names).
+--  - delta: OnAdvance's argument, summed over any frames the budget
 --    deferred the tick, so a mod adding it up loses no time.
 --  - Budget (3.3): every mod's ticks share TICK_FRAME_MS a game frame.
 --    They run in turn from a rotating start: once the frame's budget is

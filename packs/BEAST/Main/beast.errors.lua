@@ -11,13 +11,13 @@
 --  PZ2QoL's receiver is the reference for this route (proven in play);
 --  this module is written new.
 --
---  A mod listens on its handle (the table AddBEASTMod's fnAdd returns),
+--  A mod listens on its handle (the table AddBEASTMod's add() returns),
 --  once, best when it registers:
---      local fnStop = handle:AddServerErrorListener(function(nError, sName, nRequestType) end)
+--      local stop = handle:AddServerErrorListener(function(code, name, requestType) end)
 --  It returns a function that removes the listener (false when refused).
 --  The same function added again is one listener. A mod BEAST drops
 --  (its pack's AddBEASTMod threw after registering it) hears nothing.
---  sName is the DatabaseError_* name without its prefix ("NotEnoughCC"),
+--  name is the DatabaseError_* name without its prefix ("NotEnoughCC"),
 --  read from the franchise API's own values, or nil when none matches.
 --  Without the franchise API no code has a name, not even Ok's, so every
 --  code is passed on, as PZ2QoL did.

@@ -29,8 +29,8 @@
 --  park page at the world's end. Esc and its X close the page only (owner,
 --  2026-12-09).
 --
---  On the mod's handle: handle.page(name) -> { Show(tData), Hide(),
---  Send(sEvent, vData), OnEvent(fn(sEvent, sText)) }, dot or colon calls;
+--  On the mod's handle: handle.page(name) -> { Show(data), Hide(),
+--  Send(event, data), OnEvent(fn(event, text)) }, dot or colon calls;
 --  nil, logged, for a page the mod didn't declare. Show, Hide and Send go
 --  to the pages of the page's kind open now, hub or park (event
 --  BEAST_Page); each returns true when its message went, not when the page
