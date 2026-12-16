@@ -63,16 +63,7 @@ W.nWorldSends = W.nWorldSends or 0
 
 local MAX_NOTICES = 10
 
-local Log = nil
-local function log(sLevel, sSource, sText)
-	if Log == nil then
-		local bOk, t = pcall(global.require, "BEAST.Log")
-		Log = (bOk and type(t) == "table") and t or false
-	end
-	if Log then
-		pcall(Log.Append, sLevel, sSource, sText)
-	end
-end
+local log = global.require("BEAST.Log").Append
 
 local function need(sName)
 	local bOk, t = pcall(global.require, sName)

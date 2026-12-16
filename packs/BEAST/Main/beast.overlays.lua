@@ -51,15 +51,9 @@ if type(S.tOverlays) ~= "table" then
 end
 local O = S.tOverlays
 
-local Log = nil
+local Log = global.require("BEAST.Log")
 local function log(sLevel, sText)
-	if Log == nil then
-		local bOk, t = pcall(global.require, "BEAST.Log")
-		Log = (bOk and type(t) == "table") and t or false
-	end
-	if Log then
-		pcall(Log.Append, sLevel, "overlays", sText)
-	end
+	Log.Append(sLevel, "overlays", sText)
 end
 
 local function stage(sStage, sWhy)

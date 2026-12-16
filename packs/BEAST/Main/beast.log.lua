@@ -45,8 +45,7 @@ local function now()
 	return (bOk and type(n) == "number") and n or nil
 end
 
--- sLevel: "info", "warn" or "error" (anything else is logged as "info")
-Log.Append = function(sLevel, sSource, sText)
+local function append(sLevel, sSource, sText)
 	local L = S.tLog
 	L.nSeq = L.nSeq + 1
 	L.tItems[(L.nSeq - 1) % LOG_MAX + 1] = {
@@ -56,6 +55,12 @@ Log.Append = function(sLevel, sSource, sText)
 		sSource = clean(sSource, 40),
 		sText = clean(sText, TEXT_MAX),
 	}
+end
+
+-- sLevel: "info", "warn" or "error" (anything else is logged as "info").
+-- Never throws: BEAST's files call it unguarded
+Log.Append = function(sLevel, sSource, sText)
+	pcall(append, sLevel, sSource, sText)
 end
 
 -- every entry kept, oldest first, and how many were dropped before them

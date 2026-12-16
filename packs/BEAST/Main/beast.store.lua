@@ -141,16 +141,7 @@ if type(St.tViews) ~= "table" then
 	St.bPushDue, St.nPushes, St.nPageSets = false, 0, 0
 end
 
-local Log = nil
-local function log(sLevel, sSource, sText)
-	if Log == nil then
-		local bOk, t = pcall(global.require, "BEAST.Log")
-		Log = (bOk and type(t) == "table") and t or false
-	end
-	if Log then
-		pcall(Log.Append, sLevel, sSource, sText)
-	end
-end
+local log = global.require("BEAST.Log").Append
 
 -- BEAST's modules, looked up once: BEAST's require wrapper re-checks every
 -- hooked module after each call, so no require every frame (Kitten on #22);

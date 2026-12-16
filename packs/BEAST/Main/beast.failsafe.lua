@@ -87,15 +87,9 @@ if type(S.tFailSafe) ~= "table" then
 end
 local F = S.tFailSafe
 
-local Log = nil
+local Log = global.require("BEAST.Log")
 local function log(sLevel, sText)
-	if Log == nil then
-		local bOk, t = pcall(global.require, "BEAST.Log")
-		Log = (bOk and type(t) == "table") and t or false
-	end
-	if Log then
-		pcall(Log.Append, sLevel, "fail-safe", sText)
-	end
+	Log.Append(sLevel, "fail-safe", sText)
 end
 
 -- BEAST's modules, looked up once: require is BEAST's own wrapper, which
@@ -213,10 +207,6 @@ end
 -- BEAST's log to the clipboard (the notice's Copy button): BEAST Debug's panel
 -- is on BEAST's hub page, which a stage or another mod's page replaced
 local function copyLog()
-	local bOk, Log = pcall(global.require, "BEAST.Log")
-	if not bOk or type(Log) ~= "table" then
-		return
-	end
 	local tAll, nDropped = Log.ReadAll()
 	local nNow = now()
 	local tLines = { "BEAST log, copied from BEAST's notice at " .. (nNow and string.format("%.1f", nNow) or "?") .. " s: "

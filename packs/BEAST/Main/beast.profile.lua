@@ -59,15 +59,9 @@ P.tRows = P.tRows or {}
 P.nInner = P.nInner or 0
 P.nOpen = P.nOpen or 0   -- regions open now
 
-local Log = nil
+local Log = global.require("BEAST.Log")
 local function log(sLevel, sText)
-	if Log == nil then
-		local bOk, t = pcall(global.require, "BEAST.Log")
-		Log = (bOk and type(t) == "table") and t or false
-	end
-	if Log then
-		pcall(Log.Append, sLevel, "BEAST", sText)
-	end
+	Log.Append(sLevel, "BEAST", sText)
 end
 
 local tModules = {}

@@ -96,15 +96,9 @@ end
 
 Dispatcher.MAX_ERRORS = MAX_ERRORS
 
-local Log = nil
+local Log = global.require("BEAST.Log")
 local function log(sLevel, sText)
-	if Log == nil then
-		local bOk, t = pcall(global.require, "BEAST.Log")
-		Log = (bOk and type(t) == "table") and t or false
-	end
-	if Log then
-		pcall(Log.Append, sLevel, "dispatcher", sText)
-	end
+	Log.Append(sLevel, "dispatcher", sText)
 end
 
 -----------------------------------------------------------------------
