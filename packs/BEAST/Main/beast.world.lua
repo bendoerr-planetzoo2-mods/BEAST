@@ -389,10 +389,6 @@ World.Where = function()
 	return (placeOf(activeWorld()))
 end
 
-World.FrameCount = function()
-	return W.nFrame
-end
-
 -- the place is open: between its open and close events (BEAST.Tick runs a
 -- place's ticks only then; Old Man on #27). "intro" and "loading" have no
 -- events and count as open
