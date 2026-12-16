@@ -1,7 +1,7 @@
-// toolbar.js wired to the page (Zoo Breeding Master release 1 plan B7): the real toolbar.js and beast.js, loaded
-// as the game loads them, on a small fake page. toolbar.test.mjs tests the toolbar's logic with its own page flag; here
-// the flag is beast.js's pageShown(): a mod's page, or BEAST's settings page, clears the hover of the button under it.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test toolbar.js with beast.js: a page that covers a button clears its hover.
+//
+// Usage: node --test tests/toolbarwiring.test.mjs
+
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';

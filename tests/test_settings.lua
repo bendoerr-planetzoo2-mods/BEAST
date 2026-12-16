@@ -1,13 +1,8 @@
------------------------------------------------------------------------
---  Offline test of BEAST.Settings (phase 4 plan 5d E4, 3.10; Trade
---  Center Master release 1 plan B2): declared settings and their
---  defaults; BEAST's global action pause (1.5 s, never under 1, at most
---  10); a change heard on the Lua handle and pushed to the open pages;
---  the page's list carrying every owner's fields and values; a bad
---  settings field skipping the mod; listeners off after 3 errors, none
---  while mods are off, none for a dropped mod.
---  Run from the repo root:  lua.exe tests\test_settings.lua
------------------------------------------------------------------------
+-- Test BEAST.Settings: mods' settings, BEAST's pause between actions, and listeners for
+-- changes.
+--
+-- Usage: lua5.3 tests/test_settings.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -79,9 +74,7 @@ local function game(tPacks, fnBefore)
 	return require("BEAST.Settings")
 end
 
------------------------------------------------------------------------
--- 1. Defaults; BEAST's pause; the readers on the handle
------------------------------------------------------------------------
+-- Settings start at their defaults
 local Settings = game({ { "Tcm", mod("Tcm", FIELDS) }, { "Plain", mod("Plain", nil) } })
 local h = tHandles.Tcm
 check(h.settings ~= nil and h.beastSettings ~= nil, "a mod with settings has both readers")
@@ -91,9 +84,7 @@ check(h.beastSettings.Get("actionPause") == 1.5, "BEAST's action pause starts at
 check(tHandles.Plain.beastSettings:Get("actionPause") == 1.5, "every mod reads the same pause")
 check(h.settings.Get("nope") == nil, "an unknown key: nil")
 
------------------------------------------------------------------------
--- 2. The pause's floor and ceiling; types and options
------------------------------------------------------------------------
+-- The pause stays between 1 and 10 s, and a value of the wrong type is refused
 check(Settings.Set("BEAST", "actionPause", 0.5) == true and Settings.Get("BEAST", "actionPause") == 1, "never under 1 s")
 check(Settings.Set("BEAST", "actionPause", 25) == true and Settings.Get("BEAST", "actionPause") == 10, "at most 10 s")
 check(Settings.Set("BEAST", "actionPause", 2) == true and h.beastSettings.Get("actionPause") == 2, "2 s holds")
@@ -107,9 +98,7 @@ bOk, sWhy = Settings.Set("Nobody", "x", 1)
 check(bOk == nil and sWhy == "no settings for Nobody", "an owner with no settings")
 check(Settings.Set("Tcm", "bargainPct", 0 / 0) == nil, "NaN refused")
 
------------------------------------------------------------------------
--- 3. A change: heard on the Lua handle and pushed to the open pages
------------------------------------------------------------------------
+-- A change reaches the mod and the open pages
 Settings = game({ { "Tcm", mod("Tcm", FIELDS, function(hh)
 	hh.settings.OnChange(function(k, v) tHeard[#tHeard + 1] = "own:" .. k .. "=" .. tostring(v) end)
 	hh.beastSettings:OnChange(function(k, v) tHeard[#tHeard + 1] = "beast:" .. k .. "=" .. tostring(v) end)
@@ -130,9 +119,7 @@ Settings.Set("Tcm", "bargainPct", 40)
 check(#tHeard == 0 and #sent(oHub, "BEAST_Settings") == 2, "the same value again: no change, no push")
 check(count("setting bargainPct = 40") == 1, "a change is logged once")
 
------------------------------------------------------------------------
--- 4. Listeners: removable; off after 3 errors; none while mods are off; none for a dropped mod
------------------------------------------------------------------------
+-- Listeners stop after 3 errors, while mods are off, and when their mod is dropped
 local nFails = 0
 local fnStop
 Settings = game({ { "Tcm", mod("Tcm", FIELDS, function(hh)
@@ -182,9 +169,7 @@ for _, t in ipairs(Settings.ListFor()) do
 end
 check(not bListed, "and aren't on the page's list")
 
------------------------------------------------------------------------
--- 5. A settings field BEAST can't read skips the mod, saying why
------------------------------------------------------------------------
+-- A mod with a bad settings field is skipped, and the log says why
 local function skipped(tSettings)
 	game({ { "Bad", mod("Bad", tSettings) } })
 	local sWhy
@@ -207,7 +192,7 @@ check(skipped({ { key = "a", type = "number", default = 5, min = 9, max = 1 } })
 check(skipped({ pause = { key = "pause", type = "number", default = 2, min = 1, max = 5 } }):find("not keyed by name (pause)", 1, true) ~= nil, "keyed by name")
 check(skipped({}):find("an empty list", 1, true) ~= nil, "an empty list")
 check(skipped({ { key = "a", type = "boolean", default = true }, extra = { key = "b", type = "boolean", default = true } }):find("not keyed by name (extra)", 1, true) ~= nil, "a list with a named field too")
--- the reason depends on which border # picks for a table with a hole; skipped is what matters (Lilith on #67)
+-- Lua can count a table with a hole in two ways, so the reason given can differ
 check(skipped({ [1] = { key = "a", type = "boolean", default = true }, [3] = { key = "b", type = "boolean", default = true } }) ~= "", "a list with a gap is skipped")
 
 G.done("settings")

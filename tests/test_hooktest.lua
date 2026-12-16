@@ -1,14 +1,8 @@
------------------------------------------------------------------------
---  Offline test of HookTest (lab/HookTest; phase 2 plan step 4a; G1,
---  G5, G6) with BEAST: two packs share GameHelpers.ModeHelper.Advance
---  (A: before and after; B: around) and the original runs once a call, in
---  the order before, around, original, after; B's Setup logs the yield
---  check; both tick in every place and log each world event with their
---  counts; their store slots hold 0.07 and a 64-bit id, read back exactly
---  across a restart, with the last world close the previous run stored
---  (the quit's included). The two packs are the same code but CONFIG.
---  Run from the repo root:  lua.exe tests\test_hooktest.lua
------------------------------------------------------------------------
+-- Test HookTest: two packs that hook the same function, tick, follow world events and keep a
+-- store slot across a restart.
+--
+-- Usage: lua5.3 tests/test_hooktest.lua
+
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/HookTest/HookTestA/Main/"
 G.DIRS[#G.DIRS + 1] = "lab/HookTest/HookTestB/Main/"
@@ -17,13 +11,12 @@ local check = G.check
 local nOriginal = 0
 local tSeen = {}
 
--- a game start: the intro first (no world script), as in game
+-- Starts in the intro, which has no world script
 local function game()
 	G.reset()
 	HookTestState = nil
 	nOriginal, tSeen = 0, {}
-	-- the game's ModeHelper (the parts HookTest hooks): Advance records what
-	-- the hooks had done when the original ran
+	-- Records each hook's count when the original runs
 	package.preload["GameHelpers.ModeHelper"] = function()
 		return { Advance = function()
 			nOriginal = nOriginal + 1
@@ -35,7 +28,7 @@ local function game()
 	G.start({ "BEAST", "HookTestA", "HookTestB" })
 end
 
--- a full world change, through a loading screen (as test_world.lua)
+-- A world change, through a loading screen
 local function transition(sOld, sNew)
 	G.GameScript:TransitionToNewWorld(sOld, sNew)
 	G.sWorld, G.bNoWorldScript = "loadingscreen", true
@@ -44,9 +37,7 @@ local function transition(sOld, sNew)
 	G.advance(2)
 end
 
------------------------------------------------------------------------
--- 1. The two packs are one code
------------------------------------------------------------------------
+-- The packs differ only in CONFIG
 local function lines(sFile)
 	local t = {}
 	for s in io.lines(sFile) do
@@ -65,9 +56,7 @@ end
 check(#tA == #tB and #tDiffer == 1 and string.find(tA[tDiffer[1]], "^local CONFIG = ") ~= nil,
 	"HookTestA and HookTestB differ only in CONFIG: lines " .. table.concat(tDiffer, ", "))
 
------------------------------------------------------------------------
--- 2. Registration, the yield check, the hooks
------------------------------------------------------------------------
+-- Both packs' hooks run, and the original runs once a call
 game()
 local Core = require("BEAST.Core")
 for _, sName in ipairs({ "HookTestA", "HookTestB" }) do
@@ -100,19 +89,17 @@ table.sort(tForms)
 check(table.concat(tForms, "; ") == "HookTestA before+after 10; HookTestB around 5",
 	"BEAST Debug's hook list: each pack's forms and calls (before and after count as two): " .. table.concat(tForms, "; "))
 
------------------------------------------------------------------------
--- 3. A first run: an empty slot, ticks and world events, the quit
------------------------------------------------------------------------
+-- On the first run the slots start empty, and world events log the counts
 G.loadPlayer({})
 check(G.logHas("HookTestA: store: empty (the first run with this slot)") and G.logHas("HookTestB: store: empty"), "the first run: empty slots, logged")
--- what B's hub page does (pagestore.js): the slot with pageWrites one higher
+-- The write B's hub page makes
 local hB = require("BEAST.Core").Mod("HookTestB").tHandle
 local tPage = hB.store.Get()
 tPage.pageWrites = 1
 check(hB.store.Set(tPage) == true, "a page-style write to B's slot is taken")
 G.advance(5)
 transition("introsequence", "startscreenglobe")
--- the world check runs before the ticks in a frame (orders 1 and 2), so hub-open sees no hub tick yet
+-- World events come before ticks in a frame, so the hub count is still 0
 check(G.logHas("HookTestA: world hub-open (startscreenglobe): Advance hook before 5, after 5; ticks 8 (intro 5, hub 0, loading 3, park 0), nDelta 0.1 s"),
 	"hub-open logged with the hook, tick and place counts")
 check(A.tPlaces.intro == 5 and A.tPlaces.loading == 3 and B.tPlaces.intro == 5, "ticks in the intro and on the loading screen (where any)")
@@ -139,7 +126,7 @@ check(A.tPlaces.park > 0 and B.tPlaces.hub > 0 and A.nTicks == B.nTicks, "both t
 local tDisk = G.savePlayer()
 check(type(tDisk.BEAST.HookTestA) == "table" and type(tDisk.BEAST.HookTestB) == "table", "the save carries both slots")
 
--- the quit trace (Lilith on #27): B's Shutdown pack hook copies BEAST's log and the store's counters
+-- B copies a trace of the quit to the clipboard
 local sClipboard = nil
 api.input = { CopyToClipboard = function(s) sClipboard = s end }
 G.Main.CallOnContent("Shutdown")
@@ -151,25 +138,21 @@ check(string.find(sClipboard, "\nworld: last events ", 1, true) ~= nil
 check(string.find(sClipboard, "\tinfo\tBEAST\tworld event shutdown (startscreenglobe, quitting)", 1, true) ~= nil
 	and string.find(sClipboard, "\tinfo\tHookTestB\tquit trace taken", 1, true) ~= nil, "then BEAST's whole log, the quit's events included")
 
--- B's hub page script and its overlay: the page store in game (Lilith on #27); A has neither
 local tB = require("BEAST.Core").Mod("HookTestB")
 check(tB.sOverlay == "HookTestB/UI/HookTestBUI" and tB.tHub ~= nil and tB.tHub.tScripts[1] == "js/mods/hooktestb/hub.js"
 	and require("BEAST.Core").Mod("HookTestA").tHub == nil, "B has a hub page script and its overlay; A has neither")
 
------------------------------------------------------------------------
--- 4. A restart: the slots read back exactly, with the quit's close
------------------------------------------------------------------------
+-- After a restart both slots read back exactly
 game()
 G.loadPlayer(G.deepCopy(tDisk))
 check(G.logHas("HookTestA: store round trip ok: fraction 0.07 (float), id 9007199254740993 (integer); run 1; the last world close it stored: hub-close startscreenglobe (run 1) (close 4)"),
 	"after a restart: 0.07 a float, the 64-bit id exact, and the quit's close with its run")
 check(G.logHas("HookTestB: store round trip ok: fraction 0.07 (float), id 9007199254740993 (integer); run 1; the last world close it stored: hub-close startscreenglobe (run 1) (close 4); page writes 1"),
 	"B's slot too, with the hub page's write: Lua's later writes kept the page's field")
--- a restart's BEAST is a fresh module with fresh state (G.reset)
 local tRun2 = require("BEAST.Core").Mod("HookTestA").tHandle.store.Get()
 check(tRun2.runs == 2 and tRun2.closes == 0, "the new run counts on from the stored one: run " .. tostring(tRun2.runs) .. ", closes " .. tostring(tRun2.closes))
 
--- a main-menu quit closes hub-close every run: the next start names which run's quit reached the disk
+-- The stored run number shows which run's quit was saved
 G.advance(1)
 transition("introsequence", "startscreenglobe")
 G.quit()
@@ -179,7 +162,7 @@ G.loadPlayer(G.deepCopy(tDisk2))
 check(G.logHas("HookTestA: store round trip ok: fraction 0.07 (float), id 9007199254740993 (integer); run 2; the last world close it stored: hub-close startscreenglobe (run 2) (close 1)"),
 	"a main-menu quit in run 2: the next start names run 2's close (Kitten on #26)")
 
--- a slot whose id came back wrong is reported, not passed over
+-- A wrong ID is reported
 local Text = require("BEAST.StoreText")
 local sBad = Text.Serialise({ runs = 1, closes = 1, last = "x", fraction = 0.07, id = 9007199254740992 })
 local tBadDisk = G.deepCopy(tDisk)
@@ -188,7 +171,7 @@ game()
 G.loadPlayer(tBadDisk)
 check(G.logHas("HookTestA: store round trip FAILED: fraction 0.07 (float), id 9007199254740992 (integer)"), "a wrong id: FAILED, logged as an error")
 
--- nothing logged every frame
+-- Ticks and hooks log nothing
 game()
 G.loadPlayer({})
 transition("introsequence", "startscreenglobe")
@@ -199,15 +182,12 @@ for _ = 1, 50 do
 end
 check(require("BEAST.Log").Count() == nLog, "no log line from ticks or hooks between world events")
 
------------------------------------------------------------------------
--- 0.2.0: HookTestA's tick costs a known 0.1 ms on the performance timer;
--- B's nothing; the profiler finds it (S21 build 2.4, Q7; Lilith on #37)
------------------------------------------------------------------------
+-- HookTestA's tick takes 0.1 ms on purpose, and the profiler must find it
 game()
 G.loadPlayer({})
 transition("introsequence", "startscreenglobe")
 local Profile = require("BEAST.Profile")
-G.nPerfStep = 0.01      -- every timer read moves the clock 0.01 ms
+G.nPerfStep = 0.01      -- every timer read adds 0.01 ms
 Profile.On()
 G.advance(100)
 local tA, tB

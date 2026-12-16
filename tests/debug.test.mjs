@@ -1,7 +1,7 @@
-// Node test of BEAST Debug's panel (packs/BEASTDebug .../debugcore.js; phase 1 plan step 9; spec 4.8):
-// closed it does nothing; open it asks Lua for newer log lines every ASK_MS; the log a page at a time;
-// the packs and the mods; Copy goes through Lua and its result shows on the button.
-// Run from the repo root:  node --test tests/
+// Test BEAST Debug's panel: the log, the packs, the mods and Copy.
+//
+// Usage: node --test tests/debug.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDebugPanel, ASK_MS, PAGE_LINES, KEEP, COPY_SHOW_MS } from '../packs/BEASTDebug/UI/UIGameface/js/mods/beastdebug/debugcore.js';
@@ -13,7 +13,7 @@ class El {
     get firstChild() { return this.childNodes[0] || null; }
     addEventListener(n, fn) { this.listeners[n] = fn; }
     click() { this.listeners.click(); }
-    // every text below this element, depth first
+    // Every text in this element and below
     texts() { return [this.textContent, ...this.childNodes.flatMap(c => c.texts())].filter(Boolean); }
     find(text) {
         if (this.textContent.startsWith(text)) return this;

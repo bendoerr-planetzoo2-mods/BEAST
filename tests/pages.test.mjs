@@ -1,14 +1,13 @@
-// BEAST's mod pages on the hub page (js/beast/pages.js; phase 4 plan 5d E1; Trade Center Master release 1 plan B4), on a
-// small fake DOM: a page is built when its mod asks for it; it shows only while the trade centre is open and closes
-// with it; one at a time; the X and Esc (the game's Cancel input, blocked) close it only; Lua's Show, Hide and Send;
-// the page's send to Lua; Lua's hub-close.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test js/beast/pages.js: mods' pages over the game's hub and park pages.
+//
+// Usage: node --test tests/pages.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createPages, CANCEL, DARKEN, ESC_GAP_MS, LAYERS, MAX_ERRORS, OPEN_CHECK_MS, PAUSE, TRADE_ROOT } from '../packs/BEAST/UI/UIGameface/js/beast/pages.js';
 
-// elements with classes, children, text and listeners; querySelector by one class
+// querySelector takes one class
 function node(tag = 'div') {
     const classes = new Set();
     const listeners = {};
@@ -72,7 +71,7 @@ function setup(extra = {}) {
     return { d, pages, reports, sent, timers, tick };
 }
 
-// a Cancel input as the game's Input.js dispatches it
+// The game's Cancel input
 const cancel = (pressed = true) => ({ inputName: CANCEL, button: { isPressed: () => pressed } });
 
 test('a page is built when its mod asks for it: the frame in the page, hidden; null for a page not declared', () => {
@@ -163,12 +162,11 @@ test('one page at a time: showing one closes the other ("another"); hide() and t
     a.element.querySelector('.BEAST_pageClose').dispatch('click');
     assert.equal(a.isShown(), false);
     assert.deepEqual(why, ['a:another', 'b:mod', 'a:x']);
-    // the card keeps its clicks, and the dim layer its clicks and wheel, from the game under them
+    // Clicks and the wheel don't reach the game
     assert.equal(a.element.dispatch('click').stopped, true);
     const w = s.d.doc.body.children[1].dispatch('wheel');
     assert.equal(w.stopped && w.prevented, true);
-    // the card's wheel: kept, and its default cancelled, as the game's Input.js cancels it on the document, so the hub
-    // page behind doesn't scroll (TCM UI list item 5); its clicks and presses keep their default (its text boxes)
+    // The wheel mustn't scroll the hub page. Clicks must still work in the page's text boxes.
     const cw = a.element.dispatch('wheel');
     assert.equal(cw.stopped && cw.prevented, true, 'the card\'s wheel scrolls nothing behind it');
     const cc = a.element.dispatch('click');
@@ -248,7 +246,7 @@ test('the game\'s onShouldBlockInput is hooked once, when the first page is buil
     assert.equal(added.length, 1);
     assert.equal(added[0], s.pages.blockInput);
     assert.equal(s.pages.useInput({ add: fn => added.push(fn) }), false, 'once');
-    // Input.js without the signal: reported
+    // Input.js has no signal
     const t = setup({ loadInput: async () => ({}) });
     t.pages.handle('Tcm').get('SalesDesk');
     await new Promise(r => setImmediate(r));
@@ -309,7 +307,7 @@ test('a listener that throws is switched off after MAX_ERRORS errors, reported t
         `Tcm error page event listener switched off after ${MAX_ERRORS} errors; last: bad`]);
 });
 
-// ----- ZBM plan B6: park pages -----
+// Park pages
 const PARK_MODS = [
     { name: 'Zbm', pages: [{ name: 'Main', title: 'Zoo Breeding Master', where: 'park', width: 98 }, { name: 'Desk', title: 'A hub page' }] },
 ];
@@ -390,7 +388,7 @@ test('Esc in a zoo is the game\'s PauseMenu input: it closes a park page; one pr
     assert.equal(s.pages.blockInput(pause), true, 'blocked: no pause menu');
     assert.equal(p.isShown(), false);
     assert.deepEqual(why, ['esc']);
-    // the settings page over the mod's page: Cancel and PauseMenu from one press close the top one only
+    // One Esc press can send both Cancel and PauseMenu, and must close only the top page
     p.show();
     const over = s.pages.beastPage('Settings', 'BEAST settings');
     over.show();
@@ -411,7 +409,7 @@ test('Esc in the trade centre sends PauseMenu then Cancel: the press that closes
     const s = setup({ now: () => now });
     s.d.open();
     const p = s.pages.handle('Tcm').get('SalesDesk');
-    // a slow onHide: the gap counts from the end of the close
+    // The gap starts after a slow onHide
     p.onHide(() => { now += ESC_GAP_MS + 50; });
     const pause = () => ({ inputName: PAUSE, button: { isPressed: () => true } });
     for (const [first, second] of [[pause, cancel], [cancel, pause]]) {
@@ -424,7 +422,7 @@ test('Esc in the trade centre sends PauseMenu then Cancel: the press that closes
         now += ESC_GAP_MS;
         assert.equal(s.pages.blockInput(second()), false, 'the next press is the game\'s');
     }
-    // a page closed another way blocks nothing
+    // A page closed without Esc
     p.show();
     p.hide();
     assert.equal(s.pages.blockInput(cancel()), false);

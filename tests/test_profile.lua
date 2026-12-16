@@ -1,23 +1,16 @@
------------------------------------------------------------------------
---  Offline test of BEAST's profiler (phase 2 plan step 8, 3.8; spec
---  4.8): off, the dispatcher reads no timer and a tick only its budget's;
---  on, each mod's hook and tick code is timed per game frame, as self
---  time: an around without what fnNext ran (the game's original), a hook
---  without a hook that ran inside it, BEAST's tick runner without the
---  ticks; the times add up. The cached around list is rebuilt when a
---  hook goes off. The performance timer is a stand-in: code costs what
---  it adds to G.nPerf.
---  Run from the repo root:  lua.exe tests\test_profile.lua
------------------------------------------------------------------------
+-- Test BEAST.Profile: how long each mod's hooks and ticks take per frame. A hook's time leaves
+-- out other hooks it runs, and an around's leaves out the original.
+--
+-- Usage: lua5.3 tests/test_profile.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
--- the game's Lua numbers are 32-bit floats (spec 2.73): sums drift in the sixth digit
+-- The game's Lua uses 32-bit floats, so sums drift slightly
 local function near(a, b)
 	return type(a) == "number" and math.abs(a - b) <= 1e-4 * math.max(1, math.abs(b))
 end
 
--- a game module: Advance costs 1 ms; Other.Ping costs nothing of its own
 local function buildThing()
 	local t = {}
 	t.Advance = function(self, n)
@@ -40,8 +33,7 @@ local function game()
 	G.reset()
 	package.preload["Game.Thing"] = function() return buildThing() end
 	package.preload["Game.Other"] = function() return buildThing() end
-	-- ProfMod: before 0.3 ms, around 0.2 ms of its own, after 0.1 ms plus a call into Game.Other (hooked by
-	-- NestMod, 0.05 ms), a tick of 0.5 ms
+	-- ProfMod's after calls Ping, which NestMod hooks
 	pack("ProfMod", { name = "ProfMod", version = "0.1.0", needsBEAST = "0.1",
 		tick = { where = "any", budgetMs = 1, fn = function() G.nPerf = G.nPerf + 0.5 end } }, function(fnAdd)
 		fnAdd({ module = "Game.Thing", func = "Advance",
@@ -56,7 +48,7 @@ local function game()
 	return require("BEAST.Profile"), require("Game.Thing")
 end
 
--- timer reads, counted
+-- Counts timer reads
 local nReads = 0
 local fnTimer = api.time.GetPerformanceTimer
 api.time.GetPerformanceTimer = function()
@@ -73,9 +65,7 @@ local function row(t, sMod, sWhat)
 	return nil
 end
 
------------------------------------------------------------------------
--- 1. Off: the hooks read no timer; a tick reads only its budget's
------------------------------------------------------------------------
+-- While off, the profiler reads no timer
 local Profile, Thing = game()
 check(not Profile.IsOn(), "off by default")
 nReads = 0
@@ -88,9 +78,7 @@ G.advance(1)
 local nTickReads = nReads
 check(nTickReads == 2, "off: a frame reads the timer only for the tick's budget (2): " .. nTickReads)
 
------------------------------------------------------------------------
--- 2. On: self times, per game frame, adding up
------------------------------------------------------------------------
+-- Each hook and tick gets its own time, and the times add up
 Profile.On()
 for _ = 1, 10 do
 	G.advance(1)
@@ -123,9 +111,7 @@ local tLines = Profile.Lines(3)
 check(tLines[1]:find("profiler on: 11 game frames; mods ", 1, true) ~= nil and tLines[#tLines]:find("more", 1, true) ~= nil,
 	"Lines: a head and at most 3 rows: " .. tLines[1])
 
------------------------------------------------------------------------
--- 3. Off again: nothing more counted; Reset empties
------------------------------------------------------------------------
+-- Off again, the profiler counts nothing more
 Profile.Off()
 local nBefore = row(Profile.Report(), "ProfMod", "Game.Thing.Advance before").nCalls
 nReads = 0
@@ -136,9 +122,7 @@ check(G.logHas("profiler on") and G.logHas("profiler off after"), "on and off ar
 Profile.Reset()
 check(#Profile.Report().tRows == 0, "Reset empties the report")
 
------------------------------------------------------------------------
--- 4. The around list is kept, and built again when a hook goes off (Kitten on #21)
------------------------------------------------------------------------
+-- The list of arounds is kept, and rebuilt when a hook goes off
 local tTarget = BEASTState.tDispatch.tModules["game.thing"].tTargets.Advance
 Thing:Advance(1)
 local tFirst = tTarget.tActive
@@ -150,9 +134,7 @@ local nPerf = G.nPerf
 Thing:Advance(1)
 check(tTarget.tActive == false and near(G.nPerf - nPerf, 1.0), "built again: no around left; only the game's 1 ms ran")
 
------------------------------------------------------------------------
--- 5. Reset (or On) inside an open region leaves it right: the running count is never reset (Kitten on #36)
------------------------------------------------------------------------
+-- Reset, Off and On don't spoil a time that is being measured
 Profile.On()
 for _ = 1, 100 do
 	local tS, nA = Profile.Begin()
@@ -182,9 +164,7 @@ local tB2, nB2 = Profile.Begin()
 check(tB2 ~= nil and nB2 ~= nil, "Begin gives two values, no table (Kitten on #36)")
 Profile.End(tB2, nB2, "Two", "values")
 
------------------------------------------------------------------------
--- 6. Game code under an around stays with the region that called it; the count goes back to 0 (Old Man on #37)
------------------------------------------------------------------------
+-- The game's function counts towards the hook that called it
 Profile.Reset()
 local P = Profile.State()
 check(P.nOpen == 0 and P.nInner == 0, "no region open: the count is 0")
@@ -206,9 +186,7 @@ check(near(row(t6, "ModA", "before").nMs, 1.04), "the caller pays for the game c
 check(P.nOpen == 0 and P.nInner == 0, "the outermost region closed: the count back to 0, so it never grows large (32-bit floats, 2.73)")
 check(Profile.Report().nOpen == 0 and Profile.Lines()[1]:find("; open regions 0", 1, true) ~= nil, "the report shows the open regions (Kitten on #37)")
 
------------------------------------------------------------------------
--- 7. Three levels deep, and a timer that fails inside (Lilith on #37)
------------------------------------------------------------------------
+-- No time is counted twice, three levels deep or after a failed timer read
 Profile.Reset()
 local t1, n1 = Profile.Begin()
 G.nPerf = G.nPerf + 1.0
@@ -239,11 +217,8 @@ check(row(t8, "Fail", "b") == nil and near(row(t8, "Fail", "c").nMs, 0.1) and ne
 	"a failed timer read: that region is dropped, its own time falls to the region around it, nothing is counted twice")
 check(P.nOpen == 0 and P.nInner == 0, "and the count is back to 0")
 
------------------------------------------------------------------------
--- 8. The row total is a compensated sum: a guard that runs on CI's 64-bit Lua and on this 32-bit-float build alike
--- (Old Man on #37). At a total where the float's step is 2 ms (2^53 in doubles, 2^24 in floats) a plain total doesn't
--- move for a 1 ms add; the compensated one gains each
------------------------------------------------------------------------
+-- A large total must still grow by 1 ms. A plain sum stops growing at 2^24 in 32-bit floats
+-- and 2^53 in doubles.
 local nWarm = (2 ^ 24 + 1 == 2 ^ 24) and 2 ^ 24 or 2 ^ 53
 Profile.Reset()
 local tK, nK = Profile.Begin()

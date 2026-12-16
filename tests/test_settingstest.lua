@@ -1,10 +1,7 @@
------------------------------------------------------------------------
---  Offline test of SettingsTest (lab/SettingsTest; Trade Center
---  Master release 1 plan B2) with BEAST's settings: it reads its defaults
---  and BEAST's action pause at registration, and logs each change it
---  hears, its own and BEAST's.
---  Run from the repo root:  lua.exe tests\test_settingstest.lua
------------------------------------------------------------------------
+-- Test SettingsTest: it logs its settings, BEAST's pause, and every change to them.
+--
+-- Usage: lua5.3 tests/test_settingstest.lua
+
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/SettingsTest/Main/"
 local check = G.check

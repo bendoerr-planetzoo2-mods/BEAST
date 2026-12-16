@@ -1,22 +1,13 @@
------------------------------------------------------------------------
---  Offline test of the store (phase 2 plan step 4, 3.12, 3.13, G6; spec
---  4.12): the text form (Lilith's integers, floats and mixed keys; 3.0 a
---  float, deviation 9.4), a round trip through the profile across a
---  restart, parts, budgets, set-aside copies (the first and the newest,
---  Kitten), migrations, paced saves and the save at a world close,
---  RemovePlayer with a change waiting (Old Man), handles (A can't reach
---  B), the order of the packs' LoadPlayer hooks, other keys left alone,
---  and what BEAST Debug shows and copies.
---  The profile is the stand-in's (standins.lua G.loadPlayer, G.savePlayer,
---  G.removePlayer): G.tDisk is what a save wrote; a restart is a new
---  game started on it.
---  Run from the repo root:  lua.exe tests\test_store.lua
------------------------------------------------------------------------
+-- Test BEAST.Store: mods' data in the player's profile. G.tDisk is the last save; loading it
+-- in a new game is a restart.
+--
+-- Usage: lua5.3 tests/test_store.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
 local tHandles = {}
-local QUIET_FRAMES = 60 * 4  -- Store.QUIET s at 60 frames a second; checked against Store.QUIET below
+local QUIET_FRAMES = 60 * 4  -- Store.QUIET in frames
 
 local function storeMod(sName, tStore, tMore)
 	local t = { name = sName, version = "0.1.0", needsBEAST = "0.1", store = tStore }
@@ -26,7 +17,7 @@ local function storeMod(sName, tStore, tMore)
 	return t
 end
 
--- a game start with these mods; each one's handle in tHandles (false: skipped)
+-- Starts a game with these mods. tHandles[name] is false if the mod was skipped.
 local function game(tMods)
 	G.reset()
 	tHandles = {}
@@ -70,9 +61,7 @@ local function allStrings(t)
 	return true
 end
 
------------------------------------------------------------------------
--- 1. The text form (BEAST.StoreText)
------------------------------------------------------------------------
+-- Values turn into text and back exactly
 game({})
 local Text = require("BEAST.StoreText")
 
@@ -87,7 +76,7 @@ local sMixed = Text.Serialise(tMixed)
 check(sMixed == "{1=\"a\",1.5=0,2=\"b\",\"a\"=false,\"z\"=true}", "number keys first, in numeric order, then string keys (Lilith): " .. tostring(sMixed))
 check(Text.Serialise(tMixed) == sMixed, "and the same every time")
 
-local nBig = 9007199254740993 -- 2^53 + 1: not exact as a double
+local nBig = 9007199254740993 -- 2^53 + 1, which a double can't hold
 local tNums = { id = nBig, max = math.maxinteger, min = math.mininteger, f = 0.07, h = 2.5, n = -1.25, tiny = 1e-07, whole = 3.0, huge = 1e20, neg0 = -3.0 }
 local sNums = Text.Serialise(tNums)
 check(string.find(sNums, "\"id\"=9007199254740993", 1, true) ~= nil, "an integer is written as %d (Lilith): " .. sNums)
@@ -161,9 +150,7 @@ check(Text.Checksum("") == "811c9dc5" and Text.Checksum("a") == "e40c292c" and T
 	"the checksum is 32-bit FNV-1a (its test values)")
 check(Text.Checksum(string.rep("ab", 5000)) ~= Text.Checksum(string.rep("ab", 4999) .. "ba"), "the checksum reads across its chunks")
 
------------------------------------------------------------------------
--- 2. A round trip through the profile, across a restart
------------------------------------------------------------------------
+-- A slot reads back exactly after a restart
 local nReady = 0
 local tReadyGot = nil
 local function keeper(tMore)
@@ -214,7 +201,7 @@ check(math.type(tLoaded.id) == "integer" and tLoaded.id == nBig, "a 64-bit integ
 check(nReady == 1 and same(tReadyGot, tValue), "onReady got the loaded table")
 check(G.logHas("store: profile loaded (load 1): 1 slots"), "the load is logged")
 
--- the game's own LoadPlayer after BEAST's: BEAST reads the loader's data
+-- BEAST loads the right data even if the game's own LoadPlayer runs last
 game({ keeper() })
 G.bMainPlayerLast = true
 G.loadPlayer(G.deepCopy(tDisk))
@@ -223,9 +210,7 @@ tHandles.Keeper.store.Set({ after = true })
 check(G.savePlayer().BEAST.Keeper ~= nil and same(tHandles.Keeper.store.Get(), { after = true }) and G.tDisk.BEAST.Keeper.n == tostring(#"{\"after\"=true}"),
 	"and its save lands in the table the game saves")
 
------------------------------------------------------------------------
--- 3. Parts, budgets, bad registrations
------------------------------------------------------------------------
+-- Long slots are split into parts, and slots over their budget are refused
 game({ keeper() })
 G.loadPlayer({})
 local sLong = string.rep("0123456789", 7000)
@@ -275,9 +260,7 @@ check(type(tHandles.Fine) == "table" and require("BEAST.Core").Mod("Fine").tStor
 	and math.type(require("BEAST.Core").Mod("Fine").tStore.nBudget) == "integer", "a budget written 4e3 is taken as 4000")
 check(type(tHandles.NoStore) == "table" and tHandles.NoStore.store == nil, "a mod without a store gets a handle without one")
 
------------------------------------------------------------------------
--- 4. Handles: A can't reach B; . and :; a dropped mod's handle
------------------------------------------------------------------------
+-- A mod can reach only its own slot
 game({ storeMod("Alpha", {}), storeMod("Beta", {}) })
 G.loadPlayer({})
 local hA, hB = tHandles.Alpha, tHandles.Beta
@@ -303,9 +286,7 @@ check(bDrop == nil and sDrop == "the mod was skipped" and select(2, hDropped.sto
 	"a mod its pack dropped (AddBEASTMod threw after it) has a handle that refuses")
 check(G.savePlayer().BEAST == nil, "and nothing of it is saved")
 
------------------------------------------------------------------------
--- 5. Bad slots set aside: the first and the newest (Kitten)
------------------------------------------------------------------------
+-- A bad slot is set aside, not lost. BEAST keeps the first and the newest.
 local function corrupt(tDiskIn, sMod, sNew)
 	local t = G.deepCopy(tDiskIn)
 	t.BEAST[sMod].P1 = sNew or (string.sub(t.BEAST[sMod].P1, 1, -2) .. "]")
@@ -348,7 +329,7 @@ local sDescribe = Store.Describe(require("BEAST.Core").Mod("Keeper"))
 check(string.find(sDescribe, "set aside: first ", 1, true) ~= nil and string.find(sDescribe, "newest ", 1, true) ~= nil,
 	"BEAST Debug shows the set-aside copies' sizes: " .. sDescribe)
 
--- other bad records
+-- Other bad records
 local function badLoad(tRecordIn, sReason, sWhat)
 	game({ keeper() })
 	G.loadPlayer({ BEAST = { Keeper = tRecordIn } })
@@ -363,7 +344,7 @@ badLoad({ v = "1", sum = Text.Checksum("{}"), n = "2", N = "2", P1 = "{}" }, "pa
 badLoad({ v = "1", sum = Text.Checksum("{x}"), n = "3", N = "1", P1 = "{x}" }, "its text doesn't read", "text that doesn't read")
 badLoad({ v = "1", sum = Text.Checksum("{}"), n = "2", N = "5000", P1 = "{}" }, "claims 5000 parts", "a record claiming too many parts")
 
--- _aside that isn't BEAST's: the bad slot stays where it is, and is never written over
+-- _aside isn't BEAST's, so the bad slot stays where it is
 game({ keeper() })
 local tWeird = { BEAST = { Keeper = "junk", _aside = "someone else's" } }
 G.loadPlayer(tWeird)
@@ -377,9 +358,7 @@ check(string.find(sWeirdState, "at load: bad, left in place (not saved over): th
 tDisk = G.savePlayer()
 check(tDisk.BEAST.Keeper == "junk" and tDisk.BEAST._aside == "someone else's", "and the bad slot is never written over")
 
------------------------------------------------------------------------
--- 6. Versions and migrations
------------------------------------------------------------------------
+-- Older data is migrated, and the record from before is kept
 local function diskWith(sMod, tStored, nVersion)
 	local sText = Text.Serialise(tStored)
 	return { BEAST = { [sMod] = { v = tostring(nVersion), sum = Text.Checksum(sText), n = tostring(#sText), N = "1", P1 = sText } } }
@@ -403,7 +382,6 @@ check(same(tDisk.BEAST._aside.Keeper.premigrate.record, tPreWant) and tDisk.BEAS
 	"the save keeps the pre-migration record, not counted as a set-aside copy")
 check(string.find(require("BEAST.Store").DataText(), "Before migration Keeper (from v1, BEAST 0.1.0): v1, ", 1, true) ~= nil,
 	"Copy BEAST data copies it")
--- the next migration replaces it
 game({ keeper({ version = 3, migrate = function(t) t.three = true; return t end }) })
 G.loadPlayer(G.deepCopy(tDisk))
 tPre = G.tPlayer.tData.BEAST._aside.Keeper.premigrate
@@ -429,9 +407,7 @@ game({ storeMod("Small", { budget = 20, version = 2, migrate = function(t) t.pad
 G.loadPlayer(diskWith("Small", { a = 1 }, 1))
 check(string.find(G.tPlayer.tData.BEAST._aside.Small.first.why, "over the budget of 20", 1, true), "migrated data over budget: set aside")
 
------------------------------------------------------------------------
--- 7. Paced saves (4.12d): one for a burst, at most 30 s, unchanged Sets
------------------------------------------------------------------------
+-- BEAST asks for a save 4 s after the last change, or after 30 s of changes
 check(QUIET_FRAMES == 60 * Store.QUIET and Store.MAX_WAIT == 30 and Store.RETRY == 30, "the waits are 4.12d's: 4 s quiet, at most 30 s")
 game({ keeper() })
 G.loadPlayer({})
@@ -467,7 +443,7 @@ local nAsked = G.nSaveRequests
 G.advance(60 * Store.RETRY + 2)
 check(G.nSaveRequests == nAsked + 1 and G.logHas("no profile save came 30 s after the last ask"), "no save came: asked again after 30 s")
 
--- a request made between the ask and the save doesn't bring another save
+-- A change the save already has doesn't ask for another
 h.store.Set({ fresh = 2 })
 G.advance(QUIET_FRAMES + 1)
 h.store.Set({ fresh = 3 })
@@ -476,14 +452,14 @@ nAsked = G.nSaveRequests
 G.advance(60 * 40)
 check(G.nSaveRequests == nAsked and same(Text.Parse(G.tDisk.BEAST.Keeper.P1), { fresh = 3 }), "a change the save already carried asks for nothing more")
 
--- the save request throws: logged, the game goes on
+-- If the save request throws, the game goes on
 G.bSaveThrows = true
 h.store.Set({ fresh = 4 })
 G.advance(QUIET_FRAMES + 1)
 check(G.logHas("store: RequestSaveMainPlayer failed (changes stopped for 4 s): "), "a throwing save request is logged")
 G.bSaveThrows = false
 
--- no clock: paced by frames
+-- Without a clock, BEAST counts frames
 game({ keeper() })
 G.loadPlayer({})
 G.bNoClock = true
@@ -491,7 +467,7 @@ tHandles.Keeper.store.Set({ a = 1 })
 G.advance(QUIET_FRAMES + 1)
 check(G.nSaveRequests == 1 and G.logHas("store saves are paced by frames"), "without the clock, saves are paced by frames, logged")
 
--- no require every frame
+-- The store mustn't call require every frame, because BEAST's re-checks every hook
 game({ keeper() })
 G.loadPlayer({})
 tHandles.Keeper.store.Set({ a = 1 })
@@ -506,9 +482,7 @@ G.advance(10)
 require = fnRequire
 check(nRequires == 0, "the store's frame check calls require " .. nRequires .. " times in ten frames")
 
------------------------------------------------------------------------
--- 8. A save at every world close, after the mods' close handlers
------------------------------------------------------------------------
+-- Closing a world asks for a save at once
 local hCloser = nil
 game({
 	keeper(),
@@ -533,14 +507,14 @@ check(G.nSaveRequests == 1 and G.logHas("store: a profile save asked for (world 
 G.savePlayer()
 check(same(Text.Parse(G.tDisk.BEAST.Closer.P1), { closedAt = "park-close" }), "a change made in a mod's close handler is in that save")
 
--- mods off (a fail-safe stage): the store still saves at a close
+-- That also works with mods off
 G.advance(1)
 tHandles.Keeper.store.Set({ late = true })
 require("BEAST.FailSafe").Stage("e", "test")
 G.GameScript:TransitionToNewWorld("startscreenglobe", "franchise")
 check(G.nSaveRequests == 2, "with mods off, the store still saves at a world close")
 
--- the quit: its closes come first, then shutdown
+-- A quit closes the world before the shutdown
 game({ keeper() })
 G.loadPlayer({})
 G.advance(1)
@@ -551,9 +525,8 @@ check(G.nSaveRequests == 1 and G.logHas("warn BEAST: store: changes waiting at t
 G.advance(5)
 check(G.nDriven == 0, "the fallback inside OnPrepareToShutdown only asks: BEAST never calls the game's scheduler step (runbook 8.11)")
 
--- the quit's first sign (2.83; plan deviation 9.7): the world goes to none, outside a switch.
--- The closes come then and ask like any close; no save starts after none, so in game it is lost
--- (4.12d; runbook 8.11). Every page view goes
+-- A quit first sets the world to none. The game starts no save after that, so waiting changes
+-- are lost.
 game({ keeper() })
 G.loadPlayer({})
 G.advance(1)
@@ -575,7 +548,7 @@ check(G.tDisk.BEAST._last.after == "hub-close" and same(Text.Parse(G.tDisk.BEAST
 G.quit()
 check(G.nSaveRequests == 1 and G.logHas("world event shutdown (none, quitting)"), "OnPrepareToShutdown then sends only shutdown; nothing more to save")
 
--- a park quit: the park closes when the world goes to none and asks like any close
+-- A quit from a park does the same
 game({ keeper() })
 G.loadPlayer({})
 G.advance(1)
@@ -592,9 +565,7 @@ G.quit()
 G.advance(12)
 check(G.nDriven == 0, "nor in a park quit, before or after OnPrepareToShutdown")
 
------------------------------------------------------------------------
--- 9. RemovePlayer, and loading again (Old Man)
------------------------------------------------------------------------
+-- RemovePlayer keeps waiting changes, and the profile can load again
 nReady = 0
 game({ keeper() })
 G.loadPlayer({})
@@ -616,9 +587,7 @@ check(G.logHas("store: LoadPlayer for a second player without RemovePlayer") and
 G.Main.CallOnContent("RemovePlayer", { tData = {} })
 check(tHandles.Keeper.store.Ready(), "and so is RemovePlayer for a player BEAST didn't load")
 
------------------------------------------------------------------------
--- 10. Other keys left alone; nothing written without stores; a bad area
------------------------------------------------------------------------
+-- BEAST leaves data that isn't its own alone
 local tOtherDisk = {
 	BEAST = { Gone = { v = "1", sum = "00000000", n = "2", N = "1", P1 = "{}" }, NotAMod = "x" },
 	Settings = { 1, 2, 3 },
@@ -646,9 +615,7 @@ nReady = 0
 G.loadPlayer({})
 check(nThrowReady == 1 and nReady == 1 and G.logHas("Thrower: store onReady failed: "), "an onReady that throws is logged; the other mods' run")
 
------------------------------------------------------------------------
--- 11. What BEAST Debug shows and copies
------------------------------------------------------------------------
+-- BEAST Debug shows and copies every slot
 game({ keeper(), storeMod("Small", { budget = 100 }) })
 G.loadPlayer(G.deepCopy({ BEAST = { Small = "junk", Other = "x" } }))
 tHandles.Keeper.store.Set({ shown = "yes" })
@@ -668,7 +635,7 @@ check(string.find(sData, "\nBEAST's last save before this load: none recorded\n"
 	and string.find(sData, "BEAST's last save: start 1, load 1, SavePlayer call 1 that start, after the world event none (BEAST 0.1.0)", 1, true) ~= nil,
 	"Copy BEAST data shows the last save before this load, and BEAST's last save")
 
--- the total under tData.BEAST: a warning past the 1 MB X11 proved (Kitten on #24)
+-- BEAST warns when its data passes 1 MB, the most tested in the game
 game({ keeper() })
 G.loadPlayer({ BEAST = { Other = string.rep("x", 1048576) } })
 check(not G.logHas("characters under tData.BEAST"), "exactly 1 MB: no warning")
@@ -683,9 +650,7 @@ check(string.find(sData, "Slot Keeper: v1, 15 characters, checksum ok\n{\"shown\
 check(string.find(sData, "Set aside Small (first, BEAST 0.1.0): the slot is a string", 1, true) ~= nil, "set-aside copies, with why")
 check(string.find(sData, "Slot Other: bad record: the slot is a string", 1, true) ~= nil, "a key that isn't a record is shown as it is")
 
------------------------------------------------------------------------
--- 12. The page store: a page gets its mods' slots, writes, and answers
------------------------------------------------------------------------
+-- A page can read and write its mods' slots
 local function pageMod(sName, tStore)
 	return storeMod(sName, tStore, { hub = { scripts = { "js/mods/" .. string.lower(sName) .. "/main.js" } } })
 end
@@ -723,7 +688,7 @@ tMsgs = storeMsgs()
 check(#tMsgs == 1 and tMsgs[1].id == 7 and tMsgs[1].ok == true and tMsgs[1].why == "" and tMsgs[1].text == "{\"dim\"=false,\"n\"=2.5}",
 	"a page write is taken and answered at once with Lua's value, in BEAST's order")
 check(same(tHandles.Paged.store.Get(), { dim = false, n = 2.5 }), "Lua's Get sees the page's write")
--- the page writes Lua's number keys back bare (storecore.js, Kitten on #25): Lua keeps them numbers
+-- The page sends number keys without quotes
 oView.tListeners.BEAST_StoreSet[1]("Paged\t12\t{\"byId\"={12=\"Zed\",9007199254740993=\"Fola\"}}")
 storeMsgs()
 local tById = tHandles.Paged.store.Get().byId
@@ -773,11 +738,7 @@ tMsgs = storeMsgs()
 check(#tMsgs == 1 and tMsgs[1].ready == false, "RemovePlayer: the page hears the slot isn't loaded")
 check(getmetatable(require("BEAST.Store").State().tViews).__mode == "k", "views are held weakly (4.18)")
 
------------------------------------------------------------------------
--- 13. Review point A (Kitten on #27): mods off; BEAST's last save
------------------------------------------------------------------------
--- mods off (a fail-safe stage before LoadPlayer, as stages a and b): slots
--- load and are checked, but no mod code runs and no mod write is taken
+-- With mods off, slots load but no mod code runs
 local nMigrations, nReadies = 0, 0
 local tOldDisk = diskWith("Keeper", { old = true }, 1)
 tOldDisk.BEAST.Small = "junk"
@@ -802,7 +763,7 @@ game({ keeper({ version = 2, migrate = function(t) nMigrations = nMigrations + 1
 G.loadPlayer(G.deepCopy(tDisk))
 check(nMigrations == 1 and tHandles.Keeper.store.Get().migrated == true, "the next load with mods on migrates it")
 
--- a mod skipped after fnAdd gave it its handle (its overlay fails at start): no store code, no writes (Old Man on #27)
+-- The same for a mod skipped after it got its handle
 nMigrations, nReadies = 0, 0
 G.reset()
 tHandles = {}
@@ -822,7 +783,7 @@ check(nMigrations == 0 and nReadies == 0 and bGhost == nil and sGhost == "the mo
 check(string.find(require("BEAST.Store").Describe(require("BEAST.Core").Mod("Ghost")), "at load: not migrated: the mod was skipped", 1, true) ~= nil
 	and same(G.savePlayer().BEAST.Ghost, tGhostRecord), "its older slot stays in place, unread and unchanged")
 
--- mods off, then the game loads the profile again: onReady doesn't run again (Old Man on #27)
+-- With mods off, loading the profile again doesn't run onReady again
 nReadies = 0
 game({ keeper({ onReady = function() nReadies = nReadies + 1 end }) })
 G.loadPlayer({})
@@ -832,7 +793,7 @@ G.removePlayer()
 G.loadPlayer(G.deepCopy(tReloadDisk))
 check(nReadies == 1, "after mods off, a reload runs no onReady: " .. nReadies)
 
--- BEAST's own record of each save: the last world event it had sent
+-- Each save records the last world event
 game({ keeper() })
 G.loadPlayer({})
 G.advance(1)
@@ -848,7 +809,7 @@ game({ { name = "NoStore", version = "0.1.0", needsBEAST = "0.1" } })
 G.loadPlayer({})
 check(G.savePlayer().BEAST == nil, "no mod uses the store: no _last, nothing added to the profile")
 
--- the record the quit's save wrote is kept at the next load, before that start's own saves replace it (Old Man on #27)
+-- The next load keeps that record until its own first save
 game({ keeper() })
 G.loadPlayer({})
 G.advance(1)
@@ -866,12 +827,12 @@ local tNextDisk = G.savePlayer()
 check(tNextDisk.BEAST._last.after == "hub-open" and tNextDisk.BEAST._last.start == "2", "this start's first save replaces the record on disk (start 2)")
 check(string.find(require("BEAST.Store").DataText(), "\nBEAST's last save before this load: start 1, load 1, SavePlayer call 1 that start, after the world event shutdown", 1, true) ~= nil,
 	"Copy BEAST data still shows the kept record after that save")
--- a profile reload in the same start keeps the start count
+-- Loading the profile again isn't a new start
 G.removePlayer()
 G.loadPlayer(G.deepCopy(tNextDisk))
 check(G.logHas("store: the last save before this load: start 2, load 1,") and G.logHas("; this is start 2"), "a reload in the same start: still start 2")
 
--- page views that may be gone get no pushes (Lilith on #27): a park's at its close, all at shutdown
+-- A closed page gets no pushes
 local function fakeView()
 	local o = { tSent = {} }
 	o.TriggerEventAtNextAdvance = function(self, sName, v) self.tSent[#self.tSent + 1] = { sName, v } end
@@ -882,7 +843,7 @@ local function sentCount(o)
 	o.tSent = {}
 	return n
 end
--- a full world change through a loading screen (as test_world.lua)
+-- A world change, through a loading screen
 local function transition(sOld, sNew, nLoading)
 	G.GameScript:TransitionToNewWorld(sOld, sNew)
 	G.sWorld, G.bNoWorldScript = "loadingscreen", true

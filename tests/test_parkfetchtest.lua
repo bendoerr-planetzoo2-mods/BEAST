@@ -1,9 +1,7 @@
------------------------------------------------------------------------
---  Offline test of ParkFetchTest (lab/ParkFetchTest; Zoo Breeding
---  Master release 1 plan B8) with BEAST: it registers, and its park script
---  is on the park page's list.
---  Run from the repo root:  lua.exe tests\test_parkfetchtest.lua
------------------------------------------------------------------------
+-- Test ParkFetchTest: its script is on the park page's list.
+--
+-- Usage: lua5.3 tests/test_parkfetchtest.lua
+
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/ParkFetchTest/Main/"
 local check = G.check

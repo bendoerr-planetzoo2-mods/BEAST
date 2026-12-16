@@ -1,7 +1,7 @@
-// Node test of BEAST's row-badge helper (js/beast/rowcore.js; phase 1 plan step 8; spec 4.7), on a small
-// fake DOM with recycled rows: a row re-rendered with its children dropped gets its badges back in the same
-// update, without the mods' code or a data read; one identity read per row per pass; two mods on one row.
-// Run from the repo root:  node --test tests/
+// Test js/beast/rowcore.js: mods' badges on the Market's and Storage's rows.
+//
+// Usage: node --test tests/rows.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRows, screenSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PASS_MS, SCAN_MS, REWORK_MS, STATS_MS, MAX_ERRORS,
@@ -64,7 +64,7 @@ class El {
 const MARKET = ['hubAnimalsData', 'animalMarketData', 'list'];
 const STORAGE = ['hubAnimalsData', 'animalStorageData', 'list'];
 
-// a page with n rows on one list; data: key "ctx/joined|prop" -> value
+// data: "list/row|field" -> value
 function fakePage(n = 3, list = MARKET) {
     let now = 1000;
     const frames = [];
@@ -109,13 +109,12 @@ function fakePage(n = 3, list = MARKET) {
         timeReattach: false,
     };
     const helper = createRows(env);
-    // one animation frame, ms after the last
     function frame(ms = PASS_MS) {
         now += ms;
         const run = frames.splice(0);
         for (const fn of run) fn();
     }
-    // the game re-renders a row (its data changed): afterUpdate for a component inside it
+    // The game redraws row i
     const update = i => options.afterUpdate({ base: rowEls[i].querySelector(HOST_SELECTOR) });
     return {
         helper, env, options, data, rowEls, reports, frame, setAnimal, update,
@@ -128,7 +127,7 @@ function fakePage(n = 3, list = MARKET) {
     };
 }
 
-// timers for the late repaint: run every one due by now
+// run() runs the timers that are due
 function timers(p) {
     const list = [];
     p.env.setTimeout = (fn, ms) => { list.push({ at: p.env.now() + ms, fn }); return list.length; };
@@ -180,16 +179,16 @@ test('a re-render that drops the box gets it back in the same update, with no da
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
     p.frame();
     const box = p.box(1);
-    p.host(1).removeChild(box);                    // preact re-renders the row and drops foreign children
+    p.host(1).removeChild(box);                    // a redraw drops the box
     assert.equal(p.box(1), null);
     p.resetReads();
-    p.options.afterUpdate({ base: p.host(1) });    // the same update's afterUpdate
+    p.options.afterUpdate({ base: p.host(1) });    // still the same redraw
     assert.equal(p.box(1), box, 'the cached box is back');
     assert.equal(p.reads(), 0, 'no DataStore read');
     assert.equal(a.n, 3, 'no mod code');
-    // the game updates rows about 250 times a game frame (2.75): still nothing
+    // The game updates rows about 250 times a frame
     for (let k = 0; k < 250; k++) p.options.afterUpdate({ base: p.host(k % 3) });
-    p.options.afterUpdate({ base: p.rowEls[0].parentNode });   // an update of the whole list
+    p.options.afterUpdate({ base: p.rowEls[0].parentNode });   // the whole list updates
     assert.equal(p.reads(), 0);
     assert.equal(a.n, 3);
     assert.equal(p.helper.stats().reattach, 1);
@@ -199,7 +198,7 @@ test('a pass reads only the rows that updated, one id each; mod code only when t
     const p = fakePage();
     const a = { n: 0 };
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
-    p.frame();                                     // the first scan: every row
+    p.frame();                                     // the first scan
     assert.equal(a.n, 3);
     p.resetReads();
     p.frame();
@@ -210,7 +209,7 @@ test('a pass reads only the rows that updated, one id each; mod code only when t
     p.frame();
     assert.equal(p.reads(), 2, 'two rows updated: one id read each');
     assert.equal(a.n, 3, 'same animals: no mod code');
-    p.setAnimal(1, 'Recycled');                    // the Repeater puts another animal in row 1, and re-renders it
+    p.setAnimal(1, 'Recycled');                    // the list puts another animal in row 1
     p.update(1);
     p.resetReads();
     p.frame();
@@ -224,7 +223,7 @@ test('a scan every SCAN_MS finds rows that never updated; an empty page costs tw
     const a = { n: 0 };
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
     p.frame();
-    p.setAnimal(1, 'Quiet');                       // changed with no update (as a row mounted without one)
+    p.setAnimal(1, 'Quiet');                       // no update for this row
     p.frame();
     assert.equal(a.n, 2, 'not seen before the scan');
     p.advance(SCAN_MS);
@@ -232,7 +231,7 @@ test('a scan every SCAN_MS finds rows that never updated; an empty page costs tw
     assert.equal(a.n, 3, 'the scan sees it');
     const q = fakePage(0);
     q.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
-    for (let k = 0; k < 125; k++) q.frame(8);      // one second of page frames at 125 fps
+    for (let k = 0; k < 125; k++) q.frame(8);      // one second at 125 fps
     const st = q.helper.stats();
     assert.equal(st.passes, 0, 'no updated rows: no passes');
     assert.ok(st.scans >= 2 && st.scans <= 3, `scans in a second: ${st.scans}`);
@@ -243,7 +242,7 @@ test('passes are capped at one every PASS_MS, however fast the page draws (2.76)
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
     p.frame();
     const n0 = p.helper.stats().passes;
-    for (let k = 0; k < 10; k++) {                 // a page at 250 fps whose rows update every frame (the Market, 2.75)
+    for (let k = 0; k < 10; k++) {                 // 250 fps, with a row update every frame
         p.update(k % 3);
         p.frame(4);
     }
@@ -361,7 +360,7 @@ test('a pass stops working rows out after PASS_BUDGET_MS; the rest follow in the
     const { PASS_BUDGET_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
     const p = fakePage(10);
     const a = { n: 0 };
-    // each render costs 1 ms of the page's time (Gene Lens's badges, now Gene Lens Master's, cost about 0.25 ms in S18)
+    // Each render takes 1 ms
     p.helper.addRowBadge({ mod: 'SlowMod', id: 's', screens: ['market'], render(row) { a.n += 1; p.advance(1); const el = new El('Slow'); el.textContent = String(row.get('name')); return el; } });
     p.frame();
     assert.equal(a.n, PASS_BUDGET_MS, 'the first scan works out as many rows as fit in the budget');
@@ -378,13 +377,13 @@ test('an update outside a row searches nothing; a scan follows within SCAN_SOON_
     const p = fakePage();
     const a = { n: 0 };
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
-    p.frame();                                     // the first scan: every row
+    p.frame();                                     // the first scan
     const list = p.rowEls[0].parentNode;
     let searches = 0;
     const search = list.querySelectorAll.bind(list);
     list.querySelectorAll = sel => { searches += 1; return search(sel); };
-    p.setAnimal(1, 'Sorted');                      // the list re-sorted: new animals, rows not updated one by one
-    for (let k = 0; k < 50; k++) p.options.afterUpdate({ base: list });   // the list and its parents update
+    p.setAnimal(1, 'Sorted');                      // a sort changes the animals
+    for (let k = 0; k < 50; k++) p.options.afterUpdate({ base: list });   // only the list updates
     assert.equal(searches, 0, 'no search for rows in the hook');
     p.frame();
     assert.equal(a.n, 3, 'not before SCAN_SOON_MS');
@@ -418,15 +417,15 @@ test('a component inside a row is looked up once; an element not yet in the page
     const host = p.host(0);
     const timer = new El('Timer');
     const parent = { get parentNode() { walks += 1; return host; }, classList: { contains: () => false } };
-    timer.parentNode = parent;                     // a timer label inside row 0, one level down
+    timer.parentNode = parent;                     // a label inside row 0
     const component = { base: timer };
     for (let k = 0; k < 100; k++) p.options.afterUpdate(component);
     assert.equal(walks, 1, 'the row is remembered for the component');
-    p.frame();                                     // the pass over row 0
-    const loose = new El('Loose');                 // rendered, not yet in the page
+    p.frame();
+    const loose = new El('Loose');                 // not in the page yet
     const later = { base: loose };
     p.options.afterUpdate(later);
-    p.host(1).appendChild(loose);                  // then mounted into row 1
+    p.host(1).appendChild(loose);                  // now in row 1
     p.resetReads();
     p.options.afterUpdate(later);
     p.frame();
@@ -442,12 +441,12 @@ test('a host the game replaced (left in a detached part that still has a parent)
     const oldHost = p.host(0);
     const box = p.box(0);
     assert.ok(box, 'the badge is in the first host');
-    const detached = new El('ListItem_content');   // the game re-renders the list item: the old part leaves the row
+    const detached = new El('ListItem_content');   // the game replaces the row's content
     detached.appendChild(oldHost);
     const newHost = new El(HOST_SELECTOR.slice(1));
     row.appendChild(newHost);
     assert.equal(oldHost.parentNode, detached, 'the old host still has a parent');
-    p.update(0);                                   // the row's own update
+    p.update(0);
     p.frame();
     assert.equal(box.parentNode, newHost, 'the box moved to the host now in the row');
     assert.equal(a.n, 2, 'same animal: no mod code');
@@ -495,7 +494,7 @@ test('the repaint method (S24 10.8 e): off makes none; opacity for REPAINT_HOLD_
     assert.equal(p.helper._repaintsQueued(), 0, 'off: the queue is spent');
 
     p.helper.setRepaint('opacity');
-    p.rowEls[1].style.opacity = '0.5';             // the row's own inline value (Kitten on #58)
+    p.rowEls[1].style.opacity = '0.5';             // the row's own value
     p.setAnimal(1, 'Third');
     p.update(1);
     p.frame();
@@ -555,7 +554,7 @@ test('a rework that gives the same badge keeps the element on the row and queues
     p.frame(REWORK_MS);
     assert.equal(p.box(0).childNodes[0], first, 'the same element stays');
     assert.equal(p.helper._repaintsQueued(), queued, 'nothing changed on screen: no repaint');
-    t.run();                                   // the first render's repaints, long due, ran
+    t.run();                                   // the first render's repaints
     const after = p.helper._repaintsQueued();
     p.data.set(`${['hubAnimalsData', 'animalMarketData', 'list', 0].join('/')}|age`, 4);
     p.frame(REWORK_MS);
@@ -581,7 +580,7 @@ test('a row that throws in a pass is reported once and the pass goes on to the o
     assert.ok(p.box(2).childNodes[0].textContent === 'AlphaMod:New2' && a.n > before, 'row 2 still worked out in the same pass');
 });
 
-// an element whose DOM lists its attributes, as a browser's does
+// Gives el an attribute list, as a browser does
 function withAttrs(el, attrs) {
     const list = Object.entries(attrs).map(([name, value]) => ({ name, value }));
     el.attributes = { length: list.length, item: i => list[i] };
@@ -614,7 +613,7 @@ test('passes and scans stop before a row that would pass PASS_BUDGET_MS, judged 
     const { PASS_BUDGET_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
     const p = fakePage(10);
     const a = { n: 0 };
-    // 0.8 ms a row: the old check (before each row, on the time spent) looked at 3 rows, 2.4 ms
+    // At 0.8 ms a row, two fit in the budget
     p.helper.addRowBadge({ mod: 'SlowMod', id: 's', screens: ['market'], render(row) { a.n += 1; p.advance(0.8); const el = new El('Slow'); el.textContent = String(row.get('name')); return el; } });
     let frames = 0;
     while (a.n < 10 && frames < 30) { p.frame(); frames += 1; }
@@ -633,14 +632,14 @@ test('a content change while the box waits for an older set still gets its own r
     p.box(0)._rect = { x: 10, y: 20, w: 100, h: 50 };
     const overlays = () => p.root.childNodes.filter(c => c.className === REPAINT_CLASS);
     p.advance(REPAINT_MS[0]);
-    t.run();                                  // the first set's 2.5 s repaint; its 5 s entry still pending
+    t.run();                                  // the first set's 2.5 s repaint; its 5 s one is still due
     const first = p.helper.stats().repaints;
-    p.advance(4000 - REPAINT_MS[0]);          // 4 s after the first queue: the row's animal changes
+    p.advance(4000 - REPAINT_MS[0]);          // 4 s after the first set
     p.setAnimal(0, 'Other');
     p.update(0);
     p.frame();
     p.box(0)._rect = { x: 10, y: 20, w: 100, h: 50 };
-    p.advance(REPAINT_MS[1] - 4000);          // the old set's 5 s entry: 1 s after the change
+    p.advance(REPAINT_MS[1] - 4000);          // the first set's 5 s repaint
     t.run();
     p.advance(REPAINT_MS[0] - (REPAINT_MS[1] - 4000));   // 2.5 s after the change
     t.run();

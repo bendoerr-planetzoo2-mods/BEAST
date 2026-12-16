@@ -1,8 +1,7 @@
------------------------------------------------------------------------
---  Offline test of BEAST's core (phase 1 plan step 1): booting once,
---  the log ring, registration (spec 4.1, plan 5a) and the version rule
---  (plan 3.9). Run from the repo root:  lua.exe tests\test_core.lua
------------------------------------------------------------------------
+-- Test BEAST.Core: start-up, mod registration, version checks and the log.
+--
+-- Usage: lua5.3 tests/test_core.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -32,9 +31,7 @@ local function beastEntries()
 	return n
 end
 
------------------------------------------------------------------------
--- 1. Packs before and after BEAST both register; BEAST boots once
------------------------------------------------------------------------
+-- Packs before and after BEAST can both register
 G.reset()
 G.addPack("AlphaMod", G.modPack(function(fnAdd) fnAdd(mod("AlphaMod", { version = "1.0.0" })) end))
 G.addPack("ZuluMod", G.modPack(function(fnAdd)
@@ -57,20 +54,16 @@ check(Core.Mods()[1].tHub == nil and type(tZulu.fnOnPage) == "function", "no hub
 check(G.logHas("BEAST 0.1.0 booted") and G.logHas("2 mods registered from 2 AddBEASTMod entries: AlphaMod 1.0.0, ZuluMod 0.2.0"),
 	"boot and registration logged")
 
--- Setup called again: registration kept
 G.Main.CallOnContent("Setup")
 check(#Core.Mods() == 2 and G.logHas("Setup ran again; registration kept"), "a second Setup keeps the registry")
 
--- the database file and BEAST.Core run again after registration (2.46)
 G.rerun("Database.BEASTLuaDatabase")
 G.rerun("BEAST.Core")
 G.rerun("Database.BEASTLuaDatabase")
 check(BEASTState.nRuns == 3 and BEASTState.bBooted and #require("BEAST.Core").Mods() == 2, "file run again: boot and registry kept")
 check(G.logHas("database file ran 3 times; boot kept from the first run"), "the extra runs are logged")
 
------------------------------------------------------------------------
--- 2. The files run again between AddContentToCall and Setup
------------------------------------------------------------------------
+-- Registration still works if the files run again before Setup
 G.reset()
 G.addPack("AlphaMod", G.modPack(function(fnAdd) fnAdd(mod("AlphaMod")) end))
 G.start({ "AlphaMod", "BEAST" }, function()
@@ -83,9 +76,7 @@ check(names(require("BEAST.Core").Mods()) == "AlphaMod", "registration works aft
 check(beastEntries() == 1, "BEAST's entry inserted once even when AddContentToCall runs twice")
 check(BEASTState.nRuns == 2, "two runs counted")
 
------------------------------------------------------------------------
--- 3. The version rule (3.9; owner 2026-12-03: same major, at least the version)
------------------------------------------------------------------------
+-- A mod loads only if BEAST has the same major version as needsBEAST and isn't older
 Core = require("BEAST.Core")
 local tParse = {
 	{ "0.1", "0.1.0" }, { "0.1.0", "0.1.0" }, { "1", "1.0.0" }, { "00.01", "0.1.0" }, { "0.10", "0.10.0" },
@@ -134,9 +125,7 @@ for _, c in ipairs(tRule) do
 	end
 end
 
------------------------------------------------------------------------
--- 4. Bad tables are skipped and logged; none raises
------------------------------------------------------------------------
+-- A bad mod table is skipped and logged, and never throws
 G.reset()
 local tBad = {
 	{ nil, "AddBEASTMod gave a nil" },
@@ -180,9 +169,7 @@ for _, c in ipairs(tBad) do
 end
 check(G.logHas("3 mods registered from 1 AddBEASTMod entries") and G.logHas("20 skipped"), "the summary line counts them")
 
------------------------------------------------------------------------
--- 5. A mod whose AddBEASTMod throws doesn't stop the packs after it
------------------------------------------------------------------------
+-- If one pack's AddBEASTMod throws, the packs after it still register
 G.reset()
 G.addPack("AlphaMod", G.modPack(function(fnAdd) fnAdd(mod("AlphaMod")) end))
 G.addPack("BrokenMod", G.modPack(function(fnAdd)
@@ -204,9 +191,7 @@ end
 check(bSkippedFirst, "and listed as skipped, with why")
 check(G.logHas("an AddBEASTMod threw") and G.logHas("BrokenFirst registered before the error included") and G.logHas("broken on purpose"), "the throw is logged, naming the dropped mod")
 
------------------------------------------------------------------------
--- 6. BEAST.Core fails to load: the game runs as without BEAST
------------------------------------------------------------------------
+-- If BEAST.Core fails to load, the game runs as without BEAST
 G.reset()
 package.preload["BEAST.Core"] = function() error("core broken on purpose") end
 G.addPack("AlphaMod", G.modPack(function(fnAdd) fnAdd(mod("AlphaMod")) end))
@@ -216,9 +201,7 @@ check(api.beast == nil and BEASTState.bBooted == nil, "nothing booted")
 check(string.find(tostring(BEASTState.sBootError), "core broken on purpose", 1, true) ~= nil, "the reason is kept: " .. tostring(BEASTState.sBootError))
 check(#G.contentList() == 1, "BEAST joined nothing; only the mod's entry is in the list")
 
------------------------------------------------------------------------
--- 7. The log ring
------------------------------------------------------------------------
+-- The log keeps the newest 500 lines
 G.reset()
 G.start({ "BEAST" })
 local Log = require("BEAST.Log")

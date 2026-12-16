@@ -1,11 +1,7 @@
------------------------------------------------------------------------
---  Offline test of the launcher swap and the mod list (phase 1 plan
---  step 4; spec 4.3, 4.4, 4.18): the hub and park pages swapped, others
---  not; FrontEndUI loaded twice (2.57) still swaps; a controller created
---  before BEAST's hook (2.52) swaps through its own Load; no swap when
---  the check fails; the list pushed once per view and answered on ask;
---  page objects held only weakly.  Run:  lua.exe tests\test_swap.lua
------------------------------------------------------------------------
+-- Test BEAST.Swap: replacing the game's hub and park pages, and sending them the list of mods.
+--
+-- Usage: lua5.3 tests/test_swap.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -27,7 +23,6 @@ local function packs()
 	G.tOverlayRules.ZuluModUI = { bLoadThrows = true }
 end
 
--- a page controller module, as the game's: a subclass of ViewWrapper (2.52)
 local function controller(sName)
 	package.preload[sName] = function() return G.subclass(require("UI2.ViewWrapper")) end
 	return require(sName)
@@ -69,9 +64,7 @@ local function count(t)
 	return n
 end
 
------------------------------------------------------------------------
--- 1. The hub and park pages are swapped; the list is pushed once per view
------------------------------------------------------------------------
+-- The game's hub and park pages open BEAST's, and each gets the list of mods once
 G.reset()
 packs()
 G.start({ "AlphaMod", "BEAST", "ZuluMod" })
@@ -94,31 +87,31 @@ check(table.concat(tPageCalls, ",") == "Alpha:hub", "onPage called for ready mod
 check(G.logHas("ZuluMod: onPage (hub) failed: ") and G.logHas("zulu onPage broken"), "a failing onPage is logged; the list still goes")
 check(not G.logHas("GoneMod") or G.logHas("skipped mod GoneMod"), "a mod whose overlay failed is skipped")
 
--- ready fires again (2.58): nothing runs twice
+-- If the page is ready again, nothing runs twice
 oHub:_Ready()
 oHub:_Ready()
 check(#sent(oHub, "BEAST_List") == 1 and #tPageCalls == 1, "ready firing again pushes nothing and calls no onPage again")
 check(#oHub.tListeners.BEAST_Hello == 1, "one BEAST_Hello listener per view")
 
--- the page asks
+-- The page asks for the list
 oHub.tListeners.BEAST_Hello[1]("hello")
 tLists = sent(oHub, "BEAST_List")
 check(#tLists == 2 and tLists[2].via == "ask" and names(tLists[2]) == "AlphaMod", "an ask is answered with the list")
 
--- the park page
+-- The park page
 local oPark = open(HUDUI, PARK)
 check(oPark.sLoaded == "coui://UIGameface/BEASTHUD.html", "the park page loads BEAST's launcher")
 oPark:_Ready()
 tLists = sent(oPark, "BEAST_List")
 check(#tLists == 1 and tLists[1].where == "park" and names(tLists[1]) == "AlphaMod,ZuluMod", "the park list: " .. names(tLists[1]))
 
--- a page BEAST doesn't serve
+-- Other pages stay the game's
 local ViewWrapper = require("UI2.ViewWrapper")
 local oWidgets = open(ViewWrapper, WIDGETS)
 check(oWidgets.sLoaded == WIDGETS and oWidgets.tOnReadyCallbacks[2] == nil, "other pages are left alone")
 check(Swap.State().tSwaps.hub == 1 and Swap.State().tSwaps.park == 1, "one swap each")
 
--- every hooked function is in BEAST.Pages (the update check's list can't drift)
+-- The update check reads BEAST.Pages, so every hook must be listed there
 local tListed = {}
 for _, h in ipairs(require("BEAST.Pages").tHooks) do
 	tListed[h.sModule .. "." .. h.sFunc] = true
@@ -131,9 +124,7 @@ for _, t in ipairs(require("BEAST.Dispatcher").Status()) do
 end
 check(bAllListed, "every hook is listed in BEAST.Pages.tHooks:" .. sMissing)
 
------------------------------------------------------------------------
--- 2. FrontEndUI loaded again into a new table (2.57)
------------------------------------------------------------------------
+-- The swap still works after FrontEndUI loads again
 package.loaded["ui.controllers.frontendui"] = nil
 package.loaded["UI.Controllers.FrontEndUI"] = nil
 local FrontEndUI2 = controller("UI.Controllers.FrontEndUI")
@@ -142,17 +133,15 @@ local nBefore = Swap.State().tSwaps.hub
 local oHub2 = open(FrontEndUI2, HUB)
 check(oHub2.sLoaded == "coui://UIGameface/BEASTFrontend.html" and Swap.State().tSwaps.hub == nBefore + 1, "the new table swaps, once")
 
------------------------------------------------------------------------
--- 3. Controllers created before BEAST boots (2.52, stage d)
------------------------------------------------------------------------
+-- The swap also works on controllers made before BEAST starts
 G.reset()
 tPageCalls = {}
 packs()
 local VW = require("UI2.ViewWrapper")
-package.loaded["ui.controllers.frontendui"] = G.subclass(VW)                 -- copied the game's Load
+package.loaded["ui.controllers.frontendui"] = G.subclass(VW)                 -- has the game's Load
 local HUDEarly = G.subclass(VW)
 local fnCopied = HUDEarly.Load
-HUDEarly.Load = function(self, ...)                                         -- another mod's wrapper (as PZ2Guardian)
+HUDEarly.Load = function(self, ...)                                         -- wrapped by another mod, as PZ2Guardian does
 	self.sViewAddress = "coui://UIGameface/OtherHUD.html"
 	return fnCopied(self, ...)
 end
@@ -167,9 +156,7 @@ check(require("BEAST.Swap").State().tSwaps.hub == 1, "swapped once, not once per
 oPark = open(HUDEarly, PARK)
 check(oPark.sLoaded == "coui://UIGameface/OtherHUD.html", "the other mod's page wins on its controller (step 6 reports it)")
 
------------------------------------------------------------------------
--- 4. No swap when the check page didn't answer (4.18)
------------------------------------------------------------------------
+-- If the check page doesn't answer, the game's pages stay
 G.reset()
 tPageCalls = {}
 packs()
@@ -183,9 +170,7 @@ oHub = open(require("UI.Controllers.FrontEndUI"), HUB)
 local _, nKept = string.gsub(G.logText(), "page kept", "")
 check(nKept == 1, "logged once per page, not per load")
 
------------------------------------------------------------------------
--- 5. Page objects are held only weakly (4.18)
------------------------------------------------------------------------
+-- BEAST mustn't keep closed pages in memory
 G.reset()
 packs()
 G.start({ "AlphaMod", "BEAST", "ZuluMod" })
@@ -204,9 +189,7 @@ collectgarbage("collect")
 check(tProbe[1] == nil, "nothing in BEAST keeps a page object alive")
 check(count(W.tHooked) == 0 and count(W.tDone) == 0, "BEAST's view tables let it go")
 
------------------------------------------------------------------------
--- 6. Page reports (BEAST_Report, plan 5a): into the log and the mod's page status
------------------------------------------------------------------------
+-- A page's reports go into the log and the mod's status
 G.reset()
 packs()
 G.start({ "AlphaMod", "BEAST", "ZuluMod" })
@@ -233,10 +216,9 @@ tLists = sent(oHub, "BEAST_List")
 check(#tLists[1].skipped == 1 and tLists[1].skipped[1].name == "GoneMod" and string.find(tLists[1].skipped[1].why, "LoadOverlay failed", 1, true),
 	"the list carries the skipped mods and why (4.6)")
 
------------------------------------------------------------------------
--- 7. Conflicts (4.5): another mod swapped a page BEAST serves
------------------------------------------------------------------------
--- PZ2QoL's way (2.3): the controller's Init rewrites sViewAddress, before Load
+-- If another mod replaced the page, BEAST leaves it and reports a conflict
+
+-- As PZ2QoL does: Init changes sViewAddress
 G.reset()
 packs()
 G.start({ "AlphaMod", "BEAST", "ZuluMod" })
@@ -263,7 +245,7 @@ check(nConflicts == 1, "logged once")
 openNamed(VW2, "coui://UIGameface/SomeModPanel.html", "SomeModPanel")
 check(require("BEAST.Swap").State().nConflicts == 1, "another mod's own view is not a conflict")
 
--- PZ2Guardian's way (2.25): the controller's Load wrapped before BEAST booted
+-- As PZ2Guardian does: Load is wrapped before BEAST starts
 G.reset()
 packs()
 VW = require("UI2.ViewWrapper")
@@ -276,7 +258,7 @@ end
 package.loaded["ui.controllers.hudui"] = HUDEarly
 G.start({ "AlphaMod", "BEAST", "ZuluMod" })
 check(G.logHas("conflict on the park page: UI.Controllers.HUDUI.Load was wrapped by another mod before BEAST booted"), "a wrapped controller found at boot")
--- and a wrapper added after BEAST's hook: BEAST's dispatcher still sees the view open at the other address
+-- Load is wrapped after BEAST's hook
 G.reset()
 packs()
 G.start({ "AlphaMod", "BEAST", "ZuluMod" })
@@ -290,9 +272,7 @@ oPark = openNamed(HUDUI, PARK, "HUD")
 check(oPark.sLoaded == "coui://UIGameface/GuardianHUD.html" and G.logHas("conflict on the park page: view HUD opened coui://UIGameface/GuardianHUD.html"),
 	"a wrapper added later is seen when the page opens")
 
------------------------------------------------------------------------
--- 8. The row helper's timing, per game frame (C14, 2.76)
------------------------------------------------------------------------
+-- Row badge times are logged per game frame
 G.reset()
 packs()
 G.start({ "AlphaMod", "BEAST", "ZuluMod" })
@@ -308,7 +288,7 @@ G.advance(300)
 fnReport("BEAST\ttiming\twindow=5000 passes=300 passMs=1.500 passMax=0.100 calls=0 callMs=0.000 reattach=2500 reattachMs=3.000")
 local T = require("BEAST.Swap").State().tTiming.hub
 check(T.nFrames == 300 and math.abs(T.nPerFrame - 0.015) < 1e-6, "the next window counts from the last report; timed re-attaches included")
--- phase 2 step 7: the scan's page query apart, and the slowest row with its slowest mod (S18 runbook 9.10 b)
+-- The page query and the slowest row
 G.advance(100)
 fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 queryMs=0.120 queryMax=0.060 rowMax=0.090 rowMod=GeneLensMaster calls=3 callMs=0.100 reattach=0 reattachMs=-1")
 check(G.logHas("worst scan 0.1 ms, worst page query 0.06 ms, slowest row 0.09 ms (GeneLensMaster)"),
@@ -319,10 +299,7 @@ T = require("BEAST.Swap").State().tTiming.hub
 check(T.nFrames == 100 and math.abs(T.nPerFrame - 0.01) < 1e-6 and G.logHas("10 passes and 4 scans and 2 repaints (0.2 ms) in 2000 ms"),
 	"the late repaints are their own figure, and part of the frame's work (review C)")
 
------------------------------------------------------------------------
--- 9. The data layer's timing, per game frame, on its own frame counter
---    (S21 runbook 2.3; Lilith on #37)
------------------------------------------------------------------------
+-- Data layer times are logged per game frame, with their own frame counter
 G.advance(200)
 fnReport("BEAST\tdatatiming\twindow=10000 reads=1 rereads=2 rows=300 sliceMs=13.000 sliceMax=2.500")
 check(G.logHas("data layer on the hub page: 0.010 ms a game frame over 1300 game frames (1 reads, 2 re-reads, 300 rows; slices 13.0 ms, slowest 2.5 ms) in 10000 ms"),
@@ -342,25 +319,19 @@ check(D.nFrames == 500 and math.abs(D.nPerFrame - 0.004) < 1e-6,
 	"the data layer's next window counts from its own last report; its subscribers count as page work")
 check(G.logHas("slices 1.0 ms, slowest 1.0 ms; subscribers 1.0 ms, slowest 0.6 ms (GeneLensMaster)) in 10000 ms"),
 	"the subscribers are logged apart, with the slowest's mod (Kitten on #39): " .. (G.logText():match("data layer on[^\n]*subscribers[^\n]*") or "none"))
--- the profiler's page figure is the row helper's plus the data layer's
 local Profile = require("BEAST.Profile")
 local tP = Profile.Report().tPages
 check(tP.hub and math.abs(tP.hub - (T.nPerFrame + D.nPerFrame)) < 1e-6, "the profiler's page work holds both: " .. tostring(tP.hub))
 
------------------------------------------------------------------------
--- 10. Refreshes a mod asked for (refreshRowBadges), with the last mod
---     (Kitten on #42); none: nothing said
------------------------------------------------------------------------
+-- The log names the last mod that asked for a refresh
 check(not G.logHas("refreshes (last"), "no refreshes: not logged")
 G.advance(100)
 fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=0 reattachMs=-1 repaints=0 repaintMs=0.000 refreshes=3 refreshMod=GeneLensMaster")
 check(G.logHas("10 passes and 4 scans and 0 repaints (0.0 ms); 3 refreshes (last GeneLensMaster) in 2000 ms"),
 	"refreshes logged with the last mod: " .. (G.logText():match("page work[^\n]*refreshes[^\n]*") or "none"))
 
------------------------------------------------------------------------
--- 11. Put-backs timed in every build (plan 12.3 c): logged, and page work;
---     a TIME_REATTACH build's reattachMs already holds them
------------------------------------------------------------------------
+-- Put-backs: badges returned to redrawn rows. reattachMs already includes them when it is
+-- measured.
 G.advance(100)
 fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=1100 reattachMs=-1 repaints=0 repaintMs=0.000 refreshes=0 refreshMod=- putBackMs=0.200 putBackMax=0.010")
 T = require("BEAST.Swap").State().tTiming.hub
@@ -370,19 +341,19 @@ G.advance(100)
 fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=1100 reattachMs=0.400 repaints=0 repaintMs=0.000 refreshes=0 refreshMod=- putBackMs=0.200 putBackMax=0.010")
 T = require("BEAST.Swap").State().tTiming.hub
 check(math.abs(T.nPerFrame - 0.012) < 1e-6, "with reattachMs timed, put-backs aren't counted twice: " .. tostring(T.nPerFrame))
--- the scans' and passes' put-backs, counted apart (phase 4 plan 5a g)
+-- Put-backs by scans and passes
 check(not G.logHas(" pass put-backs"), "none counted: no words for them")
 G.advance(100)
 fnReport("BEAST\ttiming\twindow=2000 passes=10 passMs=0.500 passMax=0.100 scans=4 scanMs=0.300 scanMax=0.100 calls=0 callMs=0.000 reattach=0 reattachMs=-1 repaints=2 repaintMs=0.100 refreshes=0 refreshMod=- putBackMs=0.000 putBackMax=0.000 scanPutBacks=4 passPutBacks=1")
 check(G.logHas("put-backs on the hub page: 0.0 ms, slowest 0.0 ms; 4 scan and 1 pass put-backs in 2000 ms"), "scan and pass put-backs logged")
--- S24 10.8 d: a full line, as S24's, keeps every figure: the put-backs have their own line under the log's cut
+-- The longest lines still fit in the log
 G.advance(100)
 fnReport("BEAST\ttiming\twindow=10002 passes=540 passMs=23.456 passMax=5.350 scans=14 scanMs=12.345 scanMax=3.456 queryMs=1.234 queryMax=0.567 rowMax=4.860 rowMod=GeneLensMaster calls=1234 callMs=12.345 reattach=6600 reattachMs=-1 repaints=12 repaintMs=1.234 refreshes=3 refreshMod=GeneLensMaster putBackMs=21.600 putBackMax=4.093 scanPutBacks=123 passPutBacks=456")
 check(G.logHas("3 refreshes (last GeneLensMaster) in 10002 ms"), "the page work line is whole: " .. (G.logText():match("page work[^\n]*") or "none"))
 check(G.logHas("put-backs on the hub page: 21.6 ms, slowest 4.093 ms; 123 scan and 456 pass put-backs in 10002 ms"),
 	"the put-back line is whole: " .. (G.logText():match("put%-backs on[^\n]*") or "none"))
 
--- S24 10.8 b: the slowest slice split, its rows and their reads' time
+-- The slowest slice's rows
 G.advance(10)
 fnReport("BEAST\tdatatiming\twindow=10000 reads=1 rereads=0 rows=300 sliceMs=40.000 sliceMax=18.778 subMs=0.000 subMax=0.000 subMod=- rowReadMax=0.768 sliceMaxRows=3 sliceMaxReadMs=1.200")
 check(G.logHas("slowest 18.778 ms (3 rows read in 1.2 ms); slowest row read 0.768 ms"),

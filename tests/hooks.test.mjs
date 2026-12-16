@@ -1,10 +1,11 @@
-// BEAST's component hooks (hookcore.js; phase 4 plan 5d E8; Trade Center Master release 1 plan B3), on a fake preact and
-// fake elements. Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test js/beast/hookcore.js: mods' hooks on the page's components.
+//
+// Usage: node --test tests/hooks.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHooks, MAX_ERRORS } from '../packs/BEAST/UI/UIGameface/js/beast/hookcore.js';
 
-// an element with classes, as the game's root elements carry them
 function el(...classes) {
     const set = new Set(classes);
     return { classList: { contains: c => set.has(c) }, reads: 0 };
@@ -17,7 +18,7 @@ function fake(opts = {}) {
     const earlier = [];
     if (opts.previous) options.afterUpdate = c => earlier.push(c);
     const h = createHooks({ options, report: (m, s, x) => reports.push(`${m} ${s} ${x}`), now: () => (t += 1) });
-    // preact's call after a component's update
+    // preact's call after an update
     const update = component => options.afterUpdate && options.afterUpdate(component, {}, {}, {});
     return { h, options, reports, earlier, update };
 }

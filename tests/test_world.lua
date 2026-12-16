@@ -1,15 +1,7 @@
------------------------------------------------------------------------
---  Offline test of world events (phase 2 plan step 3, deviation 9.3;
---  spec 4.13): the sequence intro -> menu -> park -> Trading & Storage
---  over the kept park -> back -> menu -> quit, each event once and in
---  order; none in the intro or on loading screens; close handlers run
---  while the closing world is still active; leaving for the menu straight
---  from Trading & Storage; errors, mods off and bad handlers.
---  A full world change goes through GameScript.TransitionToNewWorld (the
---  stand-in makes the new world active); Trading & Storage from a park
---  only changes the active world (2.50).
---  Run from the repo root:  lua.exe tests\test_world.lua
------------------------------------------------------------------------
+-- Test BEAST.World: the world events mods get. The park stays loaded behind Trading & Storage.
+--
+-- Usage: lua5.3 tests/test_world.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -24,7 +16,6 @@ end
 local function watcher(sName)
 	return function(sEvent, tInfo)
 		tGot[#tGot + 1] = sEvent .. (tInfo.parkKept and "(kept)" or "")
-		-- the world active while the handler runs
 		tSeenAt[#tSeenAt + 1] = sEvent .. "@" .. tostring(api.world.GetActive())
 	end
 end
@@ -46,7 +37,7 @@ local function mod(sName, fnOnWorld, sNeeds)
 	return { name = sName, version = "0.1.0", needsBEAST = sNeeds or "0.1", onWorld = fnOnWorld }
 end
 
--- a full change: the game's TransitionToNewWorld (hooked), a loading screen, then the new world
+-- A full world change
 local function transition(sOld, sNew, nLoading)
 	G.GameScript:TransitionToNewWorld(sOld, sNew)
 	if (nLoading or 0) > 0 then
@@ -57,9 +48,7 @@ local function transition(sOld, sNew, nLoading)
 	G.advance(1)
 end
 
------------------------------------------------------------------------
--- 1. The whole sequence
------------------------------------------------------------------------
+-- From the intro to the quit, each event comes once and in order
 local World = game({ mod("Watcher", watcher("Watcher")) })
 G.advance(5)
 check(events() == "", "the intro sends nothing (the hub page is ready there, 2.80)")
@@ -89,9 +78,7 @@ check(G.logHas("world event park-open (franchise)") and G.logHas("world change s
 	"events and changes are logged by name")
 check(G.logHas("world loadingscreen (ticks see \"loading\")"), "the loading screen is named (GameScript's resident worlds)")
 
------------------------------------------------------------------------
--- 2. Leaving for the menu straight from Trading & Storage; a park quit
------------------------------------------------------------------------
+-- Going to the menu closes the park behind Trading & Storage
 game({ mod("Watcher", watcher("Watcher")) })
 transition("introsequence", "startscreenglobe")
 transition("startscreenglobe", "franchise", 1)
@@ -108,7 +95,7 @@ events()
 G.quit()
 check(events() == "park-close,shutdown", "a quit from a park: park-close, then shutdown")
 
--- a quit from Trading & Storage over a kept park: the hub, then the park
+-- A quit from Trading & Storage closes the hub, then the park
 game({ mod("Watcher", watcher("Watcher")) })
 transition("introsequence", "startscreenglobe")
 transition("startscreenglobe", "franchise", 1)
@@ -118,10 +105,7 @@ events()
 G.quit()
 check(events() == "hub-close,park-close,shutdown", "a quit over a kept park: hub-close, park-close, then shutdown")
 
------------------------------------------------------------------------
--- 2b. Review of #23: a park reloaded under the same world name; frames
--- between worlds; the game's spelling; a failing close is logged
------------------------------------------------------------------------
+-- A park reloaded under the same name closes, then opens again
 game({ mod("Watcher", watcher("Watcher")) })
 transition("introsequence", "startscreenglobe")
 transition("startscreenglobe", "franchise", 1)
@@ -129,7 +113,7 @@ events()
 transition("franchise", "franchise", 2)
 check(events() == "park-close,park-open", "a park reloaded under the same world name: park-close, then park-open (Kitten on #23)")
 
--- frames while the game is between worlds, the old park still active: it isn't opened again
+-- The old park is still active during the change
 G.GameScript:TransitionToNewWorld("franchise", "startscreenglobe")
 G.sWorld, G.bNoWorldScript, G.bInWorldSwitch = "franchise", false, true
 G.advance(3)
@@ -149,7 +133,7 @@ require("BEAST.World").State().tSent = nil
 G.GameScript:TransitionToNewWorld("startscreenglobe", "franchise")
 check(G.logHas("world closes failed before a world change (logged once)"), "a failing close is logged, not lost silently")
 
--- a broken install: a BEAST module that won't load is looked up once, not every frame
+-- A BEAST module that won't load isn't tried again every frame
 G.reset()
 tGot, tSeenAt = {}, {}
 G.addPack("WorldMods", G.modPack(function(fnAdd) fnAdd(mod("Watcher", watcher("Watcher"))) end))
@@ -167,9 +151,7 @@ require = fnRequire0
 check(nRequires0 == 0, "a module that failed to load isn't asked for again every frame: " .. nRequires0)
 check(events() == "hub-open", "and world events still work")
 
------------------------------------------------------------------------
--- 3. Errors, mods off, bad handlers, ticks still told where
------------------------------------------------------------------------
+-- One mod's failing handler doesn't stop the others
 local nThrows = 0
 game({
 	mod("Thrower", function() nThrows = nThrows + 1; error("world boom") end),
@@ -208,10 +190,7 @@ G.advance(10)
 require = fnRequire
 check(nRequires == 0, "the world check and the ticks call require " .. nRequires .. " times in ten frames")
 
------------------------------------------------------------------------
--- 4. Review point A (Old Man on #27): a place's ticks run only while it
--- is open; nothing ticks after shutdown; switch frames are counted
------------------------------------------------------------------------
+-- A place's ticks stop when it closes
 local tOrder = {}
 game({
 	{ name = "ParkTicker", version = "0.1.0", needsBEAST = "0.1",
@@ -226,7 +205,7 @@ tOrder = {}
 G.advance(1)
 table.sort(tOrder)
 check(table.concat(tOrder, ",") == "any:park,tick:park", "in an open park both ticks run (round robin picks who goes first): " .. table.concat(tOrder, ","))
--- the switch back to the menu: frames run while the closing park is still the active world
+-- The closing park is still the active world
 tOrder = {}
 G.GameScript:TransitionToNewWorld("franchise", "startscreenglobe")
 G.sWorld, G.bNoWorldScript, G.bInWorldSwitch = "franchise", false, true
@@ -242,10 +221,7 @@ G.advance(3)
 check(table.concat(tOrder, ",") == "ev:hub-close,ev:shutdown", "the quit's events, then no tick runs, any or not: " .. table.concat(tOrder, ","))
 check(require("BEAST.World").State().nAfterShutdown == 3, "frames after shutdown are counted (S20 reads them in the quit trace)")
 
------------------------------------------------------------------------
--- 5. The quit's first sign (spec 2.83; plan deviation 9.7): the world
--- goes to none outside a switch, and the open worlds close then
------------------------------------------------------------------------
+-- At a quit, the open worlds close as soon as the world goes to none
 local tQuit = {}
 local function quitWatcher(sEvent, tInfo)
 	tQuit[#tQuit + 1] = sEvent .. (tInfo.parkKept and "(kept)" or "") .. (tInfo.quitting and "(quitting)" or "")
@@ -256,7 +232,7 @@ local function quitEvents()
 	return s
 end
 
--- a main-menu quit over a park kept by Exit to Main Menu (2.82)
+-- From the main menu, with a park still loaded
 game({ mod("Quitter", quitWatcher) })
 transition("introsequence", "startscreenglobe")
 transition("startscreenglobe", "franchise", 1)
@@ -273,7 +249,7 @@ check(quitEvents() == "", "the frames that follow send nothing more")
 G.quit()
 check(quitEvents() == "shutdown(quitting)" and G.logHas("world event shutdown (none, quitting)"), "OnPrepareToShutdown sends only shutdown (the fallback finds nothing open)")
 
--- a park quit; a world of nil reads as none too
+-- The same from a park. A nil world counts as none.
 game({ mod("Quitter", quitWatcher) })
 transition("introsequence", "startscreenglobe")
 transition("startscreenglobe", "franchise", 1)
@@ -282,7 +258,7 @@ G.sWorld, G.bNoWorldScript = nil, true
 G.advance(1)
 check(quitEvents() == "park-close(quitting)", "a park quit: the park closes when the world goes to none (a nil world too)")
 
--- during a switch, a world of none is not the quit
+-- None during a world change isn't a quit
 game({ mod("Quitter", quitWatcher) })
 transition("introsequence", "startscreenglobe")
 quitEvents()
@@ -293,13 +269,13 @@ G.sWorld, G.bNoWorldScript, G.bInWorldSwitch = "startscreenglobe", false, false
 G.advance(1)
 quitEvents()
 
--- none at the start (nothing open yet) closes nothing
+-- Before any world opens, none closes nothing
 game({ mod("Quitter", quitWatcher) })
 G.sWorld, G.bNoWorldScript = "", true
 G.advance(3)
 check(quitEvents() == "" and not G.logHas("the world went to none"), "a world of none with nothing open sends nothing")
 
--- not seen in game: a world after none. Events go on, and that's logged
+-- If a world comes back after none, events go on. The game has never done this.
 game({ mod("Quitter", quitWatcher) })
 transition("introsequence", "startscreenglobe")
 quitEvents()
@@ -310,7 +286,7 @@ G.advance(1)
 check(quitEvents() == "hub-close(quitting),hub-open" and G.logHas("a world came back after the world went to none: not a quit after all"),
 	"a world back after none: the hub opens again, logged")
 
--- the fallback alone: a quit with no none first (as S20's builds saw it) still closes at OnPrepareToShutdown
+-- If the world never goes to none, the worlds close at the shutdown
 game({ mod("Quitter", quitWatcher) })
 transition("introsequence", "startscreenglobe")
 quitEvents()

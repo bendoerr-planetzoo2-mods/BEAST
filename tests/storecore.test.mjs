@@ -1,8 +1,7 @@
-// Node test of js/beast/storecore.js (phase 2 plan step 4, D3): BEAST's text form on the page (the same
-// form BEAST.StoreText reads and writes), and each mod's page slot: get() right after set() gives the new
-// value (Old Man 4 on draft 2); set() resolves when Lua takes the write and rejects with Lua's reason when
-// Lua refuses it, get() then giving Lua's value again (Old Man on draft 2); onReady after each load.
-// Run from the repo root:  node --test tests/
+// Test js/beast/storecore.js: the store's text form, and each mod's slot on the page.
+//
+// Usage: node --test tests/storecore.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { serialise, parse, createStores, MAX_DEPTH, SET_MS } from '../packs/BEAST/UI/UIGameface/js/beast/storecore.js';
@@ -41,7 +40,7 @@ test('Lua\'s 64-bit ids survive a page round trip: BigInt where the page has it,
     v.name = 'y';
     assert.equal(serialise(v), '{"f"=3,"id"=9007199254740993,"name"="y","neg"=-9223372036854775808}', 'the id goes back to Lua unchanged');
     assert.throws(() => serialise({ id: BigInt('9223372036854775808') }), /a BigInt past Lua's 64-bit integers can't be stored \(at id\)/);
-    // a page without BigInt: the id reads rounded, and writing it is refused rather than corrupting Lua's copy
+    // Without BigInt the ID is rounded, so writing it must fail
     const rounded = parse(lua, { bigint: false });
     assert.equal(rounded.id, 9007199254740992);
     rounded.name = 'y';
@@ -106,7 +105,7 @@ test('what the page refuses, with why', () => {
     }
 });
 
-// a stores object with a fake engine and timers that run when told
+// Stores with a fake engine and timers
 function fakeStores() {
     const sent = [];
     const reports = [];

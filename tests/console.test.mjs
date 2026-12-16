@@ -1,8 +1,7 @@
-// Node test of BEAST Console (packs/BEASTConsole .../consolecore.js and helpers.js; phase 1 plan 9.18): a line
-// runs as an expression or as statements, with await; errors and long results; history; keys stay in the box;
-// Copy goes through Lua; commands when the page can't build code from text; the helpers on a fake page with
-// Trading rows (top first, shown or not, the badge box and its text elements).
-// Run from the repo root:  node --test tests/
+// Test BEAST Console: running typed lines, and its helpers.
+//
+// Usage: node --test tests/console.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createConsole, format, lastSemicolon, VERSION, SHOW_LINES, SHOW_CHARS, RUN_MS, COPY_SHOW_MS, KEY }
@@ -78,7 +77,7 @@ function el(tag, cls, rect, text) {
     return e;
 }
 
-// the console on a fake page; compile is the real new Function unless blocked
+// blocked: the page can't build code from text
 function fake({ blocked = false, helpers = {} } = {}) {
     const body = new El('body');
     const sent = [];
@@ -295,7 +294,7 @@ test('code from text blocked: commands only, a helper and its arguments', async 
     assert.ok(f.lines().some(l => l.startsWith('! Error: no helper "nothing" (commands only: dump, first, log, copy, help, $_, S)')));
 });
 
-// a Trading list: a Repeater viewport at y 100..400 with rows 60 high, the first one half above it
+// A Trading list with its first row half scrolled out of view
 function page() {
     const body = new El('body');
     const repeater = el('div', 'Repeater_root', { x: 0, y: 100, w: 800, h: 300 });
@@ -303,7 +302,7 @@ function page() {
     repeater.appendChild(container);
     body.appendChild(repeater);
     const rows = [];
-    const tops = [190, 70, 130, 400, 250];   // out of order, as the Repeater keeps them
+    const tops = [190, 70, 130, 400, 250];   // out of order, as in the game
     tops.forEach((y, i) => {
         const renderer = el('div', 'renderer', { x: 0, y, w: 800, h: 60 });
         renderer.style.transform = `translate(0px,${y - 100}px)`;
@@ -384,7 +383,7 @@ test('first(): the first row shown, its badges\' text elements and their styles;
     assert.deepEqual(leaves.map(l => [l.cls, l.text, l.rect.w]), [['GeneLensMaster_score', '61', 0], ['GeneLensMaster_key', 'B', 8]]);
     assert.equal(leaves[0].textNodes, 1);
     assert.equal(leaves[0].style.color, 'rgb(1, 2, 3)');
-    // the game replaced row 1's name column: the box is left elsewhere in the row
+    // A badge box outside the name column
     const row = rows[1];
     const box = row.querySelector(BOX);
     row.querySelector(HOST).removeChild(box);

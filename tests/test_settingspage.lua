@@ -1,11 +1,7 @@
------------------------------------------------------------------------
---  Offline test of BEAST.Settings' writes and keeping (Trade Center
---  Master release 1 plan B5): the settings page's events; the values kept
---  in the profile (tData.BEAST._settings), saved on the store's pace and
---  read back at the next load; BEAST alone at its defaults adds nothing;
---  an owner not registered keeps its text; Copy, Paste, Forget.
---  Run from the repo root:  lua.exe tests\test_settingspage.lua
------------------------------------------------------------------------
+-- Test how BEAST.Settings saves to the player's profile and reads it back.
+--
+-- Usage: lua5.3 tests/test_settingspage.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -62,18 +58,14 @@ local function game(tPacks)
 	return require("BEAST.Settings")
 end
 
------------------------------------------------------------------------
--- 1. BEAST alone at its defaults adds nothing to the profile
------------------------------------------------------------------------
+-- Default values aren't saved
 local Settings = game({})
 G.loadPlayer({})
 G.advance(QUIET_FRAMES + 2)
 G.savePlayer()
 check(G.tDisk.BEAST == nil, "BEAST alone at its defaults: nothing in the profile")
 
------------------------------------------------------------------------
--- 2. The page's writes: checked, pushed, saved on the store's pace
------------------------------------------------------------------------
+-- A change from the page is checked, sent to the open pages and saved
 Settings = game({ { "Tcm", mod("Tcm") } })
 G.loadPlayer({})
 local oHub = hubPage()
@@ -99,10 +91,7 @@ local tSaved = tDisk.BEAST._settings
 check(type(tSaved) == "table" and tSaved.BEAST == "actionPause=2.5", "BEAST's own text")
 check(tSaved.Tcm == "priceRule=odd%3Bone; recommendedPct=-50; quiet=false", "the mod's, every field, ; escaped")
 
------------------------------------------------------------------------
--- 3. Read back at the next load; a bad value keeps its default; an owner
---    not registered keeps its text
------------------------------------------------------------------------
+-- The next load reads the values back
 tDisk.BEAST._settings.Gone = "x=1"
 tDisk.BEAST._settings.Tcm = "priceRule=fixed; recommendedPct=abc; quiet=true; extra=1"
 Settings = game({ { "Tcm", mod("Tcm") } })
@@ -119,9 +108,7 @@ tDisk = G.savePlayer()
 check(tDisk.BEAST._settings.Gone == "x=1", "an owner not registered now keeps its text")
 check(tDisk.BEAST._settings.Tcm == "priceRule=fixed; recommendedPct=-3; quiet=false", "the mod's text rewritten")
 
------------------------------------------------------------------------
--- 4. Copy, Paste, Forget
------------------------------------------------------------------------
+-- A mod's settings can be copied, pasted and forgotten
 fire(oHub, "BEAST_SettingsCopy", "Tcm")
 check(G.sClipboard == "BEAST settings Tcm: priceRule=fixed; recommendedPct=-3; quiet=false", "Copy puts the owner's text on the clipboard")
 check(done(oHub).ok == true and done(oHub).op == "Copy", "answered")
@@ -142,10 +129,7 @@ check(done(oHub).ok == false and done(oHub).why == "no setting of Tcm's in the t
 fire(oHub, "BEAST_SettingsCopy", "Nobody")
 check(done(oHub).ok == false, "Copy for an owner with no settings: refused")
 
------------------------------------------------------------------------
--- 5. An owner dropped, or skipped after registering (its overlay failed),
---    keeps its saved text (Old Man, Kitten, Lilith on #77)
------------------------------------------------------------------------
+-- Dropped and skipped mods keep their saved settings
 local tKeep = { BEAST = { _settings = { Tcm = "priceRule=fixed; recommendedPct=12; quiet=true" } } }
 for _, sHow in ipairs({ "dropped", "overlay skipped" }) do
 	Settings = game({ { "Tcm", mod("Tcm") } })
@@ -164,9 +148,7 @@ for _, sHow in ipairs({ "dropped", "overlay skipped" }) do
 		"an owner " .. sHow .. " after registering keeps its text")
 end
 
------------------------------------------------------------------------
--- 6. A second profile starts from the defaults, not the first's values
------------------------------------------------------------------------
+-- A second profile starts from the defaults
 Settings = game({ { "Tcm", mod("Tcm") } })
 G.loadPlayer(G.deepCopy(tKeep))
 check(Settings.Get("Tcm", "recommendedPct") == 12, "the first profile's value")
@@ -186,10 +168,7 @@ G.loadPlayer({ BEAST = { _settings = { Tcm = "quiet=true" } } })
 check(Settings.Get("Tcm", "quiet") == true and Settings.Get("Tcm", "recommendedPct") == -3, "a key the text doesn't name: its default")
 check(Settings.Get("BEAST", "actionPause") == 1.5, "BEAST's own too")
 
------------------------------------------------------------------------
--- 7. The last off-default owner forgotten: no _settings key at all; a
---    write that changes nothing asks for no save
------------------------------------------------------------------------
+-- Forgetting the last changed value leaves nothing in the profile
 Settings = game({ { "Tcm", mod("Tcm") } })
 G.loadPlayer({ BEAST = { _settings = { Tcm = "quiet=true" } } })
 oHub = hubPage()
@@ -200,9 +179,7 @@ check(tDisk.BEAST == nil or tDisk.BEAST._settings == nil, "nothing off its defau
 fire(oHub, "BEAST_SettingsSet", "Tcm\tquiet\tfalse")
 check(Settings.Dirty() == false and done(oHub).ok == true, "a write to the value already held: done, nothing to save")
 
------------------------------------------------------------------------
--- 8. Only settings waiting: a save that doesn't come is asked for again
------------------------------------------------------------------------
+-- If a save doesn't come, BEAST asks again
 Settings = game({ { "Tcm", mod("Tcm") } })
 G.loadPlayer({})
 oHub = hubPage()

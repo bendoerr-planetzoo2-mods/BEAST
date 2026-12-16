@@ -1,9 +1,7 @@
-// BEAST's park data on the park page (js/beast/parkdata.js; phase 4 plan 5d E5; Zoo Breeding Master release 1 plan B8):
-// a subscription asks Lua with the mod's groups; the parts of a snapshot are joined and given to every subscriber whose
-// groups it holds, after the event's handler; a new seq starts over; a mod's last unsubscribe tells Lua; bad fields and
-// a failing subscriber (dropped, its mod's ask sent again); subscriptions changed inside a subscriber; the snapshot
-// one shared, read-only object.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test js/beast/parkdata.js: giving each mod the park data it asked for.
+//
+// Usage: node --test tests/parkdata.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createParkData, GROUPS, MAX_ERRORS } from '../packs/BEAST/UI/UIGameface/js/beast/parkdata.js';
@@ -95,7 +93,7 @@ test('bad subscriptions are refused, reported; a failing subscriber is dropped a
     let good = 0;
     s.park.subscribe([], () => { throw new Error('bad'); }, 'Bad');
     s.park.subscribe([], () => { good += 1; }, 'Good');
-    // a mod with a failing subscriber and a good one: once it's dropped, Lua hears the good one's groups only
+    // Once the failing subscriber is dropped, Lua hears only the good one's groups
     s.park.subscribe(['genes'], () => { throw new Error('worse'); }, 'Mixed');
     s.park.subscribe([], () => {}, 'Mixed');
     for (let seq = 1; seq <= MAX_ERRORS + 1; seq++) {
@@ -136,7 +134,7 @@ test('a subscriber that unsubscribes and subscribes again in its callback is cal
     const all = { groups: ['list', 'genes', 'parents'] };
     let calls = 0;
     let off = null;
-    // widens its groups the natural way; stops after 5, so a loop shows as 5 calls, not a hang
+    // Subscribes again from its own callback, 5 times at most
     const widen = () => {
         calls += 1;
         if (calls >= 5) return;
@@ -144,7 +142,7 @@ test('a subscriber that unsubscribes and subscribes again in its callback is cal
         off = s.park.subscribe(['genes', 'parents'], widen, 'Zbm');
     };
     off = s.park.subscribe(['genes'], widen, 'Zbm');
-    // one mod's subscriber ends another mod's, and its own second one, before their turns
+    // Ends two other subscriptions before their turn
     let later = 0;
     let second = 0;
     let offLater = null;
@@ -166,7 +164,7 @@ test('a subscriber that unsubscribes and subscribes again in its callback is cal
 test('the snapshot is one shared object: every subscriber and latest() get the same one, so it is read-only', () => {
     const s = setup();
     const seen = [];
-    // a subscriber that breaks the contract: it sorts the animals in place
+    // Changes the shared snapshot, which mods mustn't do
     s.park.subscribe([], ({ snapshot }) => {
         seen.push(snapshot);
         snapshot.animals.sort((a, b) => a.name.localeCompare(b.name));

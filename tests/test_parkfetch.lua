@@ -1,22 +1,13 @@
------------------------------------------------------------------------
---  Offline test of BEAST.ParkFetch (phase 4 plan 5d E5; Zoo Breeding
---  Master release 1 plan B8) on a fake park: a park page's ask; the
---  listing in a frame of its own; reads sliced at about 1.2 ms a frame;
---  the snapshot in parts to the park page, in PZ2QoL's shape, trimmed to
---  the groups asked; asks merged to a start every 5 s; a change seen while
---  watching; a job dropped by the start screen (Exit to Main Menu over a
---  kept park), a world switch, and the park's close; an ask from the hub
---  page dropped; a group asked after a fetch without it (narrow, then
---  wide); an ancestor's failed lookup asked again, and an animal's own
---  failed parents or genes read; an idle fetch doesn't ask the park guard; a false game answer kept (IsHabitat, collective
---  species); a failed exhibit batch read one by one.
---  Run from the repo root:  lua.exe tests\test_parkfetch.lua
------------------------------------------------------------------------
+-- Test BEAST.ParkFetch: reading the park's animals over several frames and sending them to the
+-- park page.
+--
+-- Usage: lua5.3 tests/test_parkfetch.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
 local HUB, PARK = "coui://UIGameface/Frontend.html", "coui://UIGameface/HUD.html"
-local COST = 0.03   -- ms a GetUIAnimalListDataForIDs id costs on the fake timer (2.72: 25-30 us)
+local COST = 0.03   -- ms to read one animal; 0.025 to 0.030 in the game
 
 local function controller(sName)
 	package.preload[sName] = function() return G.subclass(require("UI2.ViewWrapper")) end
@@ -40,15 +31,18 @@ local function count(sPlain)
 	return n
 end
 
--- the fake park: habitats 101 and 102; N animals in them (wolves, a monogamous
--- pair 1 and 2 in 101), one more at the trade centre (entity 900); each
--- animal's parents are two absent ancestors, whose parents are known too.
--- Entity 103 is no habitat (IsHabitat false), though it lists an animal
--- (950). Three exhibit koi (7001-7003): a read with 7002 in it fails.
--- P.tFailParents[guid]: that GetParents throws; P.tFailGenes[entity]: that
--- GetGenes throws; P.nListingMs: what listing the habitats costs;
--- P.nRecordMs, P.nHabMs: what an animal's and a habitat's own calls cost;
--- P.tExhibit: the exhibit animals, when not those three
+-- The test park:
+-- - Habitats 101 and 102 hold n wolves. 1 and 2 are a pair.
+-- - Entity 900 is an animal at the trade centre.
+-- - Entity 103 lists animal 950 but isn't a habitat.
+-- - Koi 7001 to 7003 are in an exhibit. Any read that includes 7002 fails.
+-- - Every animal's parents are known but aren't in the park.
+--
+-- A test can set:
+-- - P.tFailParents[guid], P.tFailGenes[entity]: that read throws.
+-- - P.nListingMs, P.nRecordMs, P.nHabMs: ms to list the habitats, read an animal or read a
+--   habitat.
+-- - P.tExhibit: the exhibit's animals.
 local P = {}
 local function genes(c)
 	local t = {}
@@ -203,7 +197,7 @@ local function chunks(o)
 	return t
 end
 
--- the snapshot sent last, joined: its seq and text
+-- The last snapshot's number and text
 local function lastSnapshot(o)
 	local tParts, nSeq = {}, nil
 	for _, c in ipairs(chunks(o)) do
@@ -219,17 +213,15 @@ local function has(s, sPlain)
 	return string.find(s, sPlain, 1, true) ~= nil
 end
 
------------------------------------------------------------------------
--- 1. An ask: the listing's own frame, sliced reads, the snapshot in parts
------------------------------------------------------------------------
+-- A fetch is spread over several frames, so it doesn't slow the game
 local ParkFetch = game(200)
 local oPark = page("UI.Controllers.HUDUI", PARK)
 local oHub = page("UI.Controllers.FrontEndUI", HUB)
--- each page's beast.js says it started, so the fail-safe's stage e keeps the mods on over a long test
+-- The fail-safe turns mods off if beast.js doesn't report "started"
 for _, o in ipairs({ oPark, oHub }) do
 	o.tListeners.BEAST_Report[1]("BEAST\tstarted\tbeast.js on the page")
 end
--- the park guard's asks, counted (the tick runner looks ParkSafe up each frame)
+-- Counts calls to the park guard
 local World = require("BEAST.World")
 local fnParkSafe, nSafe = World.ParkSafe, 0
 World.ParkSafe = function(...)
@@ -279,9 +271,7 @@ check(has(sJson, '"name":"X7001"') and has(sJson, '"name":"X7003"') and not has(
 	"an exhibit batch that failed: read one by one, only the bad one missing")
 check(has(sJson, '"id":"x7001"') and has(sJson, '"genes":{"F":"BBBBBBBBBBBB"'), "an exhibit animal, with its genes")
 
------------------------------------------------------------------------
--- 2. Merged: an ask within 5 s waits; the list group only
------------------------------------------------------------------------
+-- Fetches start at least 5 s apart
 ask(oPark, "Zbm\t\t0")
 G.advance(60)
 check(ParkFetch.State().nFetches == 1 and not ParkFetch.State().bJob, "an ask a second after a start waits")
@@ -298,9 +288,7 @@ check(has(sJson, '"name":"A1"'), "the list data still")
 check(has(sJson, '"groups":["list"]'), "and the snapshot says it holds the list only")
 check(P.nBoidCalls == 2, "the collective check asked once a species, not again in a later fetch (" .. P.nBoidCalls .. ")")
 
------------------------------------------------------------------------
--- 3. Watching: a change starts a fetch; no change, none
------------------------------------------------------------------------
+-- While a page watches, BEAST fetches only when something changed
 ask(oPark, "Zbm\tgenes\t1")
 for _ = 1, 400 do
 	G.advance(1)
@@ -323,9 +311,7 @@ check(tW.nChanges == 1 and tW.nFetches == nAfterAsk + 1, "an animal moved betwee
 ask(oPark, "Zbm\t-")
 check(ParkFetch.State().nAsks == 0, "\"mod\\t-\" ends the mod's asks")
 
------------------------------------------------------------------------
--- 4. Dropped mid-read: Exit to Main Menu over a kept park, a world switch
------------------------------------------------------------------------
+-- A fetch is dropped when the park is no longer safe to read
 local function midRead()
 	ask(oPark, "Zbm\tgenes,parents\t0")
 	local n = 0
@@ -357,9 +343,7 @@ G.advance(2)
 check(ParkFetch.State().nDropped == nDropped + 1, "a world switch mid-read: dropped")
 G.bInWorldSwitch = false
 
------------------------------------------------------------------------
--- 5. The park's close: its asks go; an ask from the hub page is dropped
------------------------------------------------------------------------
+-- Closing the park ends its pages' requests
 ask(oPark, "Zbm\tgenes\t1")
 G.GameScript.TransitionToNewWorld(G.GameScript, "franchise", "startscreenglobe")
 G.advance(2)
@@ -369,17 +353,13 @@ check(ParkFetch.State().nAsks == 0 and count("a park fetch ask from the hub page
 ask(oPark, "garbled")
 check(count("a park fetch ask BEAST can't read") == 1, "a garbled ask: logged")
 
------------------------------------------------------------------------
--- 6. The encoder: PZ2QoL's JSON, keys in order
------------------------------------------------------------------------
+-- The JSON matches PZ2QoL's
 check(ParkFetch.Encode({ b = 1, a = { 1, 2 }, c = ParkFetch.Array(), d = "x\"y", e = 1.5, f = false }) ==
 	'{"a":[1,2],"b":1,"c":[],"d":"x\\"y","e":1.5,"f":false}', "the encoder")
 
------------------------------------------------------------------------
--- 7. Narrow, then wide: a group asked after a fetch without it is read
---    then, not left empty from the first fetch's cached record
------------------------------------------------------------------------
--- a fresh game in a park, both pages started; -> BEAST.ParkFetch, the park page
+-- A later fetch can ask for more groups, and gets them all
+
+-- Starts a game in a park, with both pages open
 local function fresh(n)
 	local PF = game(n)
 	local oP = page("UI.Controllers.HUDUI", PARK)
@@ -390,7 +370,7 @@ local function fresh(n)
 	return PF, oP
 end
 
--- an ask, then frames until its fetch is sent; -> the snapshot's text
+-- Asks, then runs frames until the fetch is sent
 local function fetch(PF, oP, sLine)
 	local nBefore = PF.State().nFetches
 	ask(oP, sLine)
@@ -420,10 +400,7 @@ check(has(s, A1_PARENTS) and not has(s, '"genes"'), "parents first: A1's parents
 s = fetch(PF, oP, "Zbm\tgenes,parents\t0")
 check(has(s, A1_PARENTS) and has(s, A1_GENES), "then genes and parents: A1 carries both, its genes read now")
 
------------------------------------------------------------------------
--- 8. An absent ancestor's failed lookup isn't kept; park-close clears
---    the animals' records and the ancestors
------------------------------------------------------------------------
+-- A failed ancestor lookup is tried again, and closing the park clears what was kept
 PF, oP = fresh(20)
 P.tFailParents[30001] = true
 s = fetch(PF, oP, "Zbm\tparents\t0")
@@ -437,10 +414,7 @@ G.GameScript.TransitionToNewWorld(G.GameScript, "franchise", "startscreenglobe")
 G.advance(2)
 check(next(F.tAncestors) == nil and next(F.tStatic) == nil, "park-close: both cleared")
 
------------------------------------------------------------------------
--- 9. An animal's own failed parents or genes read isn't kept: the next
---    fetch asks again
------------------------------------------------------------------------
+-- A failed read of an animal is tried again
 PF, oP = fresh(20)
 P.tFailParents[10001] = true
 P.tFailGenes[1] = true
@@ -453,10 +427,7 @@ s = fetch(PF, oP, "Zbm\tgenes,parents\t0")
 check(has(s, A1_PARENTS), "the next fetch asks A1's parents again and has them")
 check(has(s, A1_GENES), "and its genes")
 
------------------------------------------------------------------------
--- 10. The slowest frame and its step, for BEAST Debug: a listing made to
---     take 3 ms is named, and counted over 2 ms
------------------------------------------------------------------------
+-- BEAST Debug names the slowest step
 PF, oP = fresh(20)
 check(PF.StateText() == "park fetch: idle; mods asking 0; 0 fetches, 0 by a change, 0 dropped", "before any ask: " .. PF.StateText())
 P.nListingMs = 3
@@ -468,7 +439,7 @@ local sText = PF.StateText()
 check(string.find(sText, "; last: 23 animals in " .. tS.nLastFrames .. " frames; slowest frame 3.0", 1, true) ~= nil
 	and string.find(sText, " ms (listing), 1 of " .. tS.nFrames .. " frames over 2 ms (listing 1); slowest steps in ms: listing 3.0", 1, true) ~= nil,
 	"the line: " .. sText)
--- a slow step late in the job is the one named, not the step its frame began with
+-- A slow step late in the fetch
 P.nListingMs = 0
 P.nHabMs = 4
 fetch(PF, oP, "Zbm\tgenes\t0")
@@ -476,7 +447,7 @@ tS = PF.State()
 check(tS.sMaxAt == "habitat name" and tS.nMaxMs >= 4 and tS.tOver["habitat name"] == 2, "a slow habitat's name named, each in a frame of its own ("
 	.. tostring(tS.sMaxAt) .. ", " .. tostring(tS.tOver["habitat name"]) .. " frames)")
 
--- a step that takes 5 ms and then fails is the one named, not the step before it
+-- A slow step that fails
 PF, oP = fresh(20)
 PF.Encode = function()
 	G.nPerf = G.nPerf + 5
@@ -488,11 +459,7 @@ tS = PF.State()
 check(tS.sMaxAt == "head" and tS.tSteps.head >= 5 and tS.nFetches == 0, "a step that fails keeps its name (" .. tostring(tS.sMaxAt) .. ")")
 check(count("park fetch failed, dropped") >= 1, "and the failure is logged")
 
------------------------------------------------------------------------
--- 11. Small steps (S37b: ten animals' records in one step took 4.95 ms in
---     a zoo of 471): an animal's own calls cost time too, and no frame
---     runs over the slice by more than one list read
------------------------------------------------------------------------
+-- With slow reads, a frame goes over the limit by one step at most
 PF, oP = fresh(200)
 P.nRecordMs = 0.4
 s = fetch(PF, oP, "Zbm\tgenes,parents,bonds,growth\t0")
@@ -517,10 +484,7 @@ check(nAnc == nExpect and nAnc > 3 * 20, "every ancestor once, over several step
 check(not has(s, ",,") and not has(s, "{,") and not has(s, "[,") and not has(s, ",}") and not has(s, ",]")
 	and not has(s, "}{") and not has(s, ']"'), "the commas are right where the parts join: none extra, none missing")
 
------------------------------------------------------------------------
--- 12. The watch compares places: a move out and one in (the same count),
---     and an exhibit animal replaced, each start a fetch; no change, none
------------------------------------------------------------------------
+-- An animal that moves starts a fetch, even if the totals stay the same
 PF, oP = fresh(20)
 fetch(PF, oP, "Zbm\tlist\t1")
 local function changes(nSeconds)

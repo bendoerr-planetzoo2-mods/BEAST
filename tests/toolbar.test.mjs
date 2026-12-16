@@ -1,8 +1,7 @@
-// BEAST's buttons in the zoo's left toolbar (js/beast/toolbarcore.js; phase 4 plan 5d E8; Zoo Breeding Master release
-// 1 plan B7), on a small fake DOM with boxes: the dock above the tools column, across on its buttons, hidden with it,
-// giving way to the alert buttons; the game's round button parts and modifiers (hover, down, toggled, wildArea); each
-// mod's code in its own try/catch, a button off for the run after MAX_ERRORS errors in a row, the others kept.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test js/beast/toolbarcore.js: mods' buttons in the zoo's left toolbar.
+//
+// Usage: node --test tests/toolbar.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -46,7 +45,7 @@ function node(tag = 'div') {
             for (const fn of listeners[ev] || []) fn(e);
             return e;
         },
-        // a box: set by the test, or for the dock its shown slots stacked
+        // The dock's height follows its slots. Other boxes are set by the test.
         getBoundingClientRect() {
             if (n.box) return n.box;
             if (classes.has('BEAST_toolDock')) {
@@ -76,7 +75,7 @@ function setup() {
     const tools = hud.appendChild(node());
     tools.className = TOOLS_ROOT;
     tools.box = { left: 0, top: 700, width: 60, height: 300, bottom: 1000 };
-    // its buttons' box: the root's left padding (0.5556rem, 10 px here) before them
+    // 10 px in, for the root's left padding
     const toolButtons = tools.appendChild(node());
     toolButtons.className = TOOLS_BUTTONS;
     toolButtons.box = { left: 10, top: 720, width: 50, height: 260, bottom: 980 };
@@ -97,13 +96,13 @@ function setup() {
 }
 
 const PARTS = ['Button_root', 'Button_bg', 'Button_bgPattern', 'ButtonOutline_root', 'Button_content', 'Icon_root'];
-// each part of a slot's button, by its first class
+// A button's parts, by first class
 const parts = slot => {
     const r = slot.children[0];
     const all = [r, ...r.children, ...r.children[3].children];
     return Object.fromEntries(all.map(p => [p.className.split(' ')[0], p]));
 };
-// the parts carrying a modifier, in PARTS order
+// The parts with this modifier
 const carrying = (slot, name) => PARTS.filter(p => parts(slot)[p].classList.contains(name));
 const button = (id, more) => Object.assign({ mod: 'Pt', id, icon: 'img/icons/IconAnimals.svg', label: id, onClick: () => {} }, more);
 
@@ -173,20 +172,20 @@ test('a BEAST page over the dock: no hover, press or label left, at once from a 
     s.bar.addToolbarButton(button('b', { order: 2 }));
     const [a, b] = slots(s);
     const left = slot => [carrying(slot, 'hover'), carrying(slot, 'down'), slot.classList.contains('BEAST_toolHover')];
-    // a click that opens no page leaves the hover, as the game's buttons
+    // A click that opens no page keeps the hover
     b.fire('mouseenter');
     b.fire('click');
     s.tick();
     assert.deepEqual(left(b), [PARTS, [], true]);
     b.fire('mouseleave');
-    // the page covers the button: no mouseleave comes
+    // The page now covers the button, so mouseleave never comes
     a.fire('mouseenter');
     a.fire('mousedown', { button: 0 });
     a.fire('mouseup', { button: 0 });
     a.fire('click');
     assert.deepEqual(left(a), [[], [], false]);
     assert.deepEqual(carrying(a, 'toggled'), PARTS, 'its page shows');
-    // shown from elsewhere (Lua) while the mouse is on a button, the left button held
+    // Lua opens the page while a button is held down
     s.page.shown = false;
     b.fire('mouseenter');
     b.fire('mousedown', { button: 0 });
@@ -221,7 +220,7 @@ test('hidden with the column; the alert buttons keep their room: the highest ord
         s.bar.addToolbarButton({ mod: 'Pt', id, icon: 'img/icons/IconAnimals.svg', label: id, order, onClick: () => {} });
     }
     assert.equal(shown(s).length, 3);
-    // hovered and pressed as the column hides (photo mode): no mouseleave comes, so hiding clears them
+    // Photo mode hides the column, and mouseleave never comes
     const a = slots(s)[0];
     a.fire('mouseenter');
     a.fire('mousedown', { button: 0 });
@@ -236,18 +235,18 @@ test('hidden with the column; the alert buttons keep their room: the highest ord
     c.fire('mouseenter');
     const alerts = s.body.appendChild(node());
     alerts.className = ALERTS_ROOT;
-    alerts.box = { left: 0, top: 500, width: 60, height: 96, bottom: 596 };   // room: 700 - 596 - 4 = 100: two slots
+    alerts.box = { left: 0, top: 500, width: 60, height: 96, bottom: 596 };   // 100 px: room for two slots
     s.tick();
     assert.deepEqual(shown(s).map(label), ['a', 'b'], 'c, the highest order, gives way');
     assert.deepEqual([carrying(c, 'hover'), c.classList.contains('BEAST_toolHover')], [[], false], 'c\'s hover cleared as it goes');
     const b = slots(s)[1];
     b.fire('mouseenter');
-    alerts.box = { left: 0, top: 500, width: 60, height: 180, bottom: 680 };   // room 16: none
+    alerts.box = { left: 0, top: 500, width: 60, height: 180, bottom: 680 };   // 16 px: room for none
     s.tick();
     assert.ok(s.bar.dock().classList.contains('BEAST_toolDockOff'));
     assert.equal(s.bar.stats().hiddenBy, 'no room');
     assert.deepEqual([carrying(b, 'hover'), b.classList.contains('BEAST_toolHover')], [[], false], 'and b\'s as the dock goes');
-    alerts.box = null;                                                          // no box: not showing
+    alerts.box = null;                                                          // no alerts
     s.tick();
     assert.equal(shown(s).length, 3);
     assert.ok(!s.bar.dock().classList.contains('BEAST_toolDockOff'));
@@ -267,7 +266,7 @@ test('each mod\'s code in its own try/catch: a failing button is off after MAX_E
     assert.equal(s.reports.length, 2, 'off: its code no longer runs');
     slots(s)[0].fire('click');
     assert.equal(good, 1, 'the other is kept');
-    // isOn that throws: the same rule, on the ticks
+    // isOn throws
     const s2 = setup();
     s2.bar.addToolbarButton({ mod: 'Bad', id: 'c', icon: 'img/icons/IconAnimals.svg', label: 'C', onClick: () => {}, isOn: () => { throw new Error('nope'); } });
     for (let i = 0; i < MAX_ERRORS; i++) s2.tick();
@@ -278,7 +277,7 @@ test('each mod\'s code in its own try/catch: a failing button is off after MAX_E
 
 test('errors count in a row: a call that succeeds starts the count again', () => {
     const s = setup();
-    // isOn's calls: x throws, o succeeds; 8 errors in the first 12, never MAX_ERRORS in a row; then MAX_ERRORS in a row
+    // x throws, o succeeds
     const plan = 'xxo'.repeat(4) + 'x'.repeat(MAX_ERRORS);
     let calls = 0;
     s.bar.addToolbarButton(button('a', { isOn: () => {
@@ -312,7 +311,7 @@ test('onClick and isOn count apart: a throwing onClick is off after MAX_ERRORS c
 test('adding buttons runs no button\'s isOn; a click runs its own; each tick runs every button\'s', () => {
     const s = setup();
     const ran = { a: 0, b: 0, c: 0 };
-    // a's page isn't ready yet: its isOn throws, and so does its onClick
+    // Both callbacks throw
     s.bar.addToolbarButton(button('a', { order: 1, onClick: () => { throw new Error('click'); },
         isOn: () => { ran.a += 1; throw new Error('not ready'); } }));
     s.bar.addToolbarButton(button('b', { order: 2, isOn: () => { ran.b += 1; return false; } }));
@@ -406,7 +405,7 @@ test('under the game\'s layers: before LayerCollection in the body, whichever ca
     const s = setup();
     s.bar.addToolbarButton(button('a'));
     assert.deepEqual(order(s), [HUD_ROOT, 'BEAST_toolDock'], 'no layer yet: after the HUD');
-    // the game's first layer: its collection goes last in the body
+    // The game adds its layers last in the body
     const layers = s.body.appendChild(node());
     layers.className = LAYERS;
     const dock = s.bar.dock();
@@ -416,7 +415,7 @@ test('under the game\'s layers: before LayerCollection in the body, whichever ca
     s.tick();
     assert.deepEqual(order(s), [HUD_ROOT, 'BEAST_toolDock', LAYERS]);
     assert.equal(moves, 0, 'already before them: not moved');
-    // the dock after them (the collection made before the first button)
+    // Move the dock after the layers
     s.body.appendChild(dock);
     s.tick();
     assert.deepEqual(order(s), [HUD_ROOT, 'BEAST_toolDock', LAYERS]);

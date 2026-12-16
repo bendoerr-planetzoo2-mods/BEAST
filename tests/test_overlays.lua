@@ -1,9 +1,7 @@
------------------------------------------------------------------------
---  Offline test of BEAST's overlays (phase 1 plan step 3; spec 4.2, 4.18):
---  BEAST's own overlay and check page waited for, bounded; mods' overlays
---  loaded in Setup, a failed one skipped and logged; all unmapped before
---  shutdown, mods' first.  Run:  lua.exe tests\test_overlays.lua
------------------------------------------------------------------------
+-- Test BEAST.Overlays: loading overlays at start-up and unloading them at the quit.
+--
+-- Usage: lua5.3 tests/test_overlays.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -23,9 +21,7 @@ local function uiCalls()
 	return table.concat(G.tUiCalls, ",")
 end
 
------------------------------------------------------------------------
--- 1. A normal start
------------------------------------------------------------------------
+-- BEAST waits for its own overlay and check page, then loads the mods' overlays
 G.reset()
 G.addPack("AlphaMod", G.modPack(function(fnAdd) fnAdd(mod("AlphaMod", "AlphaMod/UI/AlphaModUI")) end))
 G.addPack("ZuluMod", G.modPack(function(fnAdd) fnAdd(mod("ZuluMod")) end))
@@ -42,7 +38,7 @@ check(tMods.ZuluMod.sStatus == "ready", "a mod without an overlay is ready")
 check(G.logHas("1 of 1 mod overlays mapped"), "the mods' overlays are logged")
 check(string.find(uiCalls(), "load BEASTUI", 1, true) == 1, "BEAST's overlay is asked for first, at boot")
 
--- the quit: every overlay unmapped and unloaded before the game's own step, mods' first
+-- The quit unloads every overlay before the game shuts down
 G.tUiCalls = {}
 G.quit()
 check(uiCalls() == "unmap AlphaModUI,unmap BEASTUI,unload AlphaModUI,unload BEASTUI,game prepares to shut down",
@@ -52,9 +48,7 @@ G.tUiCalls = {}
 G.quit()
 check(uiCalls() == "game prepares to shut down", "a second OnPrepareToShutdown unmaps nothing again")
 
------------------------------------------------------------------------
--- 2. Mods' overlays that fail: skipped and logged; the others load
------------------------------------------------------------------------
+-- One mod's broken overlay doesn't stop the others
 G.reset()
 G.tOverlayRules.ThrowsUI = { bLoadThrows = true }
 G.tOverlayRules.NeverUI = { bNeverLoads = true }
@@ -73,7 +67,7 @@ G.addPack("MixMod", G.modPack(function(fnAdd)
 	fnAdd(mod("OddName", "Fine/UI/OtherUI"))
 	fnAdd(mod("Absent", "Absent/UI/AbsentUI"))
 end))
--- the overlays' packs are loaded (2.13), all but Absent's
+-- Every overlay's pack is loaded except Absent's
 G.start({ "BEAST", "MixMod" }, function()
 	for _, s in ipairs({ "Throws", "Never", "MapFails", "Slow", "Shared", "Fine" }) do
 		G.tPacks[#G.tPacks + 1] = s
@@ -92,7 +86,7 @@ check(tMods.First.sStatus == "ready" and tMods.Second.sStatus == "skipped" and G
 check(tMods.Slow.sStatus == "ready" and tMods.Fine.sStatus == "ready", "slow and good overlays load")
 check(tMods.Never.sStatus == "registered", "an overlay still loading after the wait leaves its mod pending")
 check(G.logHas("3 of 6 mod overlays mapped after " .. Overlays.MAP_FRAMES .. " frames; still loading: NeverUI"), "the wait is bounded and logged")
--- it loads later: mapped before the next page
+-- An overlay that loads late
 G.tOverlayRules.NeverUI.bNeverLoads = false
 Overlays.MapPending(require("BEAST.Core").Mods())
 check(tMods.Never.sStatus == "ready" and G.tOverlays.NeverUI.bMapped, "a late overlay is mapped by MapPending")
@@ -104,9 +98,7 @@ for _, s in ipairs({ "SlowUI", "SharedUI", "FineUI", "NeverUI", "BEASTUI" }) do
 	check(G.tOverlays[s].bUnloaded and not G.tOverlays[s].bMapped, s .. " unmapped and unloaded at shutdown")
 end
 
------------------------------------------------------------------------
--- 3. BEAST's own overlay or check page fails (stages b and c)
------------------------------------------------------------------------
+-- If BEAST's own overlay or check page fails, the game's pages stay
 G.reset()
 G.tOverlayRules.BEASTUI = { bNeverLoads = true }
 G.start({ "BEAST" })
@@ -136,9 +128,7 @@ G.tViews[1]:_Ready()
 check(not Overlays.OwnReady() and not O.bCheckOk, "an OnReady after the wait gave up counts for nothing")
 check(G.logHas("the check page sent no OnReady in 180 frames"), "stage (c) logged")
 
------------------------------------------------------------------------
--- 4. AddContentToCall not on a coroutine: no wait, no swap
------------------------------------------------------------------------
+-- Outside a coroutine BEAST can't wait for its overlay, so the game's pages stay
 G.reset()
 G.tPacks = { "BEAST" }
 G.Main.InitContentToCall()

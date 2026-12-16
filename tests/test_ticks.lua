@@ -1,13 +1,7 @@
------------------------------------------------------------------------
---  Offline test of mods' ticks (phase 2 plan step 2, 3.3; spec 4.11):
---  every frame, told where (intro, hub, loading, park); where = "hub" /
---  "park" / "any"; the 2 ms frame budget shared in round robin; a
---  deferred tick's nDelta covering the frames it missed; off after 3
---  errors or 20 overruns in 30 runs; slow frames reported; BEAST's own
---  error kept from the game; mods off and bad ticks; no timer.
---  The performance timer is a stand-in: a tick's cost is added to G.nPerf.
---  Run from the repo root:  lua.exe tests\test_ticks.lua
------------------------------------------------------------------------
+-- Test BEAST.Tick: mods' per-frame functions, which share 2 ms a frame.
+--
+-- Usage: lua5.3 tests/test_ticks.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -18,13 +12,13 @@ local function calls()
 	return s
 end
 
--- the calls as a sorted set (the start rotates each frame, so order varies)
+-- Sorted, because a different tick goes first each frame
 local function callSet()
 	table.sort(tCalls)
 	return calls()
 end
 
--- a tick that records its name (and place, if asked) and costs nCost ms
+-- nCost: ms the tick takes
 local function tick(sName, sWhere, nBudget, nCost, bPlace, tDeltas)
 	return { where = sWhere, budgetMs = nBudget, fn = function(nDelta, sPlace)
 		tCalls[#tCalls + 1] = bPlace and (sName .. "@" .. tostring(sPlace)) or sName
@@ -61,9 +55,7 @@ local function countLog(sPlain)
 	return n
 end
 
------------------------------------------------------------------------
--- 1. Every frame, told where; where = hub / park / any
------------------------------------------------------------------------
+-- A tick runs only where it asked to: the hub, the park or anywhere
 local Tick = game({
 	mod("AnyMod", tick("any", "any", nil, 0, true)),
 	mod("HubMod", tick("hub", "hub", nil, 0, true)),
@@ -90,8 +82,7 @@ G.advance(3)
 check(callSet() == "any@hub,any@hub,any@hub,hub@hub,hub@hub,hub@hub", "every frame")
 check(countLog("world startscreenglobe") == 2, "a world is logged when it changes, not every frame")
 
--- the runner calls no require on a frame: BEAST's require wrapper re-checks every
--- hooked module after each call, a cost outside the tick budget (Kitten on #22)
+-- BEAST's require re-checks every hook, which is too slow to do each frame
 local fnRequire = require
 local nRequires = 0
 require = function(...)
@@ -103,7 +94,7 @@ require = fnRequire
 check(nRequires == 0, "ten frames of ticks call require " .. nRequires .. " times")
 calls()
 
--- one world a frame: the name and the script check ask the same world (Kitten on #22)
+-- The world's name and script must come from the same world
 local tAsked = {}
 local fnGetScript = api.world.GetScript
 api.world.GetScript = function(w)
@@ -118,15 +109,12 @@ G.sWorld = "startscreenglobe"
 G.advance(1)
 calls()
 
--- nDelta is OnAdvance's argument
 local tDeltas = {}
 game({ mod("DeltaMod", tick("d", "any", nil, 0, false, tDeltas)) })
 G.advance(2)
 check(#tDeltas == 2 and math.abs(tDeltas[1] - 1 / 60) < 1e-9, "a tick gets OnAdvance's delta: " .. tostring(tDeltas[1]))
 
------------------------------------------------------------------------
--- 2. The frame budget, round robin, and deferred deltas (3.3)
------------------------------------------------------------------------
+-- Ticks share 2 ms a frame, and one that had to wait goes first in the next
 local tDeltaC = {}
 Tick = game({
 	mod("A", tick("A", "any", 1, 1)),
@@ -147,7 +135,7 @@ for _, s in ipairs(Tick.Status()) do
 end
 check(nWaits == 3, "Status counts the waits: " .. nWaits)
 
--- light ticks all fit, and the start still rotates
+-- Light ticks all run every frame
 game({
 	mod("A", tick("A", "any", nil, 0.1)),
 	mod("B", tick("B", "any", nil, 0.1)),
@@ -156,14 +144,12 @@ game({
 G.advance(2)
 check(calls() == "A,B,C,B,C,A", "light ticks all run each frame; the first one rotates")
 
--- one heavy tick still runs (the first in a frame always does)
+-- The first tick in a frame always runs, even a heavy one
 game({ mod("Heavy", tick("H", "any", 2, 3)), mod("Light", tick("L", "any", nil, 0.1)) })
 G.advance(2)
 check(calls() == "H,L,H", "the first tick runs even over the frame's budget; the next waits")
 
------------------------------------------------------------------------
--- 3. Switching off: errors, overruns; slow frames reported
------------------------------------------------------------------------
+-- A tick that keeps failing or going over its budget is switched off
 local nThrows = 0
 game({
 	mod("Thrower", { fn = function() nThrows = nThrows + 1; error("tick boom") end }),
@@ -217,9 +203,7 @@ check(countLog("mods' ticks took 6.00 ms in one game frame, over 5.4b's 5 ms (1 
 	"a frame over 5 ms is reported")
 check(countLog("over 5.4b's 5 ms") == 1, "at most once every REPORT_EVERY frames, not every frame")
 
------------------------------------------------------------------------
--- 4. BEAST's own error, mods off, bad ticks, no timer
------------------------------------------------------------------------
+-- BEAST's own errors, mods off, bad ticks and no timer never stop the game
 Tick = game({ mod("Fine", tick("F", "any")) })
 G.advance(1)
 calls()

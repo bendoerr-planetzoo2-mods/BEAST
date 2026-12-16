@@ -1,7 +1,7 @@
-// Node test of HookTestB's page store probe (lab/HookTest/HookTestB/.../pagestore.js; phase 2 step 4a,
-// review point A): with the real page store (storecore.js), it reports the slot at load, writes it once with
-// pageWrites one higher and the 64-bit id exact, and reports Lua's answer: ok, or the reason.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test HookTestB's page script, which writes its store slot once and reports Lua's answer.
+//
+// Usage: node --test tests/hooktest.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStores } from '../packs/BEAST/UI/UIGameface/js/beast/storecore.js';
@@ -13,7 +13,7 @@ function fake() {
     const timers = [];
     const stores = createStores({
         trigger: l => sent.push(l),
-        // only the page store's own 0 ms steps run here; its 10 s no-answer limit never fires
+        // Leaves out the store's 10 s timeout
         setTimeout: (fn, n) => { if (!n) timers.push(fn); return timers.length; },
         clearTimeout: () => {},
         report: (m, s, t) => reports.push(`${m} ${s} ${t}`),
@@ -38,7 +38,7 @@ test('at load it reports the slot, then writes it once, the id exact, and report
     f.run();
     await f.settle();
     assert.equal(f.reports.at(-1), 'HookTestB info page store write ok: page writes 1');
-    // a later push (Lua's own write) brings no second write
+    // A later push brings no second write
     f.stores.onPush({ mod: 'HookTestB', ready: false, text: '{}' });
     f.stores.onPush({ mod: 'HookTestB', ready: true, text: LUA });
     f.run();

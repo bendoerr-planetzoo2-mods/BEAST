@@ -1,12 +1,7 @@
------------------------------------------------------------------------
---  Offline test of BEAST.ModPages (phase 4 plan 5d E1; Trade Center
---  Master release 1 plan B4): declared pages on the hub page's list, not
---  the park's; handle.page(name) with Show, Hide and Send pushed to the
---  hub page only; a page's events to its OnEvent listeners, off after 3
---  errors, none while mods are off or for a dropped mod; a pages field
---  BEAST can't read skips the mod.
---  Run from the repo root:  lua.exe tests\test_modpages.lua
------------------------------------------------------------------------
+-- Test BEAST.ModPages: the pages a mod declares, and showing, hiding and messaging them.
+--
+-- Usage: lua5.3 tests/test_modpages.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -52,7 +47,6 @@ local function sent(o, sName)
 	return t
 end
 
--- the hub page sends a page event (BEAST_PageEvent)
 local function fire(o, sLine)
 	for _, fn in ipairs(o.tListeners.BEAST_PageEvent or {}) do
 		fn(sLine)
@@ -90,9 +84,7 @@ local function skipWhy(sName)
 	return ""
 end
 
------------------------------------------------------------------------
--- 1. Declared pages: on the hub page's list, not the park's; the handle
------------------------------------------------------------------------
+-- A declared page is on the hub page's list only, and its mod gets a handle for it
 game({ { "Tcm", mod("Tcm", PAGES) }, { "Plain", mod("Plain", nil) } })
 local oHub = page("UI.Controllers.FrontEndUI", HUB)
 local oPark = page("UI.Controllers.HUDUI", PARK)
@@ -123,9 +115,7 @@ local pDesk = h.page("SalesDesk")
 check(pDesk ~= nil and h:page("SalesDesk") == pDesk, "the same page object, dot or colon")
 check(h.page("Nope") == nil and count("handle.page(Nope): no such page declared") == 1, "an undeclared page: nil, logged")
 
------------------------------------------------------------------------
--- 2. Show, Hide and Send go to the hub page only
------------------------------------------------------------------------
+-- Show, Hide and Send reach the hub page only
 check(pDesk.Show({ species = "Cheetah" }) == true, "Show sends")
 pDesk:Hide()
 pDesk:Send("prices", { n = 3 })
@@ -139,9 +129,7 @@ check(tPush[4].op == "send" and tPush[4].event == "count" and tPush[4].data == 7
 check(#sent(oPark, "BEAST_Page") == 0, "nothing to the park page")
 check(pDesk.Send("") == false and pDesk.Send(nil) == false, "Send needs an event name")
 
------------------------------------------------------------------------
--- 3. A page's events: to its own listeners; removable; one listener per function
------------------------------------------------------------------------
+-- A page's events reach only its own listeners
 local tHeard = {}
 local fnStop = pDesk.OnEvent(function(sEvent, sText) tHeard[#tHeard + 1] = sEvent .. "=" .. sText end)
 local pTrades = h.page("TradesDesk")
@@ -166,9 +154,7 @@ fire(oHub, "garbled")
 fire(oHub, 42)
 check(count("a page event BEAST can't read") == 1 and count("a page event that isn't text") == 1, "bad events are logged, not passed on")
 
------------------------------------------------------------------------
--- 4. Listeners: off after 3 errors; none while mods are off; none for a dropped mod
------------------------------------------------------------------------
+-- Listeners stop after 3 errors, while mods are off, and when their mod is dropped
 local nFails = 0
 local tOk = {}
 game({ { "Tcm", mod("Tcm", PAGES, function(hh)
@@ -200,9 +186,7 @@ check(#tOk == 0, "a dropped mod hears nothing")
 check(tLate.p.Show() == false and #sent(oHub, "BEAST_Page") == 0, "and shows nothing")
 check(tLate.p.OnEvent(function() end) == false, "and can't listen again")
 
------------------------------------------------------------------------
--- 5. A pages field BEAST can't read skips the mod, saying why
------------------------------------------------------------------------
+-- A mod with a bad pages field is skipped, and the log says why
 local function skipped(tPages, tHub)
 	game({ { "Bad", mod("Bad", tPages, nil, tHub) } })
 	return skipWhy("Bad")
@@ -223,11 +207,7 @@ end
 check(skipped({ { name = "A", title = "A", html = "x.html" } }):find("doesn't know: html", 1, true) ~= nil, "an unknown part")
 check(skipped({ { name = "A", title = "A" } }, { css = { "css/mods/x.css" } }):find("a hub page needs a hub script", 1, true) ~= nil, "no hub script to draw them")
 
------------------------------------------------------------------------
--- 6. Park pages (ZBM plan B6, 3.4): on the park page's list, pushed to the
---    park page, their events heard from the park page only; a park script
---    to draw them
------------------------------------------------------------------------
+-- Park pages are listed, shown and heard on the park page only
 local MIXED = {
 	{ name = "Main", title = "Zoo Breeding Master", where = "park", width = 98 },
 	{ name = "Desk", title = "A hub page" },
@@ -275,9 +255,7 @@ end
 check(noPark({ { name = "A", title = "A", where = "park" } }):find("a park page needs a park script", 1, true) ~= nil, "a park page with no park script: skipped")
 check(noPark({ { name = "A", title = "A" } }) == "", "a hub page with a hub script and no park script: fine")
 
------------------------------------------------------------------------
--- 7. Leaving the park: the park page hears park-close, the hub page doesn't
------------------------------------------------------------------------
+-- Only the park page hears that the park closed
 game({ { "Zbm", mod("Zbm", MIXED) } })
 G.sWorld = "startscreenglobe"
 G.startScreen(true)

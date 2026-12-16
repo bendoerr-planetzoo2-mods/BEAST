@@ -1,13 +1,7 @@
------------------------------------------------------------------------
---  Offline test of hooks for mods (phase 2 plan step 1, 3.11; spec 4.10,
---  4.10a): AddBEASTHooks collected in Setup; before, after and around in
---  a stated order; around's rules (arguments, results, skipping the
---  original, catching its error, a mod throwing before or after fnNext,
---  the original once a call, its own error unchanged and counted against
---  no mod); yielding through around; the manager-load and SetModes
---  routes; the already-loaded warning; owners, refusals and switching off.
---  Run from the repo root:  lua.exe tests\test_hooks.lua
------------------------------------------------------------------------
+-- Test mods' hooks from AddBEASTHooks: before, after and around.
+--
+-- Usage: lua5.3 tests/test_hooks.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -21,7 +15,7 @@ local function calls()
 	return s
 end
 
--- a game module with a few kinds of function
+-- The game module under test
 local function buildThing(sTag)
 	local t = {}
 	t.Advance = function(self, n)
@@ -51,8 +45,7 @@ local function buildThing(sTag)
 	return t
 end
 
--- a pack whose content entry has AddBEASTMod (one or more mods) and AddBEASTHooks;
--- queued, and added by freshGame after G.reset() (which clears package.loaded)
+-- Queues a pack. G.reset() clears package.loaded, so freshGame adds the queued packs after it.
 local tQueued = {}
 local function hookPack(sPack, tMods, fnHooks)
 	tQueued[#tQueued + 1] = { sPack, tMods, fnHooks }
@@ -94,8 +87,6 @@ local function status(sMod, sTarget)
 	return nil
 end
 
--- a fresh game: Game.Thing loads later, through require; the environment
--- and ModeHelper are loaded before mods (2.45)
 local function freshGame(tPacks, fnBefore)
 	G.reset()
 	addQueued()
@@ -103,7 +94,7 @@ local function freshGame(tPacks, fnBefore)
 	package.preload["Game.Thing"] = function() return buildThing() end
 	local Env = {}
 	Env._LoadManagerModule = function(self, sName)
-		-- loads a manager without the global require (the route BEAST covers)
+		-- Loads a manager without require
 		local t = buildThing("M")
 		package.loaded[string.lower(sName)] = t
 		return t
@@ -111,7 +102,7 @@ local function freshGame(tPacks, fnBefore)
 	package.loaded["environment.environment"] = Env
 	local ModeHelper = {}
 	ModeHelper.SetModes = function(self, sName)
-		-- the game can replace a module's table here (2.57)
+		-- The game can replace a module here
 		package.loaded["game.other"] = buildThing("O" .. tostring(sName))
 	end
 	package.loaded["gamehelpers.modehelper"] = ModeHelper
@@ -122,9 +113,7 @@ local function freshGame(tPacks, fnBefore)
 	return require("BEAST.Dispatcher")
 end
 
------------------------------------------------------------------------
--- 1. Two mods on one function: before, around, after in the stated order
------------------------------------------------------------------------
+-- Two mods' hooks on one function run in the stated order
 hookPack("AlphaMod", { mod("AlphaMod") }, function(fnAdd)
 	fnAdd({ module = "Game.Thing", func = "Advance", order = 20,
 		before = function(self, n) rec("A.before") end,
@@ -147,9 +136,7 @@ check(a == 7 and b == "two", "results come through the chain")
 check(calls() == "Z.before,A.before,Z.in,A.in,game(7),A.out,Z.out,Z.after,A.after",
 	"befores by order, arounds lower order outside, the original innermost, then afters")
 
------------------------------------------------------------------------
--- 2. around's powers: arguments, results, skipping, catching the error
------------------------------------------------------------------------
+-- An around can change arguments and results, skip the original and catch its error
 local tMode = {}
 hookPack("PowerMod", { mod("PowerMod") }, function(fnAdd)
 	fnAdd({ module = "Game.Thing", func = "Advance", around = function(fnNext, self, n)
@@ -180,9 +167,7 @@ check(a == "skipped" and calls() == "", "an around skips the original")
 check(Thing:Fail("boom") == "guarded: boom" and calls() == "fail", "an around catches the original's error")
 check(status("PowerMod", "Game.Thing.Fail").nErrors == 0, "catching the original's error isn't a fault")
 
------------------------------------------------------------------------
--- 3. A mod's around throwing before and after fnNext; the original once
------------------------------------------------------------------------
+-- If an around throws, the original still runs, and only once
 local sWhen = "before"
 hookPack("ThrowMod", { mod("ThrowMod") }, function(fnAdd)
 	fnAdd({ module = "Game.Thing", func = "Advance", around = function(fnNext, self, n)
@@ -217,9 +202,7 @@ check(status("ThrowMod").bOff and G.logHas("ThrowMod's hook on Game.Thing.Advanc
 	"off after 3 errors")
 check(Thing:Advance(10) == 10 and calls() == "game(10)", "once off, the call goes straight to the original")
 
------------------------------------------------------------------------
--- 4. The original's own error: unchanged, against no mod; a mod's other error counts
------------------------------------------------------------------------
+-- The original's own errors reach the caller unchanged and count against no mod
 local bReplace = false
 hookPack("PassMod", { mod("PassMod") }, function(fnAdd)
 	fnAdd({ module = "Game.Thing", func = "Fail", around = function(fnNext, self, e)
@@ -246,8 +229,7 @@ check(status("PassMod", "Game.Thing.Fail").nErrors == 1, "and the replacement co
 calls()
 check(Thing:Probe() == false, "before and after only: the original runs outside any pcall (4.10a)")
 
--- a mod that catches the original's error and rethrows it the usual way, error(e):
--- a string gains a position prefix; it is still the original's, never the mod's (Kitten on #21)
+-- error(e) adds a position to a string, but it is still the original's error
 hookPack("RethrowMod", { mod("RethrowMod") }, function(fnAdd)
 	fnAdd({ module = "Game.Thing", func = "Fail", around = function(fnNext, self, err)
 		local bOk, e = pcall(fnNext, self, err)
@@ -267,9 +249,7 @@ check(not bOk and e == tErr, "and a table error is the same table")
 check(status("RethrowMod").nErrors == 0 and not status("RethrowMod").bOff, "the rethrows count against no mod, and it stays on")
 calls()
 
------------------------------------------------------------------------
--- 5. Yielding through around (the game's code runs on coroutines, 2.41)
------------------------------------------------------------------------
+-- The game's code runs on coroutines, so it must be able to yield through an around
 hookPack("YieldMod", { mod("YieldMod") }, function(fnAdd)
 	fnAdd({ module = "Game.Thing", func = "Yielder", around = function(fnNext, self, n)
 		rec("Y.in")
@@ -286,9 +266,7 @@ check(bR1 and v1 == "paused", "the original yields through the around: " .. tost
 local bR2, v2 = coroutine.resume(co, 10)
 check(bR2 and v2 == 30 and calls() == "Y.in,Y.out", "and resumes: (5 + 10) * 2 = " .. tostring(v2))
 
------------------------------------------------------------------------
--- 6. The routes: a manager loaded through an environment; SetModes
------------------------------------------------------------------------
+-- Hooks reach modules the game loads or replaces without require
 hookPack("RouteMod", { mod("RouteMod") }, function(fnAdd)
 	fnAdd({ module = "Managers.TestManager", func = "Advance", before = function() rec("R.mgr") end })
 	fnAdd({ module = "Game.Other", func = "Advance", before = function() rec("R.other") end })
@@ -317,9 +295,7 @@ end
 check(tWant["Environment.Environment._LoadManagerModule"] and tWant["GameHelpers.ModeHelper.SetModes"],
 	"BEAST.Pages lists the routes' functions, so the update check covers them (G11)")
 
------------------------------------------------------------------------
--- 7. A hook on an already-loaded module: warned, still wrapped
------------------------------------------------------------------------
+-- A module that is already loaded can be hooked, with a warning that some callers may miss it
 hookPack("LateMod", { mod("LateMod") }, function(fnAdd)
 	fnAdd({ module = "Game.Thing", func = "Advance", before = function() rec("L") end })
 end)
@@ -329,9 +305,7 @@ check(G.logHas("LateMod's hook on Game.Thing.Advance: the module was already loa
 require("Game.Thing"):Advance(1)
 check(calls() == "L,game(1)" and status("LateMod").nCalls == 1, "it is still wrapped, and its call count shows it ran")
 
------------------------------------------------------------------------
--- 8. Owners and refusals
------------------------------------------------------------------------
+-- A mod can add hooks only in its own name, and bad hooks are refused
 local bThrown = false
 hookPack("TwoMods", { mod("TwoA"), mod("TwoB") }, function(fnAdd)
 	fnAdd({ module = "Game.Thing", func = "Advance", before = function() rec("anon") end })
@@ -367,9 +341,7 @@ check(G.logHas("hook refused (): this pack has no mod BEAST kept"), "a skipped m
 check(bThrown and G.logHas("an AddBEASTHooks threw (HalfMod); none of its 1 hooks were added"), "a pack whose AddBEASTHooks throws adds none")
 check(G.logHas("skipped mod BEAST: BEAST is BEAST's own name"), "a mod can't be named BEAST")
 
------------------------------------------------------------------------
--- 9. Switching off: a skipped mod; the fail-safe switches every mod's off, never BEAST's
------------------------------------------------------------------------
+-- The fail-safe switches off every mod's hooks, but not BEAST's
 hookPack("OffA", { mod("OffA") }, function(fnAdd)
 	fnAdd({ module = "Game.Thing", func = "Advance", before = function() rec("OffA") end })
 end)

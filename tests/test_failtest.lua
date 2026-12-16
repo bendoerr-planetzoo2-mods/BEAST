@@ -1,16 +1,13 @@
------------------------------------------------------------------------
---  Offline test of FailTest (lab/FailTest; S19 test equipment) with
---  BEAST: the mod needing 0.2 is skipped with its reason; FailOnPage's error is logged and the other
---  mods still get onPage; the hub list holds the four script mods in
---  order, FailHang before FailAfter.
---  Run:  lua.exe tests\test_failtest.lua
------------------------------------------------------------------------
+-- Test FailTest: its mods fail on purpose, and the other mods keep running.
+--
+-- Usage: lua5.3 tests/test_failtest.lua
+
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/FailTest/Main/"
 G.DIRS[#G.DIRS + 1] = "packs/BEASTDebug/Main/"
 local check = G.check
 
--- the game module FailHook and FailAround hook (loaded before mods, as in a park)
+-- The game module FailHook and FailAround hook
 local nAdvance = 0
 local function modeHelper()
 	package.loaded["gamehelpers.modehelper"] = {
@@ -68,16 +65,12 @@ for _, t in ipairs(tList and tList.skipped or {}) do
 end
 check(tSkippedNames.FailNeeds ~= nil, "the skipped mod on the list, for the loaded-mods line")
 
------------------------------------------------------------------------
--- FailTest 0.2 (phase 2 plan step 9): hooks, a tick, the store
------------------------------------------------------------------------
--- a run: the profile loads; the hub opens
+-- Broken hooks, ticks and stores don't stop the game
 G.loadPlayer({})
 G.advance(1)
 check(G.logHas("FailBudget: store Set refused: over budget: ") or G.logHas("store Set refused: over budget: "),
 	"FailBudget: its Set over budget refused and logged")
 
--- the hooked function: FailHook's before and FailAround's around throw; the game's function runs every time
 local ModeHelper = require("GameHelpers.ModeHelper")
 for _ = 1, 4 do
 	ModeHelper.Advance()
@@ -89,7 +82,7 @@ check(G.logHas("FailHook's hook on GameHelpers.ModeHelper.Advance switched off a
 check(G.logHas("FailHook: a deliberate error in a before hook") and G.logHas("FailAround: a deliberate error before fnNext"),
 	"their errors logged")
 
--- the tick: three times its budget (the stand-in timer moves 0.1 ms a read)
+-- Each timer read adds 0.1 ms, which puts FailTick over its budget
 G.nPerfStep = 0.1
 G.advance(40)
 G.nPerfStep = 0
@@ -102,8 +95,7 @@ end
 check(tTick ~= nil and tTick.bOff and G.logHas("FailTick") and G.logHas("tick switched off for this run: over twice its budget of 0.15 ms"),
 	"FailTick switched off for overruns: " .. tostring(tTick and tTick.nCalls) .. " calls")
 
--- FailCorrupt and FailMigrate: a save puts FailCorrupt's record in the profile; a world change breaks its
--- checksum and plants FailMigrate's version 1 record; the next save writes both
+-- The world change breaks FailCorrupt's checksum and gives FailMigrate a version 1 record
 G.savePlayer()
 check(type(G.tDisk.BEAST.FailCorrupt) == "table" and G.tDisk.BEAST.FailMigrate == nil, "the first save: FailCorrupt's record, no FailMigrate yet")
 G.GameScript:TransitionToNewWorld("startscreenglobe", "franchise")
@@ -114,7 +106,7 @@ G.savePlayer()
 local tDisk = G.deepCopy(G.tDisk)
 check(tDisk.BEAST.FailMigrate ~= nil and tDisk.BEAST.FailMigrate.v == "1", "both on disk")
 
--- the next start: both slots set aside and reported; the mods start empty; the game's other mods unharmed
+-- On the next start, BEAST sets both bad slots aside and the mods start empty
 G.reset()
 modeHelper()
 G.start({ "BEAST", "FailTest", "BEASTDebug" })

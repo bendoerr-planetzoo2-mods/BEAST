@@ -1,8 +1,10 @@
-// Node test of js/beast/datacore.js (phase 2 plan step 5, deviation 9.8): the shared read of the hub lists.
-// The fake game behaves as step 6's survey found: a list change removes every row, then adds every row (the
-// Market's adds come later); a row's `id` is its slot; values change in place without an event. Reads cost page
-// time as measured in S9 (2.66): getValues about 44 µs a row, getValue about 3 µs a value.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test js/beast/datacore.js: one shared read of the Market and Storage lists.
+//
+// As in the game, a change removes every row, then adds every row; a row's id is its slot; and
+// values can change without an event. ROW_MS and VALUE_MS were measured in the game.
+//
+// Usage: node --test tests/datacore.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createData, SCREENS, SLICE_MS, EMPTY_MS, REREAD_MS, MAX_ERRORS, KEY_FIELDS, STATS_MS } from '../packs/BEAST/UI/UIGameface/js/beast/datacore.js';
@@ -27,7 +29,7 @@ function fakeGame() {
         frameCount: 0, frameMs: [],
     };
     g.now = () => t;
-    g.burn = ms => { t += ms; };   // a subscriber's own work: page time passes
+    g.burn = ms => { t += ms; };   // time a subscriber takes
     g.env = {
         ds: {
             getValues(ctx, names) {
@@ -66,7 +68,7 @@ function fakeGame() {
     function fire(screen, kind, child, index) {
         for (const l of [...g.listeners.values()]) if (l.ctx.join('/') === SCREENS[screen].join('/')) l.fn(kind, child, index);
     }
-    // the game's list: every row removed (highest slot first), as the survey saw
+    // Removes every row, last first
     g.clear = screen => {
         const list = g.lists[screen];
         for (let i = list.length - 1; i >= 0; i--) {
@@ -76,7 +78,7 @@ function fakeGame() {
         }
         g.lists[screen] = [];
     };
-    // then every row added, animal_0 up
+    // Adds every row
     g.fill = (screen, animals) => {
         g.lists[screen] = [];
         animals.forEach((a, i) => {
@@ -88,7 +90,7 @@ function fakeGame() {
     };
     g.redraw = (screen, animals) => { g.clear(screen); g.fill(screen, animals); };
     g.setValue = (screen, slot, field, v) => { g.data.get(SCREENS[screen].concat([`animal_${slot}`]).join('/'))[field] = v; };
-    // page time passes: frames every FRAME_MS (each charged what it read), intervals when due
+    // Runs the frames and intervals due in this time
     g.advance = ms => {
         const end = t + ms;
         while (t < end) {
@@ -305,7 +307,7 @@ test('each listener is released once; a second stop releases nothing; a release 
 
     const h = setup();
     h.d.rows('market');
-    h.g.listeners.clear();                 // the game forgot it: its releaseListener throws
+    h.g.listeners.clear();                 // releasing it now throws
     assert.doesNotThrow(() => h.d.stop());
     assert.ok(h.g.reports.some(r => r.includes('unknown DataStoreListener')));
 });
@@ -406,11 +408,11 @@ test('its timing goes to Lua every STATS_MS under its own status; a quiet window
     assert.equal(Number(m[2]), 1, 'one read');
     assert.equal(Number(m[4]), 100, '100 rows read');
     assert.ok(Number(m[5]) > 0 && Number(m[6]) > 0 && Number(m[6]) <= Number(m[5]));
-    // the re-read REREAD_MS after the read is the next window's work
+    // The re-read falls in the next window
     g.advance(STATS_MS + 1000);
     assert.equal(lines().length, 2);
     assert.match(lines()[1], / reads=0 rereads=1 rows=100 /);
-    // nothing listed: no reads, no re-reads, so no line; the window stays open until there is work
+    // No rows, so no line
     g.clear('market');
     g.advance(STATS_MS);
     const n = lines().length;
@@ -442,7 +444,7 @@ test('a subscriber\'s time is the mod\'s, not the slice\'s: subMs, subMax and th
 test('the first window starts with the first list, not at import (Kitten on #39)', () => {
     const g = fakeGame();
     const d = createData(g.env);
-    g.advance(60000);                  // the page sits a minute before any mod asks for a list
+    g.advance(60000);                  // a minute before any mod asks
     d.subscribe('market', [], () => {}, 'Test');
     g.fill('market', animals(5));
     g.advance(STATS_MS + 1000);
@@ -453,13 +455,13 @@ test('the first window starts with the first list, not at import (Kitten on #39)
 test('a slice stops before a row that would pass SLICE_MS, judged by the last row (plan 12.3 a; Kitten on #43)', () => {
     const { g, notices, on } = setup();
     on('market');
-    g.rowCost = () => 1.2;                       // every row about 1.2 ms: the old check read 3 a slice, 3.6 ms
+    g.rowCost = () => 1.2;                       // two rows fit in SLICE_MS
     g.fill('market', animals(30));
     g.advance(2000);
     assert.ok(notices.some(n => n.complete), 'the read finished');
     const worst = Math.max(...g.frameMs);
     assert.ok(worst < SLICE_MS, `every frame within SLICE_MS: worst ${worst.toFixed(3)} ms`);
-    // S24 10.8 b: the slowest slice's rows and their reads' time are on the line
+    // The slowest slice's rows
     g.advance(STATS_MS);
     const line = g.reports.find(r => r.startsWith('BEAST datatiming '));
     const num = k => Number(line.match(new RegExp(` ${k}=([0-9.]+)`))[1]);
@@ -491,7 +493,7 @@ test('a list not shown is not re-read; shown again, it reads afresh and is incom
     d.shown('market', false);
     g.advance(3 * REREAD_MS);
     assert.equal(d.stats().rereads, 0, 'no 10 s re-reads while not shown');
-    g.setValue('market', 0, 'name', '[STRING_LITERAL:Value=|Changed|]');   // changed in place while away: no event
+    g.setValue('market', 0, 'name', '[STRING_LITERAL:Value=|Changed|]');   // no event
     notices.length = 0;
     d.shown('market', true);
     assert.equal(d.rows('market').complete, false, 'shown again: incomplete until the fresh read');
@@ -503,8 +505,6 @@ test('a list not shown is not re-read; shown again, it reads afresh and is incom
     d.shown('market', true);
     assert.equal(d.rows('market').complete, true, 'shown while shown: nothing');
 });
-
-// ----- phase 4 A0 -----
 
 test('the hub gate: closed, no read or re-read and a change waits; open again, a fresh read (phase 4 plan 5a a)', () => {
     const { g, d, notices, on } = setup();
@@ -518,7 +518,7 @@ test('the hub gate: closed, no read or re-read and a change waits; open again, a
     assert.equal(d.state('market').hubOpen, false);
     g.advance(3 * REREAD_MS);
     assert.equal(d.stats().rereads, 0, 'no 10 s re-reads while the hub is closed');
-    g.redraw('market', animals(6));                 // the hidden page's list changes in the park
+    g.redraw('market', animals(6));                 // a change while the page is hidden
     g.advance(2000);
     assert.equal(d.stats().reads, reads, 'no read while closed');
     assert.equal(d.rows('market').complete, false, 'the change started an epoch; it waits');
@@ -536,7 +536,7 @@ test('the hub gate: closed, no read or re-read and a change waits; open again, a
 test('the hub gate: a read under way is dropped at hub-close; open again, the list is read afresh, and complete once', () => {
     const { g, d, notices, on } = setup();
     on('market');
-    g.rowCost = () => 0.5;                          // about 5 rows a slice: 40 rows take 8 frames
+    g.rowCost = () => 0.5;                          // 40 rows take about 8 frames
     g.fill('market', animals(40));
     g.advance(48);
     assert.equal(d.state('market').reading, true, 'a read under way');
@@ -555,7 +555,7 @@ test('the hub gate: a read under way is dropped at hub-close; open again, the li
 test('a slice judges the next row by the slowest of the last ROW_WINDOW rows, not the last alone (phase 4 plan 5a c; S23 4c)', () => {
     const { g, notices, on } = setup();
     on('market');
-    // slow, fast, fast, slow...: judged by the last row, a fast row let a slow one in and the slice reached about 3.8 ms
+    // Every third row is slow
     g.rowCost = slot => (Number(String(slot).split('_')[1]) % 3 === 0 ? 1.4 : 0.4);
     g.fill('market', animals(30));
     g.advance(2000);

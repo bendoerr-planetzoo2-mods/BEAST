@@ -1,14 +1,8 @@
------------------------------------------------------------------------
---  Offline test of FrameWatch 0.1.0 (lab/FrameWatch) as session S10 runs it,
---  with stand-ins for the game: Game.GameScript loaded before the pack,
---  GameHelpers.ModeHelper loaded later (and replaced once), mode helper
---  objects that look methods up on the class, worlds, the clipboard.
---  FrameWatch runs without BEAST.
+-- Test FrameWatch, which times each screen's frames and copies its report to the clipboard. It
+-- runs without BEAST, so it has its own stand-ins here.
 --
---  Run from the repo root with a Lua 5.3 interpreter, e.g. cobra-tools':
---    lua.exe tests\test_framewatch.lua
---  Grade: offline.
------------------------------------------------------------------------
+-- Usage: lua5.3 tests/test_framewatch.lua
+
 local DIR = "lab/FrameWatch/Main/"
 local nFailed, nPassed = 0, 0
 
@@ -21,8 +15,7 @@ local function check(bOk, sWhat)
 	end
 end
 
--- As in the game (spec 2.56): after module(...), the calling file's bare
--- global names resolve in the module table, not _G.
+-- As in the game, a file's bare globals go to its module table after module()
 function module(sName)
 	local t = package.loaded[string.lower(sName)]
 	if type(t) ~= "table" then
@@ -43,9 +36,6 @@ function module(sName)
 	return t
 end
 
------------------------------------------------------------------------
--- api stand-ins
------------------------------------------------------------------------
 local nTime, nPerf = 0, 0
 local sWorld = "introsequence"
 local sClipboard, nCopies = nil, 0
@@ -61,12 +51,12 @@ api = {
 	input = { CopyToClipboard = function(s) sClipboard = s; nCopies = nCopies + 1 end },
 }
 
--- Game.GameScript: loaded before mod packs (spec 2.45)
+-- Game.GameScript loads before mods
 local nGameTicks = 0
 local GameScript = { OnAdvance = function() nGameTicks = nGameTicks + 1 end }
 package.loaded["game.gamescript"] = GameScript
 
--- GameHelpers.ModeHelper: a class; its objects look methods up on it at call time
+-- As in the game, objects look methods up on their class at each call
 local nAdvances = 0
 local function makeModeHelper()
 	local C = {}
@@ -100,9 +90,7 @@ local function frames(n, nMs)
 	end
 end
 
------------------------------------------------------------------------
--- 1. load, register, Setup
------------------------------------------------------------------------
+-- FrameWatch loads and makes its first copy
 local Pack = assert(loadfile(DIR .. "database.framewatchluadatabase.lua"))("Database.FrameWatchLuaDatabase")
 Pack = Pack or package.loaded["database.framewatchluadatabase"]
 check(type(Pack.AddContentToCall) == "function", "FrameWatch's database module loads")
@@ -117,9 +105,7 @@ check(string.find(sClipboard, "mods: FrameWatch, PZ2Guardian, PZ2QoL", 1, true) 
 frames(3)
 check(nGameTicks == 3, "the game's own OnAdvance still runs every frame")
 
------------------------------------------------------------------------
--- 2. ModeHelper loads later; the next check wraps it
------------------------------------------------------------------------
+-- ModeHelper loads later and is still hooked
 package.loaded["gamehelpers.modehelper"] = ModeHelper
 sWorld = "startscreenglobe"
 local nCopiesBefore = nCopies
@@ -135,7 +121,7 @@ tHelpers[1].sMode = "HubAnimalStorage"
 frame()
 frame(120)
 frames(10)
--- a frame with no helper advancing keeps the label
+-- A frame with no helper keeps the last label
 tHelpers = {}
 frames(5)
 tHelpers = { helper("HubAnimalStorage"), helper("Overlay") }
@@ -159,9 +145,7 @@ local tSpike = FrameWatchState.tSpikes[#FrameWatchState.tSpikes]
 check(tSpike and tSpike[2] >= 119 and tSpike[3] == "startscreenglobe / HubAnimalStorage" and tSpike[4] > 0.1 and tSpike[4] < 0.2,
 	"the 120 ms frame listed with its screen and time since the screen began")
 
------------------------------------------------------------------------
--- 3. the world changes: a copy, and that frame left out
------------------------------------------------------------------------
+-- A world change copies the report, and that slow frame isn't counted
 tHelpers = { helper("Select") }
 sWorld = "sandbox"
 nCopiesBefore = nCopies
@@ -173,9 +157,7 @@ check(FrameWatchState.nSkipped == nSkipped + 1, "the frame after a copy is left 
 check((screenRow("sandbox / Select") or {}).nMax < 400, "the copy frame is not in the screen's numbers")
 frames(30)
 
------------------------------------------------------------------------
--- 4. a replaced ModeHelper table is wrapped again
------------------------------------------------------------------------
+-- A replaced ModeHelper is hooked again
 local ModeHelper2 = makeModeHelper()
 package.loaded["gamehelpers.modehelper"] = ModeHelper2
 tHelpers = { setmetatable({ sMode = "SelectMode" }, ModeHelper2) }
@@ -183,9 +165,7 @@ frames(150)
 check(FrameWatchState.tWrapped[ModeHelper2] == true, "the new ModeHelper table wrapped")
 check(screenRow("sandbox / SelectMode") ~= nil, "its helpers name the screen")
 
------------------------------------------------------------------------
--- 5. the quit: the Shutdown hook copies the whole report
------------------------------------------------------------------------
+-- The quit copies the whole report
 sWorld = "nil"
 frame()
 check(string.find(sClipboard, "world sandbox -> nil", 1, true) ~= nil, "a copy when the world ends at the quit")

@@ -1,8 +1,7 @@
-// BEAST's settings page (js/beast/settingspage.js; Trade Center Master release 1 plan B5), with BEAST's real pages
-// (pages.js) and settings (settings.js), on a small fake DOM: the gear opens it over a mod's page; BEAST's section, then
-// the mod's; each control's write as Lua reads it; Lua's pushes shown; Copy, Paste, Forget and their answers; Esc and
-// the trade centre closing.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test js/beast/settingspage.js: the page that shows BEAST's and each mod's settings.
+//
+// Usage: node --test tests/settingspage.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPages, CANCEL, TRADE_ROOT } from '../packs/BEAST/UI/UIGameface/js/beast/pages.js';
@@ -58,7 +57,7 @@ function setup() {
     const pages = createPages({
         document: doc, report: (m, s, t) => reports.push(`${m} ${s} ${t}`), trigger: (n, v) => sent.push([n, v]),
         setInterval: () => 1, clearInterval: () => {}, openSettings: mod => sp.open(mod),
-        // each Esc a second after the last: separate presses (pages.js ESC_GAP_MS)
+        // 1 s between Esc presses, so each one counts
         now: (() => { let t = 0; return () => (t += 1000); })(),
     });
     pages.onList([{ name: 'Tcm', pages: [{ name: 'Desk', title: 'Trade Center Master - Sales Desk' }] }, { name: 'Plain', pages: [{ name: 'P', title: 'Plain' }] }]);
@@ -97,7 +96,7 @@ test('the gear on a mod\'s page opens the settings page over it: BEAST\'s sectio
     assert.deepEqual(sections(s).map(sec => sec.querySelector('.BEAST_setOwner').textContent), ['BEAST', 'Tcm']);
     const labels = sections(s).flatMap(sec => rowsOf(sec).map(r => (r.children[0] || {}).textContent));
     assert.deepEqual(labels.filter(l => l !== 'Copy'), ['Seconds between actions', 'Default price', 'Recommended ±%', 'quiet'], 'help text, else the key');
-    // a mod with no settings: BEAST's section only
+    // A mod with no settings
     s.pages.handle('Plain').get('P').show();
     s.sp.open('Plain');
     assert.deepEqual(sections(s).map(sec => sec.querySelector('.BEAST_setOwner').textContent), ['BEAST']);

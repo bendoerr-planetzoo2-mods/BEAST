@@ -1,17 +1,15 @@
------------------------------------------------------------------------
---  Offline test of BEAST Debug's Lua (packs/BEASTDebug; phase 1 plan
---  step 9; spec 4.8): it registers through BEAST, answers the page with
---  the log since a number, the full pack list (2.13) and each mod's
---  status, and copies everything to the clipboard.
---  Run:  lua.exe tests\test_debug.lua
------------------------------------------------------------------------
+-- Test BEAST Debug's Lua: the log, packs and mod status it sends its page and copies to the
+-- clipboard.
+--
+-- Usage: lua5.3 tests/test_debug.lua
+
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "packs/BEASTDebug/Main/"
 local check = G.check
 
 G.reset()
 local hKeeper = nil
--- AlphaMod also hooks a game function (phase 2 step 1): BEAST Debug shows the hook and its calls
+-- The function AlphaMod hooks
 package.preload["Game.Thing"] = function() return { Advance = function() end } end
 G.addPack("AlphaMod", { AddContentToCall = function(t)
 	table.insert(t, {
@@ -24,7 +22,7 @@ G.addPack("AlphaMod", { AddContentToCall = function(t)
 			fnAdd({ module = "Game.Thing", func = "Advance", before = function() end })
 		end,
 	})
-	-- a mod with a store slot (phase 2 step 4), in an entry of its own
+	-- A mod with a store slot
 	table.insert(t, {
 		AddBEASTMod = function(fnAdd)
 			hKeeper = fnAdd({ name = "Keeper", version = "0.1.0", needsBEAST = "0.1", store = { budget = 100 } })
@@ -105,7 +103,7 @@ check(string.find(sClipboard, "\tinfo\ttest\tline 300", 1, true) ~= nil and stri
 	and nTabbed == nKept and nKept > 200, "the whole log copied (" .. nTabbed .. " lines), not only the last 200")
 check(sResult ~= nil and string.find(sResult, "^copied %d+ lines") ~= nil, "the page hears the result: " .. tostring(sResult))
 
--- no game clock: the copy still works, its time shown as "?"
+-- Copy works without a game clock
 G.bNoClock = true
 sClipboard = nil
 oHub.tListeners.BEASTDebug_Copy[1]("copy")
@@ -113,7 +111,7 @@ check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 0.1.0, BE
 	"the copy works without a clock: " .. tostring(sClipboard and string.sub(sClipboard, 1, 60)))
 G.bNoClock = false
 
--- the store (phase 2 step 4): each slot in the Mods view and in Copy; Copy BEAST data
+-- The Mods view and Copy show each store slot
 check(oHub.tListeners.BEASTDebug_CopyData ~= nil, "Copy BEAST data's page event registered")
 sClipboard = nil
 oHub.tListeners.BEASTDebug_CopyData[1]("data")
@@ -143,7 +141,7 @@ G.savePlayer()
 oHub.tListeners.BEASTDebug_CopyData[1]("data")
 check(string.find(sClipboard, "\nSlot Keeper: v1, 13 characters, checksum ok\n{\"kept\"=true}", 1, true) ~= nil, "after the save, the stored record, checked")
 
--- the profiler (phase 2 step 8): on, the report, off, reset; Copy carries it
+-- The panel turns the profiler on and off, and Copy includes its report
 local function lastProfile()
 	local t = nil
 	for _, e in ipairs(oHub.tSent) do
@@ -176,7 +174,7 @@ check(lastProfile().on == false and #lastProfile().rows > 0, "off: the report st
 oHub.tListeners.BEASTDebug_Profile[1]("reset")
 check(#lastProfile().rows == 0, "reset: empty")
 
--- the park guard's line in the copy (phase 4 plan 3.12)
+-- Copy includes the park guard's state
 local sCopy = nil
 local fnCopy = api.input.CopyToClipboard
 api.input.CopyToClipboard = function(sText) sCopy = sText end

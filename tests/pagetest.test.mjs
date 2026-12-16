@@ -1,6 +1,7 @@
-// PageTest's hub page (lab/PageTest; Trade Center Master release 1 plan B4) with BEAST's real pages (pages.js) and
-// component hooks (hookcore.js), on a small fake DOM: the chips open their pages; Ping goes to Lua; Lua's pong shows.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test PageTest's page scripts: the chips open pages, and a ping gets a pong.
+//
+// Usage: node --test tests/pagetest.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHooks } from '../packs/BEAST/UI/UIGameface/js/beast/hookcore.js';

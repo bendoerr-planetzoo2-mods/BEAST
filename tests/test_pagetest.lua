@@ -1,10 +1,7 @@
------------------------------------------------------------------------
---  Offline test of PageTest (lab/PageTest; Trade Center Master
---  release 1 plan B4) with BEAST: it registers with its two pages, its
---  hub script and pages are on the hub page's list, and a page's ping
---  comes back as a pong to that page.
---  Run from the repo root:  lua.exe tests\test_pagetest.lua
------------------------------------------------------------------------
+-- Test PageTest: each page's ping comes back as a pong.
+--
+-- Usage: lua5.3 tests/test_pagetest.lua
+
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/PageTest/Main/"
 local check = G.check
@@ -25,7 +22,7 @@ check(#tParkList.mods == 1 and tParkList.mods[1].scripts[1] == "js/mods/pagetest
 check(#tParkList.mods[1].pages == 1 and tParkList.mods[1].pages[1].name == "Zoo" and tParkList.mods[1].pages[1].where == "park",
 	"with its park page (ZBM plan B6)")
 
--- the hub page: a ping from page Two comes back to it as a pong
+-- The hub page
 package.preload["UI.Controllers.FrontEndUI"] = function() return G.subclass(require("UI2.ViewWrapper")) end
 local o = require("UI.Controllers.FrontEndUI"):new()
 o:Init({ sViewName = "FrontEnd", sViewAddress = "coui://UIGameface/Frontend.html" })
@@ -42,7 +39,7 @@ end
 check(tPong ~= nil and tPong.page == "Two" and tPong.op == "send" and tPong.event == "pong" and tPong.data == "Two-1", "the pong, to page Two")
 check(PageTestState.nPings == 1, "one ping counted")
 
--- the park page: page Zoo's ping comes back to the park page
+-- The park page
 package.preload["UI.Controllers.HUDUI"] = function() return G.subclass(require("UI2.ViewWrapper")) end
 local oPark = require("UI.Controllers.HUDUI"):new()
 oPark:Init({ sViewName = "HUD", sViewAddress = "coui://UIGameface/HUD.html" })

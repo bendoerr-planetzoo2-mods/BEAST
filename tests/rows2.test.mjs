@@ -1,8 +1,8 @@
-// Node test of the row helper's phase 2 parts (js/beast/rowcore.js; phase 2 plan step 7): rows from the data
-// layer (a row's identity is the data layer's key for its slot, so a recycled slot is worked out again), places
-// (named ones from the step 6 survey and a mod's own anchor), row classes kept through redraws, the scan's page
-// query timed apart, and a v1 badge still working unchanged (one move for mods).
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test js/beast/rowcore.js with the data layer: which animal a row holds, badge places, row
+// classes and timing.
+//
+// Usage: node --test tests/rows2.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRows, dataSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PLACE_CLASS, PASS_MS, SCAN_MS, SCAN_SOON_MS, STATS_MS, REPAINT_MS, REPAINT_MAX,
@@ -54,7 +54,7 @@ class El {
         const k = this.parentNode.childNodes;
         return k[k.indexOf(this) + 1] || null;
     }
-    // compound class selectors only (".A.B")
+    // Classes only, such as ".A.B"
     querySelectorAll(sel) {
         const want = sel.split('.').filter(Boolean);
         const out = [];
@@ -80,7 +80,7 @@ function fakeData() {
         subs,
         calls: { subscribe: 0, off: 0 },
         complete: true,
-        keyShape: k => k,               // how the data layer spells a slot (the miss guard's test changes it)
+        keyShape: k => k,               // how the data layer writes a slot's key
         subscribe(screen, fields, fn) {
             d.calls.subscribe += 1;
             const sub = { screen, fields, fn };
@@ -99,7 +99,7 @@ function fakeData() {
     return d;
 }
 
-// a page of n rows, each with the name column, a portrait and the maturity column (the survey's anchors)
+// A page of n rows, with the columns badges can go in
 function fakePage(n = 2, list = MARKET, extra = {}) {
     let now = 1000;
     const frames = [];
@@ -171,12 +171,12 @@ test('a slot that now holds another animal is worked out again; a slot not yet r
     p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], render: row => chip(row.get('name')) });
     p.frame(SCAN_MS);
     assert.equal(boxIn(p.q(0, HOST_SELECTOR)).childNodes[0].textContent, 'A0');
-    // a sort: a new epoch, the slot not read yet
+    // A sort: the slot isn't read yet
     p.data.drop(p.ctxKey(0));
     p.data.notify({ epoch: 2, complete: false, changed: [] });
     p.frame(SCAN_MS);
     assert.equal(boxIn(p.q(0, HOST_SELECTOR)), null, 'unread: the last animal\'s badge is gone');
-    // read: another animal in slot 0 (its id would still be "0")
+    // Slot 0 now holds another animal
     p.data.set(p.ctxKey(0), 'Warthog|A7', { name: 'A7' });
     p.data.notify({ epoch: 2, complete: true, changed: ['Warthog|A7'] });
     p.frame(SCAN_MS);
@@ -219,7 +219,7 @@ test('a mod\'s own anchor: placed as asked and kept there through the game\'s re
     const sub = p.q(0, '.ListItem_subLabel');
     const box = sub.nextSibling;
     assert.equal(box && box.className, `${BOX_CLASS} ${PLACE_CLASS}own`, 'right after the anchor');
-    // preact re-renders the name column: its foreign children are dropped
+    // A redraw drops the box
     host.removeChild(box);
     p.options.afterUpdate({ base: sub });
     assert.equal(sub.nextSibling, box, 'put back in the same update, without the mod\'s code');
@@ -235,7 +235,7 @@ test('a row class survives a re-render and goes when the mod returns none; only 
     assert.ok(row.classList.contains('Gene_dim'));
     assert.ok(!row.classList.contains('selected'), 'a class without the mod\'s name is not added');
     assert.equal(p.reports.filter(r => r.includes('row class "selected" ignored')).length, 1);
-    // preact writes the row's className again
+    // A redraw resets the classes
     row.className = ROW_SELECTOR.slice(1);
     p.options.afterUpdate({ base: p.q(0, HOST_SELECTOR) });
     assert.ok(row.classList.contains('Gene_dim'), 'put back on the next update');
@@ -262,11 +262,11 @@ test('the timing line has the scan\'s page query apart and the slowest row with 
     assert.ok(line, p.reports.join('\n'));
     assert.match(line, / queryMs=[\d.]+ queryMax=[\d.]+ rowMax=0\.4\d* rowMod=Slow /);
     assert.match(line, / refreshes=0 refreshMod=- putBackMs=0\.000 putBackMax=0\.000 scanPutBacks=0 passPutBacks=0$/);
-    // S24 10.8 c: the slowest row split, on a line of its own
+    // The slowest row has its own line
     const parts = p.reports.find(r => r.startsWith('BEAST rowtiming'));
     assert.match(parts || '', /^BEAST rowtiming slowest row ms=0\.4\d* screen=market identMs=[\d.]+ workMs=0\.4\d* modMs=0\.4\d* mod=Slow placeMs=[\d.]+ looking=(scan|pass)$/,
         p.reports.join(' | '));
-    // refreshes are counted with the last mod that asked (Kitten on #42)
+    // Refreshes
     p.helper.refresh('Slow');
     p.helper.refresh('Slow');
     p.frame(STATS_MS);
@@ -291,7 +291,7 @@ test('one data layer subscription a screen: the old one goes when the fields cha
 test('rows on screen that never match a complete data layer list are told once, with both keys (Kitten on #34)', () => {
     const p = fakePage(2);
     p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], render: row => chip(row.get('name')) });
-    p.data.keyShape = k => k.replace(/\//g, '.');     // the data layer spells slots another way
+    p.data.keyShape = k => k.replace(/\//g, '.');     // a different key format
     p.frame(SCAN_MS);
     p.frame(SCAN_MS);
     p.frame(SCAN_MS);
@@ -322,7 +322,7 @@ test('start and before keep their position when the game inserts a sibling, not 
     assert.equal(startBox.childNodes[0].textContent, 'S', 'start: first in the name column');
     const beforeBox = host.childNodes[host.childNodes.indexOf(sub) - 1];
     assert.equal(beforeBox.childNodes[0].textContent, 'B', 'before: right before the sub-label');
-    // the game inserts a new first child, and a sibling between the box and its anchor
+    // The game inserts elements around the boxes
     host.insertBefore(new El('MarketAnimalListItem_newTag'), host.firstChild);
     host.insertBefore(new El('Game_inserted'), sub);
     p.options.afterUpdate({ base: sub });
@@ -379,7 +379,7 @@ test('a put-back queues no repaint, so a box preact drops on every redraw neithe
     const sub = p.q(0, '.ListItem_subLabel');
     const queuedAtRender = p.helper._repaintsQueued();
     assert.equal(queuedAtRender, 2 * REPAINT_MS.length, 'both new boxes queued once');
-    // preact drops the before box on every redraw, and BEAST puts it back: far more than REPAINT_MAX entries' worth
+    // Every redraw drops the box. A repaint each time would overflow the queue.
     for (let i = 0; i < REPAINT_MAX; i++) {
         const box = host.childNodes[host.childNodes.indexOf(sub) - 1];
         host.removeChild(box);
@@ -387,7 +387,7 @@ test('a put-back queues no repaint, so a box preact drops on every redraw neithe
     }
     assert.equal(p.helper.stats().reattach, REPAINT_MAX, 'put back every time');
     assert.equal(p.helper._repaintsQueued(), queuedAtRender, 'no new entries; the end box\'s entries stay');
-    // once the render's repaints have run, put-backs still queue nothing (S23: a re-queue every 2.5 s cost a slow frame each)
+    // Later put-backs queue no repaint either, because each one costs a slow frame
     p.advance(REPAINT_MS[REPAINT_MS.length - 1] + 100);
     for (let k = 0; k < 10 && p.helper._repaintsQueued() > 0; k++) for (const t of timers.splice(0)) t.fn();
     assert.equal(p.helper._repaintsQueued(), 0, 'the render\'s repaints ran');
@@ -410,8 +410,6 @@ test('the scan tells the data layer whether a screen has rows on screen, on a ch
     p.frame(SCAN_MS);
     assert.deepEqual(p.data.shownCalls.slice(2), ['market false'], 'the list closed: told once');
 });
-
-// ----- phase 4 A0 -----
 
 test('the hub gate: no scan or pass while the hub is closed; open again, a scan comes soon (phase 4 plan 5a a)', () => {
     const p = fakePage(2);
@@ -453,7 +451,7 @@ test('scan and pass put-backs are counted on the timing line; a new or changed b
     assert.equal(p.helper.stats().scanPutBacks, 0, 'the first placement is no put-back');
     const host = p.q(0, HOST_SELECTOR);
     const box = boxIn(host);
-    host.removeChild(box);                           // the game drops the box and the hook misses it
+    host.removeChild(box);                           // dropped, and BEAST isn't told
     p.frame(SCAN_MS);
     assert.equal(boxIn(host), box, 'the scan put it back');
     assert.equal(p.helper.stats().scanPutBacks, 1);
@@ -465,7 +463,7 @@ test('scan and pass put-backs are counted on the timing line; a new or changed b
 
 test('a scan judges the next row by the slowest of the last ROW_WINDOW rows, not the last alone (phase 4 plan 5a c; S23 4c)', () => {
     const p = fakePage(9);
-    // slow, fast, fast, slow...: judged by the last row, a fast row let a slow one in and the scan reached 2.2 ms
+    // Every third row is slow
     p.helper.addRowBadge({ mod: 'S', id: 's', screens: ['market'], render: row => {
         p.advance(Number(String(row.slot).split('_').at(-1)) % 3 === 0 ? 0.9 : 0.2);
         return chip('s');

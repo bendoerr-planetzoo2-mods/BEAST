@@ -1,9 +1,7 @@
------------------------------------------------------------------------
---  Offline test of BEAST Console's Lua (packs/BEASTConsole; phase 1
---  plan 9.18): it registers through BEAST on the hub page only, and its
---  one page event copies the page's text to the clipboard and answers.
---  Run:  lua.exe tests\test_console.lua
------------------------------------------------------------------------
+-- Test BEAST Console's Lua: copying the page's text to the clipboard.
+--
+-- Usage: lua5.3 tests/test_console.lua
+
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "packs/BEASTConsole/Main/"
 local check = G.check

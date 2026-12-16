@@ -1,12 +1,12 @@
-// Node test of js/beast/beast.js (phase 1 plan step 5; spec 4.4): the list by push and by ask; a second
-// list (ready firing twice, 2.58) imports nothing again; a failing import; an import that never settles;
-// reports held until Lua listens, "BEAST started" first (stage e).
-// Run from the repo root:  node --test tests/
+// Test js/beast/beast.js: loading mods' scripts on a page, and reporting to Lua.
+//
+// Usage: node --test tests/beast.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPage, modsLine, ASK_MS, GIVE_UP_MS, LOAD_MS, LINE_MS, VERSION, report as moduleReport, page as modulePage } from '../packs/BEAST/UI/UIGameface/js/beast/beast.js';
 
-// a page with a fake engine and a clock that moves only when told
+// A page whose clock moves only with advance()
 function fakePage(scripts = {}, extra = {}) {
     let now = 0;
     let nextId = 1;
@@ -41,7 +41,7 @@ function fakePage(scripts = {}, extra = {}) {
     };
     const lines = [];
     const settle = () => new Promise(r => setImmediate(r));
-    // move the clock in 1 ms steps, running due timers and letting promises settle
+    // Moves the clock 1 ms at a time
     async function advance(n) {
         for (let i = 0; i < n; i++) {
             now += 1;
@@ -247,7 +247,7 @@ test('the loaded-mods line follows the game\'s Build label (S17 8.3)', async () 
     label.hidden = false;
     tick();
     assert.equal(line.state().shown, true, 'back on the main menu');
-    // a label never seen: bottom left once
+    // The game's Build label never appears
     label = null;
     const line2 = createModsLine({ ...env, setInterval: fn => { timers.push(fn); return 1; } });
     timers.length = 0;
@@ -293,8 +293,6 @@ test('start(mod): called once per script after its import, with the mod\'s page 
     await write;
     assert.deepEqual(calls[0].store.get(), { dim: false });
 });
-
-// ----- phase 4 A0 -----
 
 test('the hub gate: the list\'s hubOpen, then BEAST_World; listeners hear each change and at once when they register (5a a)', async () => {
     const f = fakePage();
@@ -345,7 +343,7 @@ test('a list with no hubOpen leaves the gate unsaid; Lua\'s empty notices table 
     assert.equal(f.p.hubOpen(), null);
 });
 
-// ----- B4: mods' own pages -----
+// Mods' own pages
 test('start(mod): mod.pages on the hub page for a mod that declared pages (Lua\'s empty-table forms too), null otherwise', async () => {
     const calls = [];
     const f = fakePage({
@@ -373,7 +371,7 @@ test('start(mod): mod.pages on the hub page for a mod that declared pages (Lua\'
     assert.equal(calls[2].pages, null, 'no pages on the park page');
 });
 
-// ----- ZBM B6: pages in the zoo -----
+// Mods' own pages in the zoo
 test('start(mod): mod.pages on the park page for a mod with park pages; its hub pages stay off it', async () => {
     const calls = [];
     const park = fakePage({ 'js/mods/zbm/park.js': { ms: 5, module: { start: mod => { calls.push(mod); } } } });
@@ -388,7 +386,7 @@ test('start(mod): mod.pages on the park page for a mod with park pages; its hub 
     assert.equal(park.p.page().hubOpen, null, 'park-close is not the hub gate');
 });
 
-// a small DOM for pages.js: elements with classes, children, style and listeners
+// A small DOM for pages.js
 function pageDoc() {
     const node = () => {
         const classes = new Set();

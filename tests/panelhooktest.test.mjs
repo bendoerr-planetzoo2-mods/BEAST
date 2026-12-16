@@ -1,11 +1,13 @@
-// PanelHookTest's hub page (lab/PanelHookTest; Trade Center Master release 1 plan B3) with BEAST's real component
-// hooks (hookcore.js), on a fake panel. Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test PanelHookTest's hub script: its chips stay on the panel when the game redraws it.
+//
+// Usage: node --test tests/panelhooktest.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHooks, MAX_ERRORS } from '../packs/BEAST/UI/UIGameface/js/beast/hookcore.js';
 import { install, ROOT, ACTIONS } from '../lab/PanelHookTest/UI/UIGameface/js/mods/panelhooktest/hub.js';
 
-// a small DOM: elements with classes, children and the two queries the page uses
+// A small DOM
 function node(className = '') {
     const n = {
         className, children: [], textContent: '',
@@ -43,7 +45,7 @@ test('two chips at the end of the panel\'s actions, in hook order; the failing h
     assert.deepEqual(h.stats().hooks, ['PanelHookTest:a', 'PanelHookTest:b', 'PanelHookTest:c (off)']);
     assert.equal(reports.length, 2);
     assert.ok(reports[1].startsWith(`PanelHookTest fail component hook c switched off after ${MAX_ERRORS} errors`));
-    // the game's redraw drops the chips: the next update puts them back
+    // A redraw drops the chips
     p.actions.children.splice(1);
     options.afterUpdate(p.component);
     assert.deepEqual(p.actions.children.map(c => c.textContent), ['', 'PH-A', 'PH-B']);

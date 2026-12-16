@@ -1,9 +1,7 @@
------------------------------------------------------------------------
---  Offline test of ToolbarTest (lab/ToolbarTest; Zoo Breeding Master
---  release 1 plan B7) with BEAST: it registers, and its park script is on
---  the park page's list and not the hub page's.
---  Run from the repo root:  lua.exe tests\test_toolbartest.lua
------------------------------------------------------------------------
+-- Test ToolbarTest: its script is on the park page's list only.
+--
+-- Usage: lua5.3 tests/test_toolbartest.lua
+
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/ToolbarTest/Main/"
 local check = G.check

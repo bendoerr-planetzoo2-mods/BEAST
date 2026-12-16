@@ -1,7 +1,7 @@
-// Node test of js/beast/settings.js and its place in beast.js (phase 4 plan 5d E4; TCM release 1 plan B2):
-// the list's settings, Lua's pushes, a mod's own reader on its page handle, BEAST's own through
-// beastSettings, listeners and their errors.
-// Run from the repo root:  node --test tests/
+// Test js/beast/settings.js: reading settings and hearing changes.
+//
+// Usage: node --test tests/settings.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSettings, beastSettings, setActive, BEAST_OWNER } from '../packs/BEAST/UI/UIGameface/js/beast/settings.js';
@@ -69,7 +69,7 @@ test('beastSettings reads the active page\'s BEAST settings; with none, undefine
     setActive(null);
 });
 
-// beast.js: the list's settings before start(mod); BEAST_Settings pushes; the page handle's settings
+// A fake page for beast.js
 function fakePage(scripts) {
     let now = 0;
     let nextId = 1;

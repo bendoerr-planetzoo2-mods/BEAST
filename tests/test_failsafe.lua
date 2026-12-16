@@ -1,10 +1,8 @@
------------------------------------------------------------------------
---  Offline test of BEAST's fail-safe (phase 1 plan step 7; spec 4.18,
---  plan 3.13): each start-up stage forced gives the game's pages
---  (a-d), mods off and one notice; stage (e) after a push; conflicts
---  join the notice; a notice that can't be shown leaves the log as the
---  record.  Run:  lua.exe tests\test_failsafe.lua
------------------------------------------------------------------------
+-- Test BEAST.FailSafe: when a start-up stage fails, the game's pages stay, mods are off and a
+-- notice shows. The notice names the stage, (a) to (e).
+--
+-- Usage: lua5.3 tests/test_failsafe.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -46,7 +44,7 @@ local function notice()
 	return t and t.tData.secondaryLabel or ""
 end
 
--- a stage before any page: the game's pages, mods off, one notice once the hub is ready
+-- When a stage fails before any page opens, the game's pages stay and one notice shows
 local function checkEarlyStage(sStage, sWhy)
 	local FailSafe = require("BEAST.FailSafe")
 	check(FailSafe.ModsOff() and FailSafe.State().tStages[sStage] ~= nil, "stage (" .. sStage .. ") recorded; mods off")
@@ -71,9 +69,7 @@ local function checkEarlyStage(sStage, sWhy)
 	check(oPark.sLoaded == PARK and #G.tDialogs == 1 and nOnPage == 0, "(" .. sStage .. ") the park page stays the game's; no second notice; no onPage")
 end
 
------------------------------------------------------------------------
--- (a) registration threw
------------------------------------------------------------------------
+-- (a) Registration throws
 G.reset()
 packs()
 G.start({ "AlphaMod", "BEAST" }, function()
@@ -81,9 +77,7 @@ G.start({ "AlphaMod", "BEAST" }, function()
 end)
 checkEarlyStage("a", "registration threw: ")
 
------------------------------------------------------------------------
--- (b) BEAST's overlay didn't map; (c) the check page didn't answer
------------------------------------------------------------------------
+-- (b) BEAST's overlay doesn't map; (c) the check page doesn't answer
 G.reset()
 packs()
 G.tOverlayRules.BEASTUI = { bNeverLoads = true }
@@ -96,9 +90,7 @@ G.bCheckSilent = true
 G.start({ "AlphaMod", "BEAST" })
 checkEarlyStage("c", "BEAST's check page didn't answer in 180 frames")
 
------------------------------------------------------------------------
--- (d) ViewWrapper without a Load: BEAST's hook can't go in
------------------------------------------------------------------------
+-- (d) BEAST can't hook ViewWrapper.Load
 G.reset()
 packs()
 local Broken = G.ViewWrapper
@@ -112,9 +104,7 @@ check(#G.tDialogs == 0, "(d) waits: BEAST never sees the hub page get ready")
 G.advance(FailSafe.FALLBACK_ADVANCES)
 check(#G.tDialogs == 1 and string.find(notice(), "(d) ", 1, true), "(d) the notice is tried after the fallback frames: " .. notice())
 
------------------------------------------------------------------------
--- (e) beast.js never reports "started" after the push
------------------------------------------------------------------------
+-- (e) beast.js doesn't report "started"
 G.reset()
 packs()
 G.start({ "AlphaMod", "BEAST" })
@@ -133,7 +123,7 @@ check(#G.tDialogs == 1 and string.find(notice(), "(e) ", 1, true), "(e) one noti
 local oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
 check(oPark.sLoaded == PARK, "(e) later pages stay the game's")
 
--- a healthy beast.js: "started" arrives, nothing happens
+-- If beast.js starts, no notice shows
 G.reset()
 packs()
 G.start({ "AlphaMod", "BEAST" })
@@ -148,9 +138,7 @@ check(not FailSafe.ModsOff() and #G.tDialogs == 0 and next(FailSafe.State().tWat
 oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
 check(oPark.sLoaded == "coui://UIGameface/BEASTHUD.html", "the park page is swapped as usual")
 
------------------------------------------------------------------------
--- Conflicts join the notice (4.5, 5a)
------------------------------------------------------------------------
+-- The notice also lists conflicts with other mods
 G.reset()
 packs()
 G.start({ "AlphaMod", "BEAST" })
@@ -177,9 +165,7 @@ check(G.tDialogs[1].tData.header == require("BEAST.FailSafe").Plain(require("BEA
 oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
 check(oPark.sLoaded == "coui://UIGameface/BEASTHUD.html", "the park page is still BEAST's")
 
------------------------------------------------------------------------
--- No dialog stack: the log is the record (3.13)
------------------------------------------------------------------------
+-- The notice waits until a world can show it
 G.reset()
 packs()
 G.bNoDialogStack = true
@@ -196,7 +182,7 @@ G.bNoDialogStack = false
 G.advance(1)
 check(#G.tDialogs == 1 and FailSafe.State().sNoticeState == "shown", "shown as soon as a world can show it")
 
--- the dialog itself throws: given up after SHOW_TRIES, logged
+-- If the dialog throws, BEAST stops trying and logs it
 G.reset()
 packs()
 G.tOverlayRules.BEASTUI = { bNeverLoads = true }
@@ -213,7 +199,7 @@ G.DialogStack.ShowDialog = fnShow
 G.advance(10)
 check(#G.tDialogs == 0, "and not shown later")
 
--- no world that can show a dialog for WAIT_ADVANCES frames: given up, logged
+-- If no world can ever show the notice, BEAST gives up and logs it
 G.reset()
 packs()
 G.bNoDialogStack = true
@@ -222,7 +208,7 @@ G.start({ "AlphaMod", "BEAST" })
 FailSafe = require("BEAST.FailSafe")
 oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
 oHub:_Ready()
--- a fast machine: WAIT_ADVANCES frames at 144 fps (about 250 s) aren't enough on their own (review C)
+-- At 144 fps, WAIT_ADVANCES frames pass before WAIT_SECONDS
 for _ = 1, FailSafe.WAIT_ADVANCES + 5 do
 	G.advance(1)
 	G.nTime = G.nTime - (1 / 60 - 1 / 144)
@@ -233,10 +219,7 @@ check(FailSafe.State().sNoticeState == "failed" and G.logHas("no world could sho
 	"never a world that can show it: given up once both WAIT_ADVANCES and WAIT_SECONDS passed, logged")
 G.bNoDialogStack = false
 
------------------------------------------------------------------------
--- No game clock (Kitten's note on #17, #18): stage (e) and the wait count
--- frames only, three times as many, instead of never firing
------------------------------------------------------------------------
+-- Without a game clock BEAST counts frames instead, so its limits still work
 G.reset()
 packs()
 G.bNoClock = true
@@ -268,7 +251,7 @@ for _, e in ipairs((require("BEAST.Log").ReadAll())) do
 end
 check(nLogged == 1, "the missing clock is logged once a run, not every frame: " .. nLogged)
 
--- no clock and no world that can show a dialog: the wait gives up after WAIT_NOCLOCK_ADVANCES frames
+-- Without a clock, BEAST also gives up on a notice no world can show
 G.reset()
 packs()
 G.bNoClock = true
@@ -286,9 +269,7 @@ check(FailSafe.State().sNoticeState == "failed" and G.logHas("no world could sho
 G.bNoDialogStack = false
 G.bNoClock = false
 
------------------------------------------------------------------------
--- Idle: nothing pending, the frame watch returns at once
------------------------------------------------------------------------
+-- With nothing pending, the fail-safe does no work each frame
 G.reset()
 packs()
 G.start({ "AlphaMod", "BEAST" })
@@ -299,7 +280,7 @@ local nBefore = F.nAdvances
 G.advance(100)
 check(F.nAdvances == nBefore, "idle frames do no fail-safe work")
 
--- the notice's Copy button: BEAST's log to the clipboard (BEAST Debug's panel is off in every case the notice covers)
+-- The notice can copy BEAST's log, because BEAST Debug is off too
 G.reset()
 packs()
 G.tOverlayRules.BEASTUI = { bNeverLoads = true }
@@ -320,7 +301,6 @@ tDlg.fnCallback(tDlg.tSelf, "copy")
 check(type(sCopied) == "string" and string.find(sCopied, "^BEAST log, copied from BEAST's notice at ") ~= nil
 	and string.find(sCopied, "stage (b)", 1, true) ~= nil, "Copy puts BEAST's log on the clipboard: " .. tostring(sCopied and string.sub(sCopied, 1, 80)))
 
--- Plain: the key's marks and the game's format braces never reach the text (S19)
 check(FailSafe.Plain("a {b} [c] |d|") == "[STRING_LITERAL:Value=|a /b/ /c/ /d/|]", "Plain replaces | [ ] { } with /: " .. FailSafe.Plain("a {b} [c] |d|"))
 check(FailSafe.Plain(12) == "[STRING_LITERAL:Value=|12|]", "Plain takes any value as text")
 

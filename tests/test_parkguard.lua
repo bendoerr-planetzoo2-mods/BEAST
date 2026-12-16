@@ -1,13 +1,8 @@
------------------------------------------------------------------------
---  Offline test of the park guard (phase 4 plan 3.12, step A0) and the
---  hub page's world events (plan 5a a): a "park" tick runs only while the
---  park is open, no world switch is under way, the start screen isn't up,
---  and the heat map advanced within the last second, after the start
---  screen last came up. It fails closed when HeatMapManager.Advance or
---  StartScreenHUD.Activate / Deactivate is missing: told once in the log
---  and on every page's banner. The hub page hears hub-open and hub-close.
---  Run from the repo root:  lua.exe tests\test_parkguard.lua
------------------------------------------------------------------------
+-- Test the park guard in BEAST.World. Park ticks run only while the park is open, the start
+-- screen is down, no world change is under way, and the heat map advanced in the last second.
+--
+-- Usage: lua5.3 tests/test_parkguard.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -22,7 +17,6 @@ local function parkMod()
 	end)
 end
 
--- a page controller module, as the game's: a subclass of ViewWrapper (2.52)
 local function controller(sName)
 	package.preload[sName] = function() return G.subclass(require("UI2.ViewWrapper")) end
 	return require(sName)
@@ -57,7 +51,7 @@ local function game(fnBefore)
 	return require("BEAST.World")
 end
 
--- park tick calls over n frames
+-- Counts park ticks over n frames
 local function runs(n)
 	tCalls = {}
 	G.advance(n or 1)
@@ -78,7 +72,7 @@ local function count(sPlain)
 	return n
 end
 
--- the main menu (the start screen up), then a park loaded by a full change
+-- Goes from the main menu to a park
 local function toPark()
 	G.sWorld = "startscreenglobe"
 	G.startScreen(true)
@@ -87,9 +81,7 @@ local function toPark()
 	G.startScreen(false)
 end
 
------------------------------------------------------------------------
--- 1. The guard holds: a park tick runs every frame
------------------------------------------------------------------------
+-- In an open park the tick runs every frame
 local World = game()
 local oHub = page("UI.Controllers.FrontEndUI", HUB)
 local tList = sent(oHub, "BEAST_List")[1]
@@ -110,18 +102,14 @@ check(G.nHeatAdvances > 0 and World.State().tGuard.nAdvances == G.nHeatAdvances,
 local oPark = page("UI.Controllers.HUDUI", PARK)
 check(sent(oPark, "BEAST_List")[1].hubOpen == nil, "the park page's list has no hub gate")
 
------------------------------------------------------------------------
--- 2. During a world switch: no park tick
------------------------------------------------------------------------
+-- No park tick runs during a world change
 G.bInWorldSwitch = true
 check(runs(3) == 0, "a world switch under way: no park tick, the heat map fresh or not")
 check(reason() == "world switch", "reason: " .. tostring(reason()))
 G.bInWorldSwitch = false
 check(runs(1) == 1, "the switch over: it runs again")
 
------------------------------------------------------------------------
--- 3. A stale heat map: no park tick
------------------------------------------------------------------------
+-- No park tick runs when the heat map has stopped
 G.bHeatMapStopped = true
 G.nPerf = G.nPerf + World.GUARD_FRESH_MS - 1
 check(runs(1) == 1, "the heat map's last Advance within the last second: it runs")
@@ -131,20 +119,15 @@ check(reason() == "heat map stale", "reason: " .. tostring(reason()))
 G.bHeatMapStopped = false
 check(runs(1) == 1, "the heat map advancing again: it runs")
 
------------------------------------------------------------------------
--- 4. The start screen up: no park tick
------------------------------------------------------------------------
+-- No park tick runs while the start screen is up
 G.startScreen(true)
 check(runs(2) == 0, "the start screen up (the heat map still fresh): no park tick")
 check(reason() == "start screen up", "reason: " .. tostring(reason()))
 G.startScreen(false)
 check(runs(1) == 1, "the start screen gone and the heat map advancing: it runs")
 
------------------------------------------------------------------------
--- 5. The start screen comes up less than 1 s after the last Advance
---    (kin.lua:293-299; the 2026-10-18 crash came 0.5 s after Activate):
---    Activate clears the stamp, so only an Advance after it counts
------------------------------------------------------------------------
+-- After the start screen, park ticks wait for the heat map to advance again. Reading the park
+-- too early has crashed the game.
 G.bHeatMapStopped = true
 G.startScreen(true)
 G.startScreen(false)
@@ -153,14 +136,11 @@ check(reason() == "no heat-map frame since the start screen or the last park", "
 G.bHeatMapStopped = false
 check(runs(1) == 1, "an Advance after it: it runs")
 
------------------------------------------------------------------------
--- 6. Trading & Storage from the park, and Exit to Main Menu: the hub page
---    hears hub-open again; park ticks don't run there (where = hub)
------------------------------------------------------------------------
+-- No park tick runs in Trading & Storage
 G.startScreen(true)
 G.sWorld = "startscreenglobe"
 check(runs(2) == 0, "Trading & Storage from the park: no park tick")
--- S24 10.8 i: the line gives the guard's answer now, not the last park tick's "open"
+-- The guard's answer now, not at the last park tick
 check(string.find(World.GuardText(), "park guard: shut: ", 1, true) == 1, "BEAST Debug's text off the park: " .. World.GuardText())
 tWorld = sent(oHub, "BEAST_World")
 check(#tWorld == 3 and tWorld[3].event == "hub-open", "the hub page hears hub-open over the kept park")
@@ -178,10 +158,7 @@ check(string.find(sText, "park guard: open; heat map ", 1, true) == 1 and string
 	"BEAST Debug's text: " .. sText)
 check(count("park features are off") == 0, "nothing told while all three functions are there")
 
------------------------------------------------------------------------
--- 7. HeatMapManager.Advance absent: fails closed, told once in the log
---    and on every page's banner
------------------------------------------------------------------------
+-- If HeatMapManager.Advance is missing, park ticks stay off and the player is told once
 World = game(function() G.HeatMapManager.Advance = nil end)
 oPark = page("UI.Controllers.HUDUI", PARK)
 toPark()
@@ -200,9 +177,7 @@ tList = sent(oHub, "BEAST_List")[1]
 check(#tList.notices == 1 and tList.notices[1].text == "park features are off: Managers.HeatMapManager.Advance is missing",
 	"a page that loads later gets it in its list")
 
------------------------------------------------------------------------
--- 8. StartScreenHUD.Activate absent: fails closed, told once
------------------------------------------------------------------------
+-- The same if StartScreenHUD.Activate is missing
 World = game(function() G.StartScreenHUD.Activate = nil end)
 oPark = page("UI.Controllers.HUDUI", PARK)
 toPark()
@@ -213,9 +188,7 @@ tNotices = sent(oPark, "BEAST_Notice")
 check(#tNotices == 1 and tNotices[1].text == "park features are off: StartScreen.Shared.StartScreenHUD.Activate is missing",
 	"and on the banner")
 
------------------------------------------------------------------------
--- 9. Deactivate absent, and the heat map's module never loaded
------------------------------------------------------------------------
+-- The same if Deactivate or the heat map's module is missing
 World = game(function() G.StartScreenHUD.Deactivate = nil end)
 toPark()
 check(runs(World.GUARD_MISSING_FRAMES + 5) == 0 and reason() == "no StartScreen.Shared.StartScreenHUD.Deactivate",
@@ -226,10 +199,7 @@ check(runs(World.GUARD_MISSING_FRAMES + 5) == 0 and reason() == "no Managers.Hea
 	"the heat map's module never loaded: fails closed (" .. tostring(reason()) .. ")")
 check(count("isn't hooked or gives nothing (absent, renamed, or its module never loaded)") == 1, "told")
 
------------------------------------------------------------------------
--- 9a. A guard hook the dispatcher switched off counts as missing: with
---     Activate's off, the stamp wouldn't clear (Lilith on #54)
------------------------------------------------------------------------
+-- The same if BEAST's hook on Activate is switched off
 World = game()
 toPark()
 check(runs(2) == 2, "all three hooked: it runs")
@@ -244,9 +214,7 @@ check(runs(World.GUARD_MISSING_FRAMES + 5) == 0 and reason() == "no StartScreen.
 	"BEAST's Activate hook switched off: fails closed (" .. tostring(reason()) .. ")")
 check(count("park features are off: the game's StartScreen.Shared.StartScreenHUD.Activate") == 1, "and it is told")
 
------------------------------------------------------------------------
--- 9b. A performance timer that gives nothing: closed, and told once (Old Man on #54)
------------------------------------------------------------------------
+-- The same if the performance timer gives nothing
 World = game()
 toPark()
 check(runs(2) == 2, "with the timer: it runs")
@@ -257,10 +225,7 @@ check(count("park features are off: the game's api.time.GetPerformanceTimer") ==
 check(string.find(World.GuardText(), "the performance timer gives nothing", 1, true) ~= nil, "Debug's text says why: " .. World.GuardText())
 G.bNoPerfTimer = false
 
------------------------------------------------------------------------
--- 9c. The stamp belongs to its park: a full change to another park clears
---     it, however short the switch (Old Man on #54)
------------------------------------------------------------------------
+-- In another park, ticks wait for that park's heat map
 World = game()
 toPark()
 check(runs(1) == 1, "in the first park: it runs")
@@ -272,9 +237,7 @@ check(runs(2) == 0 and reason() == "no heat-map frame since the start screen or 
 G.bHeatMapStopped = false
 check(runs(1) == 1, "its own Advance: it runs")
 
------------------------------------------------------------------------
--- 10. The update check covers the three functions (4.19)
------------------------------------------------------------------------
+-- The update check covers the functions the guard needs
 local tHooked = {}
 for _, h in ipairs(require("BEAST.Pages").tHooks) do
 	tHooked[h.sModule .. "." .. h.sFunc] = true

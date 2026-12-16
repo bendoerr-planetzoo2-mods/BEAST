@@ -1,23 +1,10 @@
------------------------------------------------------------------------
---  Stand-ins for the game, shared by BEAST's offline tests.
+-- Stand-ins for the parts of the game BEAST's tests use. They can hide real game behaviour.
 --
---  Run a test from the repo root with a Lua 5.3 interpreter, e.g.
---  cobra-tools' lua.exe:  lua.exe tests\test_core.lua
---  A test file starts with:  local G = dofile("tests/standins.lua")
+-- As in the game, a file's bare globals go to its module table after module(), and require ignores
+-- case.
 --
---  What stands in, and what it follows in the game:
---   - module(): a module file's bare globals resolve in its module table
---     after module(...) (spec 2.56); a loaded module keeps its table when
---     its file runs again (2.46);
---   - require keyed in lower case, tryrequire, and a searcher over the
---     packs' Main folders;
---   - Database.Main: InitContentToCall and CallOnContent as in the game's
---     database.main.lua (each pack's AddContentToCall gets the same list;
---     CallOnContent calls each entry without self and without pcall,
---     and counts hooks that return true, 2.41);
---   - api: time, content (the loaded pack names), debug.
---  Grade: offline. These can hide game behaviour.
------------------------------------------------------------------------
+-- Usage: local G = dofile("tests/standins.lua")
+
 local G = {}
 
 G.DIRS = { "packs/BEAST/Main/" }
@@ -42,7 +29,7 @@ function G.done(sName)
 	os.exit(G.nFailed == 0 and 0 or 1)
 end
 
--- the keys in package.loaded before any test module, kept by reset()
+-- Kept by reset()
 local tBaseLoaded = {}
 for k in pairs(package.loaded) do
 	tBaseLoaded[k] = true
@@ -107,10 +94,10 @@ tryrequire = function(sName)
 	local bOk, t = pcall(require, sName)
 	return bOk and t or nil
 end
--- BEAST wraps both at boot; reset() puts these back
+-- BEAST replaces both; reset() puts these back
 G.fnRequire, G.fnTryRequire = require, tryrequire
 
--- overlays: G.tOverlayRules[sName] = { bLoadThrows, bNeverLoads, bMapThrows, nLoadFrames (default 2) }
+-- G.tOverlayRules[sName] = { bLoadThrows, bNeverLoads, bMapThrows, nLoadFrames (default 2) }
 G.tOverlays = {}
 G.tOverlayRules = {}
 G.tUiCalls = {}
@@ -121,8 +108,7 @@ end
 api = {
 	time = {
 		GetTotalTimeUnscaled = function() if G.bNoClock then return nil end return G.nTime end,
-		-- the performance timer (ticks' budgets, 3.3): G.nPerf in ms, moved by test code
-		-- (a tick's cost) and by G.nPerfStep on every read
+		-- In ms. Every read adds G.nPerfStep.
 		GetPerformanceTimer = function()
 			if G.bNoPerfTimer then
 				return nil
@@ -134,7 +120,6 @@ api = {
 		PerformanceTimeToMilliseconds = function(n) return n end,
 	},
 	content = { GetLoadedContentPackDebugNames = function() return G.tPacks end },
-	-- the profile save request (api.gamesave.lua): counted; G.bSaveThrows makes it throw
 	save = {
 		RequestSaveMainPlayer = function()
 			if G.bSaveThrows then
@@ -142,17 +127,13 @@ api = {
 			end
 			G.nSaveRequests = G.nSaveRequests + 1
 		end,
-		-- the game's scheduler step (api.gamesave.lua): only counted, so a
-		-- test can check that BEAST never calls it (runbook 8.11)
+		-- BEAST must never call this
 		ScheduledSaveAdvance = function()
 			G.nDriven = G.nDriven + 1
 		end,
 	},
-	-- G.bInWorldSwitch: the game is between worlds (BaseGame's bInWorldSwitch)
 	game = { IsInWorldSwitch = function() return G.bInWorldSwitch == true end },
 	debug = { IsDebugAllowed = function() return false end, Trace = function() end, Warning = function() end },
-	-- the game's global message receivers (BEAST.Errors): RegisterGlobalReceiver
-	-- keeps each for the run; G.serverError delivers a database error message to them
 	messaging = {
 		MsgType_DatabaseErrorMessage = 41,
 		RegisterGlobalReceiver = function(nType, fn)
@@ -162,9 +143,7 @@ api = {
 			G.tReceivers[#G.tReceivers + 1] = { nType = nType, fn = fn }
 		end,
 	},
-	-- the world and its dialog stack (the fail-safe notice, 3.13)
 	world = {
-		-- the world's APIs: the franchise API's DatabaseError_* values (BEAST.Errors)
 		GetWorldAPIs = function() return { franchise = G.tFranchise } end,
 		GetActive = function() return G.sWorld end,
 		GetCurrent = function() return G.sWorld end,
@@ -218,7 +197,7 @@ api = {
 	},
 }
 
--- the franchise API's error codes, as the game numbers them (stand-ins)
+-- The franchise API's error codes. The numbers are made up.
 G.tFranchise = {
 	DatabaseError_Ok = 0, DatabaseError_Unknown = 1, DatabaseError_DidNotGetResponse = 2,
 	DatabaseError_CouldNotParseResponse = 3, DatabaseError_InternalServerError = 4,
@@ -228,8 +207,8 @@ G.tFranchise = {
 }
 G.tReceivers = {}
 
--- the server answers with errors: { { nError, nRequestType }, ... } to every
--- receiver registered for database error messages
+-- Sends errors to the registered receivers. tMessages: { { nError = 8, nRequestType = 5 },
+-- ... }
 function G.serverError(tMessages)
 	for _, t in ipairs(G.tReceivers) do
 		if t.nType == api.messaging.MsgType_DatabaseErrorMessage then
@@ -238,8 +217,7 @@ function G.serverError(tMessages)
 	end
 end
 
--- the game's class rule (common.object _object_class, 2.52): a subclass
--- copies its parent's functions when it is created
+-- As in the game, a subclass copies its parent's functions when it is created
 function G.subclass(super)
 	local class = {}
 	class.__index = class
@@ -251,10 +229,7 @@ function G.subclass(super)
 	return setmetatable(class, { __index = super })
 end
 
--- UI2.ViewWrapper as ui2.viewwrapper.lua has it (the parts BEAST uses):
--- Init stores sViewAddress, calls self:Load() and then adds the game's
--- ready callback; Load opens the address; ready runs every callback, on
--- every ready event (2.58)
+-- The parts of UI2.ViewWrapper BEAST uses
 G.tViews = {}
 local function makeViewWrapper()
 	local ViewWrapper = {}
@@ -298,7 +273,7 @@ G.DialogStack = {
 	end,
 }
 
--- n game frames: G.frame() and the game's call to GameScript.OnAdvance (2.37)
+-- Runs n frames
 function G.advance(n)
 	for _ = 1, n do
 		G.frame()
@@ -306,15 +281,11 @@ function G.advance(n)
 	end
 end
 
--- a park world: not the hub, the intro or a loading screen, and it has a script
 function G.inPark()
 	local s = string.lower(tostring(G.sWorld or ""))
 	return s ~= "" and s ~= "startscreenglobe" and s ~= "introsequence" and s ~= "loadingscreen" and not G.bNoWorldScript
 end
 
--- one frame: time moves, the park's heat map advances (a park manager: only in
--- a park, unless G.bHeatMapStopped), overlays load, check pages answer when
--- their overlay is mapped
 function G.frame()
 	G.nTime = G.nTime + 1 / 60
 	if G.inPark() and not G.bHeatMapStopped then
@@ -337,7 +308,7 @@ function G.frame()
 	end
 end
 
--- runs fn on a coroutine like the game's start-up one: each yield is a frame
+-- Runs fn on a coroutine, as the game does at start-up. Each yield is a frame.
 function G.onCoroutine(fn)
 	local co = coroutine.create(fn)
 	for _ = 1, 100000 do
@@ -354,7 +325,7 @@ function G.onCoroutine(fn)
 	error("coroutine never finished")
 end
 
--- Database.Main, after the game's database.main.lua
+-- Follows the game's database.main.lua
 local tContentToCall = {}
 local Main = {}
 Main.InitContentToCall = function()
@@ -381,7 +352,7 @@ function G.contentList()
 	return tContentToCall
 end
 
--- a mod pack: its LuaDatabase inserts a table holding only AddBEASTMod (spec 4.1)
+-- A mod pack with one entry: AddBEASTMod
 function G.modPack(fnAddMod)
 	return {
 		AddContentToCall = function(t)
@@ -390,12 +361,11 @@ function G.modPack(fnAddMod)
 	}
 end
 
--- a pack's database module, as the game would find it for sPack
 function G.addPack(sPack, tDatabase)
 	package.loaded[string.lower("Database." .. sPack .. "LuaDatabase")] = tDatabase
 end
 
--- a fresh game: no BEAST state, no test modules loaded
+-- Clears BEAST's state and the test modules
 function G.reset()
 	for k in pairs(package.loaded) do
 		if not tBaseLoaded[k] then
@@ -413,8 +383,8 @@ function G.reset()
 	G.bNoClock = false      -- true: the clock gives no time (nil)
 	G.nPerf, G.nPerfStep, G.bNoPerfTimer = 0, 0, false
 	G.sWorld = "startscreenglobe" -- api.world.GetCurrent / GetActive
-	G.bNoWorldScript = false      -- true: the world has no script (the intro, 2.80)
-	G.bInWorldSwitch = false      -- true: api.game.IsInWorldSwitch()
+	G.bNoWorldScript = false      -- true: the world has no script, as in the intro
+	G.bInWorldSwitch = false      -- true: the game is between worlds
 	G.nFrames = 0
 	G.nExpensive = 0
 	G.nSaveRequests, G.bSaveThrows = 0, false
@@ -427,21 +397,18 @@ function G.reset()
 	G.tReceivers, G.bNoMessaging = {}, false
 	package.preload["Interfaces.IDialogStack"] = function() return { Priority_Gameplay = 4 } end
 	tContentToCall = {}
-	-- game modules: loaded before mods (2.45) or later, through require
+	-- Modules in package.loaded load before mods; those in package.preload load on require
 	G.ViewWrapper = makeViewWrapper()
 	package.preload["UI2.ViewWrapper"] = function() return G.ViewWrapper end
 	G.GameScript = { OnAdvance = function() end, OnPrepareToShutdown = function() G.tUiCalls[#G.tUiCalls + 1] = "game prepares to shut down" end,
-		-- a full world change (BaseGame.TransitionToNewWorld): the old world runs to its end, then the new one is active
+		-- A full world change
 		TransitionToNewWorld = function(self, sOld, sNew)
 			G.tUiCalls[#G.tUiCalls + 1] = "transition " .. tostring(sOld) .. " -> " .. tostring(sNew)
 			G.sWorld = sNew
 			return sNew
 		end }
 	package.loaded["game.gamescript"] = G.GameScript
-	-- the park guard's game functions (phase 4 plan 3.12): the heat map's
-	-- Advance (G.frame calls it in a park) and the start screen's Activate and
-	-- Deactivate (tests call G.startScreen). A test removes a function before
-	-- G.start to see the guard fail closed
+	-- For the park guard. A test can remove one of these functions before G.start.
 	G.nHeatAdvances, G.bHeatMapStopped = 0, false
 	G.HeatMapManager = { Advance = function() G.nHeatAdvances = G.nHeatAdvances + 1 end }
 	G.oHeatMap = setmetatable({}, { __index = G.HeatMapManager })
@@ -450,7 +417,7 @@ function G.reset()
 	package.loaded["startscreen.shared.startscreenhud"] = G.StartScreenHUD
 end
 
--- the start screen comes up (true) or goes away (false), as the game calls it
+-- Shows (true) or hides (false) the start screen
 function G.startScreen(bUp)
 	local HUD = package.loaded["startscreen.shared.startscreenhud"]
 	local fn = HUD and (bUp and HUD.Activate or HUD.Deactivate)
@@ -459,9 +426,7 @@ function G.startScreen(bUp)
 	end
 end
 
--- a game start on the start-up coroutine: InitContentToCall (each pack's
--- database file runs at its first tryrequire there, in pack order), then
--- fnBetween (if any), then Setup on every entry
+-- Starts the game. fnBetween runs between AddContentToCall and Setup.
 function G.start(tPacks, fnBetween)
 	G.tPacks = tPacks
 	G.onCoroutine(function()
@@ -473,7 +438,6 @@ function G.start(tPacks, fnBetween)
 	end)
 end
 
--- a deep copy (tables only), as a profile written to disk and read back
 function G.deepCopy(v)
 	if type(v) ~= "table" then
 		return v
@@ -485,15 +449,8 @@ function G.deepCopy(v)
 	return t
 end
 
--- The player profile, as database.gamedatabase.lua and
--- database.mainplayer.lua have it. G.loadPlayer(tDisk): a new player table
--- (the game's own AddPlayer gives it tData = {}), every pack's AddPlayer,
--- then LoadPlayer(tPlayer, loader) with loader.Data = tDisk. The game's own
--- LoadPlayer, which puts loader.Data in tPlayer.tData, runs before the
--- packs' hooks, or after them when G.bMainPlayerLast (the order isn't
--- promised). G.savePlayer(): every pack's SavePlayer(tPlayer, saver), then
--- the game's (saver.Data = tPlayer.tData); G.tDisk is a copy of what was
--- written. G.removePlayer(): every pack's RemovePlayer(tPlayer).
+-- Loads a profile. The game may run its own LoadPlayer before or after the mods';
+-- G.bMainPlayerLast picks after.
 function G.loadPlayer(tDisk)
 	local tPlayer = { tData = {} }
 	Main.CallOnContent("AddPlayer", tPlayer)
@@ -524,20 +481,18 @@ function G.removePlayer()
 	G.tPlayer = nil
 end
 
--- the quit's first step: the game calls GameScript.OnPrepareToShutdown
 function G.quit()
 	G.onCoroutine(function()
 		G.GameScript.OnPrepareToShutdown(G.GameScript)
 	end)
 end
 
--- runs a module's file again into its existing table (spec 2.46)
+-- Runs a module's file again into its existing table
 function G.rerun(sName)
 	local sFile = assert(findFile(sName), "no file for " .. sName)
 	assert(loadfile(sFile))(sName)
 end
 
--- the log's texts joined, for searching
 function G.logText()
 	local Log = require("BEAST.Log")
 	local t = {}
