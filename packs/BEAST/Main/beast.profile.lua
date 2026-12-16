@@ -60,17 +60,7 @@ P.nInner = P.nInner or 0
 P.nOpen = P.nOpen or 0   -- regions open now
 
 local log = global.require("BEAST.Log").Logger("BEAST")
-
-local tModules = {}
-local function need(sName)
-	local t = tModules[sName]
-	if t ~= nil then
-		return t or nil
-	end
-	local bOk, tLoaded = pcall(global.require, sName)
-	tModules[sName] = (bOk and type(tLoaded) == "table") and tLoaded or false
-	return tModules[sName] or nil
-end
+local need = global.require("BEAST.Modules").Loader()
 
 local function frames()
 	local FailSafe = need("BEAST.FailSafe")

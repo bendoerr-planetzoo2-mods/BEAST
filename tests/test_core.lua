@@ -249,4 +249,22 @@ check(bOk and nSetups == 1, "the game starts, and the other mod is set up")
 check(BEASTState.tEntry == nil and api.beast == nil, "BEAST doesn't start")
 check(string.find(tostring(BEASTState.sBootError), "log broken on purpose", 1, true) ~= nil, "the reason is kept: " .. tostring(BEASTState.sBootError))
 
+-- A BEAST module that fails to load is tried once by each file and logged once
+G.reset()
+G.start({ "BEAST" })
+local nTries = 0
+package.preload["BEAST.Broken"] = function() nTries = nTries + 1 error("broken on purpose") end
+local Modules = require("BEAST.Modules")
+local needA, needB = Modules.Loader(), Modules.Loader()
+check(needA("BEAST.Core") == require("BEAST.Core"), "a lookup gives the module")
+check(needA("BEAST.Broken") == nil and needA("BEAST.Broken") == nil and nTries == 1, "a file tries a broken module once: " .. nTries)
+check(needB("BEAST.Broken") == nil and nTries == 2, "each file has its own lookup: " .. nTries)
+local nLogged = 0
+for _, e in ipairs((require("BEAST.Log").ReadAll())) do
+	if string.find(e.sText, "BEAST.Broken didn't load", 1, true) then
+		nLogged = nLogged + 1
+	end
+end
+check(nLogged == 1, "the failure is logged once: " .. nLogged)
+
 G.done("test_core")

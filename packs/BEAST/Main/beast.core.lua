@@ -47,16 +47,7 @@ S.tSkipped = S.tSkipped or {}    -- { sName, sWhy }
 S.tEntryMods = S.tEntryMods or {} -- content entry -> names of the mods its AddBEASTMod registered (hook owners)
 
 local log = global.require("BEAST.Log").Append
-
--- one of BEAST's modules, or nil (logged)
-local function need(sName)
-	local bOk, t = pcall(global.require, sName)
-	if bOk and type(t) == "table" then
-		return t
-	end
-	log("error", "BEAST", sName .. " didn't load: " .. tostring(t))
-	return nil
-end
+local need = global.require("BEAST.Modules").Loader()
 
 -----------------------------------------------------------------------
 -- Versions (3.9). Parts are kept as digit strings and compared by

@@ -112,26 +112,7 @@ local GUARD_FUNCS = {
 World.GUARD_FUNCS = GUARD_FUNCS
 
 local log = global.require("BEAST.Log").Append
-
--- BEAST's modules, looked up once (no require every frame: BEAST's require
--- wrapper re-checks every hooked module after each call). A failed lookup is
--- kept too (false), so a broken install doesn't bring the per-frame require
--- back (Kitten on #23)
-local tModules = {}
-local function need(sName)
-	local t = tModules[sName]
-	if t ~= nil then
-		return t or nil
-	end
-	local bOk, tLoaded = pcall(global.require, sName)
-	if bOk and type(tLoaded) == "table" then
-		tModules[sName] = tLoaded
-		return tLoaded
-	end
-	tModules[sName] = false
-	log("error", "BEAST", "the world check can't load " .. sName .. ": " .. tostring(tLoaded))
-	return nil
-end
+local need = global.require("BEAST.Modules").Loader()
 
 -- the game is between worlds (BaseGame.TransitionToNewWorld's bInWorldSwitch):
 -- no open events then, so the world being closed is never opened again

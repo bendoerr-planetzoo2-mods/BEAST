@@ -85,17 +85,7 @@ local St = S.tSettings
 St.tSaved = St.tSaved or {}            -- owner -> its saved text, as last read or written
 
 local log = global.require("BEAST.Log").Append
-
-local tModules = {}
-local function need(sName)
-	local t = tModules[sName]
-	if t ~= nil then
-		return t or nil
-	end
-	local bOk, tLoaded = pcall(global.require, sName)
-	tModules[sName] = (bOk and type(tLoaded) == "table") and tLoaded or false
-	return tModules[sName] or nil
-end
+local need = global.require("BEAST.Modules").Loader()
 
 local function isNumber(v)
 	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge

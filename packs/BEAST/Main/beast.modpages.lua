@@ -80,11 +80,7 @@ end
 local P = S.tModPages
 
 local log = global.require("BEAST.Log").Append
-
-local function need(sName)
-	local bOk, t = pcall(global.require, sName)
-	return (bOk and type(t) == "table") and t or nil
-end
+local need = global.require("BEAST.Modules").Loader()
 
 -- one declared page, checked; or nil and why
 local function checkPage(v, tSeen, tScripts)

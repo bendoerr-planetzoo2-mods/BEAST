@@ -67,17 +67,7 @@ end
 local E = S.tErrors
 
 local log = global.require("BEAST.Log").Append
-
-local tModules = {}
-local function need(sName)
-	local t = tModules[sName]
-	if t ~= nil then
-		return t or nil
-	end
-	local bOk, tLoaded = pcall(global.require, sName)
-	tModules[sName] = (bOk and type(tLoaded) == "table") and tLoaded or false
-	return tModules[sName] or nil
-end
+local need = global.require("BEAST.Modules").Loader()
 
 -- the code's name, from the franchise API's own values; nil when none matches
 local function nameOf(nError)

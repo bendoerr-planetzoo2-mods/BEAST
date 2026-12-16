@@ -142,25 +142,7 @@ if type(St.tViews) ~= "table" then
 end
 
 local log = global.require("BEAST.Log").Append
-
--- BEAST's modules, looked up once: BEAST's require wrapper re-checks every
--- hooked module after each call, so no require every frame (Kitten on #22);
--- a failed lookup is kept too (Kitten on #23)
-local tModules = {}
-local function need(sName)
-	local t = tModules[sName]
-	if t ~= nil then
-		return t or nil
-	end
-	local bOk, tLoaded = pcall(global.require, sName)
-	if bOk and type(tLoaded) == "table" then
-		tModules[sName] = tLoaded
-		return tLoaded
-	end
-	tModules[sName] = false
-	log("error", "BEAST", "the store can't load " .. sName .. ": " .. tostring(tLoaded))
-	return nil
-end
+local need = global.require("BEAST.Modules").Loader()
 
 local function whole(v)
 	return type(v) == "number" and v == math.floor(v) and v or nil
