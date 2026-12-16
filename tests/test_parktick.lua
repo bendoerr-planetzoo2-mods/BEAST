@@ -1,12 +1,12 @@
 -----------------------------------------------------------------------
---  Offline test of ParkTick (lab/p4/ParkTick; S24 runbook 2.1) with
+--  Offline test of ParkTick (lab/ParkTick; S24 runbook 2.1) with
 --  BEAST's park guard (phase 4 plan 3.12): its tick runs only in an open
 --  park, a count line every 600 calls, and a line at each world event
 --  with the count so far.
 --  Run from the repo root:  lua.exe tests\test_parktick.lua
 -----------------------------------------------------------------------
 local G = dofile("tests/standins.lua")
-G.DIRS[#G.DIRS + 1] = "lab/p4/ParkTick/Main/"
+G.DIRS[#G.DIRS + 1] = "lab/ParkTick/Main/"
 local check = G.check
 
 local function lines(sPlain)

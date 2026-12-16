@@ -1,11 +1,11 @@
-// Node test of HookTestB's page store probe (lab/p2/HookTest/HookTestB/.../pagestore.js; phase 2 step 4a,
+// Node test of HookTestB's page store probe (lab/HookTest/HookTestB/.../pagestore.js; phase 2 step 4a,
 // review point A): with the real page store (storecore.js), it reports the slot at load, writes it once with
 // pageWrites one higher and the 64-bit id exact, and reports Lua's answer: ok, or the reason.
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStores } from '../packs/BEAST/UI/UIGameface/js/beast/storecore.js';
-import { startPageStore } from '../lab/p2/HookTest/HookTestB/UI/UIGameface/js/mods/hooktestb/pagestore.js';
+import { startPageStore } from '../lab/HookTest/HookTestB/UI/UIGameface/js/mods/hooktestb/pagestore.js';
 
 function fake() {
     const sent = [];

@@ -1,5 +1,5 @@
 -----------------------------------------------------------------------
---  Offline test of HookTest (lab/p2/HookTest; phase 2 plan step 4a; G1,
+--  Offline test of HookTest (lab/HookTest; phase 2 plan step 4a; G1,
 --  G5, G6) with BEAST: two packs share GameHelpers.ModeHelper.Advance
 --  (A: before and after; B: around) and the original runs once a call, in
 --  the order before, around, original, after; B's Setup logs the yield
@@ -10,8 +10,8 @@
 --  Run from the repo root:  lua.exe tests\test_hooktest.lua
 -----------------------------------------------------------------------
 local G = dofile("tests/standins.lua")
-G.DIRS[#G.DIRS + 1] = "lab/p2/HookTest/HookTestA/Main/"
-G.DIRS[#G.DIRS + 1] = "lab/p2/HookTest/HookTestB/Main/"
+G.DIRS[#G.DIRS + 1] = "lab/HookTest/HookTestA/Main/"
+G.DIRS[#G.DIRS + 1] = "lab/HookTest/HookTestB/Main/"
 local check = G.check
 
 local nOriginal = 0
@@ -54,8 +54,8 @@ local function lines(sFile)
 	end
 	return t
 end
-local tA = lines("lab/p2/HookTest/HookTestA/Main/database.hooktestaluadatabase.lua")
-local tB = lines("lab/p2/HookTest/HookTestB/Main/database.hooktestbluadatabase.lua")
+local tA = lines("lab/HookTest/HookTestA/Main/database.hooktestaluadatabase.lua")
+local tB = lines("lab/HookTest/HookTestB/Main/database.hooktestbluadatabase.lua")
 local tDiffer = {}
 for i = 1, math.max(#tA, #tB) do
 	if tA[i] ~= tB[i] then

@@ -42,8 +42,8 @@ BEAST Debug is in start 1 only (plan 3.15). About 10 minutes for part 1 and 6 fo
 | BEAST 0.1.0 | `packs/BEAST`, `phase1/c-mods` | 1, B |
 | BEAST Debug 0.1.0 | `packs/BEASTDebug` | 1 |
 | Gene Lens 0.1.0 | `bendoerr/GeneLens` `pack/GeneLens`, `phase1/genelens-0.1` | 1, B |
-| ThirdTest 0.2.0 | `lab/p1/ThirdTest` (`FAIL = 'none'`) | 1, B |
-| FrameWatch 0.1.0 | `lab/x16/FrameWatch`, as in S10 | A1, A2, B, A3 |
+| ThirdTest 0.2.0 | `lab/ThirdTest` (`FAIL = 'none'`) | 1, B |
+| FrameWatch 0.1.0 | `lab/FrameWatch`, as in S10 | A1, A2, B, A3 |
 
 2.1. Checked before install: every pack builds (`tools/build_pack.py`); BEAST's Lua and Node tests, Gene Lens's Node tests (with the PZ2QoL comparison) and the lab's `test_x16.lua` pass.
 

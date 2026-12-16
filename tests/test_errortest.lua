@@ -1,12 +1,12 @@
 -----------------------------------------------------------------------
---  Offline test of ErrorTest (lab/p4/ErrorTest; Trade Center Master
+--  Offline test of ErrorTest (lab/ErrorTest; Trade Center Master
 --  release 1 plan B1) with BEAST's server errors: a captured error
 --  message replayed reaches both of its listeners, each logging the
 --  error's name and request type.
 --  Run from the repo root:  lua.exe tests\test_errortest.lua
 -----------------------------------------------------------------------
 local G = dofile("tests/standins.lua")
-G.DIRS[#G.DIRS + 1] = "lab/p4/ErrorTest/Main/"
+G.DIRS[#G.DIRS + 1] = "lab/ErrorTest/Main/"
 local check = G.check
 
 local function lines(sPlain)

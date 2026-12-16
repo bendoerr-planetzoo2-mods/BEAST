@@ -1,12 +1,12 @@
 -----------------------------------------------------------------------
---  Offline test of PageTest (lab/p4/PageTest; Trade Center Master
+--  Offline test of PageTest (lab/PageTest; Trade Center Master
 --  release 1 plan B4) with BEAST: it registers with its two pages, its
 --  hub script and pages are on the hub page's list, and a page's ping
 --  comes back as a pong to that page.
 --  Run from the repo root:  lua.exe tests\test_pagetest.lua
 -----------------------------------------------------------------------
 local G = dofile("tests/standins.lua")
-G.DIRS[#G.DIRS + 1] = "lab/p4/PageTest/Main/"
+G.DIRS[#G.DIRS + 1] = "lab/PageTest/Main/"
 local check = G.check
 
 G.reset()
