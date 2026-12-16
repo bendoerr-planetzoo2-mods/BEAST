@@ -1,13 +1,7 @@
------------------------------------------------------------------------
---  Offline test of mods' ticks (phase 2 plan step 2, 3.3; spec 4.11):
---  every frame, told where (intro, hub, loading, park); where = "hub" /
---  "park" / "any"; the 2 ms frame budget shared in round robin; a
---  deferred tick's nDelta covering the frames it missed; off after 3
---  errors or 20 overruns in 30 runs; slow frames reported; BEAST's own
---  error kept from the game; mods off and bad ticks; no timer.
---  The performance timer is a stand-in: a tick's cost is added to G.nPerf.
---  Run from the repo root:  lua.exe tests\test_ticks.lua
------------------------------------------------------------------------
+-- Test BEAST.Tick: mods' per-frame functions, which share 2 ms a frame.
+--
+-- Usage: lua5.3 tests/test_ticks.lua
+
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -18,13 +12,13 @@ local function calls()
 	return s
 end
 
--- the calls as a sorted set (the start rotates each frame, so order varies)
+-- Sorted, because a different tick goes first each frame
 local function callSet()
 	table.sort(tCalls)
 	return calls()
 end
 
--- a tick that records its name (and place, if asked) and costs nCost ms
+-- nCost: ms the tick takes
 local function tick(sName, sWhere, nBudget, nCost, bPlace, tDeltas)
 	return { where = sWhere, budgetMs = nBudget, fn = function(nDelta, sPlace)
 		tCalls[#tCalls + 1] = bPlace and (sName .. "@" .. tostring(sPlace)) or sName
@@ -61,9 +55,7 @@ local function countLog(sPlain)
 	return n
 end
 
------------------------------------------------------------------------
--- 1. Every frame, told where; where = hub / park / any
------------------------------------------------------------------------
+-- A tick runs only where it asked to: the hub, the park or anywhere
 local Tick = game({
 	mod("AnyMod", tick("any", "any", nil, 0, true)),
 	mod("HubMod", tick("hub", "hub", nil, 0, true)),
@@ -71,27 +63,26 @@ local Tick = game({
 })
 G.sWorld, G.bNoWorldScript = "introsequence", true
 G.advance(2)
-check(callSet() == "any@intro,any@intro", "the intro: only where = any runs, told \"intro\"")
+check(callSet() == "any@intro,any@intro", "in the intro only \"any\" ticks run, and are told \"intro\"")
 G.sWorld, G.bNoWorldScript = "startscreenglobe", false
 G.advance(1)
-check(callSet() == "any@hub,hub@hub", "the main menu and hub screens: hub and any, told \"hub\" (2.50)")
+check(callSet() == "any@hub,hub@hub", "on the main menu \"hub\" and \"any\" ticks run, and are told \"hub\"")
 G.sWorld, G.bNoWorldScript = "loadingscreen", true
 G.advance(1)
-check(callSet() == "any@loading", "a world with no script: only any, told \"loading\"")
+check(callSet() == "any@loading", "in a world without a script only \"any\" ticks run, and are told \"loading\"")
 G.sWorld, G.bNoWorldScript = "franchise", false
 G.advance(1)
-check(callSet() == "any@park,park@park", "a park: park and any, told \"park\"")
+check(callSet() == "any@park,park@park", "in a park \"park\" and \"any\" ticks run, and are told \"park\"")
 G.sWorld = "startscreenglobe"
 G.advance(1)
-check(callSet() == "any@hub,hub@hub", "Trading & Storage from a park is the hub world (2.50)")
+check(callSet() == "any@hub,hub@hub", "Trading & Storage counts as the hub")
 check(G.logHas("world franchise (ticks see \"park\")") and G.logHas("world introsequence (ticks see \"intro\")"),
-	"each world change is logged with its name (S20 checks the names)")
+	"each world change is logged with the world's name")
 G.advance(3)
-check(callSet() == "any@hub,any@hub,any@hub,hub@hub,hub@hub,hub@hub", "every frame")
+check(callSet() == "any@hub,any@hub,any@hub,hub@hub,hub@hub,hub@hub", "the ticks run every frame")
 check(countLog("world startscreenglobe") == 2, "a world is logged when it changes, not every frame")
 
--- the runner calls no require on a frame: BEAST's require wrapper re-checks every
--- hooked module after each call, a cost outside the tick budget (Kitten on #22)
+-- BEAST's require re-checks every hook, which is too slow to do each frame
 local fnRequire = require
 local nRequires = 0
 require = function(...)
@@ -103,7 +94,7 @@ require = fnRequire
 check(nRequires == 0, "ten frames of ticks call require " .. nRequires .. " times")
 calls()
 
--- one world a frame: the name and the script check ask the same world (Kitten on #22)
+-- The world's name and script must come from the same world
 local tAsked = {}
 local fnGetScript = api.world.GetScript
 api.world.GetScript = function(w)
@@ -113,20 +104,17 @@ end
 G.sWorld = "franchise"
 G.advance(1)
 api.world.GetScript = fnGetScript
-check(tAsked[1] == "franchise" and callSet() == "any@park,park@park", "the script check asks about the world the name came from")
+check(tAsked[1] == "franchise" and callSet() == "any@park,park@park", "the script is looked up in the world the name came from")
 G.sWorld = "startscreenglobe"
 G.advance(1)
 calls()
 
--- nDelta is OnAdvance's argument
 local tDeltas = {}
 game({ mod("DeltaMod", tick("d", "any", nil, 0, false, tDeltas)) })
 G.advance(2)
-check(#tDeltas == 2 and math.abs(tDeltas[1] - 1 / 60) < 1e-9, "a tick gets OnAdvance's delta: " .. tostring(tDeltas[1]))
+check(#tDeltas == 2 and math.abs(tDeltas[1] - 1 / 60) < 1e-9, "a tick gets the time from OnAdvance: " .. tostring(tDeltas[1]))
 
------------------------------------------------------------------------
--- 2. The frame budget, round robin, and deferred deltas (3.3)
------------------------------------------------------------------------
+-- Ticks share 2 ms a frame, and one that had to wait goes first in the next
 local tDeltaC = {}
 Tick = game({
 	mod("A", tick("A", "any", 1, 1)),
@@ -134,44 +122,42 @@ Tick = game({
 	mod("C", tick("C", "any", 1, 1, false, tDeltaC)),
 })
 G.advance(1)
-check(calls() == "A,B", "2 ms a frame: two 1 ms ticks run, the third waits")
+check(calls() == "A,B", "two 1 ms ticks fit in a frame, and the third waits")
 G.advance(1)
-check(calls() == "C,A", "the one that waited goes first next frame")
+check(calls() == "C,A", "the one that waited goes first in the next frame")
 G.advance(1)
-check(calls() == "B,C", "and so on, round robin")
-check(math.abs(tDeltaC[1] - 2 / 60) < 1e-9, "a deferred tick's nDelta covers the frame it missed: " .. tostring(tDeltaC[1]))
-check(math.abs(tDeltaC[2] - 1 / 60) < 1e-9, "and the next one is a single frame's")
+check(calls() == "B,C", "the ticks keep taking turns")
+check(math.abs(tDeltaC[1] - 2 / 60) < 1e-9, "a tick that waited is told the time of both frames: " .. tostring(tDeltaC[1]))
+check(math.abs(tDeltaC[2] - 1 / 60) < 1e-9, "after that it is told one frame's time again")
 local nWaits = 0
 for _, s in ipairs(Tick.Status()) do
 	nWaits = nWaits + s.nDeferred
 end
-check(nWaits == 3, "Status counts the waits: " .. nWaits)
+check(nWaits == 3, "Status counts how often ticks waited: " .. nWaits)
 
--- light ticks all fit, and the start still rotates
+-- Light ticks all run every frame
 game({
 	mod("A", tick("A", "any", nil, 0.1)),
 	mod("B", tick("B", "any", nil, 0.1)),
 	mod("C", tick("C", "any", nil, 0.1)),
 })
 G.advance(2)
-check(calls() == "A,B,C,B,C,A", "light ticks all run each frame; the first one rotates")
+check(calls() == "A,B,C,B,C,A", "light ticks all run every frame, and a different one goes first")
 
--- one heavy tick still runs (the first in a frame always does)
+-- The first tick in a frame always runs, even a heavy one
 game({ mod("Heavy", tick("H", "any", 2, 3)), mod("Light", tick("L", "any", nil, 0.1)) })
 G.advance(2)
-check(calls() == "H,L,H", "the first tick runs even over the frame's budget; the next waits")
+check(calls() == "H,L,H", "a heavy tick that goes first still runs, and the next one waits")
 
------------------------------------------------------------------------
--- 3. Switching off: errors, overruns; slow frames reported
------------------------------------------------------------------------
+-- A tick that keeps failing or going over twice its budget is switched off
 local nThrows = 0
 game({
 	mod("Thrower", { fn = function() nThrows = nThrows + 1; error("tick boom") end }),
 	mod("Steady", tick("S", "any")),
 })
 G.advance(5)
-check(nThrows == 3 and G.logHas("tick failed: ") and G.logHas("tick boom"), "a throwing tick is reported and stops after 3 errors: " .. nThrows)
-check(G.logHas("tick switched off for this run: 3 errors; last: "), "switching off is logged")
+check(nThrows == 3 and G.logHas("tick failed: ") and G.logHas("tick boom"), "a tick that throws is logged, and stops after 3 errors: " .. nThrows)
+check(G.logHas("tick switched off for this run: 3 errors; last: "), "switching it off is logged")
 check(calls() == "S,S,S,S,S", "the other tick runs every frame")
 
 Tick = game({
@@ -194,14 +180,14 @@ for _, s in ipairs(Tick.Status()) do
 		tSlow = s
 	end
 end
-check(not tSlow.bOff, "19 overruns: still on")
+check(not tSlow.bOff, "after 19 runs over twice its budget the tick is still on")
 G.advance(1)
 for _, s in ipairs(Tick.Status()) do
 	if s.sMod == "Slow" then
 		tSlow = s
 	end
 end
-check(tSlow.bOff and G.logHas("over twice its budget of 0.25 ms on 20 of its last 30 runs"), "the 20th overrun in 30 runs switches it off")
+check(tSlow.bOff and G.logHas("over twice its budget of 0.25 ms on 20 of its last 30 runs"), "after 20 of its last 30 runs over twice its budget it is switched off")
 G.advance(60)
 local tHalf = nil
 for _, s in ipairs(Tick.Status()) do
@@ -209,32 +195,30 @@ for _, s in ipairs(Tick.Status()) do
 		tHalf = s
 	end
 end
-check(not tHalf.bOff and tHalf.nCalls == 80, "overrunning every other run (15 in 30) stays on: " .. tostring(tHalf.nCalls))
+check(not tHalf.bOff and tHalf.nCalls == 80, "a tick over twice its budget every other run stays on: " .. tostring(tHalf.nCalls))
 
 game({ mod("Hog", tick("hog", "any", 2, 6)) })
 G.advance(5)
 check(countLog("mods' ticks took 6.00 ms in one game frame, over 5.4b's 5 ms (1 such frames so far)") == 1,
-	"a frame over 5 ms is reported")
-check(countLog("over 5.4b's 5 ms") == 1, "at most once every REPORT_EVERY frames, not every frame")
+	"a frame over 5 ms is logged")
+check(countLog("over 5.4b's 5 ms") == 1, "it is logged at most once every REPORT_EVERY frames")
 
------------------------------------------------------------------------
--- 4. BEAST's own error, mods off, bad ticks, no timer
------------------------------------------------------------------------
+-- BEAST's own errors, mods off, bad ticks and no timer never stop the game
 Tick = game({ mod("Fine", tick("F", "any")) })
 G.advance(1)
 calls()
 local T = Tick.State()
 T.tList = { "not a mod record" }
 local bOk, sErr = pcall(G.advance, 3)
-check(bOk, "an error in BEAST's tick code never reaches the game's frame: " .. tostring(sErr))
-check(countLog("the tick runner failed (logged once)") == 1, "it is logged once")
+check(bOk, "an error in BEAST's tick code never reaches the game: " .. tostring(sErr))
+check(countLog("the tick runner failed (logged once)") == 1, "that is logged once")
 
 game({ mod("Off", tick("O", "any")) })
 G.advance(1)
-check(calls() == "O", "runs")
+check(calls() == "O", "the tick runs")
 require("BEAST.FailSafe").Stage("e", "test")
 G.advance(2)
-check(calls() == "", "a fail-safe stage (mods off, 4.18): no mod's tick runs")
+check(calls() == "", "no mod's tick runs while mods are off")
 
 game({
 	mod("Old", tick("old", "any"), "0.9"),
@@ -245,8 +229,8 @@ game({
 })
 G.advance(1)
 check(calls() == "good", "only the good tick runs")
-check(G.logHas("skipped mod Nowhere: tick's where is \"space\"; it must be \"hub\", \"park\" or \"any\""), "a bad where skips the mod")
-check(G.logHas("skipped mod Greedy: tick's budgetMs must be a number over 0 and at most 2"), "a budget over the frame's skips the mod")
+check(G.logHas("skipped mod Nowhere: tick's where is \"space\"; it must be \"hub\", \"park\" or \"any\""), "a bad \"where\" skips the mod")
+check(G.logHas("skipped mod Greedy: tick's budgetMs must be a number over 0 and at most 2"), "a budget over 2 ms skips the mod")
 check(G.logHas("skipped mod NoFn: tick needs fn, a function"), "a tick without fn skips the mod")
 
 G.reset()
@@ -259,7 +243,7 @@ G.addPack("TickMods", G.modPack(function(fnAdd)
 end))
 G.start({ "BEAST", "TickMods" })
 G.advance(2)
-check(calls() == "A,B,C,B,C,A", "no performance timer: every tick still runs, nothing measured")
-check(countLog("performance timer gave nothing") == 1, "and that is logged once")
+check(calls() == "A,B,C,B,C,A", "without a timer every tick still runs")
+check(countLog("performance timer gave nothing") == 1, "the missing timer is logged once")
 
 G.done("test_ticks")

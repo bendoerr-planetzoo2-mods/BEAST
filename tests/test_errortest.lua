@@ -1,10 +1,7 @@
------------------------------------------------------------------------
---  Offline test of ErrorTest (lab/ErrorTest; Trade Center Master
---  release 1 plan B1) with BEAST's server errors: a captured error
---  message replayed reaches both of its listeners, each logging the
---  error's name and request type.
---  Run from the repo root:  lua.exe tests\test_errortest.lua
------------------------------------------------------------------------
+-- Test ErrorTest: both its listeners log a server error.
+--
+-- Usage: lua5.3 tests/test_errortest.lua
+
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/ErrorTest/Main/"
 local check = G.check
@@ -22,15 +19,14 @@ end
 G.reset()
 ErrorTestState = nil
 G.start({ "BEAST", "ErrorTest" })
-check(#require("BEAST.Errors").State().tListeners == 2, "ErrorTest's two listeners are added")
+check(#require("BEAST.Errors").State().tListeners == 2, "ErrorTest adds two listeners")
 
--- a refusal as the game sends it: one message list, one error
 G.serverError({ { nError = G.tFranchise.DatabaseError_NotEnoughCC, nRequestType = 5 } })
-check(lines("first listener heard NotEnoughCC, request 5 (1 so far)") == 1, "the first listener logs it")
-check(lines("second listener heard NotEnoughCC, request 5 (1 so far)") == 1, "the second listener logs it")
+check(lines("first listener heard NotEnoughCC, request 5 (1 so far)") == 1, "the first listener logs the error")
+check(lines("second listener heard NotEnoughCC, request 5 (1 so far)") == 1, "the second listener logs the error")
 
 G.serverError({ { nError = 77, nRequestType = 2 } })
 check(lines("first listener heard code 77, request 2 (2 so far)") == 1 and lines("second listener heard code 77, request 2 (2 so far)") == 1,
-	"an unknown code: both log the code")
+	"both log a code that has no name")
 
 G.done("errortest")

@@ -1,6 +1,7 @@
-// ToolbarTest's park script (lab/ToolbarTest; Zoo Breeding Master release 1 plan B7) with BEAST's real toolbar
-// (toolbarcore.js), on a small fake DOM: two buttons; Good toggles; Bad is off after MAX_ERRORS, Good kept.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test ToolbarTest's park script: Good toggles, and Bad is switched off after its errors.
+//
+// Usage: node --test tests/toolbartest.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createToolbar, MAX_ERRORS, TOOLS_ROOT } from '../packs/BEAST/UI/UIGameface/js/beast/toolbarcore.js';
@@ -32,7 +33,7 @@ function node() {
     return n;
 }
 
-test('TT Good and TT Bad above the column; Good toggles; Bad switched off after MAX_ERRORS, Good kept', () => {
+test('Good toggles and keeps working, and Bad is switched off after MAX_ERRORS errors', () => {
     const body = node();
     const doc = { body, createElement: () => node(), querySelector: sel => body.querySelector(sel) };
     const tools = body.appendChild(node());

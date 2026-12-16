@@ -1,8 +1,8 @@
-// Node test of the row helper on the real data layer (rowcore.js createRows + datacore.js createData, wired through
-// dataSource as rows.js does): a row element the game moves to another slot while that slot is unread shows the
-// animal now in its new slot once the slot is read, never its old slot's (Old Man on #37). The fake list behaves as
-// step 6's survey found: a change removes every row, and the Market's adds come later.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Test row badges with the real data layer. When the game moves a row to another slot, its
+// badge must follow that slot's animal.
+//
+// Usage: node --test tests/rowsdata.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRows, dataSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS } from '../packs/BEAST/UI/UIGameface/js/beast/rowcore.js';
@@ -106,10 +106,10 @@ function world(n) {
     helper.addRowBadge({ mod: 'Gene', id: 'name', screens: ['market'], render: row => chip(String(row.get('name'))) });
     return {
         rowEls, reports, root,
-        // the game's list: every row removed (highest slot first), then the new ones added
+        // Removes every row, last first
         clear() { for (let i = children.length - 1; i >= 0; i--) { data.delete(children[i].join('/')); fire('Removed', children[i]); } children = []; },
         fill(list) { children = list.map((a, i) => { const c = slotCtx(i); data.set(c.join('/'), a); fire('Added', c); return c; }); },
-        // the Repeater moves an element to another slot: only its context changes, no list event
+        // Only the context changes, with no event
         move(el, slot) { el._component.props.context = slotCtx(slot); },
         advance(ms) {
             const end = t + ms;
@@ -123,37 +123,37 @@ function world(n) {
     };
 }
 
-test('an element moved to another slot while it is unread shows its new slot\'s animal, not its old one\'s (Old Man on #37)', () => {
+test("after a sort, a moved row shows its new slot's animal, not the one now in its old slot", () => {
     const w = world(6);
     w.fill([0, 1, 2, 3, 4, 5].map(animal));
     w.advance(800);
     assert.deepEqual(w.rowEls.map(el => w.badge(el)), ['A0', 'A1', 'A2', 'A3', 'A4', 'A5']);
-    // a Market sort: every row removed; the adds come 1 s later; meanwhile the Repeater moves elements 0 and 5
+    // A sort: the rows come back later, and elements 0 and 5 swap slots meanwhile
     w.clear();
     w.advance(300);
     w.move(w.rowEls[0], 5);
     w.move(w.rowEls[5], 0);
     w.advance(700);
-    assert.equal(w.badge(w.rowEls[0]), null, 'unread: nothing shown');
+    assert.equal(w.badge(w.rowEls[0]), null, 'nothing shows while the slot is unread');
     w.fill([5, 4, 3, 2, 1, 0].map(animal));
     w.advance(800);
-    assert.equal(w.badge(w.rowEls[0]), 'A0', 'element 0, now in slot 5, shows slot 5\'s animal (A0), not slot 0\'s (A5)');
-    assert.equal(w.badge(w.rowEls[5]), 'A5', 'element 5, now in slot 0, shows A5');
-    assert.equal(w.reports.filter(r => r.includes('matched the data layer')).length, 0, 'no miss report');
+    assert.equal(w.badge(w.rowEls[0]), 'A0', 'element 0 is now in slot 5, so it shows A0 and not A5');
+    assert.equal(w.badge(w.rowEls[5]), 'A5', 'element 5 is now in slot 0, so it shows A5');
+    assert.equal(w.reports.filter(r => r.includes('matched the data layer')).length, 0, 'nothing is reported as missing');
 });
 
-test('a filter that shrinks the list: an element moved to a slot that exists shows its animal; no false miss report', () => {
+test("after a filter too, a moved row shows its new slot's animal", () => {
     const w = world(6);
     w.fill([0, 1, 2, 3, 4, 5].map(animal));
     w.advance(800);
     w.clear();
     w.advance(300);
-    // the filter leaves three rows; the Repeater puts element 5 in slot 0 and drops elements 0-2
+    // A filter leaves three rows, with element 5 in slot 0
     w.move(w.rowEls[5], 0);
     for (const el of w.rowEls.slice(0, 3)) w.root.removeChild(el);
     w.advance(500);
     w.fill([7, 8, 9].map(animal));
     w.advance(20000);
-    assert.equal(w.badge(w.rowEls[5]), 'A7', 'element 5, now in slot 0, shows A7 and keeps it');
-    assert.equal(w.reports.filter(r => r.includes('matched the data layer')).length, 0, 'no miss report blaming the key shape');
+    assert.equal(w.badge(w.rowEls[5]), 'A7', 'element 5 is now in slot 0, so it shows A7 and keeps it');
+    assert.equal(w.reports.filter(r => r.includes('matched the data layer')).length, 0, 'nothing is reported as missing');
 });

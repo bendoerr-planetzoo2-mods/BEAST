@@ -1,7 +1,8 @@
-// Node test of BEAST's row-badge helper (js/beast/rowcore.js; phase 1 plan step 8; spec 4.7), on a small
-// fake DOM with recycled rows: a row re-rendered with its children dropped gets its badges back in the same
-// update, without the mods' code or a data read; one identity read per row per pass; two mods on one row.
-// Run from the repo root:  node --test tests/
+// Test js/beast/rowcore.js: mods' badges on the Market's and Storage's rows. Also the error
+// banner (banner.js).
+//
+// Usage: node --test tests/rows.test.mjs
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRows, screenSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PASS_MS, SCAN_MS, REWORK_MS, STATS_MS, MAX_ERRORS,
@@ -64,7 +65,7 @@ class El {
 const MARKET = ['hubAnimalsData', 'animalMarketData', 'list'];
 const STORAGE = ['hubAnimalsData', 'animalStorageData', 'list'];
 
-// a page with n rows on one list; data: key "ctx/joined|prop" -> value
+// data: "list/row|field" -> value
 function fakePage(n = 3, list = MARKET) {
     let now = 1000;
     const frames = [];
@@ -109,13 +110,12 @@ function fakePage(n = 3, list = MARKET) {
         timeReattach: false,
     };
     const helper = createRows(env);
-    // one animation frame, ms after the last
     function frame(ms = PASS_MS) {
         now += ms;
         const run = frames.splice(0);
         for (const fn of run) fn();
     }
-    // the game re-renders a row (its data changed): afterUpdate for a component inside it
+    // The game redraws row i
     const update = i => options.afterUpdate({ base: rowEls[i].querySelector(HOST_SELECTOR) });
     return {
         helper, env, options, data, rowEls, reports, frame, setAnimal, update,
@@ -128,7 +128,7 @@ function fakePage(n = 3, list = MARKET) {
     };
 }
 
-// timers for the late repaint: run every one due by now
+// run() runs the timers that are due
 function timers(p) {
     const list = [];
     p.env.setTimeout = (fn, ms) => { list.push({ at: p.env.now() + ms, fn }); return list.length; };
@@ -157,7 +157,7 @@ function badge(mod, id, order, counter, screens = ['market', 'storage'], extra =
     };
 }
 
-test('two mods on one row: one box, both badges in order, each mod called once per row', () => {
+test("two mods' badges share one box on each row, in order, and each mod is called once a row", () => {
     const p = fakePage();
     const a = { n: 0 };
     const z = { n: 0 };
@@ -167,64 +167,64 @@ test('two mods on one row: one box, both badges in order, each mod called once p
     for (let i = 0; i < 3; i++) {
         const box = p.box(i);
         assert.ok(box, `row ${i} has BEAST's box`);
-        assert.deepEqual(box.childNodes.map(c => c.textContent), [`AlphaMod:Animal${i}`, `ZuluMod:Animal${i}`], 'same order: order, then name');
+        assert.deepEqual(box.childNodes.map(c => c.textContent), [`AlphaMod:Animal${i}`, `ZuluMod:Animal${i}`], 'by order, then by mod name');
     }
     assert.equal(a.n, 3);
     assert.equal(z.n, 3);
-    assert.equal(p.host(0).childNodes[0].className, 'Game_text', "the game's own children untouched");
+    assert.equal(p.host(0).childNodes[0].className, 'Game_text', "the game's own elements don't change");
 });
 
-test('a re-render that drops the box gets it back in the same update, with no data read and no mod code', () => {
+test("when a redraw drops the badges, they come back in the same redraw without running the mods' code", () => {
     const p = fakePage();
     const a = { n: 0 };
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
     p.frame();
     const box = p.box(1);
-    p.host(1).removeChild(box);                    // preact re-renders the row and drops foreign children
+    p.host(1).removeChild(box);                    // a redraw drops the box
     assert.equal(p.box(1), null);
     p.resetReads();
-    p.options.afterUpdate({ base: p.host(1) });    // the same update's afterUpdate
-    assert.equal(p.box(1), box, 'the cached box is back');
-    assert.equal(p.reads(), 0, 'no DataStore read');
-    assert.equal(a.n, 3, 'no mod code');
-    // the game updates rows about 250 times a game frame (2.75): still nothing
+    p.options.afterUpdate({ base: p.host(1) });    // still the same redraw
+    assert.equal(p.box(1), box, 'the same box is back');
+    assert.equal(p.reads(), 0, 'no data is read');
+    assert.equal(a.n, 3, 'no mod code runs');
+    // The game updates rows about 250 times a frame
     for (let k = 0; k < 250; k++) p.options.afterUpdate({ base: p.host(k % 3) });
-    p.options.afterUpdate({ base: p.rowEls[0].parentNode });   // an update of the whole list
+    p.options.afterUpdate({ base: p.rowEls[0].parentNode });   // the whole list updates
     assert.equal(p.reads(), 0);
     assert.equal(a.n, 3);
     assert.equal(p.helper.stats().reattach, 1);
 });
 
-test('a pass reads only the rows that updated, one id each; mod code only when the animal changes', () => {
+test("a pass reads only the rows that updated, and runs a mod's code only for a new animal", () => {
     const p = fakePage();
     const a = { n: 0 };
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
-    p.frame();                                     // the first scan: every row
+    p.frame();                                     // the first scan
     assert.equal(a.n, 3);
     p.resetReads();
     p.frame();
     p.frame();
-    assert.equal(p.reads(), 0, 'no updates, no scan due: nothing read');
+    assert.equal(p.reads(), 0, 'nothing updated, so nothing is read');
     p.update(0);
     p.update(2);
     p.frame();
-    assert.equal(p.reads(), 2, 'two rows updated: one id read each');
-    assert.equal(a.n, 3, 'same animals: no mod code');
-    p.setAnimal(1, 'Recycled');                    // the Repeater puts another animal in row 1, and re-renders it
+    assert.equal(p.reads(), 2, 'one ID read for each of the two updated rows');
+    assert.equal(a.n, 3, 'the animals are the same, so no mod code runs');
+    p.setAnimal(1, 'Recycled');                    // the list puts another animal in row 1
     p.update(1);
     p.resetReads();
     p.frame();
-    assert.equal(p.reads(), 2, "its id, and the mod's own read of the name");
-    assert.equal(a.n, 4, 'only the changed row is worked out');
+    assert.equal(p.reads(), 2, "the row's ID, and the name the mod reads");
+    assert.equal(a.n, 4, 'only the changed row is worked out again');
     assert.equal(p.box(1).childNodes[0].textContent, 'AlphaMod:Recycled');
 });
 
-test('a scan every SCAN_MS finds rows that never updated; an empty page costs two scans a second', () => {
+test('a scan every SCAN_MS finds rows that changed without an update', () => {
     const p = fakePage(2);
     const a = { n: 0 };
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
     p.frame();
-    p.setAnimal(1, 'Quiet');                       // changed with no update (as a row mounted without one)
+    p.setAnimal(1, 'Quiet');                       // no update for this row
     p.frame();
     assert.equal(a.n, 2, 'not seen before the scan');
     p.advance(SCAN_MS);
@@ -232,46 +232,46 @@ test('a scan every SCAN_MS finds rows that never updated; an empty page costs tw
     assert.equal(a.n, 3, 'the scan sees it');
     const q = fakePage(0);
     q.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
-    for (let k = 0; k < 125; k++) q.frame(8);      // one second of page frames at 125 fps
+    for (let k = 0; k < 125; k++) q.frame(8);      // one second at 125 fps
     const st = q.helper.stats();
-    assert.equal(st.passes, 0, 'no updated rows: no passes');
+    assert.equal(st.passes, 0, 'no updated rows, so no passes');
     assert.ok(st.scans >= 2 && st.scans <= 3, `scans in a second: ${st.scans}`);
 });
 
-test('passes are capped at one every PASS_MS, however fast the page draws (2.76)', () => {
+test('there is one pass every PASS_MS at most, however fast the page draws', () => {
     const p = fakePage();
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
     p.frame();
     const n0 = p.helper.stats().passes;
-    for (let k = 0; k < 10; k++) {                 // a page at 250 fps whose rows update every frame (the Market, 2.75)
+    for (let k = 0; k < 10; k++) {                 // 250 fps, with a row update every frame
         p.update(k % 3);
         p.frame(4);
     }
-    assert.equal(p.helper.stats().passes - n0, 2, '40 ms of page frames: 2 passes');
+    assert.equal(p.helper.stats().passes - n0, 2, '2 passes in 40 ms');
 });
 
-test('screens: a storage-only badge stays off market rows; rows on other lists get nothing', () => {
+test('a badge shows only on the lists its mod asked for', () => {
     const p = fakePage(2, MARKET);
     const s = { n: 0 };
     p.helper.addRowBadge(badge('StoreMod', 's', 0, s, ['storage']));
     p.frame();
     assert.equal(s.n, 0);
-    assert.equal(p.box(0), null, 'no empty box on the row');
+    assert.equal(p.box(0), null, 'the row has no empty box');
     const q = fakePage(2, ['hubAnimalsData', 'animalHistoryData', 'list']);
     q.helper.addRowBadge(badge('AlphaMod', 'a', 0, s));
     q.frame();
-    assert.equal(q.box(0), null, 'a list that is neither Trading nor Storage');
+    assert.equal(q.box(0), null, 'a list that is neither the Market nor Storage');
     const r = fakePage(2, STORAGE);
     r.helper.addRowBadge(badge('StoreMod', 's', 0, s, ['storage']));
     r.frame();
-    assert.ok(r.box(0), 'storage rows get it');
+    assert.ok(r.box(0), 'Storage rows get the badge');
     r.rowEls[0]._component.props.context = ['hubAnimalsData', 'animalHistoryData', 'list', 0];
     r.update(0);
     r.frame();
-    assert.equal(r.box(0), null, 'a row moved to another list loses the box');
+    assert.equal(r.box(0), null, 'a row that moves to another list loses its box');
 });
 
-test("a mod's badge that throws: reported, off after MAX_ERRORS; the other mod's badge stays", () => {
+test("a badge that throws is reported and switched off after MAX_ERRORS errors, and the other mod's badge stays", () => {
     const p = fakePage(1);
     const a = { n: 0 };
     p.helper.addRowBadge({ mod: 'BadMod', id: 'b', screens: ['market'], render() { throw new Error('bad render'); } });
@@ -282,14 +282,14 @@ test("a mod's badge that throws: reported, off after MAX_ERRORS; the other mod's
         p.frame();
     }
     const bad = p.reports.filter(r => r[0] === 'BadMod');
-    assert.equal(bad.length, 2, 'the first error and the switch-off');
+    assert.equal(bad.length, 2, 'the first error and the switching off are reported');
     assert.match(bad[0][2], /badge b: bad render/);
     assert.match(bad[1][2], /switched off after 3 errors/);
     assert.equal(p.box(0).childNodes.length, 1);
     assert.match(p.box(0).childNodes[0].textContent, /^AlphaMod:/);
 });
 
-test('every REWORK_MS every row is worked out again; a mod can add identity values', () => {
+test('every row is worked out again every REWORK_MS, and one row when a value its mod named changes', () => {
     const p = fakePage(2);
     const a = { n: 0 };
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a, ['market'], { identity: ['age'] }));
@@ -299,13 +299,13 @@ test('every REWORK_MS every row is worked out again; a mod can add identity valu
     p.data.set(`${[...MARKET, 0].join('/')}|age`, 4);
     p.update(0);
     p.frame();
-    assert.equal(a.n, 3, "a change in a mod's identity value redoes the row");
+    assert.equal(a.n, 3, "a change in the mod's value works the row out again");
     p.advance(REWORK_MS);
     p.frame();
-    assert.equal(a.n, 5, 'all rows after REWORK_MS');
+    assert.equal(a.n, 5, 'every row again after REWORK_MS');
 });
 
-test('timing is reported every STATS_MS through BEAST_Report (C14)', () => {
+test('times are reported to Lua every STATS_MS', () => {
     const p = fakePage(2);
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
     p.frame();
@@ -314,12 +314,12 @@ test('timing is reported every STATS_MS through BEAST_Report (C14)', () => {
     p.advance(STATS_MS);
     p.frame();
     const t = p.reports.find(r => r[1] === 'timing');
-    assert.ok(t, 'a timing report');
+    assert.ok(t, 'there is a timing report');
     assert.equal(t[0], 'BEAST');
     assert.match(t[2], /^window=\d+ passes=\d+ passMs=[\d.]+ passMax=[\d.]+ scans=\d+ scanMs=[\d.]+ scanMax=[\d.]+ queryMs=[\d.]+ queryMax=[\d.]+ rowMax=[\d.]+ rowMod=\S+ calls=\d+ callMs=[\d.]+ reattach=1 reattachMs=-1 repaints=\d+ repaintMs=[\d.]+ refreshes=\d+ refreshMod=\S+ putBackMs=[\d.]+ putBackMax=[\d.]+ scanPutBacks=\d+ passPutBacks=\d+$/);
 });
 
-test('the source is replaceable (plan 3.6)', () => {
+test("the source of the rows' data can be replaced", () => {
     const p = fakePage(1);
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
     const base = p.helper.rowSource();
@@ -328,7 +328,7 @@ test('the source is replaceable (plan 3.6)', () => {
     assert.equal(p.box(0).childNodes[0].textContent, 'AlphaMod:FromLayer');
 });
 
-test('bad registrations are refused and reported', () => {
+test('bad badges are refused and reported', () => {
     const p = fakePage(1);
     assert.equal(p.helper.addRowBadge({ mod: 'X', id: 'x', screens: ['zoo'], render() {} }), false);
     assert.equal(p.helper.addRowBadge({ mod: 'X', id: 'x', screens: ['market'] }), false);
@@ -337,7 +337,7 @@ test('bad registrations are refused and reported', () => {
     assert.equal(p.reports.filter(r => r[1] === 'fail').length, 3);
 });
 
-test('the error banner keeps the last MAX_LINES messages; a click closes it', () => {
+test('the error banner keeps the last MAX_LINES messages, and a click closes it', () => {
     const body = new El('body');
     let fn = null;
     const b = createBanner({
@@ -354,40 +354,40 @@ test('the error banner keeps the last MAX_LINES messages; a click closes it', ()
     assert.equal(body.childNodes.length, 0);
     b.show('GeneLensMaster', 'again');
     fn();
-    assert.equal(body.childNodes.length, 0, 'closes itself after BANNER_MS');
+    assert.equal(body.childNodes.length, 0, 'it closes itself after BANNER_MS');
 });
 
-test('a pass stops working rows out after PASS_BUDGET_MS; the rest follow in the next passes (5.4b)', async () => {
+test('a pass stops after PASS_BUDGET_MS, and the next passes do the other rows', async () => {
     const { PASS_BUDGET_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
     const p = fakePage(10);
     const a = { n: 0 };
-    // each render costs 1 ms of the page's time (Gene Lens's badges, now Gene Lens Master's, cost about 0.25 ms in S18)
+    // Each render takes 1 ms
     p.helper.addRowBadge({ mod: 'SlowMod', id: 's', screens: ['market'], render(row) { a.n += 1; p.advance(1); const el = new El('Slow'); el.textContent = String(row.get('name')); return el; } });
     p.frame();
-    assert.equal(a.n, PASS_BUDGET_MS, 'the first scan works out as many rows as fit in the budget');
+    assert.equal(a.n, PASS_BUDGET_MS, 'the first scan does as many rows as fit in the time');
     let frames = 0;
     while (a.n < 10 && frames < 20) { p.frame(); frames += 1; }
-    assert.equal(a.n, 10, 'the rest follow in the next passes');
+    assert.equal(a.n, 10, 'the next passes do the rest');
     assert.ok(frames <= 5, `in ${frames} more frames`);
-    assert.ok(p.helper.stats().passMax <= PASS_BUDGET_MS, `no pass longer than the budget (plan 12.3 a): ${p.helper.stats().passMax}`);
+    assert.ok(p.helper.stats().passMax <= PASS_BUDGET_MS, `the longest pass is within PASS_BUDGET_MS: ${p.helper.stats().passMax}`);
     for (let i = 0; i < 10; i++) assert.ok(p.box(i), `row ${i} has its badge`);
 });
 
-test('an update outside a row searches nothing; a scan follows within SCAN_SOON_MS (S18 D1)', async () => {
+test('an update outside a row searches for nothing, and brings a scan SCAN_SOON_MS after the last one', async () => {
     const { SCAN_SOON_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
     const p = fakePage();
     const a = { n: 0 };
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
-    p.frame();                                     // the first scan: every row
+    p.frame();                                     // the first scan
     const list = p.rowEls[0].parentNode;
     let searches = 0;
     const search = list.querySelectorAll.bind(list);
     list.querySelectorAll = sel => { searches += 1; return search(sel); };
-    p.setAnimal(1, 'Sorted');                      // the list re-sorted: new animals, rows not updated one by one
-    for (let k = 0; k < 50; k++) p.options.afterUpdate({ base: list });   // the list and its parents update
-    assert.equal(searches, 0, 'no search for rows in the hook');
+    p.setAnimal(1, 'Sorted');                      // a sort changes the animals
+    for (let k = 0; k < 50; k++) p.options.afterUpdate({ base: list });   // only the list updates
+    assert.equal(searches, 0, "the hook doesn't search for rows");
     p.frame();
-    assert.equal(a.n, 3, 'not before SCAN_SOON_MS');
+    assert.equal(a.n, 3, 'no scan until SCAN_SOON_MS after the last one');
     p.advance(SCAN_SOON_MS);
     p.frame();
     assert.equal(searches, 1, 'one scan');
@@ -395,22 +395,22 @@ test('an update outside a row searches nothing; a scan follows within SCAN_SOON_
     assert.equal(p.box(1).childNodes[0].textContent, 'AlphaMod:Sorted');
     p.advance(SCAN_SOON_MS);
     p.frame();
-    assert.equal(searches, 1, 'no update since: no early scan');
+    assert.equal(searches, 1, 'no update since, so no early scan');
 });
 
-test('no rows at the last scan: the hook returns at once (S18 D1: the franchise screens)', () => {
+test('on a page without rows, an update costs almost nothing', () => {
     const q = fakePage(0);
     q.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
     q.frame();                                     // the first scan: no rows
     let touched = 0;
     const menu = { get base() { touched += 1; return new El('Menu'); } };
     for (let k = 0; k < 1000; k++) q.options.afterUpdate(menu);
-    assert.equal(touched, 0, 'not even the component read');
+    assert.equal(touched, 0, "the component isn't even looked at");
     q.frame();
     assert.equal(q.helper.stats().scans, 1, 'no extra scan');
 });
 
-test('a component inside a row is looked up once; an element not yet in the page is looked up again', () => {
+test("a component's row is looked up once, but an element that isn't in the page yet is looked up again", () => {
     const p = fakePage();
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
     p.frame();
@@ -418,22 +418,22 @@ test('a component inside a row is looked up once; an element not yet in the page
     const host = p.host(0);
     const timer = new El('Timer');
     const parent = { get parentNode() { walks += 1; return host; }, classList: { contains: () => false } };
-    timer.parentNode = parent;                     // a timer label inside row 0, one level down
+    timer.parentNode = parent;                     // a label inside row 0
     const component = { base: timer };
     for (let k = 0; k < 100; k++) p.options.afterUpdate(component);
-    assert.equal(walks, 1, 'the row is remembered for the component');
-    p.frame();                                     // the pass over row 0
-    const loose = new El('Loose');                 // rendered, not yet in the page
+    assert.equal(walks, 1, "the component's row is remembered");
+    p.frame();
+    const loose = new El('Loose');                 // not in the page yet
     const later = { base: loose };
     p.options.afterUpdate(later);
-    p.host(1).appendChild(loose);                  // then mounted into row 1
+    p.host(1).appendChild(loose);                  // now in row 1
     p.resetReads();
     p.options.afterUpdate(later);
     p.frame();
-    assert.equal(p.reads(), 1, "row 1 marked for the next pass: one id read");
+    assert.equal(p.reads(), 1, 'row 1 is read in the next pass');
 });
 
-test('a host the game replaced (left in a detached part that still has a parent) is found anew in its row (S18 B4)', () => {
+test('if the game replaces the part of the row that holds the badges, they move to the new part', () => {
     const p = fakePage(2);
     const a = { n: 0 };
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
@@ -441,19 +441,19 @@ test('a host the game replaced (left in a detached part that still has a parent)
     const row = p.rowEls[0];
     const oldHost = p.host(0);
     const box = p.box(0);
-    assert.ok(box, 'the badge is in the first host');
-    const detached = new El('ListItem_content');   // the game re-renders the list item: the old part leaves the row
+    assert.ok(box, 'the badge is in the first part');
+    const detached = new El('ListItem_content');   // the game replaces the row's content
     detached.appendChild(oldHost);
     const newHost = new El(HOST_SELECTOR.slice(1));
     row.appendChild(newHost);
-    assert.equal(oldHost.parentNode, detached, 'the old host still has a parent');
-    p.update(0);                                   // the row's own update
+    assert.equal(oldHost.parentNode, detached, 'the old part still has a parent');
+    p.update(0);
     p.frame();
-    assert.equal(box.parentNode, newHost, 'the box moved to the host now in the row');
-    assert.equal(a.n, 2, 'same animal: no mod code');
+    assert.equal(box.parentNode, newHost, 'the box moved to the part that is in the row now');
+    assert.equal(a.n, 2, 'the animal is the same, so no mod code runs');
 });
 
-test('a box whose badges changed is repainted REPAINT_MS later: one overlay over the changed boxes, gone after REPAINT_HOLD_MS (spec 2.78)', () => {
+test('changed badges are repainted after REPAINT_MS, by one overlay that goes away after REPAINT_HOLD_MS', () => {
     const p = fakePage();
     const t = timers(p);
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
@@ -471,19 +471,19 @@ test('a box whose badges changed is repainted REPAINT_MS later: one overlay over
     assert.ok(o.style.cssText.includes('pointer-events:none') && o.style.cssText.includes('rgba(0,0,0,0.02)'));
     p.advance(REPAINT_HOLD_MS);
     t.run();
-    assert.equal(overlays().length, 0, 'removed after REPAINT_HOLD_MS');
+    assert.equal(overlays().length, 0, 'it is gone after REPAINT_HOLD_MS');
     p.advance(REPAINT_MS[1] - REPAINT_MS[0] - REPAINT_HOLD_MS);
     t.run();
-    assert.equal(overlays().length, 1, 'and again at the second REPAINT_MS');
+    assert.equal(overlays().length, 1, 'it comes back at the second REPAINT_MS');
     assert.equal(p.helper.stats().repaints, 2);
 });
 
-test('the repaint method (S24 10.8 e): off makes none; opacity for REPAINT_HOLD_MS, the row\'s own value put back; no overlay', () => {
+test('the repaint method can be "off", or "opacity", which then puts the row\'s own value back', () => {
     const p = fakePage();
     const t = timers(p);
     const overlays = () => p.root.childNodes.filter(c => c.className === REPAINT_CLASS);
     assert.equal(p.helper.setRepaint('bogus'), 'overlay', 'an unknown method is refused');
-    assert.equal(p.helper.setRepaint('class'), 'overlay', 'class is gone: S25 showed it did not draw the missing text');
+    assert.equal(p.helper.setRepaint('class'), 'overlay', '"class" is no longer a method, because it didn\'t draw the missing text');
     assert.equal(p.helper.setRepaint('off'), 'off');
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
     p.frame();
@@ -492,25 +492,25 @@ test('the repaint method (S24 10.8 e): off makes none; opacity for REPAINT_HOLD_
     t.run();
     assert.equal(overlays().length, 0, 'off: no overlay');
     assert.equal(p.helper.stats().repaints, 0, 'off: no repaint');
-    assert.equal(p.helper._repaintsQueued(), 0, 'off: the queue is spent');
+    assert.equal(p.helper._repaintsQueued(), 0, 'off: the queue empties');
 
     p.helper.setRepaint('opacity');
-    p.rowEls[1].style.opacity = '0.5';             // the row's own inline value (Kitten on #58)
+    p.rowEls[1].style.opacity = '0.5';             // the row's own value
     p.setAnimal(1, 'Third');
     p.update(1);
     p.frame();
     p.advance(REPAINT_MS[0]);
     t.run();
-    assert.equal(p.rowEls[1].style.opacity, '0.99', 'opacity: on the changed row');
-    assert.equal(p.rowEls[0].style.opacity, undefined, 'opacity: not on an unchanged row');
+    assert.equal(p.rowEls[1].style.opacity, '0.99', 'opacity: the changed row');
+    assert.equal(p.rowEls[0].style.opacity, undefined, "opacity: not a row that didn't change");
     p.advance(REPAINT_HOLD_MS);
     t.run();
-    assert.equal(p.rowEls[1].style.opacity, '0.5', "opacity: the row's own value back after REPAINT_HOLD_MS");
+    assert.equal(p.rowEls[1].style.opacity, '0.5', "opacity: the row's own value is back after REPAINT_HOLD_MS");
     assert.equal(overlays().length, 0, 'opacity: no overlay');
     assert.ok(p.helper.stats().repaints >= 1, 'opacity counts as a repaint');
 });
 
-test('no change, no repaint; a box gone from the page or without a size is skipped', () => {
+test('nothing is repainted without a change, or for a box that is gone or has no size', () => {
     const p = fakePage();
     const t = timers(p);
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, { n: 0 }));
@@ -521,24 +521,24 @@ test('no change, no repaint; a box gone from the page or without a size is skipp
     t.run();
     p.advance(REPAINT_MS[1] - REPAINT_MS[0] + REPAINT_HOLD_MS);
     t.run();
-    assert.equal(p.helper.stats().repaints, 2, 'row 0 only (row 2 has no size), at both times');
+    assert.equal(p.helper.stats().repaints, 2, 'only row 0, both times, because row 2 has no size');
     p.advance(REPAINT_HOLD_MS);
     t.run();
-    assert.ok(p.root.childNodes.every(c => c.className !== REPAINT_CLASS), 'no overlay left');
+    assert.ok(p.root.childNodes.every(c => c.className !== REPAINT_CLASS), 'no overlay is left');
     let queued = p.helper._repaintsQueued();
     p.frame(SCAN_MS);
-    assert.ok(p.box(1) && p.helper._repaintsQueued() > queued, "the scan puts row 1's box back, and that move queues a repaint");
+    assert.ok(p.box(1) && p.helper._repaintsQueued() > queued, "the scan puts row 1's box back and queues a repaint for it");
     queued = p.helper._repaintsQueued();
     p.update(0);
     p.frame();
-    assert.equal(p.helper._repaintsQueued(), queued, 'a re-render with the same animal queues nothing');
+    assert.equal(p.helper._repaintsQueued(), queued, 'a redraw with the same animal queues nothing');
     p.setAnimal(0, 'Other');
     p.update(0);
     p.frame();
     assert.ok(p.helper._repaintsQueued() > queued, 'a new animal on the row queues a repaint');
 });
 
-test('a rework that gives the same badge keeps the element on the row and queues no repaint; a changed value replaces it', () => {
+test('a badge that comes out the same stays as it is, without a repaint; a changed one replaces it', () => {
     const p = fakePage();
     const t = timers(p);
     p.helper.addRowBadge({
@@ -554,18 +554,18 @@ test('a rework that gives the same badge keeps the element on the row and queues
     const queued = p.helper._repaintsQueued();
     p.frame(REWORK_MS);
     assert.equal(p.box(0).childNodes[0], first, 'the same element stays');
-    assert.equal(p.helper._repaintsQueued(), queued, 'nothing changed on screen: no repaint');
-    t.run();                                   // the first render's repaints, long due, ran
+    assert.equal(p.helper._repaintsQueued(), queued, 'nothing changed on the screen, so no repaint');
+    t.run();                                   // the first render's repaints
     const after = p.helper._repaintsQueued();
     p.data.set(`${['hubAnimalsData', 'animalMarketData', 'list', 0].join('/')}|age`, 4);
     p.frame(REWORK_MS);
-    assert.notEqual(p.box(0).childNodes[0], first, 'a changed value: a new element');
+    assert.notEqual(p.box(0).childNodes[0], first, 'a changed value gives a new element');
     assert.equal(p.box(0).childNodes[0].textContent, 'Animal0 age 4');
-    assert.ok(p.helper._repaintsQueued() > after, 'and its repaint queued');
+    assert.ok(p.helper._repaintsQueued() > after, 'its repaint is queued');
     assert.ok(t.list.length > 0);
 });
 
-test('a row that throws in a pass is reported once and the pass goes on to the other rows (review B)', () => {
+test('a row that throws is reported once, and the other rows are still worked out', () => {
     const p = fakePage(3);
     const a = { n: 0 };
     p.helper.addRowBadge(badge('AlphaMod', 'a', 0, a));
@@ -578,10 +578,10 @@ test('a row that throws in a pass is reported once and the pass goes on to the o
     p.update(2);
     p.frame();
     assert.equal(p.reports.filter(r => r[1] === 'fail' && r[2].includes('row 0 is broken')).length, 1, 'reported once');
-    assert.ok(p.box(2).childNodes[0].textContent === 'AlphaMod:New2' && a.n > before, 'row 2 still worked out in the same pass');
+    assert.ok(p.box(2).childNodes[0].textContent === 'AlphaMod:New2' && a.n > before, 'row 2 is worked out in the same pass');
 });
 
-// an element whose DOM lists its attributes, as a browser's does
+// Gives el an attribute list, as a browser does
 function withAttrs(el, attrs) {
     const list = Object.entries(attrs).map(([name, value]) => ({ name, value }));
     el.attributes = { length: list.length, item: i => list[i] };
@@ -589,7 +589,7 @@ function withAttrs(el, attrs) {
     return el;
 }
 
-test('a rebuilt badge that differs only in an attribute replaces the old one; equal attributes keep it (review C)', () => {
+test('a badge that differs only in an attribute still replaces the old one', () => {
     const p = fakePage(1);
     let tier = '3';
     p.helper.addRowBadge({
@@ -603,28 +603,28 @@ test('a rebuilt badge that differs only in an attribute replaces the old one; eq
     p.frame();
     const first = p.box(0).childNodes[0];
     p.frame(REWORK_MS);
-    assert.equal(p.box(0).childNodes[0], first, 'equal attributes: the element stays');
+    assert.equal(p.box(0).childNodes[0], first, 'the same attributes keep the element');
     tier = '4';
     p.frame(REWORK_MS);
-    assert.notEqual(p.box(0).childNodes[0], first, 'data-tier changed: a new element, though class and text are the same');
+    assert.notEqual(p.box(0).childNodes[0], first, 'a changed data-tier gives a new element, though class and text are the same');
     assert.equal(p.box(0).childNodes[0].getAttribute('data-tier'), '4');
 });
 
-test('passes and scans stop before a row that would pass PASS_BUDGET_MS, judged by the last row (plan 12.3 a; Old Man on #46)', async () => {
+test('a pass or a scan stops before the next row would take it past PASS_BUDGET_MS', async () => {
     const { PASS_BUDGET_MS } = await import('../packs/BEAST/UI/UIGameface/js/beast/rowcore.js');
     const p = fakePage(10);
     const a = { n: 0 };
-    // 0.8 ms a row: the old check (before each row, on the time spent) looked at 3 rows, 2.4 ms
+    // At 0.8 ms a row, two fit in the budget
     p.helper.addRowBadge({ mod: 'SlowMod', id: 's', screens: ['market'], render(row) { a.n += 1; p.advance(0.8); const el = new El('Slow'); el.textContent = String(row.get('name')); return el; } });
     let frames = 0;
     while (a.n < 10 && frames < 30) { p.frame(); frames += 1; }
-    assert.equal(a.n, 10, 'every row worked out');
+    assert.equal(a.n, 10, 'every row is worked out');
     const st = p.helper.stats();
-    assert.ok(st.passMax <= PASS_BUDGET_MS, `no pass over the budget: ${st.passMax}`);
-    assert.ok(st.scanMax <= PASS_BUDGET_MS, `no scan over the budget: ${st.scanMax}`);
+    assert.ok(st.passMax <= PASS_BUDGET_MS, `the longest pass is within PASS_BUDGET_MS: ${st.passMax}`);
+    assert.ok(st.scanMax <= PASS_BUDGET_MS, `the longest scan is within PASS_BUDGET_MS: ${st.scanMax}`);
 });
 
-test('a content change while the box waits for an older set still gets its own repaints about 2.5 s later (Kitten on #47)', () => {
+test('a badge that changes while an older repaint is waiting still gets its own, about 2.5 s later', () => {
     const p = fakePage();
     const t = timers(p);
     const a = { n: 0 };
@@ -633,17 +633,17 @@ test('a content change while the box waits for an older set still gets its own r
     p.box(0)._rect = { x: 10, y: 20, w: 100, h: 50 };
     const overlays = () => p.root.childNodes.filter(c => c.className === REPAINT_CLASS);
     p.advance(REPAINT_MS[0]);
-    t.run();                                  // the first set's 2.5 s repaint; its 5 s entry still pending
+    t.run();                                  // the first set's 2.5 s repaint; its 5 s one is still due
     const first = p.helper.stats().repaints;
-    p.advance(4000 - REPAINT_MS[0]);          // 4 s after the first queue: the row's animal changes
+    p.advance(4000 - REPAINT_MS[0]);          // 4 s after the first set
     p.setAnimal(0, 'Other');
     p.update(0);
     p.frame();
     p.box(0)._rect = { x: 10, y: 20, w: 100, h: 50 };
-    p.advance(REPAINT_MS[1] - 4000);          // the old set's 5 s entry: 1 s after the change
+    p.advance(REPAINT_MS[1] - 4000);          // the first set's 5 s repaint
     t.run();
     p.advance(REPAINT_MS[0] - (REPAINT_MS[1] - 4000));   // 2.5 s after the change
     t.run();
-    assert.ok(p.helper.stats().repaints >= first + 2, `a repaint about 2.5 s after the change too: ${p.helper.stats().repaints - first}`);
-    assert.ok(overlays().length >= 1, 'its overlay is up');
+    assert.ok(p.helper.stats().repaints >= first + 2, `repaints since the change: ${p.helper.stats().repaints - first}`);
+    assert.ok(overlays().length >= 1, 'its overlay shows');
 });
