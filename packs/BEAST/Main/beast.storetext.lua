@@ -4,17 +4,16 @@
 --  Serialise(t) turns a mod's table into BEAST's fixed text form; Parse(s)
 --  turns that text back into a table; Checksum(s) sums the text. A slot's
 --  checksum covers its text, so the same table must always give the same
---  text (Lilith B1 on the plan).
+--  text.
 --
 --  The form, no spaces:
 --  - a table: { entries joined by , }; an entry: key=value
 --  - keys: every number key first, in numeric order, then every string
---    key, in byte order (table.sort can't compare a number with a string,
---    Lilith on draft 2)
+--    key, in byte order (table.sort can't compare a number with a string)
 --  - integers (math.type "integer") as %d, so the game's 64-bit ids come
 --    back exact (2.73); floats as %.9g, which a 32-bit float needs to read
 --    back exactly (2.73), with ".0" after a whole number, so 3.0 comes back
---    a float, not the integer 3 (Kitten on draft 2; plan deviation 9.4)
+--    a float, not the integer 3 (plan deviation 9.4)
 --  - strings in double quotes: \ and " escaped as \\ and \", and every
 --    byte outside 32..126 as \ and three digits, so the text is printable
 --    ASCII, the kind X11 stored (S5)

@@ -175,7 +175,6 @@ end
 -- mods off (a fail-safe stage, 4.18; stages a and b are decided at Setup,
 -- before LoadPlayer): the store runs no mod code (migrate, onReady) and
 -- takes no mod writes, as hooks, ticks, world events and pages don't
--- (Kitten on #27)
 local function modsOff()
 	local FailSafe = need("BEAST.FailSafe")
 	return FailSafe ~= nil and FailSafe.ModsOff() == true
@@ -183,7 +182,7 @@ end
 
 -- why this mod's store code mustn't run now, or nil: mods are off, or the
 -- mod was skipped after fnAdd gave it its handle (an overlay that failed;
--- 3.13: a skipped mod gets nothing; Old Man on #27)
+-- 3.13: a skipped mod gets nothing)
 local function noModCode(tRec)
 	if tRec.sStatus == "skipped" then
 		return "the mod was skipped"
@@ -213,7 +212,7 @@ end
 
 -- the mod has scripts on this page. With mods off, a page that loaded
 -- before the stage keeps getting its slot's pushes (reading changes
--- nothing), but its writes are refused by Set (Old Man on #27)
+-- nothing), but its writes are refused by Set
 local function onPage(tRec, sWhere)
 	local tSpec = (sWhere == "hub" and tRec.tHub) or (sWhere == "park" and tRec.tPark) or nil
 	return tSpec ~= nil and tRec.sStatus == "ready" and type(tSpec.tScripts) == "table" and #tSpec.tScripts > 0
@@ -301,7 +300,7 @@ end
 -- bQuitting (the quit's closes): no save starts once the world has gone to
 -- none (2.83), so the line is a warn that says the changes are lost and
 -- whose they are: a mod author's log tells them a mod wrote too late
--- (4.12d; Kitten on #31)
+-- (4.12d)
 local function requestSave(sWhy, bQuitting)
 	local sMods = bQuitting and waitingNames() or nil
 	St.nFirstUnsaved, St.nLastChange = nil, nil
@@ -423,7 +422,7 @@ local function recordSize(v)
 end
 
 -- every character under tData.BEAST, set-aside copies included; a warning
--- once past TOTAL_WARN, the most X11 proved (Kitten on #24)
+-- once past TOTAL_WARN, the most X11 proved
 local function checkTotal(sWhen)
 	local n = recordSize(area(false))
 	St.nTotal = n
@@ -461,8 +460,8 @@ local function asideOf(tRec)
 end
 
 -- the record as it was before a migration, kept once and replaced by the
--- next migration: a way back from a migrate that returns wrong data
--- (Kitten on #24). Copy BEAST data shows it
+-- next migration: a way back from a migrate that returns wrong data.
+-- Copy BEAST data shows it
 local function keepPremigrate(tRec, tRecord, nFrom)
 	local tMine = asideOf(tRec)
 	if tMine == nil then
@@ -507,8 +506,8 @@ end
 
 -- the _last record the last save before this load wrote, kept before any
 -- save here can replace it (the first ordinary save comes a few seconds
--- after the load) and logged once: how the previous run's quit save went
--- (Old Man on #27). The start count goes on from it, once a game start
+-- after the load) and logged once: how the previous run's quit save went.
+-- The start count goes on from it, once a game start
 local function keepPrevLast()
 	local tArea = area(false)
 	local tLast = tArea and tArea[LAST] or nil
@@ -656,7 +655,7 @@ local function set(tRec, tValue)
 		return refuse(tRec, "mods are off (BEAST's fail-safe, 4.18)")
 	end
 	-- the bad record stays in place and is never written over, so a change
-	-- could never be saved: refused, not taken in memory only (Kitten on #24)
+	-- could never be saved: refused, not taken in memory only
 	if t.bNoSave then
 		return refuse(tRec, "the slot's bad record couldn't be set aside, so nothing is saved over it (see BEAST Debug)")
 	end
@@ -818,7 +817,7 @@ end
 -- after, beast }: the game start (counted on from the record), the load
 -- count and SavePlayer calls of that start, and the last world event BEAST
 -- had sent. Whether a save ran after the quit's world events (after =
--- "shutdown") tells a lost quit save's two causes apart (Kitten on #27)
+-- "shutdown") tells a lost quit save's two causes apart
 local function writeLast()
 	local tArea = area(true)
 	if tArea == nil then
@@ -945,7 +944,7 @@ local function pageSet(oView, v)
 	else
 		-- a mod's slot is written only from a page its scripts are on: not a
 		-- guard (one page, one engine), one less way for one mod's bug to land
-		-- in another's slot (Kitten on #25)
+		-- in another's slot
 		local sWhere = St.tViews[oView]
 		if not onPage(tRec, sWhere) then
 			sWhyNot = sName .. " has no scripts on the " .. tostring(sWhere) .. " page"
@@ -977,7 +976,7 @@ Store.PageSet = function(oView, v)
 	end
 end
 
--- no more pushes to page views that may be gone (Lilith on #27): a park's
+-- no more pushes to page views that may be gone: a park's
 -- views at its close (its page goes with its world; the next park's view
 -- attaches at its own ready), and every view at shutdown, after which the
 -- page store stops (a view alive into the quit crashes it, 2.62)
@@ -996,7 +995,7 @@ end
 -- after none, so what they write is lost (2.83; runbook 8.11), and the log
 -- says so as a warn, with the mods (requestSave).
 -- Every page view goes then too: the hub page has shut down before
--- OnPrepareToShutdown (2.63; Lilith on #27)
+-- OnPrepareToShutdown (2.63)
 Store.OnWorld = function(sEvent, tInfo)
 	local bQuitting = type(tInfo) == "table" and tInfo.quitting == true
 	local bAtShutdown = type(tInfo) == "table" and tInfo.atShutdown == true
@@ -1115,7 +1114,7 @@ Store.DataText = function()
 	table.sort(tNames)
 	local tOut = { "BEAST data: " .. #tNames .. " keys under tData.BEAST, " .. recordSize(area(false)) .. " characters in all (X11 proved "
 		.. TOTAL_WARN .. ")",
-		-- kept at the load, before this start's saves replaced it (Old Man on #27)
+		-- kept at the load, before this start's saves replaced it
 		"BEAST's last save before this load: " .. (St.tPrevLast and lastText(St.tPrevLast) or "none recorded") }
 	for _, sName in ipairs(tNames) do
 		local v = tArea[sName]

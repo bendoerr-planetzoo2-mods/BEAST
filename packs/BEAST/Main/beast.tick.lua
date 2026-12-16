@@ -31,7 +31,7 @@
 --  - A "hub" or "park" tick runs only while that place is open, between
 --    its open and close world events (BEAST.World), so never on a world
 --    its close has torn down, in the frames of the switch that follows.
---    After shutdown no tick runs (Old Man on #27).
+--    After shutdown no tick runs.
 --  - A "park" tick also needs BEAST's park guard (BEAST.World.ParkSafe,
 --    phase 4 plan 3.12): no world switch, the start screen not up, the
 --    park's heat map advanced within the last second; it fails closed.
@@ -110,8 +110,7 @@ end
 -----------------------------------------------------------------------
 -- Where the player is
 -----------------------------------------------------------------------
--- BEAST.World works it out once a frame, from one world handle (Kitten on
--- #22), and logs each change by name (phase 2 step 3)
+-- BEAST.World works it out once a frame, from one world handle, and logs each change by name (phase 2 step 3)
 local function whereNow()
 	local World = need("BEAST.World")
 	return World ~= nil and World.Where() or "loading"
@@ -210,7 +209,7 @@ local function run(nDelta)
 	end
 	-- a place's ticks run only while that place is open (between its open and
 	-- close events), so never on a world its close has torn down, during the
-	-- switch that follows; after shutdown no tick runs (Old Man on #27)
+	-- switch that follows; after shutdown no tick runs
 	local World = need("BEAST.World")
 	if World ~= nil and World.ShutDown() then
 		return

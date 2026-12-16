@@ -31,7 +31,7 @@
 //   Start (PauseMenu) closes it instead. Gamepad play isn't supported further (ZBM plan B6).
 //   The game's buttons act on the press, so the press is the one that closes. Every other game input is blocked too
 //   while a page shows (keys and the pad: the trade centre's Quick Buy, rename, Select, its tabs and Reset
-//   All Filters act on what it has focused under the card; Kitten on #76). The page's own clicks and typing are DOM
+//   All Filters act on what it has focused under the card). The page's own clicks and typing are DOM
 //   events, which that signal doesn't carry.
 // - The game's own messages (Dialog.js: "Quit Planet Zoo 2?") show over a page, not behind it (fieldkit.css puts the
 //   game's layers above BEAST's; S37). While one shows, the game has its inputs: Esc and Enter answer the message, and
@@ -46,10 +46,10 @@
 // - Lua's side: handle.page(name):Show(tData), Hide(), Send(event, data) arrive here (BEAST_Page); the page's
 //   send(event, text) goes to its Lua OnEvent listeners (BEAST_PageEvent "mod\tpage\tevent\ttext").
 // Listeners run in their own try/catch; one that throws is reported as an error and the others still run. After
-// MAX_ERRORS errors it is switched off, as on the Lua side (Kitten on #76). An error doesn't mark the mod failed: it
+// MAX_ERRORS errors it is switched off, as on the Lua side. An error doesn't mark the mod failed: it
 // loaded and still runs.
 // - When BEAST's fail-safe switches the mods off, Lua stops pushing to pages and stops passing their events on; a page
-//   already open stays until its X or Esc closes it, and its send() goes nowhere (Old Man on #76).
+//   already open stays until its X or Esc closes it, and its send() goes nowhere.
 // - onList runs once a page: beast.js loads only the page's first list, so the declared pages don't change after it.
 
 export const OPEN_CHECK_MS = 250;                        // while a page shows, how often the trade centre is checked
@@ -101,7 +101,7 @@ export function createPages(env) {
 
     // the trade centre is open: its root is on the page and not hidden. The first root: S27a saw one on the hub page,
     // with the trade centre opened from a park; a game update that keeps a second, hidden copy would make this wrong
-    // (Old Man on #76; AnimalMarketModule.js is in BEAST.Pages' update check)
+    // (AnimalMarketModule.js is in BEAST.Pages' update check)
     function tradeOpen() {
         const root = env.document.querySelector(`.${TRADE_ROOT}`);
         return !!root && !root.classList.contains('hidden');

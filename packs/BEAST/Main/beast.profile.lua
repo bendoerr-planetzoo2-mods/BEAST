@@ -9,7 +9,7 @@
 --    around's own code; the tick runner each tick (BEAST.Tick). Each is a
 --    region: Begin() before the mod's code, End() after. Begin gives two
 --    values, not a table, so the profiler makes no garbage of its own
---    for the collector to drop into some mod's time (Kitten on #36).
+--    for the collector to drop into some mod's time.
 --  - Self time, not total: a region's time less every region that ran
 --    inside it. A running count (P.nInner) does it: each region adds its
 --    total when it ends, and an enclosing region takes off what was added
@@ -19,12 +19,12 @@
 --    out what callNext ran: the next arounds (their own mods' time) and the
 --    game's original (Skip() measures that game time). The game time stays
 --    with the regions around the around: a mod's hook that calls a
---    function another mod wraps still pays for the game code it caused
---    (Old Man on #37). On and Reset leave the count alone, so a region open
---    at that moment stays right (Kitten on #36); it goes back to 0 only
+--    function another mod wraps still pays for the game code it caused.
+--    On and Reset leave the count alone, so a region open
+--    at that moment stays right; it goes back to 0 only
 --    when no region is open, so it stays small: the game's Lua numbers are
 --    32-bit floats (2.73), and a large count would round short regions
---    away (Old Man on #37).
+--    away.
 --  - Per game frame: totals over the window (since On or Reset) divided by
 --    the game frames in it (BEAST.FailSafe.Frames). Page work per game
 --    frame comes from the pages' own timing reports (BEAST.Swap, C14).
@@ -72,13 +72,13 @@ local function now()
 	return (bOk and t ~= nil) and t or nil
 end
 
--- a top-level function, so a timed call builds no closure (Old Man on #37)
+-- a top-level function, so a timed call builds no closure
 local function diffMs(tStart)
 	return api.time.PerformanceTimeToMilliseconds(api.time.DiffPerformanceTimers(api.time.GetPerformanceTimer(), tStart))
 end
 
 -- ms since tStart, or nil when the timer read fails (then a region leaves the
--- count alone, so the regions inside it aren't counted twice: Lilith on #37)
+-- count alone, so the regions inside it aren't counted twice)
 local function ms(tStart)
 	if tStart == nil then
 		return 0
@@ -147,7 +147,7 @@ Profile.End = function(tStart, nAt, sMod, sWhat, nGame)
 	end
 	r.nCalls = r.nCalls + 1
 	-- a compensated sum: in the game's 32-bit floats (2.73) a plain total of
-	-- many tiny times stops growing once it is large (Lilith on #37)
+	-- many tiny times stops growing once it is large
 	local y = nSelf - r.nComp
 	local s = r.nMs + y
 	r.nComp = (s - r.nMs) - y
@@ -160,7 +160,7 @@ end
 -- after fnNext inside an around: the game code it ran, its time less the
 -- mods' regions inside it (the next arounds), for the around's End. The count
 -- isn't changed here: the regions around the around still pay for that game
--- code, as they would without the around (Old Man on #37)
+-- code, as they would without the around
 Profile.Skip = function(tStart, nAt)
 	if tStart == nil then
 		return 0
@@ -214,8 +214,8 @@ end
 --   nMods, nBEAST (ms a game frame on average over the window, mods' code and BEAST's own; nMaxMs is
 --   the slowest single call, not the worst frame), tPages = { hub = ms, park = ms } (the sum of the page's
 --   last timing reports, the row helper's and the data layer's, each over its own window: an estimate, not
---   one window; Kitten on #39),
---   nOpen (regions open now: 0 between frames; more means a region that never closed, Kitten on #37) }
+--   one window),
+--   nOpen (regions open now: 0 between frames; more means a region that never closed) }
 Profile.Report = function()
 	local nEnd = P.bOn and frames() or (P.nStopFrame or frames())
 	local nFrames = math.max(0, nEnd - (P.nStartFrame or nEnd))

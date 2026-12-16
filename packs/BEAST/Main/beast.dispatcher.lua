@@ -146,7 +146,7 @@ end
 
 -- the around hooks still on, outermost first (tList is sorted), or nil.
 -- Kept on the target and built again only when a hook is added or goes
--- off (target.tActive = nil), not on every call (Kitten on #21; step 8)
+-- off (target.tActive = nil), not on every call (step 8)
 local function activeArounds(target)
 	if target.tActive ~= nil then
 		return target.tActive or nil
@@ -164,7 +164,7 @@ end
 
 -- e is the original's error coming back up: the same value, or (a string)
 -- the same text after a position prefix, as a mod's plain error(e) adds
--- when it catches the original's error and rethrows it (Kitten on #21)
+-- when it catches the original's error and rethrows it
 local function isOriginalError(e, origErr)
 	if rawequal(e, origErr) then
 		return true
@@ -412,10 +412,10 @@ end
 -- frames after it was first missing is told as an error, once. Whether it is
 -- still missing is asked of the module's current table, not of the record: the
 -- dispatcher replaces a record when the module gets a new table, or when the
--- function arrives and is declined (Lilith, Kitten, Old Man on #58).
+-- function arrives and is declined.
 -- The clock is World's frame(), BEAST's hook on GameScript.OnAdvance: a missing
 -- OnAdvance never ages, so it gets only the info line. The update check still
--- lists it (beast.pages.lua) (Lilith on #58)
+-- lists it (beast.pages.lua)
 local WAIT_FRAMES = 60
 Dispatcher.CheckWaits = function()
 	D.nFrames = D.nFrames + 1
@@ -596,7 +596,7 @@ Dispatcher.IsOriginal = function(sModule, sFunc, fn)
 end
 
 -- true when sMod has a hook on sModule.sFunc that isn't switched off (the
--- park guard: a switched-off hook of BEAST's counts as missing; Lilith on #54)
+-- park guard: a switched-off hook of BEAST's counts as missing)
 Dispatcher.HookOn = function(sMod, sModule, sFunc)
 	local tMod = D.tModules[string.lower(tostring(sModule))]
 	local target = tMod and tMod.tTargets[sFunc]

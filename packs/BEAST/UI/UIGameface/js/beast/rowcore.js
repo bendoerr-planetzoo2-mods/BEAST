@@ -157,7 +157,7 @@ export function dataSource(data, getValue) {
         shown(screenName, isShown) {
             if (typeof data.shown === 'function') data.shown(screenName, isShown);
         },
-        // the data layer's list: complete or not, its rows, and one row's slot (the miss guard, Kitten on #34)
+        // the data layer's list: complete or not, its rows, and one row's slot (the miss guard)
         health(screenName) {
             if (typeof data.rows !== 'function') return null;
             const r = data.rows(screenName);
@@ -194,7 +194,7 @@ export function createRows(env) {
     let seen = null;                       // what the last lookRow saw of its row (lookTimed)
     // the last ROW_WINDOW rows' times: a pass or scan stops before a row that would pass PASS_BUDGET_MS, judged by
     // the slowest of them (phase 4 plan 5a c: judged by the last row alone, a row slower than the one before it took
-    // passes to 2.9 ms, S23 4c), but looks at one row at least (plan 12.3 a; Old Man on #46)
+    // passes to 2.9 ms, S23 4c), but looks at one row at least (plan 12.3 a)
     const recentLooks = [];
     let looking = 'pass';                  // what lookRow runs inside: 'pass' or 'scan' (its put-backs are counted apart)
     let repaintMethod = 'overlay';         // REPAINT_METHODS (S24 10.8 e)
@@ -247,10 +247,10 @@ export function createRows(env) {
     // ----- the late repaint (spec 2.78) -----
     // Queued when a box's badges change or it moves to a new host, never for the afterUpdate hook's put-back: that
     // one happens inside the game's own redraw, so no frame is drawn without the box. S21: a `before` badge's
-    // put-backs (about 11 a game frame) flooded REPAINT_MAX and evicted every mod's repaint (Kitten on #43); S23:
+    // put-backs (about 11 a game frame) flooded REPAINT_MAX and evicted every mod's repaint; S23:
     // deduped, they repainted every 2.5 s, and each overlay cost the game a 50-60 ms frame. A hook put-back draws
     // right without one (S21 B, S23b). A box the scan or a pass puts back (lookRow) still queues its pair: a frame
-    // was drawn without it, so it is a change on screen (Kitten on #48)
+    // was drawn without it, so it is a change on screen
     function queueRepaint(box) {
         if (typeof env.setTimeout !== 'function' || !env.document.body) return;
         const t = env.now();
@@ -285,7 +285,7 @@ export function createRows(env) {
     }
 
     // X21's opacity method on each due box's row (S24 10.6: no frame of 50 ms or more). The row's own inline opacity
-    // is put back after the last poke still holding it, so overlapping pokes keep the first value (Kitten on #58)
+    // is put back after the last poke still holding it, so overlapping pokes keep the first value
     const poked = new Map();               // row -> { was: its inline opacity before the first poke, n: pokes held }
     function pokeRows(boxes) {
         const rowsDue = new Set();
@@ -359,7 +359,7 @@ export function createRows(env) {
         } catch (err) {
             env.report('BEAST', 'fail', `row badges repaint: ${String((err && err.message) || err)}`);
         }
-        // its own figure, apart from passes and scans (review C); Lua adds it to the frame's work (C14)
+        // its own figure, apart from passes and scans; Lua adds it to the frame's work (C14)
         stats.repaintMs += env.now() - t;
         armRepaint();
     }
@@ -376,7 +376,7 @@ export function createRows(env) {
 
     // the box sits where its place says: at the anchor's end (its parent is enough: phase 1's proven place), first
     // in the anchor, or right before or after it. A position, not only a parent, so a sibling the game inserts
-    // can't push the box out of place (Lilith on #37)
+    // can't push the box out of place
     function inPlace(b) {
         const a = b.anchor;
         if (b.at === 'end') return b.box.parentNode === a;
@@ -415,7 +415,7 @@ export function createRows(env) {
         for (const b of e.boxes.values()) {
             if (!b.anchor || !b.box.childNodes.length || inPlace(b)) continue;
             // the put-back is timed in every build, around putBox only: about 11 clock reads a game frame with a
-            // `before` badge, none with `end` (TIME_REATTACH times the whole hook; plan 12.3 c, Kitten on #46)
+            // `before` badge, none with `end` (TIME_REATTACH times the whole hook; plan 12.3 c)
             const tPut = env.now();
             putBox(b);
             const msPut = env.now() - tPut;
@@ -478,7 +478,7 @@ export function createRows(env) {
     }
 
     // every attribute's name and value alike, or null when the DOM can't list them (then class, title and style
-    // are compared as properties instead). Review C: an icon's src or a data-* change must count
+    // are compared as properties instead). An icon's src or a data-* change must count
     function sameAttributes(a, b) {
         const aa = a.attributes;
         const ba = b.attributes;
@@ -641,7 +641,7 @@ export function createRows(env) {
         slow.identMs = env.now() - tIdent;
         // the element's slot is stored before the unread-slot return below: an element moved to another slot
         // while that slot is unread would otherwise keep the old slot's key, and show that slot's animal once
-        // it is read (Old Man on #37)
+        // it is read
         const moved = e.ctxKey !== ctxKey;
         e.ctx = ctx;
         e.ctxKey = ctxKey;
@@ -679,7 +679,7 @@ export function createRows(env) {
             if (!inPlace(b)) {
                 // a box whose badges didn't change this time, out of its place: a put-back (a new or changed box is
                 // placed, not put back). Each queues a repaint pair; counted apart from the hook's put-backs (phase 4
-                // plan 5a g, Kitten on #48): a box that missed the hook would be put back every scan, a 50-60 ms
+                // plan 5a g): a box that missed the hook would be put back every scan, a 50-60 ms
                 // frame each, and show here
                 if (!b.dirty) {
                     if (looking === 'scan') stats.scanPutBacks += 1;
@@ -706,7 +706,7 @@ export function createRows(env) {
         if (ms > stats.rowMax) {
             stats.rowMax = ms;
             // the slowest badge's name when its time is at least half the row's; otherwise BEAST, whose own row work
-            // (or a stall: GC, a layout flush) took the time. S21's 16 ms row read `-` (plan 12.3 c; Kitten on #43)
+            // (or a stall: GC, a layout flush) took the time. S21's 16 ms row read `-` (plan 12.3 c)
             stats.rowMod = slow.mod !== '-' && slow.ms * 2 >= ms ? slow.mod : 'BEAST';
             // the slowest row split (S24 10.8 c): the data layer's identity, the mods' work with the slowest mod's
             // call, finding the anchors and placing the boxes; the rest is lookRow's own
@@ -719,7 +719,7 @@ export function createRows(env) {
 
     // after a scan: a screen whose rows on screen all missed the data layer, while its list is complete with rows,
     // for MISS_SCANS scans in a row, is told once with both keys. An unread epoch is a passing miss; a key shape
-    // that never matches would hide every badge silently (Kitten on #34)
+    // that never matches would hide every badge silently
     function checkMisses(tally) {
         for (const [screen, n] of tally) {
             if (n.hits > 0) {
@@ -759,7 +759,7 @@ export function createRows(env) {
     function timed(t, isScan) {
         // the work's own time; the mods' calls inside it are also counted apart (calls, callMs)
         const ms = env.now() - t;
-        // passes and scans apart: a full-page scan is the expected worst case (review B)
+        // passes and scans apart: a full-page scan is the expected worst case
         if (isScan) {
             stats.scans += 1;
             stats.scanMs += ms;
@@ -788,7 +788,7 @@ export function createRows(env) {
                 dirty.add(rowEl);
                 continue;
             }
-            // one row that throws doesn't drop the rest of the pass (review B)
+            // one row that throws doesn't drop the rest of the pass
             try {
                 looked += 1;
                 if (rowEl.parentNode) lookTimed(rowEl);
@@ -832,7 +832,7 @@ export function createRows(env) {
         for (let i = 0; i < list.length; i++) {
             // over the budget, the rest wait for the next pass (5.4b). The budget is the rows', counted after the
             // page query: a slow query would otherwise leave every row to the passes, and the miss guard blind
-            // on the big lists it is for (Lilith on #37)
+            // on the big lists it is for
             if (i > 0 && env.now() - tRows + lookEstimate() > PASS_BUDGET_MS) {
                 dirty.add(list[i]);
                 continue;
@@ -928,7 +928,7 @@ export function createRows(env) {
             const want = fields.join('\n');
             const w = watched.get(screen);
             if (w && w.want === want) continue;
-            // one subscription a screen: the old one goes before the new one comes (Kitten on #34)
+            // one subscription a screen: the old one goes before the new one comes
             if (w) unwatch(w);
             let off = null;
             try {
@@ -985,7 +985,7 @@ export function createRows(env) {
     // a mod's render() and rowClass() called again on every row at the next scan, for a badge that depends on
     // more than its row: a page-wide best, a setting. Every mod's badges are worked out again (one generation);
     // a rebuild equal to the badge on the row keeps that element, so nothing else changes on screen. Counted on
-    // the timing line with the last mod that asked, so refresh churn shows apart from a costly scan (Kitten on #42)
+    // the timing line with the last mod that asked, so refresh churn shows apart from a costly scan
     function refresh(mod) {
         if (!badges.some(b => b.mod === mod)) {
             tellOnce(`refresh:${String(mod)}`, String(mod || '?'), 'refreshRowBadges: this mod has no row badge');
