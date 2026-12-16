@@ -359,7 +359,7 @@ local function addModRaw(tMod)
 		Store.Added(tRec)
 	end
 	-- the franchise server's errors (phase 4 plan 5d E7): once, best at registration,
-	-- local fnStop = handle:AddServerErrorListener(function(nError, sName, nRequestType) end);
+	-- local stop = handle:AddServerErrorListener(function(code, name, requestType) end);
 	-- a dot call works too. Returns the function that removes it, or false (BEAST.Errors)
 	tHandle.AddServerErrorListener = function(a, b)
 		local fn = a

@@ -109,8 +109,8 @@ local table  = global.table      -- take what you need before module(...)
 local Database = module(...)
 
 local BEASTEntry = {
-    AddBEASTMod = function(fnAdd)
-        fnAdd({
+    AddBEASTMod = function(add)
+        add({
             name       = "HelloZoo",
             version    = "0.1.0",
             needsBEAST = "0.1",
@@ -120,8 +120,8 @@ local BEASTEntry = {
     end,
 }
 
-Database.AddContentToCall = function(tContent)
-    table.insert(tContent, BEASTEntry)
+Database.AddContentToCall = function(content)
+    table.insert(content, BEASTEntry)
 end
 ```
 
@@ -161,7 +161,7 @@ addRowBadge({
 | Run code every frame, within a time limit | `tick` when you sign up |
 | Know when a zoo or the trade centre opens and closes | `onWorld` when you sign up |
 | Run code before, after or around a game function | `AddBEASTHooks`, beside `AddBEASTMod` |
-| Hear the game server's errors | `AddServerErrorListener`, on what `fnAdd` returns |
+| Hear the game server's errors | `AddServerErrorListener`, on what `add` returns |
 
 The comment at the top of each file in [`packs/BEAST`](packs/BEAST) explains its part in full, with examples.
 

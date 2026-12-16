@@ -2,9 +2,9 @@
 --  BEAST.World: where the player is, and world events for mods (spec
 --  4.13; phase 2 plan step 3, deviation 9.3).
 --
---  A mod registers  onWorld = function(sEvent, tInfo) end  in AddBEASTMod.
+--  A mod registers  onWorld = function(event, info) end  in AddBEASTMod.
 --  Events: hub-open, hub-close, park-open, park-close, shutdown.
---  tInfo: { world = <the world's name>, parkKept = true when the hub opened
+--  info: { world = <the world's name>, parkKept = true when the hub opened
 --  over a park that stays loaded, quitting = true on the closes of a quit
 --  and on shutdown }.
 --

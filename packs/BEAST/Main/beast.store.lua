@@ -4,9 +4,9 @@
 --
 --  A mod registers, in AddBEASTMod,
 --    store = { budget = 4000, version = 1,
---              migrate = function(t, nFrom, nTo) return t end,
+--              migrate = function(t, from, to) return t end,
 --              onReady = function(t) end }
---  and reaches its slot only through the handle fnAdd returns:
+--  and reaches its slot only through the handle add() returns:
 --  handle.store.Get(), .Set(t), .Ready(). There is no lookup by name, so
 --  one mod can't open another's slot (3.13).
 --  - Get() gives a fresh copy of the slot's table ({} when empty), read
@@ -18,7 +18,7 @@
 --  - Ready() is true once the slot has loaded.
 --  - budget: the slot's most characters of text (4.12b), DEFAULT_BUDGET
 --    when absent, at most MAX_BUDGET. version: the data's version, a whole
---    number from 1 (4.12f). migrate(t, nFrom, nTo) returns the table for a
+--    number from 1 (4.12f). migrate(t, from, to) returns the table for a
 --    slot stored by an older version. onReady(t) runs after each load.
 --
 --  Where: tData.BEAST.<mod> in the player profile (4.12a), which the game
