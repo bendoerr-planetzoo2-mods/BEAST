@@ -111,16 +111,7 @@ local GUARD_FUNCS = {
 }
 World.GUARD_FUNCS = GUARD_FUNCS
 
-local Log = nil
-local function log(sLevel, sSource, sText)
-	if Log == nil then
-		local bOk, t = pcall(global.require, "BEAST.Log")
-		Log = (bOk and type(t) == "table") and t or nil
-	end
-	if Log ~= nil then
-		pcall(Log.Append, sLevel, sSource, sText)
-	end
-end
+local log = global.require("BEAST.Log").Append
 
 -- BEAST's modules, looked up once (no require every frame: BEAST's require
 -- wrapper re-checks every hooked module after each call). A failed lookup is

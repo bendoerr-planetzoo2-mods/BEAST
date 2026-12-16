@@ -46,16 +46,7 @@ S.tModsByName = S.tModsByName or {}
 S.tSkipped = S.tSkipped or {}    -- { sName, sWhy }
 S.tEntryMods = S.tEntryMods or {} -- content entry -> names of the mods its AddBEASTMod registered (hook owners)
 
-local Log = nil
-local function log(sLevel, sSource, sText)
-	if Log == nil then
-		local bOk, t = pcall(global.require, "BEAST.Log")
-		Log = (bOk and type(t) == "table") and t or nil
-	end
-	if Log ~= nil then
-		pcall(Log.Append, sLevel, sSource, sText)
-	end
-end
+local log = global.require("BEAST.Log").Append
 
 -- one of BEAST's modules, or nil (logged)
 local function need(sName)

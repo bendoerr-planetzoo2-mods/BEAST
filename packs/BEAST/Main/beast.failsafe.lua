@@ -87,16 +87,8 @@ if type(S.tFailSafe) ~= "table" then
 end
 local F = S.tFailSafe
 
-local Log = nil
-local function log(sLevel, sText)
-	if Log == nil then
-		local bOk, t = pcall(global.require, "BEAST.Log")
-		Log = (bOk and type(t) == "table") and t or nil
-	end
-	if Log ~= nil then
-		pcall(Log.Append, sLevel, "fail-safe", sText)
-	end
-end
+local Log = global.require("BEAST.Log")
+local log = Log.Logger("fail-safe")
 
 -- BEAST's modules, looked up once: require is BEAST's own wrapper, which
 -- re-checks every hooked module after each call, and the frame watch runs
@@ -213,10 +205,6 @@ end
 -- BEAST's log to the clipboard (the notice's Copy button): BEAST Debug's panel
 -- is on BEAST's hub page, which a stage or another mod's page replaced
 local function copyLog()
-	local bOk, Log = pcall(global.require, "BEAST.Log")
-	if not bOk or type(Log) ~= "table" then
-		return
-	end
 	local tAll, nDropped = Log.ReadAll()
 	local nNow = now()
 	local tLines = { "BEAST log, copied from BEAST's notice at " .. (nNow and string.format("%.1f", nNow) or "?") .. " s: "

@@ -84,16 +84,7 @@ end
 local St = S.tSettings
 St.tSaved = St.tSaved or {}            -- owner -> its saved text, as last read or written
 
-local Log = nil
-local function log(sLevel, sSource, sText)
-	if Log == nil then
-		local bOk, t = pcall(global.require, "BEAST.Log")
-		Log = (bOk and type(t) == "table") and t or nil
-	end
-	if Log ~= nil then
-		pcall(Log.Append, sLevel, sSource, sText)
-	end
-end
+local log = global.require("BEAST.Log").Append
 
 local tModules = {}
 local function need(sName)
