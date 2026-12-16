@@ -28,7 +28,7 @@
 --    under the menu (2.82), so the hub opens with parkKept.
 --  - The quit: the world goes to none, outside a switch, 0.9-2.8 s before
 --    OnPrepareToShutdown, and never anywhere else (2.83). The frame check
---    closes the open worlds then (tInfo.quitting), the first sign of the
+--    closes the open worlds then (info.quitting), the first sign of the
 --    quit; the close before OnPrepareToShutdown is the fallback (plan
 --    deviation 9.7). A close handler at the quit runs after the world it
 --    closes is gone, and no save starts after none (2.83): what it writes

@@ -65,7 +65,7 @@
 --  what mods write at the quit's closes (4.12d; owner, runbook 8.11).
 --  The game's own quit save from a park runs before none and carries
 --  every change until then (SavePlayer copies it in). BEAST.World still
---  closes the open worlds when the world goes to none (tInfo.quitting,
+--  closes the open worlds when the world goes to none (info.quitting,
 --  plan deviation 9.7), and those closes ask for a save like any other;
 --  BEAST doesn't drive the game's scheduler (the rerun's drive never
 --  started one). Nothing more is asked for at shutdown.

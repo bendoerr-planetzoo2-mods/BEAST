@@ -9,10 +9,10 @@
 --    own pcall. With no around hook the original runs outside any pcall,
 --    so the game's own errors reach the caller exactly as without BEAST
 --    (4.10a).
---  - around(fnNext, ...) wraps the call: lower order outside. fnNext runs
---    the next around or the original and returns its results. The
+--  - around(callNext, ...) wraps the call: lower order outside. callNext
+--    runs the next around or the original and returns its results. The
 --    original runs at most once a call. An around that throws before
---    fnNext: BEAST calls fnNext itself; after: the caller gets fnNext's
+--    callNext: BEAST calls callNext itself; after: the caller gets callNext's
 --    results, as though that around were absent; either way it counts
 --    against the mod. The original's own error passes through unchanged:
 --    BEAST records it, re-raises it with error(e, 0) and counts it against
@@ -457,7 +457,7 @@ local function fnOrNil(v)
 	return v == nil or type(v) == "function"
 end
 
--- tSpec: { module = "UI2.ViewWrapper", func = "Load", before = fn, after = fn, around = fn(fnNext, ...), order = n,
+-- tSpec: { module = "UI2.ViewWrapper", func = "Load", before = fn, after = fn, around = fn(callNext, ...), order = n,
 --          wrapOnly = fn(fnNow) -> bool, wrapOnlyWhy = "text" }
 -- wrapOnly (set by the target's first hook): the function is wrapped
 -- only while it returns true, checked again on every sweep
