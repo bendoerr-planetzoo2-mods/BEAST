@@ -4,7 +4,7 @@
 
 1.1. Thin out now (Zoo Breeding Master's release 1 plan, Z7) works in a real zoo. On a Manual species it shows the plan first; on an Auto species it goes at once and leaves the next run's date alone.
 
-1.2. One start in one zoo: 14 animals sent to the trade center in two thin-outs, none of them one that Auto had to leave for the year. One fault came up:
+1.2. One start in one zoo: 14 animals sent to the trade center in two thin-outs. None of the ten sent on Auto had been moved within the year. One fault came up:
 
 | # | Fault | Fix | In the game |
 |---|---|---|---|
@@ -59,5 +59,5 @@
 
 | Item | Why |
 |---|---|
-| Zoo Breeding Master `dbc5dd6` | Made after the session, from the reviews and fault 1. It also keeps the best pair for a 100% young together when a species is thinned out alone, and tries a failed press again. Tests have all three |
+| Zoo Breeding Master `dbc5dd6` | Made after the session, from the reviews and fault 1. It also keeps the best pair for a 100% young together when a species is thinned out alone, tries a failed press again, and no longer shows a Manual species' thin-out in All species. Tests have all four |
 | Frame times | Remote desktop. They need the profiler at the PC |
