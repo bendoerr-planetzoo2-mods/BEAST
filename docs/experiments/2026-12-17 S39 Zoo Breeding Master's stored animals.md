@@ -8,9 +8,9 @@
 
 | # | Fault | Fix (ZooBreedingMaster) | In the game |
 |---|---|---|---|
-| 1 | Esc during a trip: the animals came, but the game's Move Animals screen opened for them | `22e8017`: a sent animal is waited for until the game has handed it over, also after the trip's answer | Pass, twice |
-| 2 | After a run fetched two of four stored animals, the species' panel still said "In storage 4" | `87612f3` | Not checked |
-| 3 | The settings said "Optimiser", the one British word left there | `87612f3` | Not checked |
+| 1 | Esc during a trip: the animals came, but the game's Move Animals screen opened for them | `aded3ba` (#13): a sent animal is waited for until the game has handed it over, also after the trip's answer | Pass, twice |
+| 2 | After a run fetched two of four stored animals, the species' panel still said "In storage 4" | `e4f1c87` (#14) | Not checked |
+| 3 | The settings said "Optimiser", the one British word left there | `e4f1c87` (#14) | Not checked |
 
 1.3. Three quits, all clean: no dump, no application error.
 
@@ -18,13 +18,15 @@
 
 | Start | Local time | Zoo Breeding Master | Subject |
 |---|---|---|---|
-| S39 | 06:42 to 06:52 | `3e3998f` | Bring from storage |
-| S39b | 07:31 to 07:50 | `14074e7` (built from the same files before the commit) | Fault 1's fix; plans with stored animals; Bring all |
-| S39c | 08:15 to 08:21 | `2a8bc8e` | The Esc menu held open after a trip |
+| S39 | 06:42 to 06:52 | #13 and #14 as first written | Bring from storage |
+| S39b | 07:31 to 07:50 | Both with fault 1's fix, and a run that ends when a stored animal doesn't come | Fault 1's fix; plans with stored animals; Bring all |
+| S39c | 08:15 to 08:21 | The code as merged, `e4f1c87` | The Esc menu held open after a trip |
 
 2.1. Zoo: Halcyon Kalahari Cradle #2, Auto off for every species at the start. The game: build 1.0.15.1072384. Driven by computer use on the local screen, not over remote desktop.
 
 2.2. The saves were copied before and after the starts. Times and counts are from BEAST Debug's log, moves from the save.
+
+2.3. ZooBreedingMaster's pull requests #13 and #14 were squashed when merged, so the commits of the first two starts aren't on its `main`.
 
 ## 3. Bring from storage
 
@@ -37,7 +39,7 @@
 | The zoo paused | Pass |
 | Esc before anything is sent | Pass: nothing comes, the panel says "Nothing was sent", and the button works again |
 | **Esc just before the animals are sent** (fault 1) | S39: the Move Animals screen opened. S39b and S39c: it stayed shut, the zoo back 0.10 and 0.15 s after the send (0.5 s without an Esc) |
-| The same, and the Esc menu opened as the zoo came back, held for 16 s | Pass: the Move Animals screen stayed shut when the menu closed |
+| The same, and the Esc menu opened as the zoo came back, held for 16 s | Pass: the Move Animals screen stayed shut when the menu closed. When the game handed the animals over wasn't recorded, so the fix's limit of 10 s may not have been reached |
 
 ## 4. Plans with stored animals
 
@@ -77,6 +79,6 @@
 
 | Item | Why |
 |---|---|
-| Auto without storage after a trip that can't be made, and the line that says so (`2a8bc8e`) | It needs a zoo with no trade center, or a Storage that doesn't open. Tests have it |
+| Auto without storage after a trip that can't be made, and the line that says so (`e4f1c87`) | It needs a zoo with no trade center, or a Storage that doesn't open. Tests have it |
 | Faults 2 and 3 fixed | Made after S39b. Tests have the count |
 | Frame times | No profiler session. BEAST's log has 8 frames in which the mods' ticks took over 5 ms, 10.5 ms the most |
