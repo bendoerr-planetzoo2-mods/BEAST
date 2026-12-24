@@ -58,7 +58,7 @@ If the past year of AI has taught me anything, it's that the value of my work is
 
 - **A mod isn't showing up.** The line at the bottom left of the main menu also names mods that were skipped or failed, and says why one was skipped.
 - **A message says BEAST's mods are off.** The game was probably updated, or another mod has replaced the same screen. You can keep playing with the game's own screens.
-- **Found a bug in BEAST?** You can also [open an issue](https://github.com/bendoerr/BEAST/issues) or talk to me on [Discord](https://discord.gg/xZvnJqwAX9), I'll see the Discord messages long before I see an open GitHub issue.
+- **Found a bug in BEAST?** You can also [open an issue](https://github.com/bendoerr-planetzoo2-mods/BEAST/issues) or talk to me on [Discord](https://discord.gg/xZvnJqwAX9), I'll see the Discord messages long before I see an open GitHub issue.
 
 That's all you need to play. Everything below is for people who make mods.
 
@@ -170,7 +170,7 @@ The comment at the top of each file in [`packs/BEAST`](packs/BEAST) explains its
 - **[BEAST Debug](packs/BEASTDebug)** adds a panel to the game with BEAST's log, every mod's status and a profiler that times each mod's code. One button copies it all.
 - **[BEAST Console](packs/BEASTConsole)** is a JavaScript console inside the game.
 
-Both are ordinary mods, built and installed the same way. When you report a problem with BEAST, press **Copy** in BEAST Debug and paste the result into [the issue](https://github.com/bendoerr/BEAST/issues).
+Both are ordinary mods, built and installed the same way. When you report a problem with BEAST, press **Copy** in BEAST Debug and paste the result into [the issue](https://github.com/bendoerr-planetzoo2-mods/BEAST/issues).
 
 ## Build from source
 
