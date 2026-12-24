@@ -51,8 +51,7 @@ local MAX_ERRORS = 3
 local KEY_PATTERN = "^%a[%w_]*$"
 local TYPES = { number = true, choice = true, boolean = true }
 local FIELD_KEYS = { key = true, type = true, default = true, min = true, max = true, options = true, help = true }
-local SAVED_KEY = "_settings"          -- the key in tData.BEAST
-local COPY_HEADER = "BEAST settings "  -- what Copy writes before "<owner>: "
+local SAVED_KEY = "_settings"    -- the key in tData.BEAST
 
 Settings.MAX_ERRORS = MAX_ERRORS
 Settings.OWNER = "BEAST"
@@ -415,11 +414,10 @@ local function allDefault(tOwner)
 	return true
 end
 
--- Set an owner's values from such text. Parts can also be split by line ends. Returns how many
--- were taken, and the keys that weren't.
-local function applyLines(sOwner, tOwner, sText, bQuiet)
-	local nTaken, tLeft = 0, {}
-	for sLine in string.gmatch(sText .. ";", "([^;\r\n]*)[;\r\n]") do
+-- Set an owner's values from such text. Returns the keys that weren't taken.
+local function applyLines(sOwner, tOwner, sText)
+	local tLeft = {}
+	for sLine in string.gmatch(sText .. ";", "([^;]*);") do
 		sLine = string.match(sLine, "^%s*(.-)%s*$")
 		local sKey, sValue = string.match(sLine, "^([^=]+)=(.*)$")
 		if sKey ~= nil then
@@ -431,19 +429,13 @@ local function applyLines(sOwner, tOwner, sText, bQuiet)
 			end
 			if vFit == nil then
 				tLeft[#tLeft + 1] = sKey
-			else
-				nTaken = nTaken + 1
-				if tOwner.tValues[sKey] ~= vFit then
-					tOwner.tValues[sKey] = vFit
-					if not bQuiet then
-						log("info", sOwner, "setting " .. sKey .. " = " .. tostring(vFit))
-					end
-					tell(sOwner, sKey, vFit)
-				end
+			elseif tOwner.tValues[sKey] ~= vFit then
+				tOwner.tValues[sKey] = vFit
+				tell(sOwner, sKey, vFit)
 			end
 		end
 	end
-	return nTaken, tLeft
+	return tLeft
 end
 
 local function dirty()
@@ -490,7 +482,7 @@ Settings.Load = function(tArea)
 			local tOwner = St.tOwners[sOwner]
 			if tOwner ~= nil and not gone(tOwner) then
 				nOwners = nOwners + 1
-				local _, tLeft = applyLines(sOwner, tOwner, sText, true)
+				local tLeft = applyLines(sOwner, tOwner, sText)
 				if #tLeft > 0 then
 					log("warn", sOwner, "saved settings BEAST can't take, defaults kept: " .. table.concat(tLeft, ", "))
 				end
@@ -524,42 +516,8 @@ Settings.SaveInto = function(tArea)
 	St.bDirty = false
 end
 
--- What Copy puts on the clipboard: "BEAST settings <owner>: key=value; ..."
-Settings.Text = function(sOwner)
-	local tOwner = St.tOwners[sOwner]
-	if tOwner == nil or gone(tOwner) then
-		return nil, "no settings for " .. tostring(sOwner)
-	end
-	return COPY_HEADER .. sOwner .. ": " .. linesOf(tOwner)
-end
-
--- Paste: take values from Copy's text, with or without its header. Returns how many, and the keys
--- that weren't taken, or nil and the reason.
-Settings.Apply = function(sOwner, sText)
-	local tOwner = St.tOwners[sOwner]
-	if tOwner == nil or gone(tOwner) then
-		return nil, "no settings for " .. tostring(sOwner)
-	end
-	if type(sText) ~= "string" then
-		return nil, "nothing to paste"
-	end
-	local sHead, sRest = string.match(sText, "^%s*" .. COPY_HEADER .. "([%w_]+):(.*)$")
-	if sHead ~= nil then
-		if sHead ~= sOwner then
-			return nil, "these are " .. sHead .. "'s settings, not " .. sOwner .. "'s"
-		end
-		sText = sRest
-	end
-	local nTaken, tLeft = applyLines(sOwner, tOwner, sText, false)
-	if nTaken == 0 then
-		return nil, "no setting of " .. sOwner .. "'s in the text"
-	end
-	dirty()
-	return nTaken, tLeft
-end
-
 -- Put every value back to its default
-Settings.Forget = function(sOwner)
+Settings.Reset = function(sOwner)
 	local tOwner = St.tOwners[sOwner]
 	if tOwner == nil or gone(tOwner) then
 		return nil, "no settings for " .. tostring(sOwner)
@@ -570,21 +528,14 @@ Settings.Forget = function(sOwner)
 			tell(sOwner, f.key, f.default)
 		end
 	end
-	log("info", sOwner, "settings forgotten: back to their defaults")
+	log("info", sOwner, "settings back to their defaults")
 	dirty()
 	return true
 end
 
-local function copyToClipboard(sText)
-	local bOk, sErr = pcall(function() global.api.input.CopyToClipboard(sText) end)
-	return bOk, sErr
-end
-
 -- Handle the settings page's events:
---   BEAST_SettingsSet     owner<TAB>key<TAB>value
---   BEAST_SettingsCopy    owner
---   BEAST_SettingsPaste   owner<TAB>text
---   BEAST_SettingsForget  owner
+--   BEAST_SettingsSet    owner<TAB>key<TAB>value
+--   BEAST_SettingsReset  owner
 -- The hub page gets BEAST_SettingsDone { owner, op, ok, why } back.
 Settings.PageEvent = function(sEvent, v)
 	if type(v) ~= "string" then
@@ -606,23 +557,8 @@ Settings.PageEvent = function(sEvent, v)
 				dirty()
 			end
 		end
-	elseif sEvent == "BEAST_SettingsCopy" then
-		local sText
-		sText, sWhy = Settings.Text(sOwner)
-		if sText ~= nil then
-			bOk, sWhy = copyToClipboard(sText)
-			sWhy = not bOk and ("the clipboard: " .. tostring(sWhy)) or nil
-		end
-	elseif sEvent == "BEAST_SettingsPaste" then
-		local nTaken, vLeft = Settings.Apply(sOwner, sRest)
-		bOk = nTaken ~= nil
-		if not bOk then
-			sWhy = vLeft
-		elseif #vLeft > 0 then
-			sWhy = "left out: " .. table.concat(vLeft, ", ")
-		end
-	elseif sEvent == "BEAST_SettingsForget" then
-		bOk, sWhy = Settings.Forget(sOwner)
+	elseif sEvent == "BEAST_SettingsReset" then
+		bOk, sWhy = Settings.Reset(sOwner)
 	else
 		return
 	end

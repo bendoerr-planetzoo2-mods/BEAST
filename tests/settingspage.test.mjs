@@ -95,7 +95,7 @@ test("the gear on a mod's page opens the settings over it, with BEAST's first an
     assert.equal(page.element.querySelector('.BEAST_pageGear'), null, 'the settings page has no gear');
     assert.deepEqual(sections(s).map(sec => sec.querySelector('.BEAST_setOwner').textContent), ['BEAST', 'Tcm']);
     const labels = sections(s).flatMap(sec => rowsOf(sec).map(r => (r.children[0] || {}).textContent));
-    assert.deepEqual(labels.filter(l => l !== 'Copy'), ['Seconds between actions', 'Default price', 'Recommended ±%', 'quiet'], "a field's label is its help text, or else its key");
+    assert.deepEqual(labels.filter(l => l !== 'Reset'), ['Seconds between actions', 'Default price', 'Recommended ±%', 'quiet'], "a field's label is its help text, or else its key");
     // A mod with no settings
     s.pages.handle('Plain').get('P').show();
     s.sp.open('Plain');
@@ -164,33 +164,21 @@ test('if Lua keeps the old value, the box shows it again once the answer comes',
     assert.equal(result.textContent, '', 'a write that works clears the message');
 });
 
-test('Copy, Paste and Forget go to Lua for their own section, which shows the answer', () => {
+test('Reset goes to Lua for its own section, which shows only why one was refused', () => {
     const s = setup();
     s.desk.show();
     s.sp.open('Tcm');
-    const tcm = sections(s)[1];
-    const tools = rowsOf(tcm).at(-1);
-    const [copy, paste, forget] = ['Copy', 'Paste', 'Forget'].map(w => tools.all('.BEAST_setChip').find(c => c.textContent === w));
-    const box = tools.querySelector('.BEAST_setPaste');
-    const result = tools.querySelector('.BEAST_setResult');
-    copy.fire('click');
-    assert.deepEqual(s.sent.at(-1), ['BEAST_SettingsCopy', 'Tcm']);
-    s.sp.onDone({ owner: 'Tcm', op: 'Copy', ok: true });
-    assert.equal(result.textContent, 'Copied');
-    paste.fire('click');
-    assert.equal(s.sent.at(-1)[0], 'BEAST_SettingsCopy', 'an empty box sends nothing');
-    box.value = 'BEAST settings Tcm: priceRule=recommended;\nquiet=true';
-    paste.fire('click');
-    assert.deepEqual(s.sent.at(-1), ['BEAST_SettingsPaste', 'Tcm\tBEAST settings Tcm: priceRule=recommended; quiet=true']);
-    s.sp.onDone(JSON.stringify({ owner: 'Tcm', op: 'Paste', ok: true, why: 'left out: quiet' }));
-    assert.equal(result.textContent, 'Pasted (left out: quiet)');
-    assert.equal(box.value, '', 'the box is emptied once pasted');
-    s.sp.onDone({ owner: 'Tcm', op: 'Paste', ok: false, why: 'these are Other\'s settings, not Tcm\'s' });
-    assert.equal(result.textContent, 'these are Other\'s settings, not Tcm\'s');
-    forget.fire('click');
-    assert.deepEqual(s.sent.at(-1), ['BEAST_SettingsForget', 'Tcm']);
-    s.sp.onDone({ owner: 'Nobody', op: 'Forget', ok: true });
-    assert.equal(result.textContent, 'these are Other\'s settings, not Tcm\'s', "another mod's answer changes nothing here");
+    const tools = rowsOf(sections(s)[1]).at(-1);
+    assert.deepEqual(tools.children.map(c => [c.tag, c.textContent]), [['div', 'Reset'], ['div', '']]);
+    const [reset, result] = tools.children;
+    reset.fire('click');
+    assert.deepEqual(s.sent.at(-1), ['BEAST_SettingsReset', 'Tcm']);
+    s.sp.onDone(JSON.stringify({ owner: 'Tcm', op: 'Reset', ok: false, why: 'no settings for Tcm' }));
+    assert.equal(result.textContent, 'no settings for Tcm');
+    s.sp.onDone({ owner: 'Nobody', op: 'Reset', ok: true });
+    assert.equal(result.textContent, 'no settings for Tcm', "another mod's answer changes nothing here");
+    s.sp.onDone({ owner: 'Tcm', op: 'Reset', ok: true });
+    assert.equal(result.textContent, '', 'one that works says nothing: the values show it');
 });
 
 test("Esc closes the settings page first, then the mod's page", () => {

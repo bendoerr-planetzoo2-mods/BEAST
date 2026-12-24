@@ -376,8 +376,8 @@ Swap.OnReady = function(oView, sWhere)
 			end
 		end, oView)
 	end)
-	-- The settings page changes, copies, pastes or forgets settings
-	for _, sEvent in ipairs({ "BEAST_SettingsSet", "BEAST_SettingsCopy", "BEAST_SettingsPaste", "BEAST_SettingsForget" }) do
+	-- The settings page changes or resets settings
+	for _, sEvent in ipairs({ "BEAST_SettingsSet", "BEAST_SettingsReset" }) do
 		pcall(function()
 			oView:AddEventListener(sEvent, 1, function(a, b)
 				local v = b

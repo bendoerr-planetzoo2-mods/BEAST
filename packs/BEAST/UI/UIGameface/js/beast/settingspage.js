@@ -6,14 +6,13 @@
 // - A number is a text box: Enter or leaving it sends the value; a choice is a chip per option; a boolean, a chip that
 //   toggles. Lua checks and keeps the value and pushes it back (BEAST_Settings), so the page shows what Lua holds: a
 //   number past its min or max comes back held to it.
-// - Per section: Copy (the owner's settings on the clipboard, through Lua), a box to paste them into and Paste, and
-//   Forget (every value back to its default). Lua answers each (BEAST_SettingsDone); the section shows the result.
+// - Per section: Reset (every value back to its default). Lua answers it and every write (BEAST_SettingsDone); the
+//   section shows why when one is refused.
 // - Labels are the fields' help text, else their keys. No other text (TCM spec 1.3).
 
 export const PAGE = 'Settings';
 export const TITLE = 'BEAST - Settings';
 export const BEAST_OWNER = 'BEAST';
-const DONE_WORDS = { Copy: 'Copied', Paste: 'Pasted', Forget: 'Forgotten' };
 
 // a value as Lua reads it (BEAST.Settings textValue): a choice escapes %, ;, CR and LF
 export function valueText(field, v) {
@@ -119,21 +118,13 @@ export function createSettingsPage(env) {
             box.appendChild(row);
         }
         const tools = element('div', 'BEAST_setRow');
-        const copy = element('div', 'BEAST_setChip', 'Copy');
-        copy.addEventListener('click', () => send('BEAST_SettingsCopy', owner));
-        const paste = element('input', 'BEAST_setPaste');
-        paste.type = 'text';
-        const pasteGo = element('div', 'BEAST_setChip', 'Paste');
-        pasteGo.addEventListener('click', () => {
-            if (String(paste.value).trim() === '') return;
-            send('BEAST_SettingsPaste', `${owner}\t${String(paste.value).replace(/[\r\n]+/g, ' ')}`);
-        });
-        const forget = element('div', 'BEAST_setChip', 'Forget');
-        forget.addEventListener('click', () => send('BEAST_SettingsForget', owner));
+        const reset = element('div', 'BEAST_setChip', 'Reset');
+        reset.addEventListener('click', () => send('BEAST_SettingsReset', owner));
         const result = element('div', 'BEAST_setResult');
-        for (const el of [copy, paste, pasteGo, forget, result]) tools.appendChild(el);
+        tools.appendChild(reset);
+        tools.appendChild(result);
         box.appendChild(tools);
-        views.set(owner, { updates, result, paste });
+        views.set(owner, { updates, result });
         return box;
     }
 
@@ -144,7 +135,7 @@ export function createSettingsPage(env) {
         if (update) update(value);
     }
 
-    // Lua's answer to Copy, Paste, Forget or a write
+    // Lua's answer to Reset or a write
     function onDone(arg) {
         let d = arg;
         if (typeof d === 'string') {
@@ -160,17 +151,9 @@ export function createSettingsPage(env) {
         // a write: the boxes show what Lua holds, even when its fitted value was the one it held, so no push came
         if (d.op === 'Set') {
             for (const [key, update] of view.updates) update(env.settings.get(d.owner, key));
-            // a refused write says why, so it isn't taken for a value held to its limit
-            view.result.textContent = d.ok ? '' : String(d.why || '');
-            return;
         }
-        if (d.ok) {
-            view.result.textContent = DONE_WORDS[d.op] || '';
-            if (d.op === 'Paste') view.paste.value = '';
-            if (d.why) view.result.textContent += ` (${d.why})`;
-        } else {
-            view.result.textContent = String(d.why || '');
-        }
+        // a refused one says why, so it isn't taken for a value held to its limit
+        view.result.textContent = d.ok ? '' : String(d.why || '');
     }
 
     function render(mod) {
