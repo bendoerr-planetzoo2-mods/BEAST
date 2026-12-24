@@ -1,4 +1,3 @@
-// The "Copy BEAST log" button, bottom right. The result shows on the button for a few seconds.
 export function addCopyButton(where) {
     const b = document.createElement('div');
     b.className = 'ThirdTest_copy';

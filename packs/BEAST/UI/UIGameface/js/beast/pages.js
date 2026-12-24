@@ -100,7 +100,6 @@ export function createPages(env) {
         if (shown) shown.close(why);
     }
 
-    // Close hub pages when Trading & Storage closes
     function watch() {
         const on = here === 'hub' && !!(shown || top);
         if (on && timer === null) {
@@ -142,13 +141,11 @@ export function createPages(env) {
         });
     }
 
-    // Whether one of the game's messages or pop-ups is open
     function messageOpen() {
         const layers = env.document.querySelector(`.${LAYERS}`);
         return !!layers && !layers.classList.contains('hideAllLayers') && !!layers.querySelector(`.${DARKEN}`);
     }
 
-    // A round button like the game's. fieldkit.css has the icons.
     function roundButton(className, icon) {
         const button = element('div', `BEAST_round ${className}`);
         button.appendChild(element('div', `BEAST_icon ${icon}`));
@@ -198,7 +195,6 @@ export function createPages(env) {
         const page = {
             mod, name, title, body, element: root,
             isShown: () => (over ? top : shown) === page,
-            // Returns false for a hub page while Trading & Storage is closed
             show(data) {
                 if (here === 'hub' && !tradeOpen()) {
                     env.report(mod, 'info', `page ${name}: not shown, Animal Trading & Storage is closed`);
@@ -238,7 +234,6 @@ export function createPages(env) {
             onShow: fn => add(fns.show, fn),
             onHide: fn => add(fns.hide, fn),
             onEvent: fn => add(fns.event, fn),
-            // Send to the page's OnEvent listeners in Lua. They get the text as a string.
             send(event, text) {
                 try {
                     env.trigger('BEAST_PageEvent', [mod, name, event].map(clean).join('\t') + '\t' + String(text == null ? '' : text));
@@ -262,7 +257,6 @@ export function createPages(env) {
         return () => set.delete(fn);
     }
 
-    // Build a page when the mod first asks for it. Returns null if the mod didn't declare it.
     function get(mod, name) {
         const titles = declared.get(mod);
         if (!titles || !titles.has(name)) return null;
@@ -275,7 +269,6 @@ export function createPages(env) {
         return pages.get(key);
     }
 
-    // Load the game's Input.js, once, with the first page
     function hookInput() {
         if (inputHooked || inputAsked || typeof env.loadInput !== 'function') return;
         inputAsked = true;
@@ -289,7 +282,6 @@ export function createPages(env) {
             .catch(e => env.report('BEAST', 'fail', `pages: the game's Input.js: ${message(e)}`));
     }
 
-    // Note which declared pages belong here. beast.js calls this once, with the page's mod list.
     function onList(mods, where = 'hub') {
         here = where === 'park' ? 'park' : 'hub';
         for (const m of listOf(mods)) {
@@ -330,7 +322,6 @@ export function createPages(env) {
         if (here === 'hub' && !open) closeAll('world');
     }
 
-    // Close the mods' pages with the park
     function onPark(open) {
         if (here === 'park' && !open) closeAll('world');
     }
@@ -365,7 +356,6 @@ export function createPages(env) {
         return true;
     }
 
-    // BEAST's own page (the settings page), built once
     const own = new Map();
     function beastPage(name, title) {
         if (!own.has(name)) {

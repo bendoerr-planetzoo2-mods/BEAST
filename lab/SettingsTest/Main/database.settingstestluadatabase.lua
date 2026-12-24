@@ -1,8 +1,3 @@
--- SettingsTest: one setting of each type. Not for players.
---
--- It logs what its handle reads as it registers, its own values and BEAST's actionPause, and then
--- each change of either.
-
 local global   = _G
 local pcall    = global.pcall
 local type     = global.type

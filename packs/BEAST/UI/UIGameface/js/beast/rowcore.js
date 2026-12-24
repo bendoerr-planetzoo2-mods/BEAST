@@ -38,7 +38,6 @@ export const STATS_MS = 10000;      // how often the timing is reported
 // A pass or scan stops looking at rows after this long, and the rest wait for the next pass. Otherwise many new
 // badges at once could take over 5 ms.
 export const PASS_BUDGET_MS = 2;
-// How many rows' times to remember
 export const ROW_WINDOW = 4;
 export const MAX_ERRORS = 3;        // then a badge is switched off
 export const SAME_DEPTH = 8;        // how many levels to compare, to see if a new badge equals the one on the row
@@ -80,7 +79,6 @@ export const OWN_PLACE = 'own';             // or with this, for a mod's own anc
 const MARKET_KEY = 'hubAnimalsData/animalMarketData/list/';
 const STORAGE_KEY = 'hubAnimalsData/animalStorageData/list/';
 
-// Reads a row from the screen: its context from preact's component, and its values from the DataStore
 export function screenSource(getValue) {
     return {
         name: 'screen',
@@ -126,11 +124,9 @@ export function dataSource(data, getValue) {
             for (const f of extra) s += `${String(f in r.values ? r.values[f] : screen.get(ctx, f))}|`;
             return s;
         },
-        // Subscribe to the fields that the badges need. Returns the function that ends it.
         watch(screenName, fields, onChange) {
             return data.subscribe(screenName, fields, onChange, 'BEAST');
         },
-        // Tell the data layer whether a list's rows are on the screen
         shown(screenName, isShown) {
             if (typeof data.shown === 'function') data.shown(screenName, isShown);
         },
@@ -155,7 +151,7 @@ export function createRows(env) {
     const identity = [...DEFAULT_IDENTITY];
     const identityAt = [...DEFAULT_IDENTITY_AT];
     const extraIdentity = [];              // the fields in the badges' identity
-    const told = new Set();                // problems that were already reported
+    const told = new Set();
     const watched = new Map();             // screen -> { want: the fields subscribed to, off: the function that ends it }
     const missed = new Map();              // screen -> how many scans in a row matched no row (checkMisses)
     const shownLast = new Map();           // screen -> whether the last scan found rows of it
@@ -174,7 +170,7 @@ export function createRows(env) {
     // a pass or scan can stop before it passes PASS_BUDGET_MS. It always looks at one row at least.
     const recentLooks = [];
     let looking = 'pass';                  // whether lookRow runs for a 'pass' or a 'scan'
-    let repaintMethod = 'overlay';         // one of REPAINT_METHODS
+    let repaintMethod = 'overlay';
     let hubOpen = true;                    // set by gate(). While it is false there are no passes and no scans
     const fresh = () => ({ since: env.now(), passes: 0, passMs: 0, passMax: 0, scans: 0, scanMs: 0, scanMax: 0, queryMs: 0,
         queryMax: 0, rowMax: 0, rowMod: '-', calls: 0, callMs: 0, reattach: 0, reattachMs: 0, repaints: 0, repaintMs: 0,
@@ -238,7 +234,6 @@ export function createRows(env) {
         repaintTimer = env.setTimeout(repaint, Math.max(0, due - env.now()));
     }
 
-    // Whether an element is on the page
     function inPage(n) {
         const body = env.document.body;
         for (let i = 0; n && i < 40; n = n.parentNode, i++) {
@@ -247,7 +242,6 @@ export function createRows(env) {
         return false;
     }
 
-    // The row around a box, or else the box's parent
     function rowAround(box) {
         const cls = ROW_SELECTOR.slice(1);
         for (let n = box.parentNode, i = 0; n && i < HOST_STEPS + 4; n = n.parentNode, i++) {
@@ -336,7 +330,6 @@ export function createRows(env) {
         armRepaint();
     }
 
-    // A place's key: its name, or the anchor and position that a mod gave
     function placeKey(place) {
         return typeof place === 'string' ? place : `${place.anchor}|${place.at}`;
     }
@@ -459,7 +452,6 @@ export function createRows(env) {
         return true;
     }
 
-    // Whether two elements are the same, with everything in them: tags, attributes, styles and text
     function sameTree(a, b, depth) {
         if (!a || !b || a.nodeType !== b.nodeType) return false;
         if (a.nodeType === 3) return a.nodeValue === b.nodeValue;
@@ -533,7 +525,6 @@ export function createRows(env) {
                 slow.mod = b.mod;
             }
         }
-        // Take away the classes that the mods no longer return
         for (const c of e.classes) if (!classes.has(c)) rowEl.classList.remove(c);
         e.classes = classes;
         keepClasses(rowEl, e);
@@ -731,7 +722,6 @@ export function createRows(env) {
         if (t - stats.since >= STATS_MS) report();
     }
 
-    // Look at the rows that were updated since the last pass
     function pass() {
         const t = env.now();
         lastPass = t;
@@ -741,7 +731,6 @@ export function createRows(env) {
         let failed = false;
         let looked = 0;
         for (const rowEl of list) {
-            // No time left: the rest wait for the next pass
             if (looked > 0 && env.now() - t + lookEstimate() > PASS_BUDGET_MS) {
                 dirty.add(rowEl);
                 continue;
@@ -758,7 +747,6 @@ export function createRows(env) {
         timed(t, false);
     }
 
-    // Look at every row on the page
     function scan() {
         const t = env.now();
         if (t - lastRework >= REWORK_MS) {
@@ -810,7 +798,6 @@ export function createRows(env) {
         timed(t, true);
     }
 
-    // Tell the data layer when a list's rows appear on the screen or are gone
     function tellShown(tally) {
         if (typeof source.shown !== 'function') return;
         for (const screen of watched.keys()) {
@@ -974,7 +961,6 @@ export function createRows(env) {
         _maybePass: maybePass,
         _afterUpdate: c => env.options.afterUpdate(c),
         _repaintsQueued: () => repaintQueue.length,
-        // Set the repaint method, if it is a known one. Returns the current one.
         setRepaint(m) {
             if (REPAINT_METHODS.includes(m)) repaintMethod = m;
             return repaintMethod;

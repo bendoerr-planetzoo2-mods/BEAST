@@ -1,7 +1,7 @@
 -- BEAST.StoreText: write a mod's table as text for BEAST.Store, and read it back.
 --
 -- The same table always gives the same text, so that its checksum stays the same.
--- Example: {1=10,2=2.5,"name"="Fola","sub"={"on"=true}}
+-- Example: {1=10,2=2.5,"name"="Flora","sub"={"on"=true}}
 --
 -- keys      numbers first, in order, then strings in byte order (table.sort can't compare a
 --           number with a string)
@@ -67,7 +67,6 @@ local function quote(s)
 	return "\"" .. (string.gsub(s, "[%c\\\"\127-\255]", escapeByte)) .. "\""
 end
 
--- A number as text, or nil and the reason
 local function numberText(n)
 	if n ~= n then
 		return nil, "NaN can't be stored"
@@ -158,7 +157,6 @@ writeValue = function(v, tOut, tOnPath, tPath, nDepth)
 	end
 end
 
--- A table as text, or nil and the reason
 StoreText.Serialise = function(t)
 	if type(t) ~= "table" then
 		return nil, "a store slot holds a table, not a " .. type(t)
@@ -271,7 +269,6 @@ readValue = function(s, i, nDepth)
 	return readNumber(s, i)
 end
 
--- The table in the text, or nil and the reason
 StoreText.Parse = function(s)
 	if type(s) ~= "string" then
 		return nil, "the slot's text is a " .. type(s)

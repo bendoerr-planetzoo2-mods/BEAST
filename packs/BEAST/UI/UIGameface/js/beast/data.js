@@ -14,7 +14,7 @@
 //
 // 'storage'  or 'market': the list
 // fields     a property of the row, or of a child context ('genetics/longevity/value'). Values are as the game
-//            gives them: names and species are its text keys ("[STRING_LITERAL:Value=|Mablevi|]",
+//            gives them: names and species are its text keys ("[STRING_LITERAL:Value=|Amara|]",
 //            "[Animal_Cheetah]"), genes are fractions
 // epoch      a number that goes up each time the list changes
 // complete   false when the list starts to change, true when all its rows have been read. For a list that stays
@@ -77,7 +77,6 @@ if (engine && typeof engine.on === 'function') engine.on('BEAST_ParkChunk', p =>
 
 export const subscribe = (screen, fields, fn, mod, opts) => (screen === 'park' ? park.subscribe(fields, fn, mod, opts) : data.subscribe(screen, fields, fn, mod));
 export const rows = screen => (screen === 'park' ? park.latest() : data.rows(screen));
-// Ask for a new snapshot, for a mod that has subscribed to the park
 export const refreshPark = mod => park.refresh(mod);
 export const parkStats = () => park.stats();
 // For rowcore.js: the row with this context key

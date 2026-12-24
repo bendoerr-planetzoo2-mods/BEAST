@@ -51,12 +51,11 @@ local MAX_ERRORS = 3
 local KEY_PATTERN = "^%a[%w_]*$"
 local TYPES = { number = true, choice = true, boolean = true }
 local FIELD_KEYS = { key = true, type = true, default = true, min = true, max = true, options = true, help = true }
-local SAVED_KEY = "_settings"    -- the key in tData.BEAST
+local SAVED_KEY = "_settings"
 
 Settings.MAX_ERRORS = MAX_ERRORS
 Settings.OWNER = "BEAST"
 
--- BEAST's own settings
 local BEAST_FIELDS = {
 	{ key = "actionPause", type = "number", default = 1.5, min = 1, max = 10,
 		help = "Seconds between actions that reach the game's servers, for every mod" },
@@ -107,7 +106,6 @@ local function fit(tField, v)
 	return nil, tField.key .. " takes one of " .. table.concat(tField.options, ", ") .. ", not " .. tostring(v)
 end
 
--- Check one declared setting. Returns BEAST's copy of it, or nil and the reason.
 local function checkField(v, tSeen)
 	if type(v) ~= "table" then
 		return nil, "a settings field is a " .. type(v) .. ", not a table"
@@ -156,7 +154,6 @@ local function checkField(v, tSeen)
 	return tField
 end
 
--- Check a mod's settings field. Returns the settings, or nil and the reason.
 -- A table that isn't a plain list is refused, because some of it would be ignored silently.
 Settings.Check = function(v)
 	if type(v) ~= "table" then
@@ -194,13 +191,11 @@ local function addOwner(sOwner, tFields, tRec)
 	St.tOwners[sOwner] = { tFields = tFields, tValues = tValues, tRec = tRec }
 end
 
--- Whether BEAST dropped or skipped this owner's mod. Its settings aren't shown or changed then.
 local function gone(tOwner)
 	local tRec = tOwner.tRec
 	return tRec ~= nil and (tRec.bDropped == true or tRec.sStatus == "skipped")
 end
 
--- Add BEAST's own settings, once
 if St.tOwners[Settings.OWNER] == nil then
 	local tFields = {}
 	for i, f in ipairs(BEAST_FIELDS) do
@@ -209,7 +204,6 @@ if St.tOwners[Settings.OWNER] == nil then
 	addOwner(Settings.OWNER, tFields)
 end
 
--- Add a mod's settings, with their defaults
 Settings.Added = function(tRec)
 	if tRec.tSettings ~= nil then
 		addOwner(tRec.sName, tRec.tSettings, tRec)
@@ -266,7 +260,6 @@ local function tell(sOwner, sKey, v)
 	end
 end
 
--- Change a value, for the settings page. Returns true, or nil and the reason.
 Settings.Set = function(sOwner, sKey, v)
 	local f, tOwner = fieldOf(sOwner, sKey)
 	if f == nil then
@@ -288,8 +281,6 @@ Settings.Set = function(sOwner, sKey, v)
 	return true
 end
 
--- Add a listener of tRec's mod for sOwner's settings. Returns the function that removes it, or
--- false.
 local function listen(tRec, sOwner, fn)
 	if tRec.bDropped then
 		return false
@@ -298,7 +289,6 @@ local function listen(tRec, sOwner, fn)
 		log("warn", tRec.sName, "OnChange needs a function, not a " .. type(fn))
 		return false
 	end
-	-- Drop the removed listeners, and find out if this one is already there
 	local tKept = {}
 	local t = nil
 	for _, tOld in ipairs(St.tListeners) do
@@ -319,7 +309,6 @@ local function listen(tRec, sOwner, fn)
 	end
 end
 
--- { Get, OnChange } for sOwner's settings, for a mod's handle
 local function reader(tRec, sOwner)
 	local tReader = {}
 	tReader.Get = function(a, b)
@@ -337,7 +326,6 @@ local function reader(tRec, sOwner)
 	return tReader
 end
 
--- Add handle.beastSettings and handle.settings
 Settings.Handle = function(tRec, tHandle)
 	tHandle.beastSettings = reader(tRec, Settings.OWNER)
 	if tRec.tSettings ~= nil then
@@ -367,8 +355,6 @@ Settings.ListFor = function()
 	return tOut
 end
 
--- Saving, and the settings page
-
 -- A value as text. In a choice, %, ;, CR and LF are escaped.
 local function valueText(tField, v)
 	if tField.type == "number" then
@@ -396,7 +382,6 @@ local function textValue(tField, s)
 	return (string.gsub(s, "%%(%x%x)", function(h) return string.char(global.tonumber(h, 16)) end))
 end
 
--- An owner's values as "key=value; key=value", for the save
 local function linesOf(tOwner)
 	local t = {}
 	for _, f in ipairs(tOwner.tFields) do
@@ -446,12 +431,11 @@ local function dirty()
 	end
 end
 
--- Whether values have changed since the last save
 Settings.Dirty = function()
 	return St.bDirty == true
 end
 
--- Read the saved values. A value that BEAST can't use stays at its default.
+-- A value that BEAST can't use stays at its default.
 Settings.Load = function(tArea)
 	St.tSaved = {}
 	-- Back to the defaults first, or values of the previous profile would stay
@@ -492,7 +476,6 @@ Settings.Load = function(tArea)
 	log("info", "BEAST", "settings: saved values read for " .. nOwners .. " owners")
 end
 
--- Write the values for the save
 Settings.SaveInto = function(tArea)
 	local tOut = {}
 	-- Keep the text of mods that aren't running now, for when they come back
@@ -516,7 +499,6 @@ Settings.SaveInto = function(tArea)
 	St.bDirty = false
 end
 
--- Put every value back to its default
 Settings.Reset = function(sOwner)
 	local tOwner = St.tOwners[sOwner]
 	if tOwner == nil or gone(tOwner) then
@@ -552,7 +534,6 @@ Settings.PageEvent = function(sEvent, v)
 		else
 			local vBefore = Settings.Get(sOwner, sKey)
 			bOk, sWhy = Settings.Set(sOwner, sKey, vValue)
-			-- Only save if the value changed
 			if bOk and Settings.Get(sOwner, sKey) ~= vBefore then
 				dirty()
 			end

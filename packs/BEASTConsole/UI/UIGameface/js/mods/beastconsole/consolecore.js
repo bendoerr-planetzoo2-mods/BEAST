@@ -1,8 +1,3 @@
-// BEAST Console, for mod developers: a panel that runs JavaScript in the page. console.js connects this to the page.
-//
-// A "JS" button at the top right opens the panel at the bottom right. Enter or Run runs a line, and Up and Down
-// bring back earlier ones. Copy puts the whole output on the clipboard, through Lua.
-//
 // A line runs inside an async function, so `await` works. It can use the helpers (helpers.js) and the names in
 // OWN_HELP. If the page can't run code from text, the console takes only commands: a helper's name and its
 // arguments, such as "dump .BEAST_rowBadges 3".
@@ -56,7 +51,6 @@ function defaultDescribe(n) {
     return `<${String(n.tagName || n.nodeName).toLowerCase()}${cls}>`;
 }
 
-// A value as text: objects a few levels deep, elements on one line
 export function format(v, opt = {}) {
     const describeNode = opt.describeNode || defaultDescribe;
     const seen = new Set();
@@ -226,7 +220,6 @@ export function createConsole(env) {
         }
     }
 
-    // The whole output, oldest first, with the page time of each line that was run
     function copyText() {
         const head0 = `BEAST Console ${VERSION}: ${state.lines.length} lines, eval: ${state.mode}, copied at page time ${secs(env.now())} s`;
         const body = state.lines.map(l => `${l.kind === 'in' ? secs(l.t) : ''}\t${PREFIX[l.kind]}${l.text}`);
@@ -413,7 +406,6 @@ export function createConsole(env) {
         chip.style.display = 'flex';
     }
 
-    // Whether the page can run code from text. If not, the console takes only commands.
     function detect() {
         try {
             state.mode = env.compile([], 'return 1')() === 1 ? 'Function' : 'commands';

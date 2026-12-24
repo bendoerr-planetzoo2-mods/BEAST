@@ -50,7 +50,6 @@ export function createSettings(env = {}) {
         tell(owner, key, value);
     }
 
-    // The settings that come with the page's mod list
     function onList(settings) {
         for (const s of listOf(settings)) {
             if (!s || typeof s.owner !== 'string') continue;
@@ -61,7 +60,6 @@ export function createSettings(env = {}) {
         }
     }
 
-    // Handle BEAST_Settings, a change from Lua
     function onPush(arg) {
         let p = arg;
         if (typeof p === 'string') {
@@ -87,7 +85,6 @@ export function createSettings(env = {}) {
         return () => listeners.get(owner).delete(fn);
     }
 
-    // What a mod gets as mod.settings
     function handle(owner) {
         return {
             get: key => get(owner, key),
@@ -114,7 +111,6 @@ export function openSettings(mod) {
     return opener ? opener(mod) : false;
 }
 
-// BEAST's own settings, for every mod
 export const beastSettings = {
     get: key => (active ? active.get(BEAST_OWNER, key) : undefined),
     onChange: fn => (active ? active.handle(BEAST_OWNER).onChange(fn) : () => {}),

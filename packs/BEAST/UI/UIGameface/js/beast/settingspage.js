@@ -124,14 +124,12 @@ export function createSettingsPage(env) {
         return box;
     }
 
-    // Lua sent a value
     function onValue(owner, key, value) {
         const view = views.get(owner);
         const update = view && view.updates.get(key);
         if (update) update(value);
     }
 
-    // Handle BEAST_SettingsDone, Lua's answer to a new value or Reset
     function onDone(arg) {
         let d = arg;
         if (typeof d === 'string') {
@@ -165,7 +163,6 @@ export function createSettingsPage(env) {
         }
     }
 
-    // Open the page with BEAST's settings, and those of mod if it declared any
     function open(mod) {
         if (!page) page = env.pages.beastPage(PAGE, TITLE);
         render(mod);

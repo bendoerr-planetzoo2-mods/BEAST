@@ -37,7 +37,6 @@ function contextKey(ctx) {
     return Array.isArray(ctx) ? ctx.join('/') : String(ctx);
 }
 
-// A field is a property of the row, or a path to a property of a child context
 function parseField(f) {
     const parts = String(f).split('/');
     if (parts.length === 1) return { name: f, plain: true };
@@ -107,7 +106,7 @@ export function createData(env) {
             byContext: new Map(),     // context key -> row, for rowAt
             complete: false,
             byKey: new Map(),         // key -> row, from the last finished read
-            readAt: -Infinity,        // when the last read ended
+            readAt: -Infinity,
             retry: false,             // no row of the last read had a key: try again after REREAD_MS
             problem: null,            // the last problem reported, so that it isn't repeated
             fields: new Map(),        // field name -> parsed field. Always has the key's fields
@@ -255,7 +254,6 @@ export function createData(env) {
             if (ms > stats.sliceMax) stats.sliceMax = ms;
             win.sliceMs += ms;
             if (ms > win.sliceMax) {
-                // How much of the slowest slice was spent reading its rows
                 win.sliceMax = ms;
                 win.sliceMaxRows = frameRows;
                 win.sliceMaxReadMs = frameReadMs;
@@ -276,7 +274,7 @@ export function createData(env) {
         }
     }
 
-    // Read rows until the slice's time is used up. Returns true while rows are left.
+    // Returns true while rows are left.
     function readSlice(st, frameStart) {
         const r = st.reading;
         const plain = [];
@@ -357,7 +355,6 @@ export function createData(env) {
         return Object.freeze({ key: n === 1 ? base : `${base}#${n}`, slot, context: Object.freeze(ctx.slice()), values: Object.freeze(values) });
     }
 
-    // Report a read's problems, once until they change
     function tellProblems(st, r) {
         const names = [...r.missing.keys()].sort();
         const sig = `${r.failed ? 'unreadable' : ''}|${names.join(',')}`;
@@ -411,7 +408,6 @@ export function createData(env) {
         if (!r.reread || r.changed.length) notify(st, { epoch: st.epoch, complete: true, changed: r.changed });
     }
 
-    // Every CHECK_MS: report the timing if it is due, and read lists again that were read REREAD_MS ago
     function checkRereads() {
         if (stopped) return;
         const t = env.now();

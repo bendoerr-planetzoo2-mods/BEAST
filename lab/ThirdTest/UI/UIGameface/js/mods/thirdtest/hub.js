@@ -1,8 +1,6 @@
-// ThirdTest on the hub page.
-// - "T3" and the animal's appeal on every Trading and Storage row, to compare with the row's own appeal column: that
-//   shows whether the chip follows its animal. It comes after Gene Lens Master's badge (order 90 against 10).
-// - "T3b" on Trading, before the name column's sub-label: a badge among elements that preact made.
-// - It asks its Lua for a pong and logs the answer.
+// "T3" shows the animal's appeal, to compare with the row's own appeal column: that shows whether the chip follows its
+// animal. It comes after Gene Lens Master's badge (order 90 against 10). "T3b" is a badge among elements that preact
+// made.
 import { report } from '/js/beast/beast.js';
 import { addCopyButton } from '/js/mods/thirdtest/copy.js';
 import { addRowBadge } from '/js/beast/rows.js';

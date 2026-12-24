@@ -1,16 +1,11 @@
-// BEAST Debug's panel, for mod developers. panel.js connects this to the page.
-//
-// A "BEAST" button at the top right opens the panel. It shows BEAST's log, the loaded packs, the mods with their
-// status, and the profiler. Copy puts all of it on the clipboard, through Lua. The log comes in pages, because the
-// game's UI doesn't scroll by itself. While the panel is open it asks Lua every ASK_MS for new log lines. While it
-// is closed it does nothing.
+// The log comes in pages, because the game's UI doesn't scroll by itself. While the panel is closed it does nothing.
 
 export const VERSION = '0.2.2';
 export const ASK_MS = 1000;
 export const PAGE_LINES = 12;
 export const KEEP = 500;          // log lines to keep. BEAST's own log keeps 500 too
 export const COPY_SHOW_MS = 4000;
-export const PROFILE_LINES = 16;   // profiler rows shown
+export const PROFILE_LINES = 16;
 
 const COLORS = { info: '#9fb3c8', warn: '#f0c060', error: '#ff6b6b' };
 const BOX = 'display:flex;position:absolute;right:1.5rem;top:9rem;z-index:9998;border-radius:0.4rem;'
@@ -57,7 +52,6 @@ export function createDebugPanel(env) {
         }
     }
 
-    // Send 'on', 'off', 'reset' or 'get' to the profiler. Lua answers with BEAST_Profile.
     function profile(cmd) {
         try {
             env.engine.trigger('BEASTDebug_Profile', cmd);
@@ -111,9 +105,7 @@ export function createDebugPanel(env) {
             }
         } else if (state.view === 'packs') {
             body.appendChild(el('div', LINE, state.packs.join(', ') || 'no packs listed'));
-            // Whether park ticks can run now, from beast.world.lua
             if (state.guard) body.appendChild(el('div', LINE, state.guard));
-            // What the park fetch has done, from beast.parkfetch.lua
             if (state.fetch) body.appendChild(el('div', LINE, state.fetch));
         } else if (state.view === 'profile') {
             for (const text of profileLines(state.profile)) body.appendChild(el('div', LINE, text));
@@ -127,7 +119,6 @@ export function createDebugPanel(env) {
         root.appendChild(body);
     }
 
-    // The profiler's report as lines of text
     function profileLines(p) {
         if (!p) return ['asking BEAST for the profiler...'];
         if (p.missing) return ['this BEAST has no profiler'];
@@ -153,7 +144,6 @@ export function createDebugPanel(env) {
         render();
     }
 
-    // Handle BEAST_Log, Lua's answer to BEASTDebug_Get. Add only the lines that are new.
     function onLog(p) {
         if (!p || typeof p !== 'object') return;
         const last = state.entries.length ? state.entries[state.entries.length - 1].n : 0;
@@ -188,7 +178,6 @@ export function createDebugPanel(env) {
         copyTimer = env.setTimeout(() => { state.copy = ''; render(); }, COPY_SHOW_MS);
     }
 
-    // Copy everything BEAST has saved for mods, through Lua
     function copyData() {
         try {
             env.engine.trigger('BEASTDebug_CopyData', 'data');

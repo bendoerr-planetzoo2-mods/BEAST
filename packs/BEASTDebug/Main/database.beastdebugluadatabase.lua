@@ -1,8 +1,3 @@
--- Database.BEASTDebugLuaDatabase: BEAST Debug, a panel for mod developers.
---
--- The panel shows BEAST's log, the loaded content packs, each mod's status and the profiler,
--- and copies all of it to the clipboard through Lua.
---
 -- What the page sends, and what it gets back:
 --   BEASTDebug_Get (number of the last log entry it has)
 --       BEAST_Log { seq, dropped, entries, packs, mods, beast, debug, guard, fetch }
@@ -59,7 +54,6 @@ local function pageText(tPages)
 	return table.concat(t, ", ")
 end
 
--- Each mod's hooks, with their call counts. A hook with 0 calls never ran.
 local function hookTexts()
 	local Dispatcher = beast("BEAST.Dispatcher")
 	local tBy = {}
@@ -77,7 +71,6 @@ local function hookTexts()
 	return tBy
 end
 
--- Every mod BEAST knows, with its status, pages, hooks, tick and saved data
 local function mods()
 	local Core = beast("BEAST.Core")
 	local tOut = {}
@@ -91,7 +84,6 @@ local function mods()
 		local sTick = t and (t.sWhere .. ", budget " .. t.nBudget .. " ms: " .. t.nCalls .. " calls, slowest "
 			.. string.format("%.2f", t.nMaxMs) .. " ms, " .. t.nDeferred .. " waits" .. (t.nErrors > 0 and (", " .. t.nErrors .. " errors") or "")
 			.. (t.bOff and " (off)" or "")) or ""
-		-- The size and state of its saved data
 		local sStore = ""
 		if r.tStore ~= nil and Store ~= nil then
 			local bOk, s = pcall(Store.Describe, r)
@@ -106,7 +98,6 @@ local function mods()
 	return tOut
 end
 
--- Whether BEAST.World lets park ticks run now, and why
 local function guardText()
 	local World = beast("BEAST.World")
 	if World == nil or World.GuardText == nil then
@@ -116,7 +107,6 @@ local function guardText()
 	return bOk and tostring(s) or ""
 end
 
--- What BEAST.ParkFetch has done, and its slowest frame
 local function fetchText()
 	local ParkFetch = beast("BEAST.ParkFetch")
 	if ParkFetch == nil or ParkFetch.StateText == nil then
@@ -126,7 +116,7 @@ local function fetchText()
 	return bOk and tostring(s) or ""
 end
 
--- Everything the panel shows except the profiler, with the log entries after nAfter
+-- With the log entries after nAfter
 local function answer(nAfter)
 	local Log = beast("BEAST.Log")
 	local Core = beast("BEAST.Core")
@@ -157,7 +147,6 @@ local function answer(nAfter)
 	}
 end
 
--- Copy everything as text
 local function copyText()
 	local t = answer(0)
 	-- The clock may give no time. Copy anyway.
@@ -178,7 +167,6 @@ local function copyText()
 			.. ((m.tick or "") ~= "" and ("; tick: " .. m.tick) or "")
 			.. ((m.store or "") ~= "" and ("; store: " .. m.store) or "")
 	end
-	-- The whole log, not only the newest MAX_SEND
 	local Log = beast("BEAST.Log")
 	local tAll = Log and (Log.ReadAll()) or {}
 	tLines[#tLines + 1] = "Log: " .. #tAll .. " entries" .. (t.dropped > 0 and (", " .. t.dropped .. " older ones dropped") or "")
@@ -186,7 +174,6 @@ local function copyText()
 		tLines[#tLines + 1] = e.nSeq .. "\t" .. (e.nTime and string.format("%.2f", e.nTime) or "?") .. "\t" .. e.sLevel
 			.. "\t" .. e.sSource .. "\t" .. e.sText
 	end
-	-- The profiler's report, if it has one
 	local Profile = beast("BEAST.Profile")
 	if Profile ~= nil and (Profile.IsOn() or #Profile.Report().tRows > 0) then
 		for _, s in ipairs(Profile.Lines()) do
@@ -198,7 +185,6 @@ local function copyText()
 	return "copied " .. (#tLines - 1) .. " lines (" .. #sText .. " characters)"
 end
 
--- The profiler's report for the page: the slowest MAX_ROWS rows
 local function profileAnswer()
 	local Profile = beast("BEAST.Profile")
 	if Profile == nil then
@@ -216,7 +202,6 @@ local function profileAnswer()
 		rows = tRows, more = math.max(0, #t.tRows - MAX_ROWS), open = t.nOpen or 0 }
 end
 
--- Copy everything BEAST has saved for mods
 local function copyData()
 	local Store = beast("BEAST.Store")
 	if Store == nil then

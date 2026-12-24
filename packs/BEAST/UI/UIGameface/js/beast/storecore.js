@@ -328,7 +328,6 @@ export function createStores(env) {
         });
     }
 
-    // What a mod gets as mod.store
     function handle(name) {
         const s = slot(String(name));
         if (!s.handle) {

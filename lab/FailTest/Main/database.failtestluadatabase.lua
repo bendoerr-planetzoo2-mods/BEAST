@@ -47,7 +47,6 @@ local function log(sMod, sText)
 	pcall(function() global.require("BEAST.Log").Append("info", sMod, sText) end)
 end
 
--- BEAST's slots in the profile now (BEAST.Store's player), or nil
 local function slots()
 	local bOk, t = pcall(function()
 		local tPlayer = global.require("BEAST.Store").State().tPlayer
@@ -56,8 +55,7 @@ local function slots()
 	return (bOk and type(t) == "table") and t or nil
 end
 
--- a tick that keeps the CPU for nMs on the game's performance timer (capped,
--- so a timer that doesn't move can't hang the frame)
+-- capped, so a timer that doesn't move can't hang the frame
 local function spin(nMs)
 	local bOk = pcall(function()
 		local t0 = api.time.GetPerformanceTimer()
@@ -87,7 +85,6 @@ local function corrupt()
 	log("FailCorrupt", "broke my record's checksum on purpose; the next start should set the slot aside")
 end
 
--- FailMigrate: plant a version 1 record under its name when it has none
 local function plant()
 	local t = slots()
 	if t == nil or t.FailMigrate ~= nil then
@@ -141,7 +138,6 @@ local BEASTEntry = {
 			store = { budget = 200, version = 2, migrate = function() error("FailMigrate: a deliberate error in migrate") end },
 			onWorld = function() plant() end })
 	end,
-	-- a pack that registers several mods names each hook's owner
 	AddBEASTHooks = function(fnAdd)
 		fnAdd({ mod = "FailHook", module = HOOKED, func = "Advance",
 			before = function() error("FailHook: a deliberate error in a before hook") end })

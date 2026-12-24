@@ -308,7 +308,6 @@ local function wrap(tModule, target, rec, fnNow)
 	target.tOriginals[fnNow] = true
 end
 
--- Whether the target has a wrapOnly that says no to this function
 local function declined(target, fnNow)
 	if target.fnWrapOnly == nil then
 		return false
@@ -476,7 +475,6 @@ Dispatcher.Hook = function(sMod, tSpec)
 	return true
 end
 
--- Switch off the hooks of every mod that fnWhich picks. Returns how many.
 local function switchOff(fnWhich, sWhy)
 	local n = 0
 	for _, tMod in pairs(D.tModules) do
@@ -501,7 +499,6 @@ Dispatcher.SwitchOffMod = function(sMod, sWhy)
 	return n
 end
 
--- Every mod's hooks, but not BEAST's own
 Dispatcher.SwitchOffMods = function(sWhy)
 	local n = switchOff(function(s) return s ~= "BEAST" end, sWhy)
 	if n > 0 then
@@ -510,7 +507,6 @@ Dispatcher.SwitchOffMods = function(sWhy)
 	return n
 end
 
--- Check the dispatchers after each manager loads, and before and after SetModes
 Dispatcher.InstallRoutes = function()
 	if D.bRoutes then
 		return
@@ -523,7 +519,6 @@ Dispatcher.InstallRoutes = function()
 		after = function() ensureAll("after SetModes") end })
 end
 
--- Check the dispatchers after every require and tryrequire
 Dispatcher.InstallRequireHook = function()
 	if D.bRequireHooked then
 		return
@@ -558,7 +553,6 @@ Dispatcher.IsOriginal = function(sModule, sFunc, fn)
 	return target ~= nil and fn ~= nil and target.tOriginals[fn] == true
 end
 
--- Whether sMod has a hook there that is still on
 Dispatcher.HookOn = function(sMod, sModule, sFunc)
 	local tMod = D.tModules[string.lower(tostring(sModule))]
 	local target = tMod and tMod.tTargets[sFunc]
@@ -585,7 +579,6 @@ Dispatcher.InPlace = function(sModule, sFunc)
 	return rec ~= nil and (rec.sState == "ours" or rec.sState == "left")
 end
 
--- Every hooked function with its hooks, for BEAST Debug and the tests
 Dispatcher.Status = function()
 	local t = {}
 	for _, tMod in pairs(D.tModules) do

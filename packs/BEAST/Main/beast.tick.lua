@@ -60,7 +60,6 @@ local P = S.tProfile
 local log = global.require("BEAST.Log").Append
 local need = global.require("BEAST.Modules").Loader()
 
--- Check the tick a mod registered. Returns BEAST's record of it, or nil and the reason.
 Tick.Check = function(v)
 	if type(v) ~= "table" then
 		return nil, "tick is a " .. type(v) .. ", not a table"
@@ -133,7 +132,6 @@ local function switchOff(tRec, t, sWhy)
 	log("error", tRec.sName, "tick switched off for this run: " .. sWhy)
 end
 
--- After a run, count errors and overruns, and switch the tick off at the limit
 local function judge(tRec, t, bOk, sErr, nMs)
 	t.nCalls = t.nCalls + 1
 	if nMs > t.nMaxMs then
@@ -220,7 +218,6 @@ local function run(nDelta)
 		end
 		if bRuns then
 			if nRan > 0 and nSpent >= TICK_FRAME_MS then
-				-- No time left: wait, and go first in the next frame
 				t.nPending = t.nPending + nDelta
 				t.nDeferred = t.nDeferred + 1
 				nFirstDeferred = nFirstDeferred or i
@@ -261,7 +258,6 @@ local function run(nDelta)
 	end
 end
 
--- Called every game frame, from BEAST's hook on Game.GameScript.OnAdvance
 Tick.Run = function(nDelta)
 	local bOk, sErr = pcall(run, nDelta)
 	if not bOk and not T.bFailedLogged then

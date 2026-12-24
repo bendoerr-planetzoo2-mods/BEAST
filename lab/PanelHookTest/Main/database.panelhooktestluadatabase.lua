@@ -1,6 +1,3 @@
--- PanelHookTest: tries BEAST's component hooks on the game's storage info panel
--- (js/mods/panelhooktest/hub.js). Not for players.
-
 local global   = _G
 local pcall    = global.pcall
 local table    = global.table

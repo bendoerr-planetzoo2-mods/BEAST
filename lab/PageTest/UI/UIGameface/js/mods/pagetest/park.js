@@ -1,10 +1,7 @@
-// PageTest on the park page: a chip at the zoo's lower left, "PT-Z", opens the page Zoo, filled as the hub pages are
-// (hub.js fill).
 import { fill } from './hub.js';
 
 export const CHIP = 'PageTest_Zoo';
 
-// the chip, once, on the page's body: fixed at the lower left, over the HUD
 export function install(doc, pages) {
     const zoo = pages.get('Zoo');
     if (!zoo) throw new Error('no page Zoo');
@@ -24,7 +21,6 @@ export function install(doc, pages) {
     return zoo;
 }
 
-// BEAST calls it once the script has imported (beast.js)
 export async function start(mod) {
     if (!mod.pages) throw new Error('no pages on the handle');
     install(globalThis.document, mod.pages);

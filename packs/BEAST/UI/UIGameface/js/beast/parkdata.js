@@ -37,7 +37,6 @@ export function createParkData(env) {
         env.trigger('BEAST_ParkAsk', `${mod}\t${[...groups].join(',')}\t${watch ? 1 : 0}`);
     }
 
-    // Returns the function that ends it, or null if it was refused. The reason is reported.
     function subscribe(fields, fn, mod, { watch = true } = {}) {
         const name = typeof mod === 'string' && mod ? mod : null;
         if (!name) {
@@ -66,7 +65,7 @@ export function createParkData(env) {
         };
     }
 
-    // Whether a snapshot has every group a subscriber asked for. It always has 'list'.
+    // A snapshot always has 'list'.
     function covers(snap, groups) {
         const held = snap && Array.isArray(snap.groups) ? snap.groups : [];
         for (const g of groups) if (g !== 'list' && !held.includes(g)) return false;
@@ -97,7 +96,6 @@ export function createParkData(env) {
         }
     }
 
-    // Collect the parts of a snapshot, and deliver it when it is complete
     function onChunk(arg) {
         const p = arg && typeof arg === 'object' ? arg : null;
         if (!p || !Number.isInteger(p.seq) || !Number.isInteger(p.part) || !Number.isInteger(p.parts) || typeof p.text !== 'string') return;

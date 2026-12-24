@@ -94,7 +94,6 @@ local function pass(t, nError, sName, nRequestType)
 	end
 end
 
--- Log each error, pass it to the listeners, and show it in the banner
 Errors.OnMessages = function(tMessages)
 	if type(tMessages) ~= "table" then
 		return
@@ -144,7 +143,6 @@ Errors.Install = function()
 	return true
 end
 
--- Add a mod's listener. Returns the function that removes it, or false if it was refused.
 Errors.AddListener = function(tRec, fn)
 	local sMod = tostring(tRec.sName)
 	if tRec.bDropped then

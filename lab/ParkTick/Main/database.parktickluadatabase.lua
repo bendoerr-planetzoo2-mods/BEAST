@@ -1,8 +1,5 @@
--- ParkTick: a tick with where = "park" that only counts its calls. Not for players.
---
--- It logs the count every 600 calls and at each world event, to show where park ticks run and where
--- they stop: in Trading & Storage opened from a park, in the main menu over a park that stays
--- loaded, and when the game quits.
+-- The counts show where park ticks run and where they stop: in Trading & Storage opened from a park,
+-- in the main menu over a park that stays loaded, and when the game quits.
 
 local global   = _G
 local pcall    = global.pcall

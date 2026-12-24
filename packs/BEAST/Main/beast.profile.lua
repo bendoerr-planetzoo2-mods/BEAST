@@ -39,7 +39,7 @@ end
 local P = S.tProfile
 P.tRows = P.tRows or {}
 P.nInner = P.nInner or 0
-P.nOpen = P.nOpen or 0   -- regions open now
+P.nOpen = P.nOpen or 0
 
 local log = global.require("BEAST.Log").Logger("BEAST")
 local need = global.require("BEAST.Modules").Loader()
@@ -72,7 +72,6 @@ local function ms(tStart)
 	return n > 0 and n or 0
 end
 
--- A region ends
 local function close()
 	P.nOpen = P.nOpen - 1
 	if P.nOpen <= 0 then
@@ -216,7 +215,6 @@ Profile.Report = function()
 	local Swap = need("BEAST.Swap")
 	local bOk, W = pcall(function() return Swap and Swap.State() end)
 	if bOk and type(W) == "table" then
-		-- The last timing reports of each page's row badges and animal data
 		for _, tTimings in ipairs({ W.tTiming, W.tDataTiming }) do
 			for _, sWhere in ipairs({ "hub", "park" }) do
 				local t = type(tTimings) == "table" and tTimings[sWhere] or nil
@@ -229,7 +227,6 @@ Profile.Report = function()
 	return { bOn = P.bOn == true, nFrames = nFrames, tRows = tRows, nMods = nMods, nBEAST = nBEAST, tPages = tPages, nOpen = P.nOpen }
 end
 
--- The report as text, with at most nMax rows
 Profile.Lines = function(nMax)
 	local t = Profile.Report()
 	local tLines = { string.format("profiler %s: %d game frames; mods %.3f ms a game frame on average, BEAST %.3f ms; open regions %d",

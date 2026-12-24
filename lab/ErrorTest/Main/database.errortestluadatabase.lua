@@ -1,8 +1,3 @@
--- ErrorTest: tries BEAST's server errors. Not for players.
---
--- Two listeners on the mod's handle each log every franchise server error they hear: its name or
--- code and its request type, with the count so far.
-
 local global   = _G
 local pcall    = global.pcall
 local type     = global.type

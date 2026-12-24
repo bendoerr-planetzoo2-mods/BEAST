@@ -1,8 +1,3 @@
--- Database.BEASTConsoleLuaDatabase: BEAST Console, a JavaScript console for mod developers.
---
--- A text box on the hub page runs a line of JavaScript there and shows the result. It also
--- works in a park, because the hub page stays drawn over it.
---
 -- Lua only copies the output to the clipboard: the page sends BEASTConsole_Copy (text) and
 -- gets BEASTConsole_CopyResult (text) back.
 

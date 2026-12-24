@@ -68,7 +68,6 @@ local P = S.tModPages
 local log = global.require("BEAST.Log").Append
 local need = global.require("BEAST.Modules").Loader()
 
--- Check one page. Returns BEAST's record of it, or nil and the reason.
 local function checkPage(v, tSeen, tScripts)
 	if type(v) ~= "table" then
 		return nil, "a page is a " .. type(v) .. ", not a table"
@@ -105,7 +104,6 @@ local function checkPage(v, tSeen, tScripts)
 	return { sName = v.name, sTitle = v.title, sIcon = v.icon, nWidth = v.width, sWhere = sWhere }
 end
 
--- Check a mod's pages field. Returns the pages, or nil and the reason.
 -- vScripts: { hub = true, park = true } for where the mod has scripts. true means only the hub.
 ModPages.Check = function(v, vScripts)
 	local tScripts = type(vScripts) == "table" and vScripts or { hub = vScripts == true }
@@ -132,7 +130,6 @@ ModPages.Check = function(v, vScripts)
 	return tPages
 end
 
--- The mod's pages on sWhere ("hub" or "park"), for that page's mod list, or nil if none
 ModPages.ListFor = function(tRec, sWhere)
 	local tOut = {}
 	for _, t in ipairs(tRec.tModPages or {}) do
@@ -148,7 +145,6 @@ local function modsOff()
 	return FailSafe ~= nil and FailSafe.ModsOff() == true
 end
 
--- The mod's page with this name, or nil
 local function declared(tRec, sPage)
 	for _, t in ipairs(tRec.tModPages or {}) do
 		if t.sName == sPage then
@@ -158,7 +154,6 @@ local function declared(tRec, sPage)
 	return nil
 end
 
--- Send a message to the open hub or park page, whichever this page belongs to
 local function push(tRec, sPage, tMsg)
 	if tRec.bDropped or modsOff() then
 		return false
@@ -173,7 +168,6 @@ local function push(tRec, sPage, tMsg)
 	return bOk
 end
 
--- Add a listener for one of the mod's pages. Returns the function that removes it, or false.
 local function listen(tRec, sPage, fn)
 	if tRec.bDropped then
 		return false
@@ -202,7 +196,7 @@ local function listen(tRec, sPage, fn)
 	end
 end
 
--- What handle.page(name) returns. args() drops the object that a colon call adds.
+-- args() drops the object that a colon call adds.
 local function pageObject(tRec, sPage)
 	local o = {}
 	local function args(a, b, c)
@@ -235,7 +229,6 @@ local function pageObject(tRec, sPage)
 	return o
 end
 
--- Add handle.page(name), and note where each page lives for PageEvent
 ModPages.Handle = function(tRec, tHandle)
 	P.tWhere = P.tWhere or {}
 	for _, t in ipairs(tRec.tModPages or {}) do

@@ -1,5 +1,4 @@
-// Two buttons above the zoo's tools column: "TT Good" turns on and off with each click. "TT Bad" always throws, so BEAST
-// reports it and switches it off after its third error, while Good stays.
+// "TT Bad" always throws: BEAST reports it and switches it off after its third error, while "TT Good" stays.
 
 export function install(addToolbarButton) {
     let on = false;
@@ -10,7 +9,6 @@ export function install(addToolbarButton) {
     return { good, bad, isOn: () => on };
 }
 
-// BEAST calls it once the script has imported (beast.js)
 export async function start() {
     const { addToolbarButton } = await import('/js/beast/hooks.js');
     install(addToolbarButton);

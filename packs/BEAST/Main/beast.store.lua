@@ -58,8 +58,8 @@ local Store = module(...)
 
 local PART            = 4000     -- characters per part. The game stores a string's length in 2 bytes
 local MAX_PARTS       = 1000     -- a record that says it has more is damaged
-local DEFAULT_BUDGET  = 4000     -- characters, for a mod that doesn't declare a budget
-local MAX_BUDGET      = 262144   -- characters, the most a mod can declare
+local DEFAULT_BUDGET  = 4000
+local MAX_BUDGET      = 262144
 local QUIET           = 4        -- s without a change before BEAST asks for a save
 local MAX_WAIT        = 30       -- s after the first unsaved change, at the latest
 local RETRY           = 30       -- s before asking again if no save came
@@ -67,7 +67,7 @@ local REFUSALS_LOGGED = 3        -- refused Sets to log per mod. Later ones are 
 local TOTAL_WARN      = 1048576  -- characters in all of tData.BEAST: the most that was tested in the game. Above it BEAST warns
 local FIELDS          = { budget = true, version = true, migrate = true, onReady = true }
 local ASIDE           = "_aside"
-local LAST            = "_last"    -- BEAST's note about its last save (writeLast)
+local LAST            = "_last"
 
 Store.PART = PART
 Store.DEFAULT_BUDGET = DEFAULT_BUDGET
@@ -126,13 +126,11 @@ local function storeMods()
 	return tOut
 end
 
--- While the mods are off, the store runs none of their code and refuses their changes
 local function modsOff()
 	local FailSafe = need("BEAST.FailSafe")
 	return FailSafe ~= nil and FailSafe.ModsOff() == true
 end
 
--- Why this mod's migrate and onReady must not run now, or nil
 local function noModCode(tRec)
 	if tRec.sStatus == "skipped" then
 		return "the mod was skipped"
@@ -156,16 +154,13 @@ local function area(bMake)
 	return type(tArea) == "table" and tArea or nil
 end
 
--- Sending data to the pages
-
--- Whether the mod has scripts on this page. While the mods are off, pages still get the data, but
--- Set refuses their changes.
+-- While the mods are off, pages still get the data, but Set refuses their changes.
 local function onPage(tRec, sWhere)
 	local tSpec = (sWhere == "hub" and tRec.tHub) or (sWhere == "park" and tRec.tPark) or nil
 	return tSpec ~= nil and tRec.sStatus == "ready" and type(tSpec.tScripts) == "table" and #tSpec.tScripts > 0
 end
 
--- Send a mod's data to a page. nId is set if this answers a change from that page.
+-- nId is set if this answers a change from that page.
 local function pushTo(oView, tRec, nId, bOk, sWhy)
 	local t = tRec.tStore
 	local tMsg = { mod = tRec.sName, ready = St.bLoaded and t.bReady and not tRec.bDropped, text = t.sText or "{}" }
@@ -181,7 +176,6 @@ local function pushDue(tRec)
 	St.bPushDue = true
 end
 
--- Send the slots that have changed to the pages that use them, at most once a frame
 local function pushAll()
 	St.bPushDue = false
 	if St.bStopped then
@@ -200,15 +194,12 @@ local function pushAll()
 	end
 end
 
--- Saving
-
 local function changed()
 	local nNow = now()
 	St.nFirstUnsaved = St.nFirstUnsaved or nNow
 	St.nLastChange = nNow
 end
 
--- Whether BEAST.Settings has something to save
 local function settingsDirty()
 	local Settings = need("BEAST.Settings")
 	return Settings ~= nil and Settings.Dirty ~= nil and Settings.Dirty() == true
@@ -227,7 +218,6 @@ local function waiting()
 	return n
 end
 
--- Which mods have unsaved changes, for the log
 local function waitingNames()
 	local t = {}
 	for _, tRec in ipairs(storeMods()) do
@@ -272,7 +262,6 @@ local function record(t)
 	return tRecord
 end
 
--- Copy the changed slots and settings into tData.BEAST. Returns how many.
 local function copyIn()
 	local nCopied = 0
 	for _, tRec in ipairs(storeMods()) do
@@ -309,8 +298,6 @@ Store.Changed = function()
 		changed()
 	end
 end
-
--- Loading
 
 -- Check a record's parts, length and checksum. Returns its text, nil and its version, or nil and
 -- the reason.
@@ -362,7 +349,6 @@ local function recordSize(v)
 	return n
 end
 
--- Count the characters of everything in tData.BEAST, and warn once if it is over TOTAL_WARN
 local function checkTotal(sWhen)
 	local n = recordSize(area(false))
 	St.nTotal = n
@@ -434,7 +420,6 @@ local function setAside(tRec, tRecord, sWhy)
 	return true
 end
 
--- The _last record as one line
 local function lastText(t)
 	return "start " .. tostring(t.start or "?") .. ", load " .. tostring(t.load) .. ", SavePlayer call " .. tostring(t.saves)
 		.. " that start, after the world event " .. tostring(t.after) .. " (BEAST " .. tostring(t.beast) .. ")"
@@ -559,8 +544,6 @@ local function readyNow(tRec)
 	end
 end
 
--- handle.store
-
 local function refuse(tRec, sWhy)
 	local t = tRec.tStore
 	t.nRefused = t.nRefused + 1
@@ -683,8 +666,6 @@ Store.Added = function(tRec)
 	end
 end
 
--- Called from the game, through BEAST.Core
-
 Store.LoadPlayer = function(tPlayer, loader)
 	if St.bLoaded then
 		log("warn", "BEAST", "store: LoadPlayer " .. (rawequal(tPlayer, St.tPlayer) and "again for the loaded player" or "for a second player")
@@ -798,7 +779,6 @@ Store.RemovePlayer = function(tPlayer)
 	log("info", "BEAST", "store: player removed; slots dropped until the next LoadPlayer")
 end
 
--- Every game frame: update the pages, and ask for a save if it is time
 local function frame()
 	St.nFrames = St.nFrames + 1
 	if St.bPushDue then
@@ -827,9 +807,6 @@ Store.Frame = function()
 	end
 end
 
--- The pages
-
--- Send a new page its mods' data, and remember it for later changes
 Store.AttachView = function(oView, sWhere)
 	if St.bStopped then
 		return
@@ -924,8 +901,6 @@ Store.OnWorld = function(sEvent, tInfo)
 	end
 end
 
--- For BEAST Debug
-
 local function number(n)
 	local s = string.format("%d", n)
 	local sOut = string.gsub(string.reverse(s), "(%d%d%d)", "%1,")
@@ -933,7 +908,6 @@ local function number(n)
 	return (string.gsub(sOut, "^,", ""))
 end
 
--- One line about a mod's slot
 Store.Describe = function(tRec)
 	local t = tRec.tStore
 	if t == nil then
@@ -977,7 +951,6 @@ local function recordText(tRecord)
 	if sText ~= nil then
 		return "v" .. nVersion .. ", " .. #sText .. " characters, checksum ok\n" .. sText
 	end
-	-- A damaged record: show its fields as they are
 	local tLines = { "bad record: " .. tostring(sWhy) }
 	if type(tRecord) == "table" then
 		local tKeys = {}
@@ -996,7 +969,6 @@ local function recordText(tRecord)
 	return table.concat(tLines, "\n")
 end
 
--- Everything in tData.BEAST as text, with the data set aside and the changes not saved yet
 Store.DataText = function()
 	if not St.bLoaded then
 		return "BEAST data: the profile isn't loaded"
