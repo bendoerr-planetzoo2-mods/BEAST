@@ -87,3 +87,19 @@ jobs:
         with:
           python-version: "3.x"
       - run: python tests/test_check_game_update.py
+      - run: python tests/test_release_pack.py
+
+  # Builds the packs on Windows once every test passes. A push to main also publishes them
+  # as a pre-release, v<version>.<yymmddhhmmss>; the version in the game is unchanged.
+  pack:
+    needs: [lua, node, python]
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    uses: ./.github/workflows/pack.yml
+    with:
+      packs: packs/BEAST packs/BEASTDebug packs/BEASTConsole
+      main-pack: BEAST
+      display-name: BEAST
+      mode: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'test' || 'none' }}
