@@ -87,3 +87,4 @@ jobs:
         with:
           python-version: "3.x"
       - run: python tests/test_check_game_update.py
+      - run: python tests/test_release_pack.py
