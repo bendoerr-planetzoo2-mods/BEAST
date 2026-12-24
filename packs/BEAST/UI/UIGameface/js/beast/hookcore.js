@@ -1,5 +1,5 @@
-// BEAST's component hooks: run mods' code after a game component updates. hooks.js connects this to the
-// game, and says how a mod uses it. Everything it needs comes in through env, so that Node can test it.
+// BEAST's component hooks: run mods' code after a game component updates. hooks.js connects this to the game, and says
+// how a mod uses it.
 //
 // The game's components have no names, so a hook names a class on the component's root element. Preact calls
 // options.afterUpdate after every update of every component, about 250 times a game frame on the Market. So a

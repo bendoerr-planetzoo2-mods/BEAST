@@ -1,6 +1,5 @@
-// Three hooks on the game's storage info panel: "a" and "b" each keep a chip at the end of the panel's action buttons, and
-// "c" throws on every call, so BEAST switches it off after three errors while the chips stay. No game imports at the top,
-// so Node can test it.
+// Three hooks on the game's storage info panel: "a" and "b" each keep a chip at the end of the panel's action buttons,
+// and "c" throws on every call, so BEAST switches it off after three errors while the chips stay.
 export const ROOT = 'AnimalStorageInfoPanel_root';
 export const ACTIONS = '.AnimalStorageInfoPanel_actionButtonsContainer';
 

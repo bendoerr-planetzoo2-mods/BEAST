@@ -1,5 +1,4 @@
-// The helpers that a line in BEAST Console can use. HELP describes them. Everything they need comes in through
-// env, so that Node can test them.
+// The helpers that a line in BEAST Console can use. HELP describes them.
 //
 // The row helpers read the rows in Trading & Storage as they are on the screen: each row, its name column, and
 // BEAST's box there with the mods' badges.

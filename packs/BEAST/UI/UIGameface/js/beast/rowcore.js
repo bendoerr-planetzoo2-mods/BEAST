@@ -1,5 +1,5 @@
-// BEAST's row badges: keep mods' elements on the rows in Trading & Storage. rows.js connects this to the game, and
-// says how a mod uses it. Everything it needs comes in through env, so that Node can test it.
+// BEAST's row badges: keep mods' elements on the rows in Trading & Storage. rows.js connects this to the game, and says
+// how a mod uses it.
 //
 // Ported from PZ2QoL's badges.js (Mike's Studios and contributors, credited in ACKNOWLEDGMENTS.md).
 //

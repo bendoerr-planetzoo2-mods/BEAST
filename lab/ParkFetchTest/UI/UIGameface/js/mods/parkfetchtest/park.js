@@ -1,6 +1,5 @@
-// Subscribes to the park's animals with every group of fields, and watches for changes. A chip at the zoo's lower left shows
-// the last snapshot, to compare with the game's own Animals list, and each snapshot is a line in BEAST's log. No game
-// imports at the top, so Node can test it.
+// Subscribes to the park's animals with every group of fields, and watches for changes. A chip at the zoo's lower left
+// shows the last snapshot, to compare with the game's own Animals list, and each snapshot is a line in BEAST's log.
 export const CHIP = 'ParkFetchTest_chip';
 
 // "PF 214 animals, 9 species, 3 at the trade centre, 41 pairs bonded, seq 2"

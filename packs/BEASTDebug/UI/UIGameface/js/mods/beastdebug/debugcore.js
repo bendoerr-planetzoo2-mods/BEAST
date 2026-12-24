@@ -1,5 +1,4 @@
-// BEAST Debug's panel, for mod developers. panel.js connects this to the page. Everything it needs comes in through
-// env, so that Node can test it.
+// BEAST Debug's panel, for mod developers. panel.js connects this to the page.
 //
 // A "BEAST" button at the top right opens the panel. It shows BEAST's log, the loaded packs, the mods with their
 // status, and the profiler. Copy puts all of it on the clipboard, through Lua. The log comes in pages, because the
