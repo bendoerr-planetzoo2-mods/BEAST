@@ -2,8 +2,6 @@
 //
 // As in the game, a change removes every row, then adds every row; a row's id is its slot; and
 // values can change without an event. ROW_MS and VALUE_MS were measured in the game.
-//
-// Usage: node --test tests/datacore.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +14,7 @@ const VALUE_MS = 0.003;
 function animal(n, over = {}) {
     return {
         species: `[Animal_S${n % 7}]`, name: `[STRING_LITERAL:Value=|A${n}|]`, gender: n % 2, maturity: 2, age: `[Age:${n}]`,
-        colormorphLabel: '', auctionSource: 'Frontier Zoo', source: 'Halcyon', auctionPrice: 100 + n,
+        colormorphLabel: '', auctionSource: 'Frontier Zoo', source: 'Sunnyside', auctionPrice: 100 + n,
         genes: { size: 0.5, longevity: (n % 12) / 12, fertility: 1, immunity: 0.75 }, ...over,
     };
 }

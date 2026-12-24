@@ -1,6 +1,4 @@
 -- Test BEAST.Swap: replacing the game's hub and park pages, and sending them the list of mods.
---
--- Usage: lua5.3 tests/test_swap.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

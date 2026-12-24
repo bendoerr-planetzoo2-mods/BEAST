@@ -1,6 +1,4 @@
 // Test js/beast/settings.js: reading settings and hearing changes.
-//
-// Usage: node --test tests/settings.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

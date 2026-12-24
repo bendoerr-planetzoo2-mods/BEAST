@@ -1,7 +1,5 @@
 -- Test BEAST.Store: mods' data in the player's profile. G.tDisk is the last save; loading it
 -- in a new game is a restart.
---
--- Usage: lua5.3 tests/test_store.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check
@@ -176,13 +174,13 @@ check(tEarly.tData.BEAST == nil, "a save before the profile loads writes nothing
 G.loadPlayer({})
 check(h.store.Ready() == true and same(h.store.Get(), {}) and nReady == 1 and same(tReadyGot, {}),
 	"with an empty profile the store is ready, and onReady runs once")
-local tValue = { fraction = 0.07, half = 2.5, whole = 3.0, id = nBig, name = "Fola", list = { 10, 20, 30 }, on = true, [7] = "seven" }
+local tValue = { fraction = 0.07, half = 2.5, whole = 3.0, id = nBig, name = "Flora", list = { 10, 20, 30 }, on = true, [7] = "seven" }
 check(h.store.Set(tValue) == true, "Set takes a table")
 tValue.name = "changed after Set"
-check(h.store.Get().name == "Fola", "changing that table later doesn't change the slot")
+check(h.store.Get().name == "Flora", "changing that table later doesn't change the slot")
 local tGot = h.store.Get()
 tGot.name = "changed after Get"
-check(h.store.Get().name == "Fola", "Get returns a new copy each time")
+check(h.store.Get().name == "Flora", "Get returns a new copy each time")
 local tDisk = G.savePlayer()
 local tRecord = tDisk.BEAST and tDisk.BEAST.Keeper
 check(type(tRecord) == "table" and allStrings(tRecord) and tRecord.v == "1" and tRecord.N == "1" and #tRecord.sum == 8
@@ -193,7 +191,7 @@ nReady = 0
 game({ keeper() })
 G.loadPlayer(G.deepCopy(tDisk))
 local tLoaded = tHandles.Keeper.store.Get()
-tValue.name = "Fola"
+tValue.name = "Flora"
 check(same(tLoaded, tValue), "the slot reads back exactly after a restart")
 check(math.type(tLoaded.fraction) == "float" and tLoaded.fraction == 0.07, "a fraction is exact")
 check(math.type(tLoaded.whole) == "float", "3.0 comes back as a float")
@@ -689,10 +687,10 @@ check(#tMsgs == 1 and tMsgs[1].id == 7 and tMsgs[1].ok == true and tMsgs[1].why 
 	"a page's write is answered at once, with Lua's value")
 check(same(tHandles.Paged.store.Get(), { dim = false, n = 2.5 }), "Lua reads what the page wrote")
 -- The page sends number keys without quotes
-oView.tListeners.BEAST_StoreSet[1]("Paged\t12\t{\"byId\"={12=\"Zed\",9007199254740993=\"Fola\"}}")
+oView.tListeners.BEAST_StoreSet[1]("Paged\t12\t{\"byId\"={12=\"Zed\",9007199254740993=\"Flora\"}}")
 storeMsgs()
 local tById = tHandles.Paged.store.Get().byId
-check(tById[12] == "Zed" and tById["12"] == nil and tById[9007199254740993] == "Fola" and math.type(next(tById)) == "integer",
+check(tById[12] == "Zed" and tById["12"] == nil and tById[9007199254740993] == "Flora" and math.type(next(tById)) == "integer",
 	"number keys from the page stay numbers in Lua, and a 64-bit ID is exact")
 tHandles.Paged.store.Set({ dim = false, n = 2.5 })
 G.advance(1)

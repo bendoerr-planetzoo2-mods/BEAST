@@ -1,7 +1,5 @@
 -- Test BEAST.Settings: mods' settings, BEAST's pause between actions, and listeners for
 -- changes.
---
--- Usage: lua5.3 tests/test_settings.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

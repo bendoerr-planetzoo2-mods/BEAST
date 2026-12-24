@@ -1,6 +1,4 @@
 // Test BEAST Debug's panel: the log, the packs, the mods, the profiler and Copy.
-//
-// Usage: node --test tests/debug.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

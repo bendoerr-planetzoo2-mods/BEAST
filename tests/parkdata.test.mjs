@@ -1,6 +1,4 @@
 // Test js/beast/parkdata.js: giving each mod the park data it asked for.
-//
-// Usage: node --test tests/parkdata.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

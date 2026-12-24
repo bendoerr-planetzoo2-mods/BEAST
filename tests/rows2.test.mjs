@@ -1,7 +1,5 @@
 // Test js/beast/rowcore.js with a fake data layer: which animal a row holds, badge places, row
 // classes and timing.
-//
-// Usage: node --test tests/rows2.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

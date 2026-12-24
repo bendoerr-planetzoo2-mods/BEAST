@@ -1,6 +1,4 @@
 -- Test BEAST.Core: start-up, mod registration, version checks and the log.
---
--- Usage: lua5.3 tests/test_core.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

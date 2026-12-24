@@ -1,7 +1,5 @@
 -- Test the park guard in BEAST.World. Park ticks run only while the park is open, the start
 -- screen is down, no world change is under way, and the heat map advanced in the last second.
---
--- Usage: lua5.3 tests/test_parkguard.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

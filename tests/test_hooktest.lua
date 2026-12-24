@@ -1,7 +1,5 @@
 -- Test HookTest: two packs that hook the same function, tick, follow world events and keep a
 -- store slot across a restart.
---
--- Usage: lua5.3 tests/test_hooktest.lua
 
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/HookTest/HookTestA/Main/"

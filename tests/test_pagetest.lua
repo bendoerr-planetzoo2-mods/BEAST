@@ -1,6 +1,4 @@
 -- Test PageTest: each page's ping comes back as a pong.
---
--- Usage: lua5.3 tests/test_pagetest.lua
 
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/PageTest/Main/"

@@ -1,6 +1,4 @@
 -- Test BEAST.Dispatcher: hooks on the game's functions.
---
--- Usage: lua5.3 tests/test_dispatcher.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

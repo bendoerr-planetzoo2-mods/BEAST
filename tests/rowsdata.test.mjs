@@ -1,7 +1,5 @@
 // Test row badges with the real data layer. When the game moves a row to another slot, its
 // badge must follow that slot's animal.
-//
-// Usage: node --test tests/rowsdata.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

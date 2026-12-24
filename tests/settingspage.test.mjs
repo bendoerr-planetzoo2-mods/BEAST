@@ -1,6 +1,4 @@
 // Test js/beast/settingspage.js: the page that shows BEAST's and each mod's settings.
-//
-// Usage: node --test tests/settingspage.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

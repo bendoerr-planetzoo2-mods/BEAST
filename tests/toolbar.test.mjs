@@ -1,6 +1,4 @@
 // Test js/beast/toolbarcore.js: mods' buttons in the zoo's left toolbar.
-//
-// Usage: node --test tests/toolbar.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,7 +1,5 @@
 -- Test BEAST.Profile: how long each mod's hooks and ticks take per frame. A hook's time leaves
 -- out other hooks it runs, and an around's leaves out the original.
---
--- Usage: lua5.3 tests/test_profile.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

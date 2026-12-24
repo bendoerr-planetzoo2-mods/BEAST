@@ -1,6 +1,4 @@
 -- Test BEAST.ModPages: the pages a mod declares, and showing, hiding and messaging them.
---
--- Usage: lua5.3 tests/test_modpages.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

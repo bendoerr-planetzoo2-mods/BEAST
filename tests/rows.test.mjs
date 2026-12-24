@@ -1,7 +1,5 @@
 // Test js/beast/rowcore.js: mods' badges on the Market's and Storage's rows. Also the error
 // banner (banner.js).
-//
-// Usage: node --test tests/rows.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,6 +1,4 @@
 -- Test ParkTick: its tick runs only in an open park.
---
--- Usage: lua5.3 tests/test_parktick.lua
 
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/ParkTick/Main/"

@@ -1,6 +1,4 @@
 -- Test BEAST.Errors: server errors reach mods' listeners and the pages' banner.
---
--- Usage: lua5.3 tests/test_errors.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

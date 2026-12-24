@@ -1,7 +1,5 @@
 -- Test BEAST.FailSafe: when a start-up stage fails, mods are off, pages opened later are the
 -- game's and a notice shows. The notice names the stage, (a) to (e).
---
--- Usage: lua5.3 tests/test_failsafe.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

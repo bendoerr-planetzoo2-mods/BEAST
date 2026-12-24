@@ -1,6 +1,4 @@
 -- Test BEAST.Tick: mods' per-frame functions, which share 2 ms a frame.
---
--- Usage: lua5.3 tests/test_ticks.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

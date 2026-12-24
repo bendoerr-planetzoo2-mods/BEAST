@@ -1,7 +1,5 @@
 -- Test BEAST Debug's Lua: the log, packs and mod status it sends its page and copies to the
 -- clipboard.
---
--- Usage: lua5.3 tests/test_debug.lua
 
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "packs/BEASTDebug/Main/"

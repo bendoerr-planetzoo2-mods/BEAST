@@ -1,7 +1,5 @@
 -- Test FrameWatch, which times each screen's frames and copies its report to the clipboard. It
 -- runs without BEAST, so it has its own stand-ins here.
---
--- Usage: lua5.3 tests/test_framewatch.lua
 
 local DIR = "lab/FrameWatch/Main/"
 local nFailed, nPassed = 0, 0

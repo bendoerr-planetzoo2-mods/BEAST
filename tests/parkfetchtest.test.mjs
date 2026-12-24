@@ -1,6 +1,4 @@
 // Test ParkFetchTest's park script: it shows each snapshot on its chip and in the log.
-//
-// Usage: node --test tests/parkfetchtest.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,6 +1,4 @@
 -- Test mods' hooks from AddBEASTHooks: before, after and around.
---
--- Usage: lua5.3 tests/test_hooks.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

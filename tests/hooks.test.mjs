@@ -1,6 +1,4 @@
 // Test js/beast/hookcore.js: mods' hooks on the page's components.
-//
-// Usage: node --test tests/hooks.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

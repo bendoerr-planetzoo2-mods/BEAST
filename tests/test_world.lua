@@ -1,6 +1,4 @@
 -- Test BEAST.World: the world events mods get. The park stays loaded behind Trading & Storage.
---
--- Usage: lua5.3 tests/test_world.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

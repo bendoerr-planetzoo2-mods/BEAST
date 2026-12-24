@@ -1,6 +1,4 @@
 -- Test ThirdTest: the hub page lists it, and it answers its page event.
---
--- Usage: lua5.3 tests/test_thirdtest.lua
 
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/ThirdTest/Main/"

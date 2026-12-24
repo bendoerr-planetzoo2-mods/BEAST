@@ -1,6 +1,4 @@
 // Test PageTest's page scripts: the chips open pages, and a ping gets a pong.
-//
-// Usage: node --test tests/pagetest.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

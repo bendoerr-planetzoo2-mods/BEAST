@@ -1,6 +1,4 @@
 // Test HookTestB's page script, which writes its store slot once and reports Lua's answer.
-//
-// Usage: node --test tests/hooktest.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

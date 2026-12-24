@@ -2,8 +2,6 @@
 --
 -- As in the game, a file's bare globals go to its module table after module(), and require ignores
 -- case.
---
--- Usage: local G = dofile("tests/standins.lua")
 
 local G = {}
 

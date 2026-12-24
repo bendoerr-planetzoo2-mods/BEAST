@@ -1,6 +1,4 @@
 // Test PanelHookTest's hub script: its chips stay on the panel when the game redraws it.
-//
-// Usage: node --test tests/panelhooktest.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

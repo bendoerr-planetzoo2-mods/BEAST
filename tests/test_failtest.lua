@@ -1,6 +1,4 @@
 -- Test FailTest: its mods fail on purpose, and the other mods keep running.
---
--- Usage: lua5.3 tests/test_failtest.lua
 
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/FailTest/Main/"

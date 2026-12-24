@@ -1,7 +1,5 @@
 -- Test BEAST.ParkFetch: reading the park's animals over several frames and sending them to the
 -- park page.
---
--- Usage: lua5.3 tests/test_parkfetch.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

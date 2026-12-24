@@ -1,6 +1,4 @@
 -- Test how BEAST.Settings saves to the player's profile and reads it back.
---
--- Usage: lua5.3 tests/test_settingspage.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

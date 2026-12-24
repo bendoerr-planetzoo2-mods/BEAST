@@ -1,6 +1,4 @@
 // Test js/beast/pages.js: mods' pages over the game's hub and park pages.
-//
-// Usage: node --test tests/pages.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

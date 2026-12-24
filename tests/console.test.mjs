@@ -1,6 +1,4 @@
 // Test BEAST Console: running typed lines, and its helpers.
-//
-// Usage: node --test tests/console.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

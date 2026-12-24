@@ -1,6 +1,4 @@
 -- Test BEAST.Overlays: loading overlays at start-up and unloading them at the quit.
---
--- Usage: lua5.3 tests/test_overlays.lua
 
 local G = dofile("tests/standins.lua")
 local check = G.check

@@ -1,6 +1,4 @@
 // Test js/beast/beast.js: loading mods' scripts on a page, and reporting to Lua.
-//
-// Usage: node --test tests/beast.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
