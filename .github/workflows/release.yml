@@ -1,0 +1,32 @@
+name: Release
+
+# A pushed tag vX.Y.Z publishes the release with notes. Run it by hand with the tag you
+# mean to push to check the tag, build and see the notes; that publishes nothing.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag you mean to push, such as v0.1.0. Checks it, builds, and shows the notes. Publishes nothing.
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: ./.github/workflows/pack.yml
+    with:
+      packs: packs/BEAST packs/BEASTDebug packs/BEASTConsole
+      main-pack: BEAST
+      display-name: BEAST
+      mode: ${{ github.event_name == 'push' && 'release' || 'preview' }}
+      tag: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}

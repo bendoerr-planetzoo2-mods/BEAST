@@ -5,6 +5,7 @@
 | [`build_pack.py`](build_pack.py) | Build a mod from source |
 | [`export_game_source.py`](export_game_source.py) | Export the game's scripts, UI and databases to read |
 | [`check_game_update.py`](check_game_update.py) | Compare two exports and list the changed files that BEAST depends on |
+| [`release_pack.py`](release_pack.py) | Zip built packs for a test build or a release, and write their notes (used by CI) |
 
 Run from the repo root, with Python 3.11 or newer:
 
@@ -12,6 +13,7 @@ Run from the repo root, with Python 3.11 or newer:
 python tools/build_pack.py --cobra-tools DIR --src DIR
 python tools/export_game_source.py --cobra-tools DIR --game DIR --out DIR
 python tools/check_game_update.py --old EXPORT --new EXPORT
+python tools/release_pack.py version packs/BEAST
 ```
 
 Exports are Frontier's material, copyrighted and owned by them. Never commit or publish them.
