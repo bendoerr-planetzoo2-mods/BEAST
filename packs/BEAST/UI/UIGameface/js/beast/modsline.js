@@ -1,8 +1,8 @@
-// The loaded-mods line (spec 4.6): "BEAST 0.1: GeneLensMaster 0.2, ..." on the hub page, just above the game's
-// own Build label (FrontendModule's .FrontendModule_connectionLabel, bottom left), and shown only while
-// that label is: the game hides it while loading, in the hub's own screens and in the credits, and the
-// hub page stays drawn over a park (S17 8.3). The label is looked for every CHECK_MS. If it is never
-// seen within FALLBACK_MS (a game update renamed it, say), the line shows bottom left for LINE_MS once.
+// The line on the hub page that lists the loaded mods: "BEAST 0.1: GeneLensMaster 0.2, ...".
+//
+// It sits just above the game's Build label, and shows only while that label does, because the hub page is also
+// drawn behind other screens and over a park. If the label isn't found within FALLBACK_MS, for example because
+// a game update renamed it, the line shows once at the bottom left, for LINE_MS.
 
 export const LABEL_SELECTOR = '.FrontendModule_connectionLabel';
 export const CHECK_MS = 500;
@@ -36,8 +36,7 @@ export function createModsLine(env) {
         if (el === null) {
             el = env.document.createElement('div');
             el.className = 'BEAST_modsLine';
-            // inline, so it needs no stylesheet; above the Build label (0.56rem from the corner), in the label's
-            // own font and colour, a little fainter than it (owner, S17b: match it, less noticeable)
+            // Styled here, so that it needs no stylesheet. It looks like the Build label, but fainter.
             el.style.cssText = 'display:none;position:fixed;left:0.5555555556rem;bottom:2.2rem;z-index:9999;pointer-events:none;'
                 + 'font-family:StandardFont,StandardFont_fallback1,StandardFont_fallback2;font-size:1.1111111111em;'
                 + 'font-weight:bold;color:var(--white);opacity:0.4;';

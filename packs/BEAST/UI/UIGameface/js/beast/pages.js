@@ -1,66 +1,53 @@
-// BEAST's mod pages: js/beast/pages.js (phase 4 plan 5d E1; Trade Center Master release 1 plan B4; Zoo Breeding Master
-// release 1 plan B6: pages in the zoo).
+// Mods' own pages: panels over the hub page or the park page. BEAST draws the dimmed background and a card with
+// a header, and the mod fills the card's body.
 //
-// A mod declares its pages in AddBEASTMod (pages = { { name, title, icon, width, where } }, BEAST.ModPages) and its
-// script on the page they live on draws them: a hub page (where "hub" or left out) on the hub page, a park page (where
-// "park") on the park page. Each of BEAST's pages builds only its own kind.
-// A page is a panel in the page it lives on (TCM plan 3.2, ZBM plan 3.4): BEAST draws the frame, a dim layer over the
-// game and a card with a header (the page's icon, its title and an X), and the mod fills the card's body. The page
-// handle carries them:
+// A mod declares its pages in Lua (beast.modpages.lua) and gets them in start(mod):
 //
 //   export function start(mod) {
-//       const desk = mod.pages.get('SalesDesk');     // null for a page the mod didn't declare
-//       desk.body.appendChild(...);                  // the mod's own elements and styles
-//       desk.onShow(data => ...); desk.onHide(why => ...); desk.onEvent((event, data) => ...);
+//       const desk = mod.pages.get('SalesDesk');   // null if the mod didn't declare it for this page
+//       desk.body.appendChild(...);
 //       button.addEventListener('click', () => desk.show());
 //   }
 //
-// - A hub page belongs to Animal Trading & Storage (owner, 2026-12-09): show() does nothing while it is closed, and
-//   the page closes with it. A park page shows in a zoo, over its HUD, and closes when the park ends (Lua's
-//   park-close). A kept park (Trading & Storage, Exit to Main Menu) has no park-close: a Lua Show then shows the page
-//   when the player is back in the zoo, as intended (only the player's own clicks open ZBM's page). One page of a kind
-//   shows at a time: showing one closes another. A hub page and a park page could show at once only if Lua showed a
-//   park page while a hub page is open over the trade centre; ZBM never does.
-// - The X and Esc close the page only. While a page shows, BEAST blocks every game input through the game's own
-//   onShouldBlockInput and closes the page on Esc's input instead. Which input Esc is: in the trade centre the game's
-//   Cancel (UI_Cancel; the trade centre claims it); in a zoo with nothing open its PauseMenu (UI_PauseMenu; the HUD
-//   claims Cancel only while a browser or panel is open). The trade centre hears both from one press: PauseMenu first,
-//   which it ignores on a keyboard (HUBModule.js), then Cancel, its Back. Either closes a page, one page per press, and
-//   the press that closed the last page stays blocked whole, so the game doesn't go Back as well (S37b). On a pad: B is
-//   Cancel, which the trade centre hears; in an idle zoo nothing polls Cancel, so B doesn't reach a park page and
-//   Start (PauseMenu) closes it instead. Gamepad play isn't supported further (ZBM plan B6).
-//   The game's buttons act on the press, so the press is the one that closes. Every other game input is blocked too
-//   while a page shows (keys and the pad: the trade centre's Quick Buy, rename, Select, its tabs and Reset
-//   All Filters act on what it has focused under the card). The page's own clicks and typing are DOM
-//   events, which that signal doesn't carry.
-// - The game's own messages (Dialog.js: "Quit Planet Zoo 2?") show over a page, not behind it (fieldkit.css puts the
-//   game's layers above BEAST's; S37). While one shows, the game has its inputs: Esc and Enter answer the message, and
-//   the page stays.
-// - Esc with the caret in a text box of a page takes the caret out, as in the game's own (InputFieldBase.js); the next
-//   Esc closes the page. The game sends BEAST no input while a text box has the caret, so Esc did nothing (S37). A box
-//   that shall drop what was typed does so in its own keydown, before this.
-// - onHide(why): 'x', 'esc', 'mod' (hide()), 'lua' (Lua's Hide), 'another' (another page showed), 'closed' (the trade
-//   centre closed), 'world' (Lua's hub-close for a hub page, park-close for a park page).
-// - BEAST's own page (the settings page, TCM plan B5) shows over a mod's page, from the gear in that page's header: Esc
-//   and its X close it first, then the mod's page; the mod's page closing closes it too. Showing a mod's page closes it.
-// - Lua's side: handle.page(name):Show(tData), Hide(), Send(event, data) arrive here (BEAST_Page); the page's
-//   send(event, text) goes to its Lua OnEvent listeners (BEAST_PageEvent "mod\tpage\tevent\ttext").
-// Listeners run in their own try/catch; one that throws is reported as an error and the others still run. After
-// MAX_ERRORS errors it is switched off, as on the Lua side. An error doesn't mark the mod failed: it
-// loaded and still runs.
-// - When BEAST's fail-safe switches the mods off, Lua stops pushing to pages and stops passing their events on; a page
-//   already open stays until its X or Esc closes it, and its send() goes nowhere.
-// - onList runs once a page: beast.js loads only the page's first list, so the declared pages don't change after it.
+// show(data)                     returns false if the page can't show: a hub page needs Trading & Storage open
+// hide()                         returns false if the page wasn't open
+// isShown()
+// onShow(data => ...)            runs on each show(), also if the page is already open
+// onHide(why => ...)             why: 'x', 'esc', 'mod' (hide()), 'lua' (Hide() from Lua), 'another' (another
+//                                page opened), 'closed' (Trading & Storage closed) or 'world' (the hub or the
+//                                park closed)
+// onEvent((event, data) => ...)  hears what Lua sends with Send(event, data)
+// send(event, text)              reaches the page's OnEvent listeners in Lua. Returns false if it couldn't be sent
+// Each on... function returns a function that removes the listener. A listener that throws MAX_ERRORS times is
+// switched off. mod.pages.names() gives the names of the mod's pages here.
+//
+// - Only one of the mods' hub pages is open at a time, and only one of their park pages: opening one closes the
+//   other. BEAST's settings page opens over a mod's page, and closes before it.
+// - A hub page closes with Trading & Storage. A park page closes with the park, but stays open while the player
+//   is in Trading & Storage or the main menu and the park stays loaded.
+// - The mouse wheel doesn't scroll a page by itself. Scroll lists by script, as the game's ScrollPane does.
+// - If BEAST's fail-safe (beast.failsafe.lua) switches the mods off, an open page stays until the player closes
+//   it, but Lua no longer answers it.
+//
+// While a page is open, BEAST blocks all game input through the game's onShouldBlockInput, so that keys such as
+// Quick Buy don't act on the game behind the page. Esc closes the page. The page's own clicks and typing still
+// work, because they are DOM events.
+// - Esc is UI_Cancel in Trading & Storage and UI_PauseMenu in a park. Trading & Storage gets both from one press,
+//   so ESC_GAP_MS makes sure that one press closes one page and does nothing else in the game.
+// - On a controller, B is UI_Cancel. The game doesn't ask for it in a park, so there Start closes the page.
+// - The game's own messages, such as "Quit Planet Zoo 2?", show over a page, and get the input while they do.
+// - In a text box, Esc first leaves the box. The next Esc closes the page. To drop what was typed as well, do it in
+//   the box's own keydown listener, which runs first.
 
-export const OPEN_CHECK_MS = 250;                        // while a page shows, how often the trade centre is checked
-export const TRADE_ROOT = 'AnimalMarketModule_root';     // the trade centre's root (AnimalMarketModule.js), 'hidden' when closed
-export const CANCEL = 'UI_Cancel';                       // InputName.Cancel (InputTypes.js): Esc in the trade centre, the pad's B there
-export const PAUSE = 'UI_PauseMenu';                     // ProjectInput.PauseMenu (ProjectInput.js): Esc in a zoo (S37a)
-export const LAYERS = 'LayerCollection';                 // the game's layers (Layer.js): its messages, pop-ups and tooltips
-export const DARKEN = 'darken';                          // the background of a layer that takes the screen: a message or a pop-up
-export const ESC_GAP_MS = 200;                           // one Esc press closes one page, whichever of its inputs comes
-export const MAX_ERRORS = 3;                             // a listener's errors before it is switched off
-export const WIDTH_MIN = 40;                             // a page's width in rem, as BEAST.ModPages checks it
+export const OPEN_CHECK_MS = 250;                        // while a page is open: how often to check that Trading & Storage still is
+export const TRADE_ROOT = 'AnimalMarketModule_root';     // the root of Trading & Storage. Has the class 'hidden' while it is closed
+export const CANCEL = 'UI_Cancel';                       // Esc in Trading & Storage, and B on a controller
+export const PAUSE = 'UI_PauseMenu';                     // Esc in a park, and Start on a controller
+export const LAYERS = 'LayerCollection';                 // holds the game's messages, pop-ups and tooltips
+export const DARKEN = 'darken';                          // the background of a message or a pop-up
+export const ESC_GAP_MS = 200;                           // one press of Esc can send two inputs, this close together
+export const MAX_ERRORS = 3;                             // then a listener is switched off
+export const WIDTH_MIN = 40;                             // in rem, as in beast.modpages.lua
 export const WIDTH_MAX = 200;
 
 const listOf = v => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []));
@@ -68,20 +55,21 @@ const clean = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ');
 const message = e => String((e && e.message) || e);
 
 // env: { document, report(mod, status, text), trigger(name, value), setInterval, clearInterval, loadInput(),
-//        openSettings(mod), now() (ms; Date.now when left out) }
-// loadInput: the game's Input.js (a promise of the module), for its onShouldBlockInput. openSettings: the gear in a
-// page's header (BEAST's settings page, settingspage.js; TCM plan B5, its 3.4)
+//        openSettings(mod), now() }
+// loadInput     gives the game's Input.js, for its onShouldBlockInput
+// openSettings  opens BEAST's settings page, for the gear in a page's header
+// now           optional, in ms. Default: Date.now
 export function createPages(env) {
-    const declared = new Map();   // mod -> Map(name -> { title, icon, width }), from the list
+    const declared = new Map();   // mod -> Map(name -> { title, icon, width })
     const pages = new Map();      // "mod\tname" -> page
-    let shown = null;             // the mod's page showing now
-    let top = null;               // BEAST's own page over it (the settings page), or alone
+    let shown = null;             // the mods' page that is open
+    let top = null;               // BEAST's own page that is open, over the mods' page if there is one
     let timer = null;
     let inputHooked = false;
     let inputAsked = false;
-    let here = 'hub';             // the page BEAST runs on: its list says (onList), 'hub' or 'park'
+    let here = 'hub';             // the page this runs on: 'hub' or 'park'
 
-    const errors = new Map();     // listener -> its errors so far
+    const errors = new Map();     // listener -> how often it has thrown
 
     function call(mod, fns, args, what) {
         for (const fn of [...fns]) {
@@ -99,21 +87,20 @@ export function createPages(env) {
         }
     }
 
-    // the trade centre is open: its root is on the page and not hidden. The first root: S27a saw one on the hub page,
-    // with the trade centre opened from a park; a game update that keeps a second, hidden copy would make this wrong
-    // (AnimalMarketModule.js is in BEAST.Pages' update check)
+    // Whether Trading & Storage is open. This looks only at the first root on the page, so a game update that adds
+    // a second one would break it.
     function tradeOpen() {
         const root = env.document.querySelector(`.${TRADE_ROOT}`);
         return !!root && !root.classList.contains('hidden');
     }
 
-    // BEAST's own page first: it is over the mod's
+    // BEAST's own page first, because it is on top
     function closeAll(why) {
         if (top) top.close(why);
         if (shown) shown.close(why);
     }
 
-    // the trade centre's watch: hub pages only
+    // Close hub pages when Trading & Storage closes
     function watch() {
         const on = here === 'hub' && !!(shown || top);
         if (on && timer === null) {
@@ -133,10 +120,8 @@ export function createPages(env) {
         return el;
     }
 
-    // mouse input on BEAST's layers stays there, so the game under them doesn't react. The wheel's default is cancelled
-    // on both layers, as the game's Input.js cancels it on the whole document: stopped here, the wheel never reached
-    // that, and Gameface scrolled the hub page behind the card (TCM UI list item 5). A page's lists scroll by script,
-    // as the game's ScrollPane does, so cancelling the default leaves them working
+    // Keep the mouse from the game below. The wheel's default is cancelled too, as the game itself does, because
+    // Gameface would otherwise scroll the page behind the card.
     function keep(el, prevent) {
         for (const ev of ['mousedown', 'click', 'wheel']) {
             el.addEventListener(ev, e => {
@@ -146,7 +131,8 @@ export function createPages(env) {
         }
     }
 
-    // Esc in a text box: the caret out, the page stays
+    // Esc in a text box leaves the box, and the page stays open. The game reports no input while a text box has the
+    // focus, so blockInput doesn't see this Esc.
     function leaveTextBox(el) {
         el.addEventListener('keydown', e => {
             const box = e.target;
@@ -156,26 +142,22 @@ export function createPages(env) {
         });
     }
 
-    // one of the game's messages or pop-ups is open, over the page
+    // Whether one of the game's messages or pop-ups is open
     function messageOpen() {
         const layers = env.document.querySelector(`.${LAYERS}`);
         return !!layers && !layers.classList.contains('hideAllLayers') && !!layers.querySelector(`.${DARKEN}`);
     }
 
-    // the game's round button (Button.css round32, white): a circle, its icon (fieldkit.css) inside it, recoloured by
-    // the game's filter
+    // A round button like the game's. fieldkit.css has the icons.
     function roundButton(className, icon) {
         const button = element('div', `BEAST_round ${className}`);
         button.appendChild(element('div', `BEAST_icon ${icon}`));
         return button;
     }
 
-    // over: BEAST's own page, shown over a mod's page. A mod's page has the gear for the settings page
-    // icon: one of the game's icons ("img/icons/<name>.svg", checked by BEAST.ModPages), drawn before the title as the
-    // game's card header draws its icon (Container.css .Container_headerIcon), or none
-    // width: the most the card may be wide, in rem (BEAST.ModPages: WIDTH_MIN to WIDTH_MAX), centred; or none, 92% of the
-    // screen. A rem grows with the screen's shorter side (the game's UIScale.js), so a card as wide as a wide screen
-    // gives its contents room they weren't made for
+    // over   for BEAST's own page, which opens over a mod's page and has no gear
+    // icon   one of the game's icons, shown before the title, or null
+    // width  the widest the card may be, in rem, or null for the stylesheet's width (92% of the screen for a mod's page)
     function build(mod, name, title, over = false, icon = null, width = null) {
         const layer = over ? ' BEAST_pageOver' : '';
         const scrim = element('div', `BEAST_pageScrim${layer} BEAST_pageOff`);
@@ -216,7 +198,7 @@ export function createPages(env) {
         const page = {
             mod, name, title, body, element: root,
             isShown: () => (over ? top : shown) === page,
-            // true when it shows; false for a hub page while the trade centre is closed
+            // Returns false for a hub page while Trading & Storage is closed
             show(data) {
                 if (here === 'hub' && !tradeOpen()) {
                     env.report(mod, 'info', `page ${name}: not shown, Animal Trading & Storage is closed`);
@@ -241,7 +223,7 @@ export function createPages(env) {
             hide() {
                 return page.close('mod');
             },
-            // a mod's page closing closes BEAST's page over it first, for the same reason
+            // Closing a mod's page first closes BEAST's page over it, with the same reason
             close(why) {
                 if (!page.isShown()) return false;
                 if (!over && top) top.close(why);
@@ -256,7 +238,7 @@ export function createPages(env) {
             onShow: fn => add(fns.show, fn),
             onHide: fn => add(fns.hide, fn),
             onEvent: fn => add(fns.event, fn),
-            // to the page's Lua OnEvent listeners; the text as a string
+            // Send to the page's OnEvent listeners in Lua. They get the text as a string.
             send(event, text) {
                 try {
                     env.trigger('BEAST_PageEvent', [mod, name, event].map(clean).join('\t') + '\t' + String(text == null ? '' : text));
@@ -280,7 +262,7 @@ export function createPages(env) {
         return () => set.delete(fn);
     }
 
-    // the page, built the first time a mod asks for it; null when the mod didn't declare it
+    // Build a page when the mod first asks for it. Returns null if the mod didn't declare it.
     function get(mod, name) {
         const titles = declared.get(mod);
         if (!titles || !titles.has(name)) return null;
@@ -293,7 +275,7 @@ export function createPages(env) {
         return pages.get(key);
     }
 
-    // the game's Input.js, once, when the first page is built
+    // Load the game's Input.js, once, with the first page
     function hookInput() {
         if (inputHooked || inputAsked || typeof env.loadInput !== 'function') return;
         inputAsked = true;
@@ -307,8 +289,7 @@ export function createPages(env) {
             .catch(e => env.report('BEAST', 'fail', `pages: the game's Input.js: ${message(e)}`));
     }
 
-    // the list's mods: each one's declared pages that live on this page (where: the list's, 'hub' or 'park'; Lua
-    // sends only those, checked here too)
+    // Note which declared pages belong here. beast.js calls this once, with the page's mod list.
     function onList(mods, where = 'hub') {
         here = where === 'park' ? 'park' : 'hub';
         for (const m of listOf(mods)) {
@@ -326,7 +307,7 @@ export function createPages(env) {
         }
     }
 
-    // Lua's Show, Hide and Send (BEAST_Page { mod, page, op, event, data })
+    // Handle BEAST_Page { mod, page, op, event, data }: Show, Hide or Send from Lua
     function onPush(arg) {
         let p = arg;
         if (typeof p === 'string') {
@@ -344,27 +325,25 @@ export function createPages(env) {
         else if (p.op === 'send') page.fire(p.event, p.data);
     }
 
-    // Lua's hub-close: the hub page stays loaded in a park, its pages closed. Hub pages only
+    // The hub page stays loaded when the hub closes, so its mods' pages have to be closed
     function onHub(open) {
         if (here === 'hub' && !open) closeAll('world');
     }
 
-    // Lua's park-close: the park's pages closed with it. Park pages only
+    // Close the mods' pages with the park
     function onPark(open) {
         if (here === 'park' && !open) closeAll('world');
     }
 
-    // the game's onShouldBlockInput (Input.js): while a page shows, no game input goes further; Esc's press closes the
-    // top one (BEAST's own over a mod's). Esc is the game's Cancel input in the trade centre and its PauseMenu input in
-    // a zoo (ProjectInput.js; S37a: a park page blocked Esc but didn't close on Cancel); either closes a page, and one
-    // press closes one page, if both come
+    // The game asks this about every input, and true blocks it. While a page is open everything is blocked, and
+    // Esc closes the top one.
     const ESC_INPUTS = new Set([CANCEL, PAUSE]);
     let lastEsc = -Infinity;
     const now = () => (typeof env.now === 'function' ? env.now() : Date.now());
     function blockInput(e) {
         if (!e) return false;
         const active = top || shown;
-        // no page now: only the other input of the press that just closed the last one is kept from the game
+        // The second input from the press that closed the last page must not reach the game
         if (!active) return ESC_INPUTS.has(e.inputName) && now() - lastEsc < ESC_GAP_MS;
         if (messageOpen()) return false;
         if (ESC_INPUTS.has(e.inputName)) {
@@ -374,7 +353,7 @@ export function createPages(env) {
                         try {
                             active.close('esc');
                         } finally {
-                            // from the close's end: a slow onHide doesn't let the press's other input through
+                            // set after closing, so that a slow onHide doesn't let the second input through
                             lastEsc = now();
                         }
                     }
@@ -386,7 +365,7 @@ export function createPages(env) {
         return true;
     }
 
-    // BEAST's own page, shown over a mod's page (the settings page): built once
+    // BEAST's own page (the settings page), built once
     const own = new Map();
     function beastPage(name, title) {
         if (!own.has(name)) {

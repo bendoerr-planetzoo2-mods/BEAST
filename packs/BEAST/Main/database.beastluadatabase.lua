@@ -7,8 +7,6 @@
 -- Copy every global into a local before module(...), because globals can't be reached after
 -- it, and run everything else inside pcall. If BEAST's modules don't load, the game runs as
 -- if BEAST weren't installed.
---
--- To uninstall, close the game and delete Win64\ovldata\BEAST.
 
 local global   = _G
 local pcall    = global.pcall

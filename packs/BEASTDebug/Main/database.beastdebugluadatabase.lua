@@ -12,9 +12,6 @@
 --       BEASTDebug_CopyDataResult (text)
 --   BEASTDebug_Profile ("on", "off", "reset" or "get")
 --       BEAST_Profile { on, frames, mods, beast, hub, park, rows, more, open }
---
--- Writes nothing to saves. To uninstall, close the game and delete
--- Win64\ovldata\BEASTDebug.
 
 local global   = _G
 local api      = global.api

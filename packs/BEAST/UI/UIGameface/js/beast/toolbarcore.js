@@ -1,63 +1,47 @@
-// BEAST's buttons in the zoo's left toolbar: js/beast/toolbarcore.js (phase 4 plan 5d E8; Zoo Breeding Master release 1
-// plan B7). The logic; toolbar.js wires it to the page, and mods take it from hooks.js:
+// BEAST's buttons in the zoo's left toolbar. toolbar.js connects this to the page, and hooks.js says how a mod
+// uses it.
 //
-//   import { addToolbarButton } from '/js/beast/hooks.js';
-//   const remove = addToolbarButton({ mod: 'ZooBreedingMaster', id: 'main', icon: 'img/icons/Icon_Heart.svg',
-//       label: 'Zoo Breeding Master', order: 10, onClick: () => page.show(), isOn: () => page.isShown() });
+// The game redraws its own tools column (ToolsBar_root), so BEAST puts nothing in it. BEAST has a column of its
+// own, the dock, and places it every TICK_MS:
+// - just above the game's column, centred on its buttons. The button with the lowest order is nearest to it.
+// - hidden while the game's column is (management screens, photo and camera modes, hidden UI), and while the
+//   Zoopedia covers it.
+// - behind the pause menu, dialogs and pop-ups. For that it has no z-index, and comes before the game's
+//   LayerCollection in the body.
+// - clear of the game's alert buttons. If there isn't enough room, the buttons with the highest order are
+//   hidden first.
 //
-// The game's tools column (ToolsBar.js, root ToolsBar_root: Foliage, Terrain, Barriers, Paths, then Demolish and
-// Multi-select) is the game's own preact tree, which it redraws; nothing is put in it. BEAST keeps one dock of its own
-// under the page's body, placed every TICK_MS from the column's box, as PZ2QoL's launcher was in daily play:
-// - just above the column, at the left of its buttons' box (ToolsBar_buttons, inside the root's left padding) and as
-//   wide, so its buttons are centred on the column's; the lowest order nearest the column;
-// - hidden while the column is (its 'hidden' class: the management screens, photo and camera modes, hidden UI), and
-//   while the Zoopedia shows (it covers the column without hiding it);
-// - under the game's layers (Layer.js: the pause menu, dialogs, pop-ups): no z-index, and before the game's
-//   LayerCollection in the body, so a layer darkens it and takes its clicks as it does the column's (S37b);
-// - the game's alert buttons above (NotificationsModule_buttons) keep their room: when the dock would reach them, the
-//   buttons of the highest order go first, then the dock;
-// - each button is the game's own round tool button, its parts in Button.js's order: Button_root (round secondary
-//   horizontalHover, and ToolsBar_bigButton, whose bottom margin is the gap between buttons), Button_bg,
-//   Button_bgPattern, ButtonOutline_root (the light ring), Button_content with Icon_root Button_icon; so the game's
-//   Button.css and ButtonOutline.css draw it. Every part carries the game's modifiers as Button.js puts them: 'hover'
-//   while the mouse is over it, with its label to its right; 'down' while the left button is held on it (off at its
-//   release or leaving, as ButtonBehaviour.js); 'toggled' while isOn() says so; 'wildArea' while the HUD is in a
-//   Release-to-Wild area (HUD_root's 'RTW', HUDModule.js), as ToolsBar.js gives the game's own tool buttons;
-// - when the dock or a button hides, or a BEAST page covers the dock, its hover, down and label are cleared: no
-//   mouseleave may come then (photo mode; a button that opens its mod's page, S37).
-// Each mod's code (onClick, isOn) runs in its own try/catch; an error is reported for its mod. When onClick or isOn
-// throws MAX_ERRORS times in a row (each counts its own; a call that succeeds starts its count again), that button is
-// switched off for the run: removed, reported, and its mod and id refused if added again. The other buttons keep
-// running. Adding a button places the dock and runs no button's isOn; each tick runs every button's. So isOn runs
-// every TICK_MS from the first tick: one that throws until its page is ready is switched off in under a second. An
-// isOn that can't answer yet returns false; it doesn't throw.
+// Each button has the parts and classes of the game's round tool button (Button.js), so the game's stylesheets
+// draw it. Every part gets 'hover', 'down', 'toggled' (while isOn() is true) and 'wildArea' (in a Release-to-Wild
+// area). 'hover' and 'down' are also cleared when the button is hidden or covered, because then the page may
+// send no mouseleave.
 
 export const TOOLS_ROOT = 'ToolsBar_root';
 export const TOOLS_BUTTONS = 'ToolsBar_buttons';
-export const LAYERS = 'LayerCollection';            // Layer.js: the game keeps it last in the body
-export const ZOOPEDIA = 'ZoopediaModule_root';      // ZoopediaModule.js: 'hidden' while it is shut
+export const LAYERS = 'LayerCollection';            // the game keeps this last in the body
+export const ZOOPEDIA = 'ZoopediaModule_root';      // has the class 'hidden' while the Zoopedia is closed
 export const ALERTS_ROOT = 'NotificationsModule_buttons';
 export const HUD_ROOT = 'HUD_root';
-export const WILD_AREA = 'RTW';              // HUD_root's class in a Release-to-Wild area
+export const WILD_AREA = 'RTW';              // HUD_root has this class in a Release-to-Wild area
 export const TICK_MS = 250;
 export const MAX_ERRORS = 3;
 export const LABEL_MAX = 60;
-export const ROOM_GAP_PX = 4;                // kept clear under the alert buttons
+export const ROOM_GAP_PX = 4;                // room to keep below the alert buttons
 const ICON = /^img\/icons\/[\w-]+\.svg$/;
 const NAME = /^[\w-]{1,40}$/;
 const MODIFIERS = 'round secondary horizontalHover';
 
 const message = e => String((e && e.message) || e);
 
-// env: { document, innerHeight(), report(mod, status, text), setInterval, clearInterval, covered() (a BEAST page shows
-// over the dock; left out: never) }
+// env: { document, innerHeight(), report(mod, status, text), setInterval, clearInterval, covered() }
+// covered: optional, whether a mod's page or BEAST's settings page is over the dock
 export function createToolbar(env) {
     const buttons = new Map();     // "mod\tid" -> button
-    const switchedOff = new Set(); // "mod\tid" of the buttons switched off: refused for the run
+    const switchedOff = new Set(); // "mod\tid" of buttons that were switched off, and can't be added again
     let dock = null;
     let timer = null;
     let placed = 0;
-    let hiddenBy = '';             // why the dock is hidden now: '', 'no column', 'zoopedia', 'no room'
+    let hiddenBy = '';             // why the dock is hidden: 'no column', 'zoopedia' or 'no room', else ''
 
     function element(tag, className, text) {
         const el = env.document.createElement(tag);
@@ -66,14 +50,14 @@ export function createToolbar(env) {
         return el;
     }
 
-    // only a change is written: the ticks set the same classes again and again
+    // Change a class only if it is different, because this runs on every tick
     function setClass(el, name, on) {
         if (el.classList.contains(name) === Boolean(on)) return;
         if (on) el.classList.add(name);
         else el.classList.remove(name);
     }
 
-    // the element's box when it shows; null while it, or a parent, is hidden
+    // An element's box on the screen, or null if it or a parent is hidden
     function visibleBox(el) {
         if (!el) return null;
         for (let n = el; n && n !== env.document.body; n = n.parentNode) {
@@ -83,7 +67,7 @@ export function createToolbar(env) {
         return r && r.width > 0 && r.height > 0 ? r : null;
     }
 
-    // a mod's code, in its own try/catch; MAX_ERRORS errors in a row from one function switch the button off
+    // Run a mod's function. MAX_ERRORS errors in a row switch the button off.
     function guard(b, what, fn, fallback) {
         try {
             const value = fn();
@@ -105,8 +89,8 @@ export function createToolbar(env) {
         env.report(b.mod, 'error', `toolbar button ${b.id} switched off for the run after ${MAX_ERRORS} errors in a row; last: ${what}: ${message(e)}`);
     }
 
-    // its slot out of the dock; its key freed only while it is still this button's (its onClick may have removed it
-    // and added another with the same id)
+    // Take a button out of the dock. Its key may already belong to another one, if onClick removed this button and
+    // added a new one with the same id.
     function remove(b) {
         if (b.slot.parentNode && typeof b.slot.parentNode.removeChild === 'function') b.slot.parentNode.removeChild(b.slot);
         if (buttons.get(b.key) === b) buttons.delete(b.key);
@@ -116,14 +100,14 @@ export function createToolbar(env) {
     function ensureDock() {
         if (dock) return dock;
         dock = element('div', 'BEAST_toolDock BEAST_toolDockOff');
-        // the game under the dock doesn't hear its clicks
+        // The game must not get clicks on the dock
         for (const ev of ['mousedown', 'click']) dock.addEventListener(ev, e => e.stopPropagation());
         env.document.body.appendChild(dock);
         underLayers();
         return dock;
     }
 
-    // the dock before the game's layers in the body; moved only when it is after them
+    // Put the dock before the game's layers in the body, if it comes after them
     function underLayers() {
         const body = env.document.body;
         const layers = env.document.querySelector(`.${LAYERS}`);
@@ -136,7 +120,7 @@ export function createToolbar(env) {
         }
     }
 
-    // the game's round tool button, its parts carrying the modifiers as Button.js puts them
+    // The parts of the game's round tool button, as Button.js makes them
     function build(b) {
         const slot = element('div', 'BEAST_toolSlot');
         const root = element('div', `Button_root ToolsBar_bigButton ${MODIFIERS}`);
@@ -160,7 +144,7 @@ export function createToolbar(env) {
             setClass(slot, 'BEAST_toolHover', true);
         });
         slot.addEventListener('mouseleave', () => calm(b));
-        // the left button only (button 0: ButtonBehaviour.js's isLeftClick)
+        // Only the left mouse button, as in the game
         slot.addEventListener('mousedown', e => {
             if (!(e && e.button)) mark('down', true);
         });
@@ -175,14 +159,14 @@ export function createToolbar(env) {
         b.mark = mark;
     }
 
-    // no hover, press or label: on leaving, and when the button or the dock hides
+    // Clear the hover, the press and the label, when the mouse leaves or the button is hidden
     function calm(b) {
         b.mark('hover', false);
         b.mark('down', false);
         setClass(b.slot, 'BEAST_toolHover', false);
     }
 
-    // under a page every button: the mouse can't be on one
+    // A page covers the dock, so the mouse can't be on a button
     function calmCovered() {
         if (typeof env.covered === 'function' && env.covered()) for (const b of buttons.values()) calm(b);
     }
@@ -193,7 +177,7 @@ export function createToolbar(env) {
         if (!b.off) b.mark('toggled', on);
     }
 
-    // the dock's buttons, lowest order first (nearest the column), then in the order they came
+    // Lowest order first, then in the order they were added
     function ordered() {
         return [...buttons.values()].sort((x, y) => x.order - y.order || x.seq - y.seq);
     }
@@ -204,7 +188,7 @@ export function createToolbar(env) {
         for (const b of buttons.values()) calm(b);
     }
 
-    // the dock above the column, the buttons that fit, their wildArea; true when it shows
+    // Place the dock, and show the buttons that fit. Returns true if the dock shows.
     function layout() {
         if (!dock) return false;
         placed += 1;
@@ -222,15 +206,15 @@ export function createToolbar(env) {
         const hud = env.document.querySelector(`.${HUD_ROOT}`);
         const wild = Boolean(hud && hud.classList && hud.classList.contains(WILD_AREA));
         const list = ordered();
-        // the dock's children in order; a button already in place stays where it is
+        // Put the buttons in order. One that is already in its place isn't moved.
         list.forEach((b, i) => {
             if (dock.children[i] !== b.slot) dock.appendChild(b.slot);
             setClass(b.slot, 'BEAST_toolOff', false);
             b.mark('wildArea', wild);
         });
         setClass(dock, 'BEAST_toolDockOff', false);
-        // across: the column's buttons, so the dock's are centred on theirs (the root's box, should a game update drop
-        // the class); up: the dock's bottom on the column's top
+        // Centred on the game's buttons, or on the whole column if a game update renamed their box. The dock's bottom
+        // is at the column's top.
         const across = visibleBox(column.querySelector(`.${TOOLS_BUTTONS}`)) || tools;
         if (dock.style) {
             dock.style.left = `${Math.round(across.left)}px`;
@@ -249,7 +233,7 @@ export function createToolbar(env) {
             calm(list[i]);
             fit = i;
         }
-        // no button fits (an empty dock measures nothing): the dock goes
+        // No button fits. A dock without buttons has no height, so check for that too.
         if (!fit || height() > room) {
             hide('no room');
             return false;
@@ -258,7 +242,7 @@ export function createToolbar(env) {
         return true;
     }
 
-    // one tick: the dock placed, then each button's toggled state
+    // Every TICK_MS: place the dock, then ask every button's isOn
     function place() {
         if (layout()) for (const b of ordered()) sync(b);
         calmCovered();
@@ -277,7 +261,7 @@ export function createToolbar(env) {
     }
 
     let seq = 0;
-    // -> the function that removes the button, or null when it can't be added (reported for its mod)
+    // Returns the function that removes the button, or null if it was refused. The reason is reported.
     function addToolbarButton(spec) {
         const s = spec || {};
         const mod = typeof s.mod === 'string' && s.mod ? s.mod : 'unknown';
@@ -307,7 +291,7 @@ export function createToolbar(env) {
         };
     }
 
-    // for BEAST Console and tests
+    // For BEAST Console and the tests
     function stats() {
         return { buttons: buttons.size, ids: ordered().map(b => `${b.mod}:${b.id}`), placed, hiddenBy, ticking: timer !== null };
     }

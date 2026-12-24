@@ -1,35 +1,19 @@
------------------------------------------------------------------------
---  Database.FrameWatchLuaDatabase  (session S10, experiment X16)
+-- FrameWatch: times every game frame and names the screen it belongs to, so the same actions can be
+-- timed with and without other mods. Runs without BEAST. Not for players.
 --
---  X16: what does a page refresh cost with mods on it? (docs/2026-12-01
---  Initial Spec.md 5.4c, X16.) FrameWatch times every game frame and
---  names the screen it belongs to, so the same list of actions can be
---  timed with no mods and with PZ2QoL.
+-- The time from one Lua frame to the next is the whole game frame, page work included: a page read
+-- of 147 ms went with a Lua frame of 170 ms. If page work ran on another thread, these numbers
+-- would be too low.
 --
---  It is Lua only: no page, no overlay, no lab. It runs beside PZ2QoL
---  and PZ2Guardian, which take the hub and park pages (the lab can't).
---  A Lua frame's interval is the whole game frame, page work included:
---  in S9 a 147 ms page read went with a 170 ms longest Lua frame. If page
---  work ran off the main thread, these numbers would understate it.
---    - the frame: a wrapper on Game.GameScript's OnAdvance (empty; the
---      game calls it every frame in every place, spec 2.37, 2.49);
---      PZ2QoL doesn't wrap it
---    - the screen: a wrapper on the ModeHelper class's Advance, which
---      every world's mode helper calls each frame (objects look their
---      methods up on the class at call time, 2.52); it reads the
---      helper's current mode name (HubAnimalStorage, ...). PZ2QoL wraps
---      ModeHelper's SetModes, not Advance
---  Both wrappers record in a pcall and call the game's original outside
---  any pcall, unchanged.
+-- It wraps two functions that PZ2QoL leaves alone, so the two can run together:
+-- - OnAdvance of Game.GameScript, for the frame. The game calls it every frame everywhere.
+-- - Advance of the ModeHelper class, for the screen's name. Objects look their methods up on the
+--   class when they are called.
+-- Both record inside a pcall and call the game's function outside it, unchanged.
 --
---  Results go to the clipboard as text (api.input.CopyToClipboard) when
---  the world changes and at the quit (the pack's Shutdown hook), never
---  in between, so screenshots taken during play are not overwritten.
---  The frame after a copy is left out of the numbers (counted apart).
---
---  Writes nothing to saves or the profile. Uninstall: delete
---  Win64\ovldata\FrameWatch while the game is closed.
------------------------------------------------------------------------
+-- The results go to the clipboard as text when the world changes and when the game quits, never in
+-- between, so that they don't replace a screenshot. The frame after a copy isn't counted.
+
 local global   = _G
 local api      = global.api
 local pcall    = global.pcall
@@ -42,8 +26,8 @@ local table    = global.table
 local math     = global.math
 
 -- After module(...), bare global names resolve in the module table, not
--- _G (spec 2.56): every global this file uses is a local above. A Lua
--- error at this file's top level crashes the game at start-up (2.55).
+-- _G: every global this file uses is a local above. A Lua error at this
+-- file's top level crashes the game at start-up.
 local Pack = module(...)
 
 local VERSION     = "0.1.0"
@@ -55,7 +39,7 @@ local SCRIPT_KEY  = "game.gamescript"
 local MODE_KEY    = "gamehelpers.modehelper"
 
 -- Kept in a global table: a module file can run more than once during
--- start-up (spec 2.46), and a second run must not start over.
+-- start-up, and a second run must not start over.
 local S = global.FrameWatchState
 if type(S) ~= "table" then
 	S = { nFileRuns = 0, bEntryAdded = false, bSetup = false, tWrapped = {}, tHooks = {},
@@ -256,7 +240,7 @@ end
 
 -----------------------------------------------------------------------
 -- The wrappers: each new module table once (a table can be replaced
--- during start-up, 2.57); record in a pcall, call the original outside
+-- during start-up); record in a pcall, call the original outside
 -----------------------------------------------------------------------
 local function noteMode(oHelper)
 	local s = oHelper:GetCurrentModeName()
@@ -314,8 +298,8 @@ onFrame = function()
 end
 
 -----------------------------------------------------------------------
--- Registration: a small entry in the game's hook list (spec 4.1) with
--- Setup (after every pack has joined, 2.35) and Shutdown (the quit)
+-- Registration: a small entry in the game's hook list with Setup (after
+-- every pack has joined) and Shutdown (the quit)
 -----------------------------------------------------------------------
 pcall(hook, "at load")
 

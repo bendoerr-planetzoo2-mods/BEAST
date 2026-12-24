@@ -1,6 +1,5 @@
-// PageTest's park page (phase 4 plan 5d E1; Zoo Breeding Master release 1 plan B6). Test equipment, not a
-// product. A chip at the zoo's lower left, "PT-Z", opens BEAST page Zoo, a park page: the same Ping and log lines as the
-// hub pages (hub.js fill). No game imports at the top, so Node tests it.
+// PageTest on the park page: a chip at the zoo's lower left, "PT-Z", opens the page Zoo, filled as the hub pages are (hub.js
+// fill). No game imports at the top, so Node can test it.
 import { fill } from './hub.js';
 
 export const CHIP = 'PageTest_Zoo';

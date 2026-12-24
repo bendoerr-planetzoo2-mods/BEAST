@@ -1,21 +1,9 @@
------------------------------------------------------------------------
---  Database.PageTestLuaDatabase: PageTest 0.2.0, test equipment for
---  BEAST's mod pages (phase 4 plan 5d E1; Trade Center Master release 1
---  plan B4; Zoo Breeding Master release 1 plan B6). Not a product.
+-- PageTest: tries BEAST's mod pages, two on the hub page (One, Two) and one in a zoo (Zoo), and one
+-- setting of each type. Not for players.
 --
---  Declares two hub pages, One and Two, and a park page, Zoo. Its hub
---  script puts two chips, "PT-1" and "PT-2", at the end of the storage
---  panel's actions; each opens its page. Its park script puts a chip,
---  "PT-Z", at the zoo's lower left; it opens page Zoo. A page's Ping button sends "ping" to Lua; Lua answers
---  "pong" with the same text through handle.page(name):Send, and logs
---  both. A session checks: Esc and the X close the page only, the trade
---  centre's own back closes both, one page at a time, and the round trip
---  in BEAST's log. Three settings, one of each type, for BEAST's settings
---  page (TCM plan B5), opened from a page's gear; each change is logged.
---  No tick, no store.
---  State lives in the global PageTestState (BEAST spec 2.46).
---  Uninstall: delete Win64\ovldata\PageTest while the game is closed.
------------------------------------------------------------------------
+-- A page's Ping button sends "ping" to Lua. Lua logs it and answers "pong" with the same text. Each
+-- change of a setting is logged too.
+
 local global   = _G
 local pcall    = global.pcall
 local type     = global.type
@@ -73,7 +61,7 @@ local Entry = {
 				{ name = "Two", title = "PageTest - Two" },
 				{ name = "Zoo", title = "PageTest - Zoo", where = "park", width = 60 },
 			},
-			-- for BEAST's settings page (TCM plan B5): one of each type
+			-- for BEAST's settings page: one of each type
 			settings = {
 				{ key = "colour", type = "choice", options = { "red", "blue", "green" }, default = "red", help = "Colour" },
 				{ key = "count", type = "number", default = 3, min = 1, max = 9, help = "Count" },
@@ -86,7 +74,7 @@ local Entry = {
 		answer(handle, "One")
 		answer(handle, "Two")
 		answer(handle, "Zoo")
-		-- each change of its settings, logged: the session reads them in BEAST's log
+		-- each change of its settings, logged
 		if type(handle.settings) == "table" then
 			handle.settings.OnChange(function(sKey, v)
 				log("setting " .. tostring(sKey) .. " is now " .. tostring(v))

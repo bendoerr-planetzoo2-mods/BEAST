@@ -1,21 +1,20 @@
-// BEAST Console's panel and runner (phase 1 plan 9.18), a developer pack. console.js wires it to the page;
-// this file takes everything it uses from `env`, so Node can test it.
+// BEAST Console, for mod developers: a panel that runs JavaScript in the page. console.js connects this to the
+// page. Everything it needs comes in through env, so that Node can test it.
 //
-// A "JS" chip at the top right (left of BEAST Debug's) opens a panel at the bottom right, clear of the
-// Trading and Storage lists: a text box that runs a line of JS in the page (Enter or Run; Up and Down recall
-// earlier lines), the last lines of output, and Copy, which sends the whole output to Lua for the clipboard.
-// A line runs as an expression first, then as statements, inside an async function, so `await` works; the
-// helpers (helpers.js) and the console's own names are its parameters. If the page can't build code from
-// text, the console falls back to commands: a helper's name and its arguments ("dump .BEAST_rowBadges 3").
-// Closed, it runs nothing.
+// A "JS" button at the top right opens the panel at the bottom right. Enter or Run runs a line, and Up and Down
+// bring back earlier ones. Copy puts the whole output on the clipboard, through Lua.
+//
+// A line runs inside an async function, so `await` works. It can use the helpers (helpers.js) and the names in
+// OWN_HELP. If the page can't run code from text, the console takes only commands: a helper's name and its
+// arguments, such as "dump .BEAST_rowBadges 3".
 
 export const VERSION = '0.1.0';
 export const SHOW_LINES = 24;      // output lines on screen
-export const SHOW_CHARS = 300;     // one line on screen at most this long
+export const SHOW_CHARS = 300;     // characters of a line on screen
 export const KEEP_LINES = 3000;    // output lines kept for Copy
-export const KEEP_CHARS = 20000;   // one result kept at most this long
-export const COPY_MAX = 200000;    // characters in one copy, the newest kept
-export const RUN_MS = 10000;       // a line's promise is awaited this long
+export const KEEP_CHARS = 20000;   // characters kept of one result
+export const COPY_MAX = 200000;    // characters in one copy. The oldest are left out
+export const RUN_MS = 10000;       // how long to wait for a line's result
 export const HISTORY = 50;
 export const COPY_SHOW_MS = 4000;
 export const MAX_ITEMS = 50;       // array items and object keys shown
@@ -34,9 +33,8 @@ const COLORS = { in: '#9fd0ff', out: '#dfe7ef', log: '#b8c7d6', err: '#ff6b6b' }
 const PREFIX = { in: '> ', out: '', log: '', err: '! ' };
 const BOX = 'display:flex;position:absolute;z-index:9999;border-radius:0.4rem;'
     + 'background-color:rgba(18,28,38,0.94);color:#dfe7ef;font-size:0.8rem;';
-// under BEAST Debug's chip (right 1.5rem, top 9rem), outside a mod page's card (92vw wide, centred): at 7.5rem it sat over
-// the page's top-right corner (the TCM actions pane critique, F16). One layer under BEAST Debug's (9998): its open
-// panel, at the same place, draws over the chip, so its buttons stay pressable
+// Below BEAST Debug's button, and beside the card of a mod's page. One layer under BEAST Debug, so that its open
+// panel covers this button.
 const CHIP = `${BOX}z-index:9997;right:1.5rem;top:11rem;flex-direction:row;align-items:center;padding:0.3rem 0.7rem;`;
 const PANEL = `${BOX}right:1.5rem;bottom:3rem;width:52rem;flex-direction:column;padding:0.7rem 0.9rem;`;
 const ROW = 'display:flex;flex-direction:row;align-items:center;margin-top:0.4rem;';
@@ -59,7 +57,7 @@ function defaultDescribe(n) {
     return `<${String(n.tagName || n.nodeName).toLowerCase()}${cls}>`;
 }
 
-// a value as text: strings as they are at the top, elements in one line, objects a few levels deep
+// A value as text: objects a few levels deep, elements on one line
 export function format(v, opt = {}) {
     const describeNode = opt.describeNode || defaultDescribe;
     const seen = new Set();
@@ -142,8 +140,8 @@ function isSyntax(e) {
     return !!e && e.name === 'SyntaxError';
 }
 
-// the last ";" outside strings, comments and brackets, or -1 (a rough scan: a wrong cut only fails to compile,
-// and the line then runs as plain statements)
+// Where the last ";" is that isn't in a string, a comment or brackets, or -1. This is only a rough check: if it
+// is wrong, the code doesn't compile, and the line runs as plain statements.
 export function lastSemicolon(code) {
     let last = -1;
     let depth = 0;
@@ -229,7 +227,7 @@ export function createConsole(env) {
         }
     }
 
-    // everything, oldest first; each line run carries the page time it ran at
+    // The whole output, oldest first, with the page time of each line that was run
     function copyText() {
         const head0 = `BEAST Console ${VERSION}: ${state.lines.length} lines, eval: ${state.mode}, copied at page time ${secs(env.now())} s`;
         const body = state.lines.map(l => `${l.kind === 'in' ? secs(l.t) : ''}\t${PREFIX[l.kind]}${l.text}`);
@@ -277,8 +275,8 @@ export function createConsole(env) {
         return { ...helpers, log, copy, help, $_: state.last, S: state.S };
     }
 
-    // an expression; else statements returning the part after the last ";" ("S.r = first().el; dump(S.r)");
-    // else plain statements
+    // Try the line as an expression, then as statements that return the part after the last ";"
+    // ("S.r = first().el; dump(S.r)"), then as plain statements
     function compileLine(names, code) {
         const forms = [`return (async () => (${code}\n))();`];
         const cut = lastSemicolon(code);
@@ -371,7 +369,7 @@ export function createConsole(env) {
         input.value = state.histPos < n ? state.history[state.histPos] : '';
     }
 
-    // keys typed into the box stay there: the game's own key handlers listen on the window
+    // Keep the keys typed in the box from the game, which listens on the window
     function onKey(e) {
         const k = e.keyCode;
         if (k === KEY.ENTER || k === KEY.UP || k === KEY.DOWN || k === KEY.ESCAPE) {
@@ -401,7 +399,7 @@ export function createConsole(env) {
         try {
             input.focus();
         } catch (e) {
-            // clicking the box focuses it
+            // a click on the box still works
         }
     }
 
@@ -416,7 +414,7 @@ export function createConsole(env) {
         chip.style.display = 'flex';
     }
 
-    // can the page build code from text (new Function)? If not, commands only
+    // Whether the page can run code from text. If not, the console takes only commands.
     function detect() {
         try {
             state.mode = env.compile([], 'return 1')() === 1 ? 'Function' : 'commands';
@@ -445,7 +443,7 @@ export function createConsole(env) {
             try {
                 input.focus();
             } catch (e) {
-                // the click focuses it anyway
+                // the click itself focuses it
             }
         });
         const line = el('div', ROW);

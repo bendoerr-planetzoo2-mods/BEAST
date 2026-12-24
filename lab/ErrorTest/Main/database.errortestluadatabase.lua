@@ -1,15 +1,8 @@
------------------------------------------------------------------------
---  Database.ErrorTestLuaDatabase: ErrorTest 0.1.0, test equipment for
---  BEAST's server errors (phase 4 plan 5d E7; Trade Center Master
---  release 1 plan B1). Not a product.
+-- ErrorTest: tries BEAST's server errors. Not for players.
 --
---  Two listeners on the mod's handle, each writing a line to BEAST's log
---  for every franchise server error it hears: its name (or code) and its
---  request type, with the count so far. A session that meets a refusal
---  (a listing the server won't take) reads both lines in BEAST Console.
---  No tick, no store, no page.
---  State lives in the global ErrorTestState (BEAST spec 2.46).
------------------------------------------------------------------------
+-- Two listeners on the mod's handle each log every franchise server error they hear: its name or
+-- code and its request type, with the count so far.
+
 local global   = _G
 local pcall    = global.pcall
 local type     = global.type

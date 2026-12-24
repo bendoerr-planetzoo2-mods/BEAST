@@ -1,14 +1,8 @@
------------------------------------------------------------------------
---  Database.SettingsTestLuaDatabase: SettingsTest 0.1.0, test equipment
---  for BEAST's settings (phase 4 plan 5d E4; Trade Center Master release
---  1 plan B2). Not a product.
+-- SettingsTest: one setting of each type. Not for players.
 --
---  Declares one setting of each type and logs to BEAST's log what its
---  handle reads at registration (its own values and BEAST's action
---  pause), then each change it hears, its own and BEAST's. A session reads
---  the lines in BEAST Console; the settings page (step B5) makes the
---  changes. No tick, no store, no page.
------------------------------------------------------------------------
+-- It logs what its handle reads as it registers, its own values and BEAST's actionPause, and then
+-- each change of either.
+
 local global   = _G
 local pcall    = global.pcall
 local type     = global.type

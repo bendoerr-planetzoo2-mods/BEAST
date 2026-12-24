@@ -1,15 +1,9 @@
------------------------------------------------------------------------
---  Database.ParkTickLuaDatabase: ParkTick 0.1.0, test equipment for
---  BEAST phase 4 step A0's park guard (plan 3.12; session S24). Not a
---  product.
+-- ParkTick: a tick with where = "park" that only counts its calls. Not for players.
 --
---  One tick, where = "park", that only counts its calls. BEAST's log gets
---  a line every 600 calls and one at each world event, with the count so
---  far, so S24 can see where park ticks ran and where they stopped:
---  Trading & Storage from a park, Exit to Main Menu over the kept park,
---  and the quit. Nothing every frame; no store, no page.
---  State lives in the global ParkTickState (BEAST spec 2.46).
------------------------------------------------------------------------
+-- It logs the count every 600 calls and at each world event, to show where park ticks run and where
+-- they stop: in Trading & Storage opened from a park, in the main menu over a park that stays
+-- loaded, and when the game quits.
+
 local global   = _G
 local pcall    = global.pcall
 local type     = global.type

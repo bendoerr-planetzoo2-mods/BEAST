@@ -1,57 +1,30 @@
-// BEAST's data layer for the hub lists, the logic (spec 4.17; phase 2 plan step 5, deviation 9.8). data.js wires it
-// to the game's DataStore and the page's frames; this file takes everything it uses from `env`, so Node can test it.
+// BEAST's data layer: read the animal lists in Trading & Storage once, for all mods. data.js connects
+// it to the game, and says how a mod uses it. Everything it needs comes in through env, so that Node can
+// test it.
 //
-// One read of each hub list (Trading's Market list, Storage), shared by every mod, so the game is asked once, not
-// once per mod (4.17):
-//  - BEAST listens to each list's children (one DataStore listener a list) from the first time a mod asks for it.
-//    Step 6's survey (2026-12-05) found how the lists change. No single change event comes after the first: every
-//    sort, filter, page and refresh removes every row, then adds every row, the Market's adds 0.5-1.3 s after its
-//    removes. Values that change in place (an age, a countdown) fire nothing. Only the shown tab's list has rows.
-//  - So any burst of events is one list change. A new epoch starts at the burst's first event. A list with rows is
-//    read once a page frame has passed with no event. An empty list counts as closed (read as no rows) only after
-//    EMPTY_MS with no event: the Market's list is empty for up to 1.27 s in every redraw (5 samples), and until
-//    then nothing read before is dropped. Each burst of adds came within 1 ms on the Market and
-//    4 ms on Storage, so one frame. A change during a read starts a new epoch and a new
-//    read: a list's rows are never a mix of two orders.
-//  - The read goes in slices of at most SLICE_MS a page frame (plan 3.7), one getValues a row (lab x14, 2.66),
-//    plus one getValue per path field (a gene's value is in a child context).
-//  - A row is keyed by its values, not its `id`. The survey found `id` is the row's slot ("0", "1", ...: it stays
-//    with the position after a sort), and the row has no animal id. The key is species, name, gender, the four
-//    gene values, the colour morph and the source (KEY_FIELDS); a repeat within one read gets "#2", "#3", ... in
-//    read order. So a row keeps its key when a sort moves it. Known limits (plan 9.8 a): true twins can swap
-//    ordinals when a sort swaps them, and a rename reads as one animal gone and one new. Unreadable rows and key
-//    fields the game doesn't give are reported once; a list none of whose rows can be keyed is not used (no
-//    `complete`; tried again REREAD_MS later), since keys made of nothing would follow the slot again.
-//  - Every list with rows is read again every REREAD_MS (values that change in place; phase 1's REWORK_MS), the
-//    whole list, in slices. That costs about 11 ms every 10 s for 250 rows (2.66), spread over frames.
-//  - The page gets no event when it ends, and the hub page outlives a trip to the park (survey A5). So the
-//    listeners live as long as the page; stop() releases each once, guarded (the game's releaseListener throws
-//    on an unknown id).
-//
-//   import { subscribe, rows } from '/js/beast/data.js';
-//   const off = subscribe('storage', ['maturity', 'genetics/longevity/value'], ({ epoch, complete, changed }) => {
-//       if (!complete) return;                 // a new epoch has begun: the rows so far are this epoch's, not all
-//       const { rows: list } = rows('storage'); // every row, in list order: { key, slot, context, values }
-//       ...                                     // changed: the keys whose values are new since their last read
-//   }, 'GeneLensMaster');
-//
-// A field is a property of the row (`maturity`), or a path to a child context's property (`genetics/longevity/
-// value`). Values are as the game gives them: names and species are the game's text tokens
-// ("[STRING_LITERAL:Value=|Mablevi|]", "[Animal_Cheetah]"), genes are fractions.
+// How the game's lists work:
+// - Every sort, filter, new page or refresh removes all rows and then adds all rows, on the Market up to
+//   1.3 s later. So a list is read when a page frame has passed without an event, a change during a read
+//   starts it again, and an empty list is read as having no rows only after EMPTY_MS.
+// - Values that change in place, such as an age, send no event. So a list is also read again every
+//   REREAD_MS.
+// - A row has no animal ID: its `id` is its position. So a row's key is made of KEY_FIELDS, with "#2",
+//   "#3" and so on for equal rows. A row keeps its key when the list is sorted, but identical twins can
+//   swap keys, and a renamed animal counts as a new one.
 
 export const SCREENS = {
     market: ['hubAnimalsData', 'animalMarketData', 'list'],
     storage: ['hubAnimalsData', 'animalStorageData', 'list'],
 };
-export const SLICE_MS = 3;            // plan 3.7: the data layer's slice of a page frame
-export const EMPTY_MS = 3000;         // an empty list counts as closed after this long with no event (plan 9.8 b)
-export const REREAD_MS = 10000;       // a list with rows is read again this often (values that change in place)
-export const CHECK_MS = 1000;         // how often a re-read is looked for
-export const MAX_ERRORS = 3;          // a subscriber is dropped after this many errors
-export const STATS_MS = 10000;        // its timing reported this often (C14; S21 runbook 2.3)
-export const ROW_WINDOW = 4;          // a slice judges the next row by the slowest of the last this many (phase 4 5a c)
+export const SLICE_MS = 3;            // ms of reading per page frame
+export const EMPTY_MS = 3000;         // an empty list is read as having no rows after this long without an event
+export const REREAD_MS = 10000;       // a list with rows is read again this often
+export const CHECK_MS = 1000;         // how often to check whether a list is due
+export const MAX_ERRORS = 3;          // then a subscriber is dropped
+export const STATS_MS = 10000;        // how often the timing is reported
+export const ROW_WINDOW = 4;          // how many rows' read times to remember
 const GENE_FIELDS = ['genetics/size/value', 'genetics/longevity/value', 'genetics/fertility/value', 'genetics/immunity/value'];
-// the values a row's key is made of, per list (plan 9.8 a): the source has a different name on each
+// What a row's key is made of. The source has a different name in each list.
 export const KEY_FIELDS = {
     market: ['species', 'name', 'gender', ...GENE_FIELDS, 'colormorphLabel', 'auctionSource'],
     storage: ['species', 'name', 'gender', ...GENE_FIELDS, 'colormorphLabel', 'source'],
@@ -65,7 +38,7 @@ function contextKey(ctx) {
     return Array.isArray(ctx) ? ctx.join('/') : String(ctx);
 }
 
-// a field as read: a property of the row, or a path to a child context's property
+// A field is a property of the row, or a path to a property of a child context
 function parseField(f) {
     const parts = String(f).split('/');
     if (parts.length === 1) return { name: f, plain: true };
@@ -81,30 +54,26 @@ function same(a, b) {
 // env: { ds: { getValues(ctx, names), getValue(ctx, prop), listen(ctx, fn(kind, childOrChildren, index)) -> id,
 //        release(id) }, now, requestFrame, setInterval, clearInterval, report(mod, status, text) }
 export function createData(env) {
-    const lists = new Map();          // screen -> its state, from the first time it is asked for
+    const lists = new Map();          // 'market' or 'storage' -> its state
     const stats = { epochs: 0, reads: 0, rereads: 0, rows: 0, slices: 0, sliceMs: 0, sliceMax: 0, readMs: 0, errors: 0,
         unreadable: 0, unkeyed: 0, subMs: 0, gates: 0 };
     let frameAsked = false;
     let checkTimer = null;
     let stopped = false;
-    // the 10 s timing window, reported to Lua under its own status (BEAST datatiming), so its frame count stays
-    // apart from the row helper's
-    // Subscribers (mods' code) are timed apart from the slices: a slice is the data layer's own work and its 3 ms
-    // budget
+    // The timing since the last report. It has its own status (datatiming), because Lua counts the game
+    // frames between two reports of one status, and rowcore.js reports too. subMs is the mods' own code, and
+    // isn't part of sliceMs.
     const fresh = () => ({ since: env.now(), reads: 0, rereads: 0, rows: 0, sliceMs: 0, sliceMax: 0, subMs: 0, subMax: 0, subMod: '',
         rowReadMax: 0, sliceMaxRows: 0, sliceMaxReadMs: 0 });
     let win = fresh();
-    let subInFrame = 0;                // subscriber time inside this frame's slices, taken out of the slice
-    let frameRows = 0;                 // rows read in this frame's slices, and their reads' time (S24 10.8 b)
+    let subInFrame = 0;                // ms that mods' code took during this frame's reading
+    let frameRows = 0;                 // rows read in this frame, and the ms that took
     let frameReadMs = 0;
-    // The slice stops before a row that would pass SLICE_MS, judged by the slowest of the last ROW_WINDOW rows' read
-    // times (not a mean, so one slow row doesn't hold the budget down for the rest of the read, only for ROW_WINDOW
-    // rows); each slice reads at least one row, so a slow row can't stall the read. S21 saw slices of 3.0-3.8 ms
-    // against 3, because the check came only before each row (plan 12.3 a); S23 saw 3.3-4.0 ms
-    // when a row was slower than the last one alone (phase 4 plan 5a c)
-    const recentRows = [];             // the last ROW_WINDOW rows' read times
-    // Lua's hub-open / hub-close (phase 4 plan 5a a): while the hub is closed every list idles. The hub page stays
-    // loaded in a park and keeps its rows (S23 4a, spec 2.88), so row presence alone kept Storage being re-read there
+    // The read times of the last ROW_WINDOW rows. The next row is expected to take as long as the slowest of
+    // them, so that a slice can stop before it passes SLICE_MS.
+    const recentRows = [];
+    // Set by gate(). The hub page stays loaded in a park and keeps its rows, so without this BEAST would keep
+    // reading them there.
     let hubOpen = true;
 
     function noteRow(ms) {
@@ -128,28 +97,28 @@ export function createData(env) {
             screen,
             context: ctx,
             listener: null,
-            children: [],             // the list's child contexts, kept from its events (as DataStoreCollection does)
+            children: [],             // the rows' contexts, kept up to date from the list's events
             epoch: 0,
-            pending: false,           // a change came; the read waits for a frame with no event
+            pending: false,           // the list has changed, and waits for a frame without an event
             eventSeen: false,         // an event came since the last frame
-            eventAt: -Infinity,       // when the last event came
+            eventAt: -Infinity,
             keyFields: KEY_FIELDS[screen],
-            reading: null,            // { epoch, reread, i, rows, seen, changed, t0 }
-            rows: [],                 // this epoch's rows, in list order (complete or not)
-            byContext: new Map(),     // a row's context key (its slot) -> that row, in this epoch (rowAt)
+            reading: null,            // the read under way (startRead)
+            rows: [],                 // this epoch's rows so far, in the list's order
+            byContext: new Map(),     // context key -> row, for rowAt
             complete: false,
-            byKey: new Map(),         // key -> the row as last read (rows in the list now)
-            readAt: -Infinity,        // when the last read of this list ended
-            retry: false,             // the last read couldn't be keyed: read again REREAD_MS later
-            problem: null,            // the last problem told (tellProblems)
-            fields: new Map(),        // field name -> parsed; the key's fields always
+            byKey: new Map(),         // key -> row, from the last finished read
+            readAt: -Infinity,        // when the last read ended
+            retry: false,             // no row of the last read had a key: try again after REREAD_MS
+            problem: null,            // the last problem reported, so that it isn't repeated
+            fields: new Map(),        // field name -> parsed field. Always has the key's fields
             subs: new Set(),
         };
         for (const f of st.keyFields) st.fields.set(f, parseField(f));
         lists.set(screen, st);
         attach(st);
         if (checkTimer === null) {
-            win = fresh();                 // the first window starts with the first list, not at import
+            win = fresh();                 // start timing with the first list, not when the page loads
             checkTimer = env.setInterval(checkRereads, CHECK_MS);
         }
         return st;
@@ -164,7 +133,6 @@ export function createData(env) {
         }
     }
 
-    // ----- the list's events -----
     function onChildren(st, kind, children, index) {
         if (stopped) return;
         try {
@@ -176,8 +144,7 @@ export function createData(env) {
             } else if (kind === 'Removed') {
                 let at = typeof index === 'number' ? index : -1;
                 if (at < 0 || at >= st.children.length || contextKey(st.children[at]) !== contextKey(children)) {
-                    // the survey's removes come highest slot first with index -1, so look from the end: one
-                    // compare each, not a walk of the list
+                    // The game removes the last row first and gives index -1, so search from the end
                     const k = contextKey(children);
                     at = -1;
                     for (let i = st.children.length - 1; i >= 0; i--) {
@@ -200,8 +167,8 @@ export function createData(env) {
         askFrame();
     }
 
-    // a new epoch, and this epoch's rows start empty (byKey stays: a row read before and read again in this epoch
-    // counts as changed only if its values did); once per burst of list events
+    // The list has changed: start a new epoch without rows, once for each burst of events. byKey stays, so
+    // that a row counts as changed only if its values are different.
     function newEpoch(st) {
         if (st.pending) return;
         st.pending = true;
@@ -214,10 +181,8 @@ export function createData(env) {
         notify(st, { epoch: st.epoch, complete: false, changed: [] });
     }
 
-    // whether the list's screen has rows on screen (the row helper says, after its scans). A list not shown isn't
-    // re-read every REREAD_MS: in a park the hub page kept re-reading Storage's 104 rows (S21 9.3). Shown again, it
-    // starts a new epoch and reads afresh, so subscribers see it incomplete until rows read now land, and Gene Lens's
-    // star and dim never act on rows from before (plan 12.3 d)
+    // rowcore.js says whether the list's rows are on screen. While they aren't, the list isn't read again
+    // every REREAD_MS. Shown again, it starts a new epoch, so that mods don't act on old rows.
     function shown(screen, isShown) {
         const st = lists.get(screen);
         if (!st || stopped) return;
@@ -228,18 +193,15 @@ export function createData(env) {
         askFrame();
     }
 
-    // ----- reading, in slices -----
     function askFrame() {
         if (frameAsked || stopped) return;
         frameAsked = true;
         env.requestFrame(frame);
     }
 
-    // Lua's hub-open (true) and hub-close (false), through beast.js (phase 4 plan 5a a). Closed: no read or re-read
-    // runs, and a read under way is dropped (list events still keep the children and start epochs). Open again: each
-    // list with rows that is shown starts a new epoch and reads afresh, as shown() does, so subscribers never act on
-    // rows from before the park. hub-open also comes at the main menu, at start-up and on Exit to Main Menu over a
-    // kept park, where no list has rows: row presence still idles them inside the gate
+    // Lua's hub-open (true) and hub-close (false), through beast.js. While the hub is closed nothing is read.
+    // When it opens, each list with rows that is shown starts a new epoch. hub-open also comes at the main menu, where
+    // no list has rows, so nothing is read there either.
     function gate(open) {
         if (stopped) return;
         const next = open !== false;
@@ -270,12 +232,11 @@ export function createData(env) {
         for (const st of lists.values()) {
             if (st.pending) {
                 if (st.eventSeen) {
-                    st.eventSeen = false;          // still changing: wait for a frame with no event
+                    st.eventSeen = false;          // still changing
                     more = true;
                     continue;
                 }
-                // empty: maybe mid-redraw (the Market's adds come up to 1.27 s after its removes), so it counts
-                // as closed only after EMPTY_MS with no event
+                // The game may have removed the rows and not added them yet
                 if (!st.children.length && t0 - st.eventAt < EMPTY_MS) {
                     more = true;
                     continue;
@@ -295,7 +256,7 @@ export function createData(env) {
             if (ms > stats.sliceMax) stats.sliceMax = ms;
             win.sliceMs += ms;
             if (ms > win.sliceMax) {
-                // the slowest slice split: its rows and their reads; the rest is the slice's own work (S24 10.8 b)
+                // How much of the slowest slice was spent reading its rows
                 win.sliceMax = ms;
                 win.sliceMaxRows = frameRows;
                 win.sliceMaxReadMs = frameReadMs;
@@ -316,15 +277,15 @@ export function createData(env) {
         }
     }
 
-    // reads rows until the slice is spent; true while rows are left
+    // Read rows until the slice's time is used up. Returns true while rows are left.
     function readSlice(st, frameStart) {
         const r = st.reading;
         const plain = [];
         const paths = [];
         for (const f of st.fields.values()) (f.plain ? plain : paths).push(f);
         const sliceStart = env.now();
-        // the one-row guarantee is per list, while frameStart is the frame's: a second list reading in the same frame
-        // still gets its row past the budget. Accepted: only the shown tab's list has rows (2.36)
+        // Read at least one row, so that a slow row can't stop the list. With two lists in one frame that can
+        // pass SLICE_MS, but only the open tab's list has rows.
         let sliceRows = 0;
         while (r.i < st.children.length) {
             if (sliceRows > 0 && env.now() - frameStart + rowEstimate() > SLICE_MS) break;
@@ -339,13 +300,13 @@ export function createData(env) {
             sliceRows += 1;
             r.nRead += 1;
             r.i += 1;
-            // a row with no key field is never handed out: its key would be its slot again
+            // The row has no key field, so its key would only be its position
             if (row === null) continue;
             r.rows.push(row);
             const old = st.byKey.get(row.key);
             if (!old || !sameValues(old.values, row.values)) r.changed.push(row.key);
             if (!r.reread) {
-                st.rows = r.rows;                    // the epoch's rows grow as they are read
+                st.rows = r.rows;                    // rows() gives these while the read goes on
                 st.byContext.set(contextKey(ctx), row);
             }
         }
@@ -355,8 +316,7 @@ export function createData(env) {
         return false;
     }
 
-    // a failed read, or a key field the game didn't give, is counted on the read (finishRead tells it): a row
-    // with no key field would otherwise be keyed by its slot through the "#n" ordinal
+    // Read one row. Returns null if the game gave none of its key fields. Counts problems for tellProblems.
     function readRow(st, r, ctx, slot, plain, paths) {
         const values = {};
         let got;
@@ -393,12 +353,12 @@ export function createData(env) {
         const base = st.keyFields.map(f => String(values[f])).join('|');
         const n = (r.seen.get(base) || 0) + 1;
         r.seen.set(base, n);
-        // frozen: every mod reads the same record, so none may write it. The context is a frozen
-        // copy: the list's own array keys its slots
+        // Frozen, because all mods get the same object. The context is a copy, so that the game's own array
+        // isn't frozen.
         return Object.freeze({ key: n === 1 ? base : `${base}#${n}`, slot, context: Object.freeze(ctx.slice()), values: Object.freeze(values) });
     }
 
-    // a read's problems, told once until they change (a re-read every 10 s would repeat them)
+    // Report a read's problems, once until they change
     function tellProblems(st, r) {
         const names = [...r.missing.keys()].sort();
         const sig = `${r.failed ? 'unreadable' : ''}|${names.join(',')}`;
@@ -430,8 +390,8 @@ export function createData(env) {
         if (r.failed) stats.unreadable += r.failed;
         tellProblems(st, r);
         if (r.nRead && r.keyless === r.nRead) {
-            // a list BEAST can't key is not a list it has read: no notice, and the keyed state
-            // stays. A new epoch's read is tried again REREAD_MS later, or at the list's next change
+            // No row had a key, so don't use this read or tell the mods. The list is read again after REREAD_MS, or
+            // when it changes.
             stats.unkeyed += 1;
             if (!r.reread) {
                 st.rows = [];
@@ -448,16 +408,16 @@ export function createData(env) {
         const byKey = new Map();
         for (const row of r.rows) byKey.set(row.key, row);
         st.byKey = byKey;
-        // a re-read tells only when something changed; a new epoch's read always ends with a notice
+        // After reading a list again, tell the mods only if something changed
         if (!r.reread || r.changed.length) notify(st, { epoch: st.epoch, complete: true, changed: r.changed });
     }
 
-    // every CHECK_MS: a list with rows, read REREAD_MS ago and quiet since, is read again; so is one whose last
-    // read couldn't be keyed (then as a new epoch's read)
+    // Every CHECK_MS: report the timing if it is due, and read lists again that were read REREAD_MS ago
     function checkRereads() {
         if (stopped) return;
         const t = env.now();
-        // a quiet window isn't reported: it stays open, so the next report covers the game frames since the last one
+        // With nothing to report, keep the window open, so that the next report covers all game frames since the
+        // last one
         if (t - win.since >= STATS_MS && (win.reads || win.rereads || win.sliceMs > 0 || win.subMs > 0)) {
             env.report('BEAST', 'datatiming', `window=${(t - win.since).toFixed(0)} reads=${win.reads} rereads=${win.rereads}`
                 + ` rows=${win.rows} sliceMs=${win.sliceMs.toFixed(3)} sliceMax=${win.sliceMax.toFixed(3)}`
@@ -475,7 +435,6 @@ export function createData(env) {
         }
     }
 
-    // ----- subscribers -----
     function notify(st, info) {
         for (const s of [...st.subs]) {
             if (!st.subs.has(s)) continue;
@@ -491,7 +450,7 @@ export function createData(env) {
                     env.report(s.mod, 'fail', `data layer (${st.screen}) subscriber dropped after ${MAX_ERRORS} errors`);
                 }
             }
-            // the subscriber's time, the mod's own, apart from the slice it ran in
+            // The mod's own time, not the slice's
             const d = env.now() - ts;
             if (d > 0) {
                 subInFrame += d;
@@ -512,7 +471,7 @@ export function createData(env) {
             st.fields.set(f, parseField(f));
             added = true;
         }
-        // rows already read lack the new field: read the list again (same epoch; every row then counts as changed)
+        // The rows read so far don't have the new fields, so read the list again
         if (added && (st.complete || st.reading) && !st.pending) {
             startRead(st, st.complete);
             askFrame();
@@ -531,8 +490,8 @@ export function createData(env) {
         return () => { st.subs.delete(s); };
     }
 
-    // the row in a slot (its context key, `…/list/animal_<slot>`), as this epoch read it; null before it is read.
-    // The row helper asks this for each row element (step 7): the slot is all the element knows
+    // The row with this context key in this epoch, or null if it hasn't been read yet. For rowcore.js, which
+    // knows only the context key of a row on the page.
     function rowAt(screen, ctxKey) {
         const st = lists.get(screen);
         if (!st || stopped) return null;
@@ -542,11 +501,12 @@ export function createData(env) {
     function rows(screen) {
         const st = list(screen);
         if (!st) return { rows: [], complete: false, epoch: 0 };
-        // a copy of the list: a mod may sort or filter its own, and the records themselves are frozen
+        // A copy, so that a mod can sort or filter it
         return { rows: st.rows.slice(), complete: st.complete, epoch: st.epoch };
     }
 
-    // the page's end, or BEAST switching the layer off: every listener released once, guarded
+    // Stop reading, and release each listener once: the game throws on an unknown ID. Returns how many were
+    // released.
     function stop() {
         if (stopped) return 0;
         stopped = true;
@@ -567,7 +527,7 @@ export function createData(env) {
         if (checkTimer !== null) {
             try {
                 env.clearInterval(checkTimer);
-            } catch (e) { /* gone with the page */ }
+            } catch (e) { /* the page is gone */ }
             checkTimer = null;
         }
         return n;

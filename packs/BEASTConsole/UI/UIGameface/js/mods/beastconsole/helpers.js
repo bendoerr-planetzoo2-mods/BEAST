@@ -1,20 +1,20 @@
-// BEAST Console's helpers (phase 1 plan 9.18): the names a console line can use, beside the console's own
-// (log, copy, help, $_, S). Everything comes from `env`, so Node tests them on a fake page.
+// The helpers that a line in BEAST Console can use. HELP describes them. Everything they need comes in through
+// env, so that Node can test them.
 //
-// Row helpers read the Trading and Storage lists as the game draws them: each row (MarketAnimalListItem),
-// its name column (where BEAST's badge box sits, spec 4.7), the box and each mod's badge in it.
+// The row helpers read the rows in Trading & Storage as they are on the screen: each row, its name column, and
+// BEAST's box there with the mods' badges.
 
 export const ROW = '.MarketAnimalListItem_root';
 export const HOST = '.ListItem_labelContainer';
 export const BOX = '.BEAST_rowBadges';
-export const VIEWPORT_CLASS = 'Repeater_root';    // the game's list (Repeater.js): rows outside it aren't shown
+export const VIEWPORT_CLASS = 'Repeater_root';    // the game's list. Rows outside it can't be seen
 export const DUMP_NODES = 400;
 export const TEXT_CHARS = 40;
 export const STYLE_PROPS = ['display', 'position', 'visibility', 'opacity', 'color', 'font-size', 'width', 'height', 'transform', 'overflow'];
 export const LEAF_PROPS = ['color', 'opacity', 'visibility', 'font-size', 'width', 'height'];
 export const DEBUG_TOOLS = '/js/common/debug/DebugToolImports.js';
 export const INSPECTOR = 'Toggle Div Visualiser';
-// Frontier's debug actions the console won't run, and why
+// The game's debug actions that the console won't run, and why
 export const REFUSED = {
     'Toggle Render Visualiser': 'it sets preact.options.afterUpdate to its own function, and to undefined when hidden, '
         + "so BEAST's row helper loses its hook",
@@ -98,7 +98,7 @@ export function createHelpers(env) {
         return `${s}>`;
     }
 
-    // one line a node, two spaces of indent a level (the console turns indent into padding)
+    // One line per node, indented two spaces per level
     function dump(x, depth = 4) {
         const e = node(x);
         if (!e) return String(e);
@@ -158,7 +158,7 @@ export function createHelpers(env) {
         }
     }
 
-    // the Repeater places each row with an inline transform on the row or a parent
+    // The game places each row with a transform, on the row itself or on a parent
     function transformOf(rowEl) {
         for (let n = rowEl, i = 0; n && i < 4; n = n.parentNode, i++) {
             if (n.style && n.style.transform) return n.style.transform;
