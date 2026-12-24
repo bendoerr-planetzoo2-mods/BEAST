@@ -54,7 +54,6 @@ local function game(tPacks)
 		tNames[#tNames + 1] = p[1]
 	end
 	G.start(tNames)
-	api.input = { CopyToClipboard = function(s) G.sClipboard = s end }
 	return require("BEAST.Settings")
 end
 
@@ -108,26 +107,17 @@ tDisk = G.savePlayer()
 check(tDisk.BEAST._settings.Gone == "x=1", "a mod that isn't registered keeps its saved text")
 check(tDisk.BEAST._settings.Tcm == "priceRule=fixed; recommendedPct=-3; quiet=false", "the registered mod's text is written again")
 
--- A mod's settings can be copied, pasted and forgotten
-fire(oHub, "BEAST_SettingsCopy", "Tcm")
-check(G.sClipboard == "BEAST settings Tcm: priceRule=fixed; recommendedPct=-3; quiet=false", "Copy puts the mod's settings on the clipboard")
-check(done(oHub).ok == true and done(oHub).op == "Copy", "the page is told it worked")
-fire(oHub, "BEAST_SettingsForget", "Tcm")
-check(Settings.Get("Tcm", "priceRule") == "recommended" and done(oHub).ok == true, "Forget goes back to the defaults")
+-- A mod's settings can be reset
+tHeard = {}
+fire(oHub, "BEAST_SettingsReset", "Tcm")
+check(Settings.Get("Tcm", "priceRule") == "recommended" and Settings.Get("BEAST", "actionPause") == 2.5, "Reset puts one mod's settings back to their defaults")
+check(done(oHub).ok == true and done(oHub).op == "Reset", "the page is told it worked")
+check(table.concat(tHeard, ",") == "priceRule=recommended", "the mod hears the value that changed")
 G.advance(QUIET_FRAMES + 2)
 tDisk = G.savePlayer()
-check(tDisk.BEAST._settings.Tcm == nil and tDisk.BEAST._settings.BEAST == "actionPause=2.5", "the next save drops the forgotten settings")
-fire(oHub, "BEAST_SettingsPaste", "Tcm\t  BEAST settings Tcm: priceRule=fixed; recommendedPct=12; quiet=maybe")
-check(Settings.Get("Tcm", "priceRule") == "fixed" and Settings.Get("Tcm", "recommendedPct") == 12, "Paste takes back what Copy copied")
-check(done(oHub).ok == true and done(oHub).why == "left out: quiet", "the page is told what Paste left out")
-fire(oHub, "BEAST_SettingsPaste", "Tcm\tBEAST settings Other: priceRule=fixed")
-check(done(oHub).ok == false and done(oHub).why == "these are Other's settings, not Tcm's", "another mod's text is refused")
-fire(oHub, "BEAST_SettingsPaste", "Tcm\trecommendedPct=7")
-check(Settings.Get("Tcm", "recommendedPct") == 7, "Paste also takes settings without the heading")
-fire(oHub, "BEAST_SettingsPaste", "Tcm\tnonsense")
-check(done(oHub).ok == false and done(oHub).why == "no setting of Tcm's in the text", "text without any setting is refused")
-fire(oHub, "BEAST_SettingsCopy", "Nobody")
-check(done(oHub).ok == false, "Copy is refused for a mod without settings")
+check(tDisk.BEAST._settings.Tcm == nil and tDisk.BEAST._settings.BEAST == "actionPause=2.5", "the next save drops the reset settings")
+fire(oHub, "BEAST_SettingsReset", "Nobody")
+check(done(oHub).ok == false and done(oHub).why == "no settings for Nobody", "Reset is refused for a mod without settings")
 
 -- Dropped and skipped mods keep their saved settings
 local tKeep = { BEAST = { _settings = { Tcm = "priceRule=fixed; recommendedPct=12; quiet=true" } } }
@@ -168,11 +158,11 @@ G.loadPlayer({ BEAST = { _settings = { Tcm = "quiet=true" } } })
 check(Settings.Get("Tcm", "quiet") == true and Settings.Get("Tcm", "recommendedPct") == -3, "a setting that isn't in the text gets its default")
 check(Settings.Get("BEAST", "actionPause") == 1.5, "so does BEAST's")
 
--- Forgetting the last changed value leaves nothing in the profile
+-- Resetting the last changed value leaves nothing in the profile
 Settings = game({ { "Tcm", mod("Tcm") } })
 G.loadPlayer({ BEAST = { _settings = { Tcm = "quiet=true" } } })
 oHub = hubPage()
-fire(oHub, "BEAST_SettingsForget", "Tcm")
+fire(oHub, "BEAST_SettingsReset", "Tcm")
 G.advance(QUIET_FRAMES + 2)
 tDisk = G.savePlayer()
 check(tDisk.BEAST == nil or tDisk.BEAST._settings == nil, "with every value at its default the key is removed, not left empty")

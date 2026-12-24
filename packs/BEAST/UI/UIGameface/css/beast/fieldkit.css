@@ -578,7 +578,8 @@
   background-color: var(--pink);
   color: var(--white);
 }
-.BEAST_setNumber, .BEAST_setPaste {
+.BEAST_setNumber {
+  width: 7rem;
   height: 1.6666666667rem;
   padding: 0 0.5555555556rem;
   margin-right: 0.5555555556rem;
@@ -598,12 +599,6 @@
   background-color: var(--white);
   color: var(--brown);
   font-size: 1em;
-}
-.BEAST_setNumber {
-  width: 7rem;
-}
-.BEAST_setPaste {
-  width: 18rem;
 }
 .BEAST_setRange, .BEAST_setResult {
   color: rgba(var(--brown-triplet), 0.45);
