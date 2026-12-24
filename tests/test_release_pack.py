@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -349,6 +350,57 @@ class Notes(unittest.TestCase):
         rc, out, _ = run(["notes", "--build-json", str(tmp / "build.json"), "--footer"])
         self.assertEqual((rc, out), (0, rp.render_release_footer(notes_build("BEAST"))))
         self.assertEqual(run(["notes", "--build-json", str(tmp / "missing.json")])[0], 2)
+
+
+class NotesConfig(unittest.TestCase):
+    """tools/release-notes.json sorts PRs by the gitmoji that starts the title."""
+
+    def setUp(self):
+        path = Path(HERE, "..", "tools", "release-notes.json")
+        self.config = json.loads(path.read_text(encoding="utf-8"))
+
+    def category(self, title):
+        hits = []
+        for cat in self.config["categories"]:
+            for rule in cat["rules"]:
+                self.assertEqual(rule["on_property"], "title")
+                # The action makes a rule's RegExp with flags "gu" unless told; "g" makes test() stateful.
+                self.assertEqual(rule["flags"], "u")
+                if re.search(rule["pattern"], title):
+                    hits.append(cat["title"])
+        return hits
+
+    def test_notes_config_categories(self):
+        want = {
+            "\u2728 Add": "## \u2728 New",
+            "\U0001F41B Fix": "## \U0001F41B Fixes",
+            "\U0001F691\ufe0f Fix": "## \U0001F41B Fixes",
+            "\U0001F484 Look": "## \U0001F484 Look and feel",
+            "\U0001F371 Look": "## \U0001F484 Look and feel",
+            "\U0001F6B8 Look": "## \U0001F484 Look and feel",
+            "\u26a1\ufe0f Speed": "## \u26a1\ufe0f Faster",
+            "\u26a1 Speed": "## \u26a1\ufe0f Faster",
+            "\U0001F4DD Docs": "## \U0001F4DD Docs",
+            "\U0001F4C4 Docs": "## \U0001F4DD Docs",
+        }
+        for title, cat in want.items():
+            with self.subTest(title=title):
+                self.assertEqual(self.category(title), [cat])
+        for title in ("\u267b\ufe0f Refactor", "\u2697\ufe0f Try", "\U0001F4A1 Comment", "\u2b06\ufe0f Bump",
+                      "\U0001F477 CI", "Z3: plain", "Fix \u2728 later"):
+            with self.subTest(title=title):
+                self.assertEqual(self.category(title), [])
+
+    def test_notes_config_shape(self):
+        self.assertNotIn("tag_resolver", self.config)  # fromTag is always passed
+        self.assertEqual(self.config["template"],
+                         "#{{CHANGELOG}}\n\n## \U0001F527 Under the hood\n\n#{{UNCATEGORIZED}}")
+        # The action runs in COMMIT mode: 4 of the 5 repos rewrote history after merging, so most
+        # PRs' merge commits are not on main and PR mode would drop them. Squash subjects end in (#N).
+        self.assertEqual(self.config["commit_template"], "- #{{TITLE}}")
+        self.assertNotIn("pr_template", self.config)
+        self.assertEqual(self.config["empty_template"], "- No changes")
+        self.assertEqual(self.config["max_pull_requests"], 1000)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,58 @@
+{
+  "categories": [
+    {
+      "title": "## ✨ New",
+      "rules": [
+        {
+          "pattern": "^✨",
+          "on_property": "title",
+          "flags": "u"
+        }
+      ]
+    },
+    {
+      "title": "## 🐛 Fixes",
+      "rules": [
+        {
+          "pattern": "^(🐛|🚑)",
+          "on_property": "title",
+          "flags": "u"
+        }
+      ]
+    },
+    {
+      "title": "## 💄 Look and feel",
+      "rules": [
+        {
+          "pattern": "^(💄|🍱|🚸)",
+          "on_property": "title",
+          "flags": "u"
+        }
+      ]
+    },
+    {
+      "title": "## ⚡️ Faster",
+      "rules": [
+        {
+          "pattern": "^⚡",
+          "on_property": "title",
+          "flags": "u"
+        }
+      ]
+    },
+    {
+      "title": "## 📝 Docs",
+      "rules": [
+        {
+          "pattern": "^(📝|📄)",
+          "on_property": "title",
+          "flags": "u"
+        }
+      ]
+    }
+  ],
+  "template": "#{{CHANGELOG}}\n\n## 🔧 Under the hood\n\n#{{UNCATEGORIZED}}",
+  "commit_template": "- #{{TITLE}}",
+  "empty_template": "- No changes",
+  "max_pull_requests": 1000
+}
