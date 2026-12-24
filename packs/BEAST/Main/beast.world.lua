@@ -173,7 +173,6 @@ local function closeFailed(sWhere, sErr)
 	end
 end
 
--- Every game frame: find the active world, and send what has opened or closed
 local function frame()
 	local w = activeWorld()
 	local sWhere, sWorld, sRaw = placeOf(w)
@@ -250,7 +249,6 @@ World.Frame = function()
 	end
 end
 
--- Before the game unloads the old world and loads the new one
 World.BeforeTransition = function(_, sOld, sNew)
 	local bOk, sErr = pcall(function()
 		local sNewLower = string.lower(tostring(sNew or ""))
@@ -287,7 +285,6 @@ World.BeforeShutdown = function()
 	end
 end
 
--- Where the player is: what frame() found in this game frame, or else looked up now
 World.Where = function()
 	local FailSafe = need("BEAST.FailSafe")
 	if W.sWhere ~= nil and W.nWhereAt ~= nil and FailSafe ~= nil and W.nWhereAt == FailSafe.Frames() then
@@ -307,12 +304,9 @@ World.Open = function(sWhere)
 	return true
 end
 
--- Whether the shutdown event has been sent
 World.ShutDown = function()
 	return W.bShutdown == true
 end
-
--- The park guard
 
 local function perfNow()
 	local bOk, t = pcall(function() return api.time.GetPerformanceTimer() end)
@@ -329,7 +323,6 @@ local function msSince(tStart)
 	return (bOk and type(n) == "number") and n or nil
 end
 
--- Report a missing function once, in the log and in the banner on BEAST's pages
 local function tellMissing(sFunc)
 	if Gd.tTold[sFunc] then
 		return

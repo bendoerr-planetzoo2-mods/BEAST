@@ -1,9 +1,8 @@
-// Three hooks on the game's storage info panel: "a" and "b" each keep a chip at the end of the panel's action buttons,
-// and "c" throws on every call, so BEAST switches it off after three errors while the chips stay.
+// Hook "c" throws on every call: BEAST switches it off after three errors, while "a" and "b" keep their chips.
 export const ROOT = 'AnimalStorageInfoPanel_root';
 export const ACTIONS = '.AnimalStorageInfoPanel_actionButtonsContainer';
 
-// the chip at the end of the panel's actions, put back if the game's redraw dropped it; nothing else
+// The game's redraw can drop the chip
 export function keepChip(doc, el, id, text) {
     const host = el.querySelector(ACTIONS);
     if (!host || host.querySelector(`.PanelHookTest_${id}`)) return;
@@ -13,7 +12,6 @@ export function keepChip(doc, el, id, text) {
     host.appendChild(c);
 }
 
-// the three hooks, through BEAST's addComponentHook
 export function install(addComponentHook, doc) {
     return [
         addComponentHook({ mod: 'PanelHookTest', id: 'a', root: ROOT, order: 1, after: el => keepChip(doc, el, 'a', 'PH-A') }),
@@ -22,7 +20,6 @@ export function install(addComponentHook, doc) {
     ];
 }
 
-// BEAST calls it once the script has imported (beast.js)
 export async function start() {
     const { addComponentHook } = await import('/js/beast/hooks.js');
     install(addComponentHook, globalThis.document);

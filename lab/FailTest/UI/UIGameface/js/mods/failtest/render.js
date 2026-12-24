@@ -1,5 +1,3 @@
-// FailRender: a row badge whose render throws on every call. BEAST reports the first error and switches the badge off
-// after three. The other mods' badges stay.
 import { addRowBadge } from '/js/beast/rows.js';
 import { report } from '/js/beast/beast.js';
 

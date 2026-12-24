@@ -1,4 +1,3 @@
-// ThirdTest on the park page.
 import { report } from '/js/beast/beast.js';
 import { addCopyButton } from '/js/mods/thirdtest/copy.js';
 

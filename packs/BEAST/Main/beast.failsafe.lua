@@ -84,7 +84,6 @@ local function addNotice(sLine)
 	F.sNoticeState = "pending"
 end
 
--- Something went wrong: switch the mods off, log it, and add it to the notice
 FailSafe.Stage = function(sStage, sWhy)
 	if F.tStages[sStage] ~= nil then
 		return
@@ -93,7 +92,6 @@ FailSafe.Stage = function(sStage, sWhy)
 	F.tOrder[#F.tOrder + 1] = sStage
 	F.bModsOff = true
 	log("error", "stage (" .. sStage .. "): " .. tostring(sWhy) .. ". BEAST's mods are off for this run; the game's pages stay")
-	-- The mods' hooks on game code go off too. BEAST's own stay on.
 	local Dispatcher = need("BEAST.Dispatcher")
 	if Dispatcher ~= nil and Dispatcher.SwitchOffMods ~= nil then
 		pcall(Dispatcher.SwitchOffMods, "fail-safe stage (" .. sStage .. ")")
@@ -101,7 +99,6 @@ FailSafe.Stage = function(sStage, sWhy)
 	addNotice("(" .. sStage .. ") " .. tostring(sWhy))
 end
 
--- Another mod swaps a page that BEAST uses: add it to the notice
 FailSafe.Conflict = function(sWhere, sWhat)
 	addNotice("the " .. sWhere .. " page: " .. tostring(sWhat))
 end
@@ -119,7 +116,6 @@ local function now()
 	return (bOk and type(n) == "number") and n or nil
 end
 
--- Log once that the clock gives no time
 local function noClock()
 	if not F.bNoClockLogged then
 		F.bNoClockLogged = true
@@ -128,7 +124,6 @@ local function noClock()
 	end
 end
 
--- The view got its mod list: expect beast.js to start there
 FailSafe.Watch = function(oView, sWhere)
 	F.tWatch[oView] = { sWhere = sWhere, nAdvances = 0, nStart = now() }
 end
@@ -187,7 +182,6 @@ local function showNotice(dialogStack)
 		items = { { id = "ok", label = plain("OK"), inputName = "UI_Select" },
 			{ id = "copy", label = plain("Copy BEAST's log"), inputName = "UIGamepad_FaceButton_Left" } } }
 	local tListener = {}
-	-- The game calls this with the id of the button the player chose
 	dialogStack:ShowDialog(IDialogStack.Priority_Gameplay, tData, tListener, function(_, sID)
 		if sID == "copy" then
 			pcall(copyLog)
@@ -233,7 +227,6 @@ local function tick()
 			end
 		end
 	end
-	-- Show the notice once the hub page is ready
 	if F.sNoticeState == "pending" and (F.bHubReady or F.nAdvances > FALLBACK_ADVANCES) then
 		local bHave, dialogStack = pcall(dialogStackNow)
 		if not bHave or dialogStack == nil then
@@ -272,7 +265,6 @@ local function tick()
 	end
 end
 
--- Called every game frame, from BEAST's hook on Game.GameScript.OnAdvance
 FailSafe.Tick = function()
 	F.nFrames = (F.nFrames or 0) + 1
 	if F.bViewWrapperChecked and F.sNoticeState ~= "pending" and next(F.tWatch) == nil then
@@ -281,7 +273,6 @@ FailSafe.Tick = function()
 	tick()
 end
 
--- Game frames since BEAST started
 FailSafe.Frames = function()
 	return F.nFrames or 0
 end

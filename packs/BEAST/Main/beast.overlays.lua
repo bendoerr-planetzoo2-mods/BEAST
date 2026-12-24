@@ -62,7 +62,6 @@ local function canYield()
 	return co ~= nil and not bMain
 end
 
--- Map an overlay if it has loaded. Returns true once it is mapped.
 local function tryMap(t)
 	if t.sState ~= "loading" then
 		return t.sState == "mapped"
@@ -102,7 +101,6 @@ local function startCheck()
 			nViewWidth = 16,
 			nViewHeight = 16,
 			fnOnReadyCallback = function()
-				-- Ignore it if BEAST has stopped waiting
 				if not O.bCheckClosed then
 					O.bCheckOk = true
 				end
@@ -124,7 +122,6 @@ local function stopCheck()
 	end
 end
 
--- Called when BEAST starts
 Overlays.LoadOwn = function()
 	if O.sOwn ~= "none" then
 		return
@@ -183,7 +180,6 @@ Overlays.WaitOwn = function()
 	end
 end
 
--- Whether BEAST may swap the game's pages
 Overlays.OwnReady = function()
 	return O.sOwn == "mapped" and O.sOwnResult == "ok"
 end
@@ -209,7 +205,6 @@ local function settle(tRec)
 	end
 end
 
--- Map the overlays that have loaded by now, without waiting. Also called before each page swap.
 Overlays.MapPending = function(tMods)
 	for _, t in ipairs(O.tOrder) do
 		tryMap(t)

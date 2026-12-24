@@ -1,10 +1,7 @@
-// PageTest on the hub page: two chips at the end of the storage panel's actions, "PT-1" and "PT-2", open the pages One
-// and Two. Each page shows a line per show, hide, event and pong, and has a Ping button.
 export const ROOT = 'AnimalStorageInfoPanel_root';
 export const ACTIONS = '.AnimalStorageInfoPanel_actionButtonsContainer';
 const MAX_LINES = 12;
 
-// a page's body: a Ping button and its log lines
 export function fill(doc, page) {
     const log = doc.createElement('div');
     log.className = 'BEAST_chip';
@@ -31,7 +28,7 @@ export function fill(doc, page) {
     return say;
 }
 
-// the chip that opens a page, put back if the game's redraw dropped it
+// The game's redraw can drop the chip
 export function keepChip(doc, el, page, text) {
     const host = el.querySelector(ACTIONS);
     if (!host || host.querySelector(`.PageTest_${page.name}`)) return;
@@ -53,7 +50,6 @@ export function install(addComponentHook, doc, pages) {
     ];
 }
 
-// BEAST calls it once the script has imported (beast.js)
 export async function start(mod) {
     if (!mod.pages) throw new Error('no pages on the handle');
     const { addComponentHook } = await import('/js/beast/hooks.js');

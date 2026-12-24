@@ -1,21 +1,10 @@
--- HookTest: two mods that hook the same game function, GameHelpers.ModeHelper.Advance, which the
--- game calls every frame in the hub and in parks. Not for players.
+-- HookTestA and HookTestB are the same code, and only CONFIG differs (tests/test_hooktest.lua
+-- checks that). The game calls the hooked GameHelpers.ModeHelper.Advance every frame in the hub and
+-- in parks.
 --
--- HookTestA and HookTestB are the same code, and only CONFIG differs (tests/test_hooktest.lua checks
--- that). A has a before and an after hook, B an around hook. B also has the probes:
--- - At Setup, the yield check: does a yield cross pcall in the game's Lua? BEAST runs the game's
---   function inside a pcall, and game code can yield.
--- - At Shutdown, the quit trace: BEAST's log and the store's counters go to the clipboard, because
---   nothing can read the log once the game has quit.
--- - A hub page script (js/mods/hooktestb/hub.js) that uses the same store slot from the page.
---
--- Each also has a tick, onWorld and a store slot with a fraction and a 64-bit integer. Each load of
--- the player profile counts as a run. It logs whether the slot read back exactly, and the last world
--- close that the run before stored, to show whether the close at a quit reached the disk. Each
--- world close is stored before BEAST's own save at that close.
---
--- Each world event logs the hook, tick and place counts so far. A's tick keeps the CPU busy for
--- CONFIG.nSpinMs, a known cost for the profiler to find.
+-- Each load of the player profile counts as a run. It logs whether the slot read back exactly, and
+-- the last world close that the run before stored, to show whether the close at a quit reached the
+-- disk. Each world close is stored before BEAST's own save at that close.
 
 local global    = _G
 local api       = global.api
@@ -70,9 +59,6 @@ local function counts()
 		.. string.format("%.1f", M.nDelta) .. " s"
 end
 
------------------------------------------------------------------------
--- The store slot
------------------------------------------------------------------------
 local function save(sWhy)
 	local tStore = M.hHandle and M.hHandle.store or nil
 	if tStore == nil or M.tSlot == nil then
@@ -112,13 +98,9 @@ local function onReady(t)
 	save("load")
 end
 
------------------------------------------------------------------------
--- Tick, world events, the hook
------------------------------------------------------------------------
--- the CPU kept busy for nMs on the performance timer; bounded (10,000 reads
--- is far more than 0.1 ms, and a frozen timer costs a hitch, not a stall),
--- quiet if the timer is missing, and no closure a tick, so the GC adds no
--- noise to the known cost
+-- A known cost for the profiler to find: nMs on the performance timer. Bounded (10,000 reads is far
+-- more than 0.1 ms, and a frozen timer costs a hitch, not a stall), quiet if the timer is missing,
+-- and no closure a tick, so the GC adds no noise to it
 local function spinBody(nMs)
 	local t0 = api.time.GetPerformanceTimer()
 	for _ = 1, 10000 do
@@ -172,9 +154,10 @@ local function hookSpec()
 	return t
 end
 
--- does a yield cross pcall in the game's Lua? Its own coroutine, resumed
--- twice. Lua 5.1 would stop the yield at pcall ("attempt to yield across a
--- C-call boundary"), so the first resume would end the coroutine instead
+-- BEAST runs the game's function inside a pcall, and game code can yield: does a yield cross pcall
+-- in the game's Lua? Its own coroutine, resumed twice. Lua 5.1 would stop the yield at pcall
+-- ("attempt to yield across a C-call boundary"), so the first resume would end the coroutine
+-- instead
 local function yieldCheck()
 	local co = coroutine.create(function()
 		return pcall(function()
@@ -190,11 +173,9 @@ local function yieldCheck()
 		.. tostring(global._VERSION) .. ", math.type " .. (math.type ~= nil and "present" or "missing"))
 end
 
--- the quit trace: at the game's Shutdown pack hook, after
--- OnPrepareToShutdown, BEAST's whole log and the store's counters to
--- the clipboard. Nothing can read the log once the game has quit, so this
--- is how a quit save that didn't reach the disk says why: RemovePlayer
--- first, a request never served, or a save that didn't finish
+-- Nothing can read the log once the game has quit, so the clipboard gets it, with the store's
+-- counters. It says why a quit save didn't reach the disk: RemovePlayer first, a request never
+-- served, or a save that didn't finish
 local function quitTrace()
 	local bClock, nNow = pcall(function() return api.time.GetTotalTimeUnscaled() end)
 	local tLines = { CONFIG.sName .. " quit trace at " .. ((bClock and type(nNow) == "number") and string.format("%.2f", nNow) or "?") .. " s" }
@@ -210,7 +191,6 @@ local function quitTrace()
 		tLines[#tLines + 1] = "store: loaded " .. tostring(St.bLoaded) .. ", loads " .. tostring(St.nLoads) .. ", SavePlayer calls "
 			.. tostring(St.nSaves) .. ", save requests " .. tostring(St.nRequests) .. ", slots waiting " .. nWaiting
 	end
-	-- the quit's world events, and the game frames since
 	local W = type(S0) == "table" and S0.tWorld or nil
 	if type(W) == "table" then
 		local tSent = type(W.tSent) == "table" and W.tSent or {}
@@ -232,9 +212,6 @@ local function quitTrace()
 	api.input.CopyToClipboard(table.concat(tLines, "\n"))
 end
 
------------------------------------------------------------------------
--- Registration
------------------------------------------------------------------------
 local Entry = {
 	AddBEASTMod = function(fnAdd)
 		M.hHandle = fnAdd({
@@ -246,7 +223,6 @@ local Entry = {
 			tick = { fn = tick, where = "any", budgetMs = 0.25 },
 			onWorld = onWorld,
 			store = { budget = 1000, version = 1, onReady = onReady },
-			-- the probes' hub page script: the page store in game
 			overlay = CONFIG.bProbes and (CONFIG.sName .. "/UI/" .. CONFIG.sName .. "UI") or nil,
 			hub = CONFIG.bProbes and { scripts = { "js/mods/" .. string.lower(CONFIG.sName) .. "/hub.js" } } or nil,
 		})

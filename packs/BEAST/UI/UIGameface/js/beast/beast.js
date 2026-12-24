@@ -49,14 +49,12 @@ let modsLineCtl = null;
 export const FIELD_KIT = 'css/beast/fieldkit.css';   // BEAST's shared classes, loaded before the mods' stylesheets
 const FIELD_MAX = 400;
 
-// "0.1.0" -> "0.1", for the line of loaded mods
 function shortVersion(v) {
     const s = String(v == null ? '?' : v);
     const t = s.replace(/(\.0)+$/, '');
     return t === '' || t === '0' ? s : t;
 }
 
-// The line of loaded mods: every mod in the list, then the skipped ones
 export function modsLine(l, status) {
     const parts = l.mods.map(m => `${m.name} ${shortVersion(m.version)}` + (status.get(String(m.name)) === 'failed' ? ' (failed)' : ''));
     for (const s of l.skipped) {
@@ -83,7 +81,7 @@ function ms(n) {
 export function createPage(env) {
     const t0 = env.now();
     const queue = [];
-    const added = new Set();   // stylesheets and scripts already added
+    const added = new Set();
     const status = new Map();  // mod name -> 'loading' | 'loaded' | 'failed'
     let listening = false;     // the list has arrived, so Lua listens for reports
     let pending = null;
@@ -94,7 +92,7 @@ export function createPage(env) {
     let timer = null;
     let workMs = 0;            // ms spent on adding the mods' stylesheets
     let hubOpen = null;        // from Lua's hub-open and hub-close. null: not known yet, which counts as open
-    const hubFns = new Set();  // onHubGate's listeners
+    const hubFns = new Set();
     const noticed = new Set(); // notices already shown ("mod\ttext")
     let worldEvents = 0;
 
@@ -116,7 +114,6 @@ export function createPage(env) {
         else queue.push(line);
     }
 
-    // The mods' saved data
     const stores = createStores({
         trigger: line => env.engine.trigger('BEAST_StoreSet', line),
         setTimeout: (fn, n) => env.setTimeout(fn, n),
@@ -244,7 +241,6 @@ export function createPage(env) {
             hubOpen: typeof l.hubOpen === 'boolean' ? l.hubOpen : null, notices: list(l.notices), settings: list(l.settings) };
     }
 
-    // The hub opened or closed. Listeners hear each change, and the current state when they are added.
     function setHub(open) {
         if (hubOpen === open) return;
         hubOpen = open;
@@ -291,7 +287,6 @@ export function createPage(env) {
         else if (w.event === 'hub-open' || w.event === 'hub-close') setHub(w.event === 'hub-open');
     }
 
-    // Show a text in the banner, once per page
     function notice(mod, text) {
         const key = `${mod}\t${text}`;
         if (noticed.has(key)) return;
@@ -415,7 +410,6 @@ function gameEnv() {
 
 let current = null;
 
-// For mods: write to BEAST's log, and find out what has loaded on this page
 export function report(mod, status, text) {
     if (current) current.report(mod, status, text);
 }
@@ -424,7 +418,6 @@ export function page() {
     return current ? current.page() : { version: VERSION, where: null, status: new Map(), extraLists: 0 };
 }
 
-// For toolbar.js: whether a mod's page or BEAST's settings page is open
 export function pageShown() {
     return current ? !!(current.pages.shown() || current.pages.top()) : false;
 }

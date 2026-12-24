@@ -1,9 +1,5 @@
-// HookTestB's page store probe, through the handle that BEAST gives start(mod). Each line goes to BEAST's log.
-// - onReady: the slot as Lua sent it, and whether the page has BigInt. Without it the page can't write the slot's
-//   64-bit id.
-// - One write per page load: the object that get() gave, with pageWrites one higher. Lua answers ok or why not. A
-//   page without BigInt refuses it itself, because the id is past 2^53.
-// - On the next start, Lua's onReady reads pageWrites back.
+// One write per page load, with pageWrites one higher. On the next start, Lua's onReady reads it back. A page without
+// BigInt refuses the write itself, because the slot's id is past 2^53.
 
 export function startPageStore(mod, report, name = 'HookTestB') {
     if (!mod || !mod.store) {

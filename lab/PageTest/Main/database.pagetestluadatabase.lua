@@ -1,9 +1,3 @@
--- PageTest: tries BEAST's mod pages, two on the hub page (One, Two) and one in a zoo (Zoo), and one
--- setting of each type. Not for players.
---
--- A page's Ping button sends "ping" to Lua. Lua logs it and answers "pong" with the same text. Each
--- change of a setting is logged too.
-
 local global   = _G
 local pcall    = global.pcall
 local type     = global.type
@@ -31,7 +25,6 @@ local function log(sText)
 	end
 end
 
--- each page answers its own pings
 local function answer(handle, sPage)
 	local oPage = handle.page(sPage)
 	if oPage == nil then
@@ -61,7 +54,6 @@ local Entry = {
 				{ name = "Two", title = "PageTest - Two" },
 				{ name = "Zoo", title = "PageTest - Zoo", where = "park", width = 60 },
 			},
-			-- for BEAST's settings page: one of each type
 			settings = {
 				{ key = "colour", type = "choice", options = { "red", "blue", "green" }, default = "red", help = "Colour" },
 				{ key = "count", type = "number", default = 3, min = 1, max = 9, help = "Count" },
@@ -74,7 +66,6 @@ local Entry = {
 		answer(handle, "One")
 		answer(handle, "Two")
 		answer(handle, "Zoo")
-		-- each change of its settings, logged
 		if type(handle.settings) == "table" then
 			handle.settings.OnChange(function(sKey, v)
 				log("setting " .. tostring(sKey) .. " is now " .. tostring(v))

@@ -1,5 +1,4 @@
-// Subscribes to the park's animals with every group of fields, and watches for changes. A chip at the zoo's lower left
-// shows the last snapshot, to compare with the game's own Animals list, and each snapshot is a line in BEAST's log.
+// The chip shows the last snapshot, to compare with the game's own Animals list.
 export const CHIP = 'ParkFetchTest_chip';
 
 // "PF 214 animals, 9 species, 3 at the trade centre, 41 pairs bonded, seq 2"
@@ -29,7 +28,6 @@ export function install(doc, subscribe, report) {
     }, 'ParkFetchTest');
 }
 
-// BEAST calls it once the script has imported (beast.js)
 export async function start() {
     const { subscribe } = await import('/js/beast/data.js');
     const { report } = await import('/js/beast/beast.js');

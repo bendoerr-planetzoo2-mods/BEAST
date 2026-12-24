@@ -35,7 +35,6 @@ local Core = module(...)
 
 local VERSION  = "0.1.0"
 local NAME_MAX = 40
--- The fields add() accepts. Others are logged and ignored.
 local FIELDS   = { name = true, version = true, needsBEAST = true, overlay = true, hub = true, park = true, onPage = true, tick = true, onWorld = true, store = true, settings = true, pages = true }
 local PAGE_FIELDS = { css = true, scripts = true }
 
@@ -139,8 +138,6 @@ Core.VersionProblem = function(vNeeds, sHave)
 	return nil
 end
 
--- Registering mods
-
 local function stringList(v, sWhat)
 	if v == nil then
 		return {}
@@ -199,8 +196,7 @@ local function pageSpec(v, sWhere)
 	return { tCss = tCss, tScripts = tScripts }
 end
 
--- Check the table a mod gave add(). Returns the mod's record, nil and its unknown fields, or nil
--- and the reason.
+-- Returns the mod's record, nil and its unknown fields, or nil and the reason.
 local function checkMod(tMod)
 	if type(tMod) ~= "table" then
 		return nil, "AddBEASTMod gave a " .. type(tMod) .. ", not a table"
@@ -339,7 +335,6 @@ local function addModRaw(tMod)
 	if #tUnknown > 0 then
 		log("info", tRec.sName, "unknown AddBEASTMod fields ignored: " .. table.concat(tUnknown, ", "))
 	end
-	-- The handle add() returns
 	local tHandle = {}
 	if tRec.tStore ~= nil then
 		local Store = need("BEAST.Store")
@@ -358,13 +353,11 @@ local function addModRaw(tMod)
 		end
 		return Errors.AddListener(tRec, fn)
 	end
-	-- Every mod gets handle.beastSettings. One that declared settings also gets handle.settings.
 	local Settings = need("BEAST.Settings")
 	if Settings ~= nil then
 		Settings.Added(tRec)
 		Settings.Handle(tRec, tHandle)
 	end
-	-- handle.page(name), for a mod that declared pages
 	if tRec.tModPages ~= nil then
 		local ModPages = need("BEAST.ModPages")
 		if ModPages ~= nil then
@@ -375,7 +368,6 @@ local function addModRaw(tMod)
 	return tHandle
 end
 
--- The add() that AddBEASTMod gets. Returns the mod's handle, or nil if the mod was skipped.
 -- Never throws into the mod's code.
 local function addMod(tMod)
 	local bOk, vHandle = pcall(addModRaw, tMod)
@@ -401,7 +393,6 @@ local function register()
 			local nBefore = #S.tMods
 			local bCalled, sErr = pcall(fnAddMod, addMod)
 			if bCalled then
-				-- This entry's mods own the hooks that its AddBEASTHooks adds
 				local tNames = {}
 				for i = nBefore + 1, #S.tMods do
 					tNames[#tNames + 1] = S.tMods[i].sName
@@ -433,8 +424,6 @@ local function register()
 		.. (#tNames > 0 and (": " .. table.concat(tNames, ", ")) or "")
 		.. (#S.tSkipped > 0 and ("; " .. #S.tSkipped .. " skipped") or ""))
 end
-
--- Hooks that mods add
 
 local HOOK_FIELDS = { mod = true, module = true, func = true, before = true, after = true, around = true, order = true }
 
@@ -563,7 +552,6 @@ local function registerHooks()
 	end
 end
 
--- Call a BEAST.Store function, and log it if it throws
 local function storeHook(sName, ...)
 	local Store = need("BEAST.Store")
 	if Store ~= nil then
@@ -621,7 +609,6 @@ Core.Boot = function()
 	local Dispatcher = need("BEAST.Dispatcher")
 	if Dispatcher ~= nil then
 		pcall(Dispatcher.InstallRequireHook)
-		-- Also check the hooks when a manager loads, and around SetModes
 		pcall(Dispatcher.InstallRoutes)
 	end
 	-- Start loading BEAST's overlay. AddContentToCall waits for it.
@@ -639,8 +626,6 @@ Core.Boot = function()
 	if Dispatcher ~= nil and FailSafe ~= nil then
 		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", before = function() FailSafe.Tick() end })
 	end
-	-- BEAST.World looks every frame for worlds that opened or closed. It also sends the close events
-	-- just before the game loads another world or shuts down.
 	local World = need("BEAST.World")
 	if Dispatcher ~= nil and World ~= nil then
 		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", order = 1,
@@ -657,7 +642,6 @@ Core.Boot = function()
 		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", order = 2,
 			before = function(_, nDelta) Tick.Run(nDelta) end })
 	end
-	-- The store checks every frame whether to ask for a save, and asks when a world closes
 	local Store = need("BEAST.Store")
 	if Dispatcher ~= nil and Store ~= nil then
 		Dispatcher.Hook("BEAST", { module = "Game.GameScript", func = "OnAdvance", order = 3,
@@ -666,7 +650,6 @@ Core.Boot = function()
 	if World ~= nil and Store ~= nil then
 		World.Listen("store", function(sEvent, tInfo) Store.OnWorld(sEvent, tInfo) end)
 	end
-	-- The pages need to know when the hub opens and closes, and when the park closes
 	local SwapW = need("BEAST.Swap")
 	if World ~= nil and SwapW ~= nil then
 		World.Listen("pages", function(sEvent, tInfo) SwapW.OnWorld(sEvent, tInfo) end)

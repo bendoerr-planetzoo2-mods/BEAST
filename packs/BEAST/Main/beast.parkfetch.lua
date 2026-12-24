@@ -103,8 +103,6 @@ local function perfMs(tStart)
 	return (bOk and type(n) == "number") and n or 0
 end
 
--- Values, written as PZ2QoL's scan writes them
-
 local ARRAY = {}
 local function array(t)
 	return setmetatable(t or {}, ARRAY)
@@ -197,8 +195,6 @@ local function enum(o, sName)
 	return v
 end
 
--- JSON
-
 local tEscapes = { ['"'] = '\\"', ["\\"] = "\\\\", ["\b"] = "\\b", ["\f"] = "\\f", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
 
 local function encodeString(s)
@@ -288,7 +284,7 @@ ParkFetch.Encode = function(v)
 end
 ParkFetch.Array = array
 
--- Reading the park. PZ2QoL's scan explains what each game function does
+-- PZ2QoL's scan explains what each game function does
 
 local tLocationKinds = {
 	{ "CurrentLocationType_Habitat", "habitat" }, { "CurrentLocationType_TradeCentre", "trade" },
@@ -425,8 +421,6 @@ local function static(tJob, e)
 	return t
 end
 
--- The job
-
 local function groupsAsked()
 	local t = { list = true }
 	for _, a in pairs(F.tAsks) do
@@ -486,7 +480,6 @@ local function listing(tAPIs)
 	return { tHabOf = tHabOf, tAllHabs = tAllHabs, tIDs = tIDs, tExhibitIDs = tExhibitIDs, tPlaces = tPlaces }
 end
 
--- Whether the same animals are in the same places
 local function samePlaces(a, b)
 	if a == nil or b == nil or a.n ~= b.n or a.nEx ~= b.nEx then
 		return false
@@ -674,7 +667,6 @@ local function compatibleSexes(a, b)
 	return a.sex == 2 or b.sex == 2 or a.sex ~= b.sex
 end
 
--- The icon the game shows for the bond between two animals, or nil if the call failed
 local function bondIcon(tJob, e, nOther)
 	tJob.nBondCalls = tJob.nBondCalls + 1
 	local bOk, s = pcall(tJob.animals.GetMatingMonogamyIcon, tJob.animals, e, nOther, 0)
@@ -685,8 +677,6 @@ local function bondIcon(tJob, e, nOther)
 	return s
 end
 
--- Prepare the bonds: group the adults by habitat and species, and make a job for each bonded
--- animal
 local function bondJobs(tJob)
 	tJob.tBondJobs, tJob.nBondJob, tJob.nBondCand = {}, 1, 0
 	tJob.nBondCalls, tJob.nBondFails, tJob.bBondsOk = 0, 0, true
@@ -707,8 +697,6 @@ local function bondJobs(tJob)
 	end
 end
 
--- The other adults this animal could breed with: same habitat and species, a suitable sex, and
--- not its mate
 local function bondCandidates(tJob, b)
 	local tCands = {}
 	local sMate = b.tRec.bond.mate
@@ -720,8 +708,6 @@ local function bondCandidates(tJob, b)
 	return tCands
 end
 
--- The next step of the bonds: an animal and its mate, or one other candidate. Returns true at the
--- end.
 local function bondStep(tJob)
 	if tJob.nBondJob > #tJob.tBondJobs then
 		return true
@@ -782,7 +768,6 @@ local function parentsOf(tJob, g)
 	return type(tPar) == "table" and parentList(tPar) or nil
 end
 
--- Look up the parents of one ancestor that isn't in the park. Returns true at the end.
 local function ancestorStep(tJob)
 	if tJob.tAnc == nil then
 		tJob.tAnc, tJob.tFrontier, tJob.nDepth = {}, {}, 0
@@ -830,8 +815,7 @@ local function ancestorStep(tJob)
 	return false
 end
 
--- Read the facts of the next species: maturity, infertility, life, social and maturation, or
--- { collective = true }. Returns true at the end.
+-- maturity, infertility, life, social and maturation, or { collective = true }
 local function factsStep(tJob)
 	local animals = tJob.animals
 	local tOut = tJob.tFacts
@@ -940,8 +924,7 @@ local function snapshot(tJob)
 	return t
 end
 
--- Read the next BATCH animals. If that fails, read them one by one, so that one bad id doesn't
--- hide the others.
+-- If the batch fails, read them one by one, so that one bad id doesn't hide the others.
 local function readBatch(oAPI, tIDs, nFrom)
 	local tSlice = {}
 	for i = nFrom + 1, math.min(#tIDs, nFrom + BATCH) do
@@ -960,7 +943,6 @@ local function readBatch(oAPI, tIDs, nFrom)
 	return { tIDs = tSlice, tData = tData, i = 0 }
 end
 
--- Add one animal from the batch
 local function recordNext(tJob, fnAdd)
 	local b = tJob.tBatch
 	b.i = b.i + 1
@@ -1022,7 +1004,6 @@ local function step(tJob)
 		tJob.sStep = "bond"
 		local bOk, bDone = pcall(bondStep, tJob)
 		if not bOk then
-			-- Send the snapshot without bonds
 			tJob.bBondsOk = false
 			bDone = true
 		end
@@ -1115,7 +1096,6 @@ local function step(tJob)
 	return false
 end
 
--- Start a job from a new listing
 local function start(tAPIs, tList)
 	F.nSeq = F.nSeq + 1
 	F.nLastStart = clock()
@@ -1150,8 +1130,6 @@ local function drop(sWhy)
 	end
 end
 
--- Whether to start now: a mod has asked, or it is time to check for moved animals, and the last
--- start was at least MERGE_S ago
 local function startDue(nNow)
 	if not asking() then
 		return false
@@ -1167,7 +1145,7 @@ ParkFetch.Idle = function()
 	return F.tJob == nil and not startDue(clock())
 end
 
--- Work for one game frame. bSafe: the park is safe to use. Returns the ms it took.
+-- bSafe: the park is safe to use. Returns the ms it took.
 ParkFetch.Frame = function(bSafe)
 	if not bSafe then
 		drop("the park guard closed")
@@ -1178,7 +1156,6 @@ ParkFetch.Frame = function(bSafe)
 		return 0
 	end
 	local tStart = perfNow()
-	-- For BEAST Debug: this frame's longest step, and the longest time of each step
 	local sLongest, nLongest, nDone = nil, -1, 0
 	local function timed(sStep)
 		local nAt = perfMs(tStart)
@@ -1309,8 +1286,6 @@ local function largest(tBy, nMost, sFormat)
 	return table.concat(tOut, ", ")
 end
 
--- For BEAST Debug: one line about what the fetch has done since the game started, with its
--- slowest frame and steps
 ParkFetch.StateText = function()
 	local t = ParkFetch.State()
 	local sNow = t.bJob and ("reading (" .. tostring(t.sPhase) .. ")") or "idle"

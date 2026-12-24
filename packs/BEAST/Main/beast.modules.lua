@@ -12,7 +12,7 @@ local Modules = module(...)
 
 local log = global.require("BEAST.Log").Logger("BEAST")
 
-local tLogged = {}   -- modules whose failed load is already logged
+local tLogged = {}
 
 -- Returns need(sName), which gives the module, or nil if it didn't load. Each lookup tries
 -- a module once. A failed load is logged once for all files.

@@ -67,7 +67,6 @@ export function createToolbar(env) {
         return r && r.width > 0 && r.height > 0 ? r : null;
     }
 
-    // Run a mod's function. MAX_ERRORS errors in a row switch the button off.
     function guard(b, what, fn, fallback) {
         try {
             const value = fn();
@@ -107,7 +106,6 @@ export function createToolbar(env) {
         return dock;
     }
 
-    // Put the dock before the game's layers in the body, if it comes after them
     function underLayers() {
         const body = env.document.body;
         const layers = env.document.querySelector(`.${LAYERS}`);
@@ -120,7 +118,6 @@ export function createToolbar(env) {
         }
     }
 
-    // The parts of the game's round tool button, as Button.js makes them
     function build(b) {
         const slot = element('div', 'BEAST_toolSlot');
         const root = element('div', `Button_root ToolsBar_bigButton ${MODIFIERS}`);
@@ -159,7 +156,6 @@ export function createToolbar(env) {
         b.mark = mark;
     }
 
-    // Clear the hover, the press and the label, when the mouse leaves or the button is hidden
     function calm(b) {
         b.mark('hover', false);
         b.mark('down', false);
@@ -188,7 +184,6 @@ export function createToolbar(env) {
         for (const b of buttons.values()) calm(b);
     }
 
-    // Place the dock, and show the buttons that fit. Returns true if the dock shows.
     function layout() {
         if (!dock) return false;
         placed += 1;
@@ -206,7 +201,6 @@ export function createToolbar(env) {
         const hud = env.document.querySelector(`.${HUD_ROOT}`);
         const wild = Boolean(hud && hud.classList && hud.classList.contains(WILD_AREA));
         const list = ordered();
-        // Put the buttons in order. One that is already in its place isn't moved.
         list.forEach((b, i) => {
             if (dock.children[i] !== b.slot) dock.appendChild(b.slot);
             setClass(b.slot, 'BEAST_toolOff', false);
@@ -242,7 +236,6 @@ export function createToolbar(env) {
         return true;
     }
 
-    // Every TICK_MS: place the dock, then ask every button's isOn
     function place() {
         if (layout()) for (const b of ordered()) sync(b);
         calmCovered();
@@ -261,7 +254,6 @@ export function createToolbar(env) {
     }
 
     let seq = 0;
-    // Returns the function that removes the button, or null if it was refused. The reason is reported.
     function addToolbarButton(spec) {
         const s = spec || {};
         const mod = typeof s.mod === 'string' && s.mod ? s.mod : 'unknown';

@@ -1,6 +1,3 @@
--- ToolbarTest: tries BEAST's buttons in the zoo's left toolbar (js/mods/toolbartest/park.js). Not for
--- players.
-
 local global = _G
 local pcall  = global.pcall
 local table  = global.table

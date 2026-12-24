@@ -97,7 +97,6 @@ export function createHelpers(env) {
         return `${s}>`;
     }
 
-    // One line per node, indented two spaces per level
     function dump(x, depth = 4) {
         const e = node(x);
         if (!e) return String(e);
@@ -179,7 +178,6 @@ export function createHelpers(env) {
         return 'no';
     }
 
-    // the elements in a badge that hold text themselves
     function leaves(badge, detail) {
         const out = [];
         const walk = n => {

@@ -84,7 +84,6 @@ Swap.ListFor = function(sWhere, sVia)
 	for _, tRec in ipairs(Core and Core.Mods() or {}) do
 		local tSpec = (sWhere == "hub" and tRec.tHub) or (sWhere == "park" and tRec.tPark) or nil
 		if tRec.sStatus == "ready" and tSpec ~= nil then
-			-- The mod's own pages that belong on this one
 			local tModPages = nil
 			if tRec.tModPages ~= nil then
 				local ModPages = need("BEAST.ModPages")
@@ -94,7 +93,6 @@ Swap.ListFor = function(sWhere, sVia)
 				store = tRec.tStore ~= nil, settings = tRec.tSettings ~= nil, pages = tModPages }
 		end
 	end
-	-- Skipped mods, for the line on the page that shows which mods are loaded
 	local tSkipped = {}
 	for _, t in ipairs(Core and Core.Skipped() or {}) do
 		tSkipped[#tSkipped + 1] = { name = t.sName, why = t.sWhy }
@@ -149,14 +147,12 @@ Swap.Flash = function(sMod, sText)
 	Swap.Broadcast("BEAST_Notice", { mod = tostring(sMod), text = tostring(sText) })
 end
 
--- Send an event to every open page
 Swap.Broadcast = function(sEvent, tData)
 	for oView in global.pairs(W.tViews) do
 		pcall(oView.TriggerEventAtNextAdvance, oView, sEvent, tData)
 	end
 end
 
--- Send an event to the open hub or park page
 Swap.BroadcastTo = function(sWhere, sEvent, tData)
 	for oView, sAt in global.pairs(W.tViews) do
 		if sAt == sWhere then
@@ -168,7 +164,6 @@ end
 -- Tell the pages what has opened or closed. The hub page stays loaded in a park, and its animal
 -- rows stay in it, so it can't see this for itself.
 Swap.OnWorld = function(sEvent, tInfo)
-	-- The park page closes its mods' pages. The park fetch drops its work.
 	if sEvent == "park-close" then
 		local ParkFetch = need("BEAST.ParkFetch")
 		if ParkFetch ~= nil then
@@ -208,7 +203,6 @@ Swap.OnReport = function(oView, sWhere, vLine)
 	end
 	if sMod == "BEAST" and sStatus == "started" then
 		W.tStarted[oView] = true
-		-- Log how much of the fail-safe's time limit this took
 		local FailSafe = need("BEAST.FailSafe")
 		if FailSafe ~= nil and FailSafe.SinceWatch ~= nil then
 			local nFrames, nSeconds = FailSafe.SinceWatch(oView)
@@ -258,12 +252,10 @@ Swap.OnTiming = function(oView, sWhere, sText)
 		.. tostring(t.scanMs or 0) .. " ms, of which mod calls " .. tostring(t.callMs) .. " ms"
 		.. ((t.reattachMs or -1) >= 0 and ("; re-attaches " .. tostring(t.reattachMs) .. " ms") or "; re-attaches not timed")
 		.. "); worst pass " .. tostring(t.passMax) .. " ms" .. (t.scanMax and (", worst scan " .. tostring(t.scanMax) .. " ms") or "")
-		-- The slowest page query, and the slowest row with its slowest mod
 		.. (t.queryMax and (", worst page query " .. tostring(t.queryMax) .. " ms") or "")
 		.. (t.rowMax and (", slowest row " .. tostring(t.rowMax) .. " ms (" .. (string.match(sText, "rowMod=(%S+)") or "?") .. ")") or "")
 		.. "; " .. tostring(t.reattach) .. " re-attaches; " .. tostring(t.passes) .. " passes and "
 		.. tostring(t.scans or 0) .. " scans" .. (t.repaintMs and (" and " .. tostring(t.repaints) .. " repaints (" .. tostring(t.repaintMs) .. " ms)") or "")
-		-- Refreshes that mods asked for (refreshRowBadges). Each redoes every row.
 		.. ((t.refreshes or 0) > 0 and ("; " .. tostring(t.refreshes) .. " refreshes (last " .. (string.match(sText, "refreshMod=(%S+)") or "?") .. ")") or "")
 		.. " in " .. tostring(t.window) .. " ms")
 	-- On its own line, because the log cuts long lines
@@ -271,13 +263,11 @@ Swap.OnTiming = function(oView, sWhere, sText)
 	if (t.putBackMs or 0) > 0 or nBacks > 0 then
 		log("info", "BEAST", "put-backs on the " .. sWhere .. " page: " .. tostring(t.putBackMs or 0) .. " ms, slowest "
 			.. tostring(t.putBackMax or 0) .. " ms"
-			-- How many badge boxes a scan or a pass had to put back
 			.. (nBacks > 0 and ("; " .. tostring(t.scanPutBacks or 0) .. " scan and " .. tostring(t.passPutBacks or 0) .. " pass put-backs") or "")
 			.. " in " .. tostring(t.window) .. " ms")
 	end
 end
 
--- The animal data's timing, which datacore.js reports every 10 s
 Swap.OnDataTiming = function(oView, sWhere, sText)
 	local t = {}
 	for k, v in string.gmatch(sText, "(%a+)=(%-?[%d%.]+)") do
@@ -295,7 +285,6 @@ Swap.OnDataTiming = function(oView, sWhere, sText)
 	log("info", "BEAST", "data layer on the " .. sWhere .. " page: " .. sPer .. " (" .. tostring(t.reads or 0) .. " reads, "
 		.. tostring(t.rereads or 0) .. " re-reads, " .. tostring(t.rows or 0) .. " rows; slices " .. tostring(t.sliceMs or 0)
 		.. " ms, slowest " .. tostring(t.sliceMax or 0) .. " ms"
-		-- How much of the slowest slice was spent reading its rows
 		.. (t.sliceMaxRows and (" (" .. tostring(t.sliceMaxRows) .. " rows read in " .. tostring(t.sliceMaxReadMs) .. " ms)") or "")
 		.. (t.rowReadMax and ("; slowest row read " .. tostring(t.rowReadMax) .. " ms") or "")
 		.. ((t.subMs or 0) > 0 and ("; subscribers " .. tostring(t.subMs) .. " ms, slowest " .. tostring(t.subMax) .. " ms ("
@@ -337,7 +326,6 @@ Swap.OnReady = function(oView, sWhere)
 			Swap.OnReport(oView, sWhere, v)
 		end, oView)
 	end)
-	-- A page changes a mod's saved data
 	local Store = need("BEAST.Store")
 	pcall(function()
 		oView:AddEventListener("BEAST_StoreSet", 1, function(a, b)
@@ -350,7 +338,6 @@ Swap.OnReady = function(oView, sWhere)
 			end
 		end, oView)
 	end)
-	-- A park page asks for the park's animals
 	pcall(function()
 		oView:AddEventListener("BEAST_ParkAsk", 1, function(a, b)
 			local v = b
@@ -363,7 +350,6 @@ Swap.OnReady = function(oView, sWhere)
 			end
 		end, oView)
 	end)
-	-- A mod's page sends an event to the mod's Lua
 	pcall(function()
 		oView:AddEventListener("BEAST_PageEvent", 1, function(a, b)
 			local v = b
@@ -376,7 +362,6 @@ Swap.OnReady = function(oView, sWhere)
 			end
 		end, oView)
 	end)
-	-- The settings page changes or resets settings
 	for _, sEvent in ipairs({ "BEAST_SettingsSet", "BEAST_SettingsReset" }) do
 		pcall(function()
 			oView:AddEventListener(sEvent, 1, function(a, b)
@@ -438,7 +423,6 @@ local function viewName(oView)
 	return bOk and s or nil
 end
 
--- Before the game loads a page: open BEAST's instead
 Swap.OnLoad = function(oView)
 	if type(oView) ~= "table" then
 		return
@@ -456,7 +440,6 @@ Swap.OnLoad = function(oView)
 		end
 		return
 	end
-	-- The game's page stays if BEAST isn't ready, or if the mods are off
 	local Overlays = need("BEAST.Overlays")
 	local FailSafe = need("BEAST.FailSafe")
 	local sWhy = nil

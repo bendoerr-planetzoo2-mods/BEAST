@@ -1,9 +1,3 @@
--- ThirdTest: labels on animal rows, beside another mod's. Not for players.
---
--- Its onPage answers the page event ThirdTest_Ping with ThirdTest_Pong, to show that a mod can talk
--- to its page through BEAST, and copies BEAST's log to the clipboard for the page's "Copy BEAST log"
--- button.
-
 local global   = _G
 local api      = global.api
 local pcall    = global.pcall
@@ -21,7 +15,7 @@ if type(S) ~= "table" then
 	global.ThirdTestState = S
 end
 
--- BEAST's log as text (test equipment reads BEAST's internal log module)
+-- Test equipment: BEAST.Log is an internal module
 local function copyLog()
 	local Log = global.require("BEAST.Log")
 	local tAll, nDropped = Log.ReadAll()

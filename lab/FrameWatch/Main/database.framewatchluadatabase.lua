@@ -1,6 +1,3 @@
--- FrameWatch: times every game frame and names the screen it belongs to, so the same actions can be
--- timed with and without other mods. Runs without BEAST. Not for players.
---
 -- The time from one Lua frame to the next is the whole game frame, page work included: a page read
 -- of 147 ms went with a Lua frame of 170 ms. If page work ran on another thread, these numbers
 -- would be too low.
@@ -11,8 +8,8 @@
 --   class when they are called.
 -- Both record inside a pcall and call the game's function outside it, unchanged.
 --
--- The results go to the clipboard as text when the world changes and when the game quits, never in
--- between, so that they don't replace a screenshot. The frame after a copy isn't counted.
+-- The results go to the clipboard when the world changes and when the game quits, never in between,
+-- so that they don't replace a screenshot.
 
 local global   = _G
 local api      = global.api
@@ -51,9 +48,6 @@ if type(S) ~= "table" then
 end
 S.nFileRuns = S.nFileRuns + 1
 
------------------------------------------------------------------------
--- Helpers
------------------------------------------------------------------------
 local function now()
 	local bOk, n = pcall(function() return api.time.GetTotalTimeUnscaled() end)
 	return (bOk and type(n) == "number") and n or 0
@@ -64,7 +58,6 @@ local function perfNow()
 	return bOk and t or nil
 end
 
--- milliseconds from tFrom to tTo (performance timer values)
 local function perfDiffMs(tTo, tFrom)
 	if tTo == nil or tFrom == nil then
 		return 0
@@ -88,9 +81,6 @@ local function clean(v, nMax)
 	return s
 end
 
------------------------------------------------------------------------
--- The numbers: one row per screen, the screen changes, the long frames
------------------------------------------------------------------------
 local function screen(sLabel)
 	local t = S.tScreens[sLabel]
 	if t == nil then
@@ -176,9 +166,6 @@ local function onFrame()
 	end
 end
 
------------------------------------------------------------------------
--- The report, as text for the clipboard
------------------------------------------------------------------------
 local function packList()
 	local bOk, tNames = pcall(api.content.GetLoadedContentPackDebugNames)
 	if not bOk or type(tNames) ~= "table" then
@@ -238,10 +225,6 @@ copyReport = function(sReason)
 	S.bSkipNext = true
 end
 
------------------------------------------------------------------------
--- The wrappers: each new module table once (a table can be replaced
--- during start-up); record in a pcall, call the original outside
------------------------------------------------------------------------
 local function noteMode(oHelper)
 	local s = oHelper:GetCurrentModeName()
 	if type(s) == "string" and s ~= "" then
@@ -275,6 +258,7 @@ local function wrapModes(t, sWhen)
 	return true
 end
 
+-- A module table can be replaced during start-up, so each new one is wrapped
 local function hook(sWhen)
 	local tScript = global.package.loaded[SCRIPT_KEY]
 	if type(tScript) == "table" and not S.tWrapped[tScript] then
@@ -286,7 +270,6 @@ local function hook(sWhen)
 	end
 end
 
--- From the frame wrapper: look for replaced tables every few seconds
 local fnFrame = onFrame
 onFrame = function()
 	fnFrame()
@@ -297,10 +280,7 @@ onFrame = function()
 	end
 end
 
------------------------------------------------------------------------
--- Registration: a small entry in the game's hook list with Setup (after
--- every pack has joined) and Shutdown (the quit)
------------------------------------------------------------------------
+-- Setup comes after every pack has joined, and Shutdown at the quit
 pcall(hook, "at load")
 
 local Entry = {

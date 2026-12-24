@@ -37,7 +37,6 @@ export function createHooks(env) {
     let installed = false;
     const stats = { calls: 0, ms: 0, errors: 0 };
 
-    // The hooks for a component, kept until its root element changes
     function listFor(component) {
         const base = component && component.base;
         if (!base || !base.classList) return null;
@@ -98,7 +97,6 @@ export function createHooks(env) {
         };
     }
 
-    // Why a hook can't be added, or null
     function problem(spec) {
         if (!spec || typeof spec !== 'object') return 'a hook is an object';
         if (typeof spec.mod !== 'string' || !NAME.test(spec.mod)) return 'mod must be the mod\'s name';
@@ -110,7 +108,6 @@ export function createHooks(env) {
         return null;
     }
 
-    // Returns true, or false if the hook was refused. The reason is reported.
     function addComponentHook(spec) {
         const why = problem(spec);
         if (why !== null) {
@@ -120,7 +117,6 @@ export function createHooks(env) {
         }
         hooks.push({ mod: spec.mod, id: spec.id, root: spec.root, order: spec.order || 0, after: spec.after, errors: 0, off: false });
         hooks.sort((a, b) => a.order - b.order || (a.mod < b.mod ? -1 : a.mod > b.mod ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-        // Look up every component's hooks again
         lists = new WeakMap();
         install();
         return true;

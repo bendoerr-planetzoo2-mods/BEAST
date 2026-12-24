@@ -1,6 +1,3 @@
--- ParkFetchTest: tries BEAST's reading of a park's animals (js/mods/parkfetchtest/park.js). Not for
--- players.
-
 local global = _G
 local pcall  = global.pcall
 local table  = global.table
