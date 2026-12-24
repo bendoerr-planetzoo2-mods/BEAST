@@ -42,8 +42,9 @@ jobs:
     name: Check the tag
     if: inputs.mode == 'release' || inputs.mode == 'preview'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     permissions:
+      actions: read
       contents: read
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -79,6 +80,37 @@ jobs:
             echo "::error::$commit is not on main; a release is cut from main only"
             exit 1
           fi
+      - name: Check that CI passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # The Lua, page and Python tests run in ci.yml, not here, so a release ships only a
+          # commit whose ci.yml run on main passed. A run still going is waited for, up to 20 minutes.
+          commit=$(git rev-parse HEAD)
+          for i in $(seq 1 40); do
+            if ! run=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?event=push&head_sha=$commit" \
+                --jq '.workflow_runs[0] // empty | "\(.status)|\(.conclusion)|\(.html_url)"'); then
+              echo "::error::cannot read the CI runs for $commit"
+              exit 2
+            fi
+            IFS='|' read -r status conclusion url <<<"$run"
+            if [ "$status" = completed ]; then
+              if [ "$conclusion" = success ]; then
+                echo "CI passed on $commit: $url"
+                exit 0
+              fi
+              echo "::error::CI did not pass on $commit ($conclusion): $url"
+              exit 1
+            fi
+            if [ "$i" -lt 40 ]; then sleep 30; fi
+          done
+          if [ -z "$run" ]; then
+            echo "::error::no CI run on main for $commit after 20 minutes; a release ships only a commit whose CI passed"
+          else
+            echo "::error::CI is still running on $commit after 20 minutes: $url"
+          fi
+          exit 1
 
   build:
     name: Build the packs
@@ -231,7 +263,13 @@ jobs:
         if: inputs.mode == 'release' || inputs.mode == 'preview'
         env:
           TAG: ${{ inputs.tag }}
-        run: echo "from=$(python3 beast/tools/release_pack.py previous-tag "$TAG")" >> "$GITHUB_OUTPUT"
+        run: |
+          from=$(python3 beast/tools/release_pack.py previous-tag "$TAG")
+          if [ -z "$from" ]; then
+            echo "::error::previous-tag printed nothing for $TAG"
+            exit 2
+          fi
+          echo "from=$from" >> "$GITHUB_OUTPUT"
       - name: List the changes since then
         id: changelog
         if: inputs.mode == 'release' || inputs.mode == 'preview'

@@ -94,6 +94,7 @@ jobs:
   pack:
     needs: [lua, node, python]
     permissions:
+      actions: read
       contents: write
       pull-requests: read
     uses: ./.github/workflows/pack.yml
