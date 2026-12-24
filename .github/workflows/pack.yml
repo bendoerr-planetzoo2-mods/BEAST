@@ -1,0 +1,345 @@
+# Builds the packs on Windows and publishes them as a GitHub release.
+#   none     build only (pull requests)
+#   test     pre-release v<version>.<yymmddhhmmss>, from a push to main
+#   release  release v<version> with notes, from a pushed tag
+#   preview  everything a release does except publishing; notes go to the run summary
+# BEAST files come from this workflow's own commit, so the workflow and the builder always match.
+name: Pack
+
+on:
+  workflow_call:
+    inputs:
+      packs:
+        description: Space-separated pack source folders, such as "pack/ZooBreedingMaster".
+        type: string
+        required: true
+      main-pack:
+        description: The pack whose version names the tag, such as "ZooBreedingMaster".
+        type: string
+        required: true
+      display-name:
+        description: The release title's name, such as "Zoo Breeding Master".
+        type: string
+        required: true
+      mode:
+        description: none, test, release or preview.
+        type: string
+        required: true
+      tag:
+        description: The release tag (release and preview only), such as "v0.1.0".
+        type: string
+        default: ""
+      cobra-tools:
+        description: The OpenNaja/cobra-tools commit to build with.
+        type: string
+        default: 2dd9d1445608d6171c1ec1f2333cefb4d81a1317
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Check the tag
+    if: inputs.mode == 'release' || inputs.mode == 'preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: beast
+          persist-credentials: false
+      - name: Check the tag against the source and main
+        env:
+          TAG: ${{ inputs.tag }}
+          PACKS: ${{ inputs.packs }}
+          MAIN_PACK: ${{ inputs.main-pack }}
+        run: |
+          main_src=""
+          for p in $PACKS; do
+            if [ "$(basename "$p")" = "$MAIN_PACK" ]; then main_src="$p"; fi
+          done
+          if [ -z "$main_src" ]; then
+            echo "::error::main pack $MAIN_PACK is not one of: $PACKS"
+            exit 2
+          fi
+          python3 beast/tools/release_pack.py check-tag "$TAG" "$main_src"
+          commit=$(git rev-parse HEAD)
+          if ! git merge-base --is-ancestor "$commit" origin/main; then
+            echo "::error::$commit is not on main; a release is cut from main only"
+            exit 1
+          fi
+
+  build:
+    name: Build the packs
+    needs: guard
+    if: ${{ !cancelled() && (needs.guard.result == 'success' || needs.guard.result == 'skipped') }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      commit: ${{ steps.dist.outputs.commit }}
+      tag: ${{ steps.dist.outputs.tag }}
+      version: ${{ steps.dist.outputs.version }}
+      stamp: ${{ steps.dist.outputs.stamp }}
+    steps:
+      - name: Check the mode against the event
+        env:
+          MODE: ${{ inputs.mode }}
+          TAG: ${{ inputs.tag }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          case "$MODE" in
+            none|preview) ;;
+            test)
+              if [ "$EVENT" != push ] || [ "$REF" != refs/heads/main ]; then
+                echo "::error::test builds publish from a push to main only (event $EVENT, ref $REF)"
+                exit 1
+              fi ;;
+            release)
+              if [ "$EVENT" != push ] || [ "$REF" != "refs/tags/$TAG" ]; then
+                echo "::error::releases publish from a push of tag $TAG only (event $EVENT, ref $REF)"
+                exit 1
+              fi ;;
+            *)
+              echo "::error::mode '$MODE' is not none, test, release or preview"
+              exit 2 ;;
+          esac
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: beast
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OpenNaja/cobra-tools
+          ref: ${{ inputs.cobra-tools }}
+          path: cobra-tools
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install cobra-tools' requirements
+        run: |
+          python -m pip install --only-binary=:all: numpy==1.26.4 bitarray==2.9.3 pillow==13.0.0 imageio==2.39.0
+      - name: Test the packager on Windows
+        run: python beast/tests/test_release_pack.py
+      - name: Build the packs
+        env:
+          PACKS: ${{ inputs.packs }}
+        run: |
+          for p in $PACKS; do
+            python beast/tools/build_pack.py --cobra-tools cobra-tools --src "$p" --out build
+          done
+      - name: Check that the build left the source alone
+        run: |
+          changed=$(git status --porcelain --untracked-files=all -- . ':!build' ':!beast' ':!cobra-tools' ':!dist')
+          if [ -n "$changed" ]; then
+            echo "::error::the build changed the source tree"
+            echo "$changed"
+            exit 1
+          fi
+      - name: Zip the packs
+        id: dist
+        env:
+          PACKS: ${{ inputs.packs }}
+          MAIN_PACK: ${{ inputs.main-pack }}
+          MODE: ${{ inputs.mode }}
+          COBRA: ${{ inputs.cobra-tools }}
+          BEAST_SHA: ${{ job.workflow_sha }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          # shellcheck disable=SC2086 # PACKS is a word list
+          python beast/tools/release_pack.py dist --build build --dest dist --main "$MAIN_PACK" --mode "$MODE" \
+            --commit "$commit" --committed "$(git log -1 --format=%cI)" --beast "$BEAST_SHA" --cobra-tools "$COBRA" \
+            $PACKS | tee -a "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packs
+          path: dist/
+          if-no-files-found: error
+
+  notes:
+    name: Write the notes
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && inputs.mode != 'none' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      # Order matters: a checkout into a folder that is not a repo deletes everything in it.
+      - if: inputs.mode == 'release' || inputs.mode == 'preview'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: beast
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packs
+          path: dist
+      - name: Write the test build's notes
+        if: inputs.mode == 'test'
+        env:
+          COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          pr=$(gh api "repos/$GH_REPO/commits/$COMMIT/pulls" --jq '.[0] // empty | "\(.number)\t\(.title)"')
+          if [ -n "$pr" ]; then
+            python3 beast/tools/release_pack.py notes --build-json dist/build.json \
+              --pr-number "${pr%%$'\t'*}" --pr-title "${pr#*$'\t'}" > notes.md
+          else
+            python3 beast/tools/release_pack.py notes --build-json dist/build.json > notes.md
+          fi
+      - name: Find the previous release
+        id: prev
+        if: inputs.mode == 'release' || inputs.mode == 'preview'
+        env:
+          TAG: ${{ inputs.tag }}
+        run: echo "from=$(python3 beast/tools/release_pack.py previous-tag "$TAG")" >> "$GITHUB_OUTPUT"
+      - name: List the changes since then
+        id: changelog
+        if: inputs.mode == 'release' || inputs.mode == 'preview'
+        uses: mikepenz/release-changelog-builder-action@fd5e5bd95bc816fdb5da704f80acfdb18895aca6 # v6.6.0
+        with:
+          mode: COMMIT
+          configuration: beast/tools/release-notes.json
+          fromTag: ${{ steps.prev.outputs.from }}
+          toTag: ${{ needs.build.outputs.commit }}
+          failOnError: true
+          token: ${{ github.token }}
+      - name: Write the release's notes
+        if: inputs.mode == 'release' || inputs.mode == 'preview'
+        env:
+          CHANGELOG: ${{ steps.changelog.outputs.changelog }}
+        run: |
+          printf '%s\n\n' "$CHANGELOG" > notes.md
+          python3 beast/tools/release_pack.py notes --build-json dist/build.json --footer >> notes.md
+      - name: Show the notes
+        if: inputs.mode == 'preview'
+        run: |
+          {
+            echo "# Preview: nothing was published"
+            echo
+            cat notes.md
+            echo
+            echo '```'
+            ls -l dist
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: notes.md
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    needs: [build, notes]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.notes.result == 'success' && (inputs.mode == 'test' || inputs.mode == 'release') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packs
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: .
+      - name: Publish
+        env:
+          MODE: ${{ inputs.mode }}
+          DISPLAY: ${{ inputs.display-name }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+          STAMP: ${{ needs.build.outputs.stamp }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          title="$DISPLAY $VERSION"
+          if [ "$MODE" = test ]; then title="$title test build $STAMP"; fi
+          want=$(cd dist && printf '%s\n' *.zip | sort | tr '\n' ' ')
+          tagged=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha 2>/dev/null || true)
+
+          if gh release view "$TAG" --json tagName > /dev/null 2>&1; then
+            if [ "$tagged" != "$COMMIT" ]; then
+              echo "::error::$TAG is on ${tagged:-an unknown commit}, not on $COMMIT"
+              exit 1
+            fi
+            have=$(gh release view "$TAG" --json assets --jq '[.assets[].name] | sort | .[]' | tr '\n' ' ')
+            if [ "$have" = "$want" ]; then
+              echo "already published: $TAG"
+              exit 0
+            fi
+            echo "::error::release $TAG has [$have] but this build made [$want]; delete the release and re-run"
+            exit 1
+          fi
+
+          if [ "$MODE" = test ]; then
+            gh release create "$TAG" dist/*.zip --target "$COMMIT" --title "$title" \
+              --notes-file notes.md --prerelease --latest=false
+          else
+            if [ "$tagged" != "$COMMIT" ]; then
+              echo "::error::tag $TAG is on ${tagged:-no commit}, but this build is of $COMMIT"
+              exit 1
+            fi
+            gh release create "$TAG" dist/*.zip --verify-tag --title "$title" --notes-file notes.md --latest
+          fi
+      - name: Check the published release
+        env:
+          MODE: ${{ inputs.mode }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          want=$(cd dist && printf '%s\n' *.zip | sort | tr '\n' ' ')
+          got=$(gh release view "$TAG" --json isDraft,isPrerelease,assets \
+            --jq '"\(.isDraft) \(.isPrerelease) \([.assets[].name] | sort | join(" ")) "')
+          if [ "$MODE" = test ]; then pre=true; else pre=false; fi
+          if [ "$got" != "false $pre $want" ]; then
+            echo "::error::release $TAG reads [$got], expected [false $pre $want]"
+            exit 1
+          fi
+          echo "published: $TAG ($want)"
