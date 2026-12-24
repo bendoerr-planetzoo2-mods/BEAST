@@ -6,7 +6,7 @@ Read this first. Updated: 2026-12-15.
 
 1.1. BEAST (Bendo's Extension And Script Toolkit) is a Planet Zoo 2 mod that lets several mods share the game's pages and the game code they hook. Spec: `docs/2026-12-01 Initial Spec.md`.
 
-1.2. Sister repos: `bendoerr-planetzoo2-mods/GeneLensMaster` (was `bendoerr/GeneLens`) and `bendoerr-planetzoo2-mods/TradeCenterMaster`, mods that load through BEAST. `bendoerr/HistoryColorsFix` was dropped (spec 2.9: the game fixed the History colours).
+1.2. Sister repos: `bendoerr-planetzoo2-mods/GeneLensMaster` and `bendoerr-planetzoo2-mods/TradeCenterMaster`, mods that load through BEAST.
 
 1.3. Background and proven game facts: the `pz2-modding` skill in `bendoerr/planet-zoo-2-mods` (`.claude/skills/pz2-modding/`), and its Modding Kit (`kit/PZ2ModdingKit/GUIDE.md`).
 
