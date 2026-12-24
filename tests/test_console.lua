@@ -1,7 +1,3 @@
--- Test BEAST Console's Lua: copying the page's text to the clipboard.
---
--- Usage: lua5.3 tests/test_console.lua
-
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "packs/BEASTConsole/Main/"
 local check = G.check

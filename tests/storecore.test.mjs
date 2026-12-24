@@ -1,13 +1,9 @@
-// Test js/beast/storecore.js: the store's text form, and each mod's slot on the page.
-//
-// Usage: node --test tests/storecore.test.mjs
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { serialise, parse, createStores, MAX_DEPTH, SET_MS } from '../packs/BEAST/UI/UIGameface/js/beast/storecore.js';
 
 test('values turn into printable ASCII text and back', () => {
-    const v = { dim: true, n: 2.5, neg: -1.25, tiny: 1e-7, name: 'Fola é 😀 "q" \\ \n\t', list: [1, 'a', { x: 1 }], nested: { a: { b: {} } }, off: false };
+    const v = { dim: true, n: 2.5, neg: -1.25, tiny: 1e-7, name: 'Flora é 😀 "q" \\ \n\t', list: [1, 'a', { x: 1 }], nested: { a: { b: {} } }, off: false };
     const text = serialise(v);
     assert.match(text, /^[\x20-\x7e]*$/, text);
     assert.deepEqual(parse(text), v);
@@ -53,12 +49,12 @@ test("Lua's number keys go back as number keys", () => {
     assert.deepEqual(five, { 5: 'five', 9: 'nine' });
     five[5] = 'FIVE';
     assert.equal(serialise(five), '{5="FIVE",9="nine"}', 'written without quotes');
-    const ids = parse('{"byId"={9007199254740993="Fola",12="Zed"},"n"=1}');
+    const ids = parse('{"byId"={9007199254740993="Flora",12="Zed"},"n"=1}');
     ids.n = 2;
     ids.byId['12'] = 'Zed2';
-    assert.equal(serialise(ids), '{"byId"={12="Zed2",9007199254740993="Fola"},"n"=2}', 'a large ID used as a key stays exact');
-    const noBig = parse('{"byId"={9007199254740993="Fola"}}', { bigint: false });
-    assert.equal(serialise(noBig), '{"byId"={9007199254740993="Fola"}}', 'also without BigInt');
+    assert.equal(serialise(ids), '{"byId"={12="Zed2",9007199254740993="Flora"},"n"=2}', 'a large ID used as a key stays exact');
+    const noBig = parse('{"byId"={9007199254740993="Flora"}}', { bigint: false });
+    assert.equal(serialise(noBig), '{"byId"={9007199254740993="Flora"}}', 'also without BigInt');
     const floatKey = parse('{1.5="half",-3="neg"}');
     floatKey.added = true;
     floatKey['7'] = 'page key';
@@ -105,7 +101,6 @@ test("a value the page can't write is refused, with the reason", () => {
     }
 });
 
-// Stores with a fake engine and timers
 function fakeStores() {
     const sent = [];
     const reports = [];

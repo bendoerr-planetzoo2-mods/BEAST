@@ -1,8 +1,3 @@
--- Test HookTest: two packs that hook the same function, tick, follow world events and keep a
--- store slot across a restart.
---
--- Usage: lua5.3 tests/test_hooktest.lua
-
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/HookTest/HookTestA/Main/"
 G.DIRS[#G.DIRS + 1] = "lab/HookTest/HookTestB/Main/"
@@ -11,12 +6,10 @@ local check = G.check
 local nOriginal = 0
 local tSeen = {}
 
--- Starts in the intro, which has no world script
 local function game()
 	G.reset()
 	HookTestState = nil
 	nOriginal, tSeen = 0, {}
-	-- Records each hook's count when the original runs
 	package.preload["GameHelpers.ModeHelper"] = function()
 		return { Advance = function()
 			nOriginal = nOriginal + 1
@@ -28,7 +21,6 @@ local function game()
 	G.start({ "BEAST", "HookTestA", "HookTestB" })
 end
 
--- A world change, through a loading screen
 local function transition(sOld, sNew)
 	G.GameScript:TransitionToNewWorld(sOld, sNew)
 	G.sWorld, G.bNoWorldScript = "loadingscreen", true
@@ -56,7 +48,6 @@ end
 check(#tA == #tB and #tDiffer == 1 and string.find(tA[tDiffer[1]], "^local CONFIG = ") ~= nil,
 	"HookTestA and HookTestB differ only in CONFIG, on line: " .. table.concat(tDiffer, ", "))
 
--- Both packs' hooks run, and the original runs once a call
 game()
 local Core = require("BEAST.Core")
 for _, sName in ipairs({ "HookTestA", "HookTestB" }) do
@@ -89,10 +80,8 @@ table.sort(tForms)
 check(table.concat(tForms, "; ") == "HookTestA before+after 10; HookTestB around 5",
 	"Status lists each pack's hooks and calls, counting before and after separately: " .. table.concat(tForms, "; "))
 
--- On the first run the slots start empty, and world events log the counts
 G.loadPlayer({})
 check(G.logHas("HookTestA: store: empty (the first run with this slot)") and G.logHas("HookTestB: store: empty"), "on the first run both slots are empty, and the log says so")
--- The write B's hub page makes
 local hB = require("BEAST.Core").Mod("HookTestB").tHandle
 local tPage = hB.store.Get()
 tPage.pageWrites = 1
@@ -126,7 +115,6 @@ check(A.tPlaces.park > 0 and B.tPlaces.hub > 0 and A.nTicks == B.nTicks, "both p
 local tDisk = G.savePlayer()
 check(type(tDisk.BEAST.HookTestA) == "table" and type(tDisk.BEAST.HookTestB) == "table", "the save has both slots")
 
--- B copies a trace of the quit to the clipboard
 local sClipboard = nil
 api.input = { CopyToClipboard = function(s) sClipboard = s end }
 G.Main.CallOnContent("Shutdown")
@@ -142,7 +130,6 @@ local tB = require("BEAST.Core").Mod("HookTestB")
 check(tB.sOverlay == "HookTestB/UI/HookTestBUI" and tB.tHub ~= nil and tB.tHub.tScripts[1] == "js/mods/hooktestb/hub.js"
 	and require("BEAST.Core").Mod("HookTestA").tHub == nil, "only B has a hub page script and an overlay for it")
 
--- After a restart both slots read back exactly
 game()
 G.loadPlayer(G.deepCopy(tDisk))
 check(G.logHas("HookTestA: store round trip ok: fraction 0.07 (float), id 9007199254740993 (integer); run 1; the last world close it stored: hub-close startscreenglobe (run 1) (close 4)"),
@@ -152,7 +139,6 @@ check(G.logHas("HookTestB: store round trip ok: fraction 0.07 (float), id 900719
 local tRun2 = require("BEAST.Core").Mod("HookTestA").tHandle.store.Get()
 check(tRun2.runs == 2 and tRun2.closes == 0, "the run number goes up, and closes start again at 0: " .. tostring(tRun2.runs) .. ", closes " .. tostring(tRun2.closes))
 
--- The stored run number shows which run's quit was saved
 G.advance(1)
 transition("introsequence", "startscreenglobe")
 G.quit()
@@ -162,7 +148,6 @@ G.loadPlayer(G.deepCopy(tDisk2))
 check(G.logHas("HookTestA: store round trip ok: fraction 0.07 (float), id 9007199254740993 (integer); run 2; the last world close it stored: hub-close startscreenglobe (run 2) (close 1)"),
 	"the next start names the close from run 2")
 
--- A wrong ID is reported
 local Text = require("BEAST.StoreText")
 local sBad = Text.Serialise({ runs = 1, closes = 1, last = "x", fraction = 0.07, id = 9007199254740992 })
 local tBadDisk = G.deepCopy(tDisk)
@@ -171,7 +156,6 @@ game()
 G.loadPlayer(tBadDisk)
 check(G.logHas("HookTestA: store round trip FAILED: fraction 0.07 (float), id 9007199254740992 (integer)"), "a wrong ID is logged as an error")
 
--- Ticks and hooks log nothing
 game()
 G.loadPlayer({})
 transition("introsequence", "startscreenglobe")
@@ -187,7 +171,7 @@ game()
 G.loadPlayer({})
 transition("introsequence", "startscreenglobe")
 local Profile = require("BEAST.Profile")
-G.nPerfStep = 0.01      -- every timer read adds 0.01 ms
+G.nPerfStep = 0.01
 Profile.On()
 G.advance(100)
 local tA, tB

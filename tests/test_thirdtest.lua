@@ -1,7 +1,3 @@
--- Test ThirdTest: the hub page lists it, and it answers its page event.
---
--- Usage: lua5.3 tests/test_thirdtest.lua
-
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/ThirdTest/Main/"
 local check = G.check
@@ -36,7 +32,6 @@ for _, e in ipairs(oHub.tSent) do
 end
 check(sPong == "pong 1 from Lua on the hub page (onPage call 1)", "the page event is answered: " .. tostring(sPong))
 
--- The "Copy BEAST log" button
 local sClipboard = nil
 api.input = { CopyToClipboard = function(s) sClipboard = s end }
 oHub.tListeners.ThirdTest_CopyLog[1]("hub")

@@ -1,15 +1,9 @@
--- Test BEAST Debug's Lua: the log, packs and mod status it sends its page and copies to the
--- clipboard.
---
--- Usage: lua5.3 tests/test_debug.lua
-
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "packs/BEASTDebug/Main/"
 local check = G.check
 
 G.reset()
 local hKeeper = nil
--- The function AlphaMod hooks
 package.preload["Game.Thing"] = function() return { Advance = function() end } end
 G.addPack("AlphaMod", { AddContentToCall = function(t)
 	table.insert(t, {
@@ -22,7 +16,6 @@ G.addPack("AlphaMod", { AddContentToCall = function(t)
 			fnAdd({ module = "Game.Thing", func = "Advance", before = function() end })
 		end,
 	})
-	-- A mod with a store slot
 	table.insert(t, {
 		AddBEASTMod = function(fnAdd)
 			hKeeper = fnAdd({ name = "Keeper", version = "0.1.0", needsBEAST = "0.1", store = { budget = 100 } })
@@ -103,7 +96,6 @@ check(string.find(sClipboard, "\tinfo\ttest\tline 300", 1, true) ~= nil and stri
 	and nTabbed == nKept and nKept > 200, "the copy has the whole log (" .. nTabbed .. " lines), not only the last 200")
 check(sResult ~= nil and string.find(sResult, "^copied %d+ lines") ~= nil, "the page is told the copy worked: " .. tostring(sResult))
 
--- Copy works without a game clock
 G.bNoClock = true
 sClipboard = nil
 oHub.tListeners.BEASTDebug_Copy[1]("copy")
@@ -111,7 +103,6 @@ check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 0.1.0, BE
 	"the copy works without a game clock: " .. tostring(sClipboard and string.sub(sClipboard, 1, 60)))
 G.bNoClock = false
 
--- The Mods view and Copy show each store slot
 check(oHub.tListeners.BEASTDebug_CopyData ~= nil, "BEAST Debug listens for Copy BEAST data")
 sClipboard = nil
 oHub.tListeners.BEASTDebug_CopyData[1]("data")
@@ -141,7 +132,6 @@ G.savePlayer()
 oHub.tListeners.BEASTDebug_CopyData[1]("data")
 check(string.find(sClipboard, "\nSlot Keeper: v1, 13 characters, checksum ok\n{\"kept\"=true}", 1, true) ~= nil, "after a save, it copies the saved record and checks it")
 
--- The panel turns the profiler on and off, and Copy includes its report
 local function lastProfile()
 	local t = nil
 	for _, e in ipairs(oHub.tSent) do
@@ -174,7 +164,6 @@ check(lastProfile().on == false and #lastProfile().rows > 0, "turning the profil
 oHub.tListeners.BEASTDebug_Profile[1]("reset")
 check(#lastProfile().rows == 0, "a reset empties the report")
 
--- Copy includes the park guard's state
 local sCopy = nil
 local fnCopy = api.input.CopyToClipboard
 api.input.CopyToClipboard = function(sText) sCopy = sText end

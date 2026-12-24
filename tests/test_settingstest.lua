@@ -1,7 +1,3 @@
--- Test SettingsTest: it logs its settings, BEAST's pause, and every change to them.
---
--- Usage: lua5.3 tests/test_settingstest.lua
-
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/SettingsTest/Main/"
 local check = G.check

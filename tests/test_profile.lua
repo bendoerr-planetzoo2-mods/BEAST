@@ -1,8 +1,3 @@
--- Test BEAST.Profile: how long each mod's hooks and ticks take per frame. A hook's time leaves
--- out other hooks it runs, and an around's leaves out the original.
---
--- Usage: lua5.3 tests/test_profile.lua
-
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -33,7 +28,6 @@ local function game()
 	G.reset()
 	package.preload["Game.Thing"] = function() return buildThing() end
 	package.preload["Game.Other"] = function() return buildThing() end
-	-- ProfMod's after calls Ping, which NestMod hooks
 	pack("ProfMod", { name = "ProfMod", version = "0.1.0", needsBEAST = "0.1",
 		tick = { where = "any", budgetMs = 1, fn = function() G.nPerf = G.nPerf + 0.5 end } }, function(fnAdd)
 		fnAdd({ module = "Game.Thing", func = "Advance",
@@ -48,7 +42,6 @@ local function game()
 	return require("BEAST.Profile"), require("Game.Thing")
 end
 
--- Counts timer reads
 local nReads = 0
 local fnTimer = api.time.GetPerformanceTimer
 api.time.GetPerformanceTimer = function()
@@ -65,7 +58,6 @@ local function row(t, sMod, sWhat)
 	return nil
 end
 
--- While off, the profiler reads no timer
 local Profile, Thing = game()
 check(not Profile.IsOn(), "the profiler starts off")
 nReads = 0
@@ -78,7 +70,6 @@ G.advance(1)
 local nTickReads = nReads
 check(nTickReads == 2, "while off, a frame reads the timer twice, for the tick's budget: " .. nTickReads)
 
--- Each hook and tick gets its own time, and the times add up
 Profile.On()
 for _ = 1, 10 do
 	G.advance(1)
@@ -111,7 +102,6 @@ local tLines = Profile.Lines(3)
 check(tLines[1]:find("profiler on: 11 game frames; mods ", 1, true) ~= nil and tLines[#tLines]:find("more", 1, true) ~= nil,
 	"Lines gives a heading and at most 3 rows: " .. tLines[1])
 
--- Off again, the profiler counts nothing more
 Profile.Off()
 local nBefore = row(Profile.Report(), "ProfMod", "Game.Thing.Advance before").nCalls
 nReads = 0
@@ -122,7 +112,6 @@ check(G.logHas("profiler on") and G.logHas("profiler off after"), "turning it on
 Profile.Reset()
 check(#Profile.Report().tRows == 0, "Reset empties the report")
 
--- The list of arounds is kept, and rebuilt when a hook goes off
 local tTarget = BEASTState.tDispatch.tModules["game.thing"].tTargets.Advance
 Thing:Advance(1)
 local tFirst = tTarget.tActive
@@ -134,7 +123,6 @@ local nPerf = G.nPerf
 Thing:Advance(1)
 check(tTarget.tActive == false and near(G.nPerf - nPerf, 1.0), "the list is built again, and only the game's function runs")
 
--- Reset, Off and On don't spoil a time that is being measured
 Profile.On()
 for _ = 1, 100 do
 	local tS, nA = Profile.Begin()
@@ -164,7 +152,6 @@ local tB2, nB2 = Profile.Begin()
 check(tB2 ~= nil and nB2 ~= nil, "Begin returns two values, not a table")
 Profile.End(tB2, nB2, "Two", "values")
 
--- The game's function counts towards the hook that called it
 Profile.Reset()
 local P = Profile.State()
 check(P.nOpen == 0 and P.nInner == 0, "with nothing being timed, nOpen and nInner are 0")
@@ -186,7 +173,6 @@ check(near(row(t6, "ModA", "before").nMs, 1.04), "the hook that called the game'
 check(P.nOpen == 0 and P.nInner == 0, "when the outermost time ends both are 0 again, so nInner never grows too large for a 32-bit float")
 check(Profile.Report().nOpen == 0 and Profile.Lines()[1]:find("; open regions 0", 1, true) ~= nil, "the report shows how many times are still running")
 
--- No time is counted twice, three levels deep or after a failed timer read
 Profile.Reset()
 local t1, n1 = Profile.Begin()
 G.nPerf = G.nPerf + 1.0
@@ -209,7 +195,7 @@ t3, n3 = Profile.Begin()
 G.nPerf = G.nPerf + 0.1
 Profile.End(t3, n3, "Fail", "c")
 G.bNoPerfTimer = true
-Profile.End(t2, n2, "Fail", "b")       -- its timer read fails
+Profile.End(t2, n2, "Fail", "b")
 G.bNoPerfTimer = false
 Profile.End(t1, n1, "Fail", "a")
 local t8 = Profile.Report()

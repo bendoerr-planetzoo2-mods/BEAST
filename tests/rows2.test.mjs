@@ -1,8 +1,3 @@
-// Test js/beast/rowcore.js with a fake data layer: which animal a row holds, badge places, row
-// classes and timing.
-//
-// Usage: node --test tests/rows2.test.mjs
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRows, dataSource, ROW_SELECTOR, HOST_SELECTOR, BOX_CLASS, PLACE_CLASS, PASS_MS, SCAN_MS, SCAN_SOON_MS, STATS_MS, REPAINT_MS, REPAINT_MAX,
@@ -54,7 +49,6 @@ class El {
         const k = this.parentNode.childNodes;
         return k[k.indexOf(this) + 1] || null;
     }
-    // Classes only, such as ".A.B"
     querySelectorAll(sel) {
         const want = sel.split('.').filter(Boolean);
         const out = [];
@@ -80,7 +74,7 @@ function fakeData() {
         subs,
         calls: { subscribe: 0, off: 0 },
         complete: true,
-        keyShape: k => k,               // how the data layer writes a slot's key
+        keyShape: k => k,
         subscribe(screen, fields, fn) {
             d.calls.subscribe += 1;
             const sub = { screen, fields, fn };
@@ -99,7 +93,6 @@ function fakeData() {
     return d;
 }
 
-// A page of n rows, each with the name, portrait and maturity columns
 function fakePage(n = 2, list = MARKET, extra = {}) {
     let now = 1000;
     const frames = [];
@@ -171,12 +164,10 @@ test('a row with another animal is worked out again, and an unread row shows not
     p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], render: row => chip(row.get('name')) });
     p.frame(SCAN_MS);
     assert.equal(boxIn(p.q(0, HOST_SELECTOR)).childNodes[0].textContent, 'A0');
-    // A sort: the slot isn't read yet
     p.data.drop(p.ctxKey(0));
     p.data.notify({ epoch: 2, complete: false, changed: [] });
     p.frame(SCAN_MS);
     assert.equal(boxIn(p.q(0, HOST_SELECTOR)), null, "the last animal's badge is gone while the slot is unread");
-    // Slot 0 now holds another animal
     p.data.set(p.ctxKey(0), 'Warthog|A7', { name: 'A7' });
     p.data.notify({ epoch: 2, complete: true, changed: ['Warthog|A7'] });
     p.frame(SCAN_MS);
@@ -219,7 +210,6 @@ test('a mod can place its badge next to any element, and it stays there through 
     const sub = p.q(0, '.ListItem_subLabel');
     const box = sub.nextSibling;
     assert.equal(box && box.className, `${BOX_CLASS} ${PLACE_CLASS}own`, 'right after the element');
-    // A redraw drops the box
     host.removeChild(box);
     p.options.afterUpdate({ base: sub });
     assert.equal(sub.nextSibling, box, "put back in the same redraw, without the mod's code");
@@ -235,7 +225,6 @@ test('a class a mod adds to a row stays through redraws, and goes when the mod s
     assert.ok(row.classList.contains('Gene_dim'));
     assert.ok(!row.classList.contains('selected'), "a class without the mod's name isn't added");
     assert.equal(p.reports.filter(r => r.includes('row class "selected" ignored')).length, 1);
-    // A redraw resets the classes
     row.className = ROW_SELECTOR.slice(1);
     p.options.afterUpdate({ base: p.q(0, HOST_SELECTOR) });
     assert.ok(row.classList.contains('Gene_dim'), 'put back on the next update');
@@ -262,11 +251,9 @@ test('the timing report has the page query, and the slowest row with its mod', (
     assert.ok(line, p.reports.join('\n'));
     assert.match(line, / queryMs=[\d.]+ queryMax=[\d.]+ rowMax=0\.4\d* rowMod=Slow /);
     assert.match(line, / refreshes=0 refreshMod=- putBackMs=0\.000 putBackMax=0\.000 scanPutBacks=0 passPutBacks=0$/);
-    // The slowest row has its own line
     const parts = p.reports.find(r => r.startsWith('BEAST rowtiming'));
     assert.match(parts || '', /^BEAST rowtiming slowest row ms=0\.4\d* screen=market identMs=[\d.]+ workMs=0\.4\d* modMs=0\.4\d* mod=Slow placeMs=[\d.]+ looking=(scan|pass)$/,
         p.reports.join(' | '));
-    // Refreshes
     p.helper.refresh('Slow');
     p.helper.refresh('Slow');
     p.frame(STATS_MS);
@@ -291,7 +278,7 @@ test('each list has one data layer subscription, replaced when the fields or the
 test("if no row on the screen matches the data layer's list, that is reported once, with both keys", () => {
     const p = fakePage(2);
     p.helper.addRowBadge({ mod: 'Gene', id: 'score', screens: ['market'], render: row => chip(row.get('name')) });
-    p.data.keyShape = k => k.replace(/\//g, '.');     // a different key format
+    p.data.keyShape = k => k.replace(/\//g, '.');
     p.frame(SCAN_MS);
     p.frame(SCAN_MS);
     p.frame(SCAN_MS);
@@ -451,7 +438,7 @@ test('the timing report counts badges that a scan or a pass put back, but not ne
     assert.equal(p.helper.stats().scanPutBacks, 0, "placing it the first time doesn't count");
     const host = p.q(0, HOST_SELECTOR);
     const box = boxIn(host);
-    host.removeChild(box);                           // dropped, and BEAST isn't told
+    host.removeChild(box);
     p.frame(SCAN_MS);
     assert.equal(boxIn(host), box, 'the scan put it back');
     assert.equal(p.helper.stats().scanPutBacks, 1);
@@ -463,7 +450,6 @@ test('the timing report counts badges that a scan or a pass put back, but not ne
 
 test('a scan stays within PASS_BUDGET_MS even when slow and fast rows alternate', () => {
     const p = fakePage(9);
-    // Every third row is slow
     p.helper.addRowBadge({ mod: 'S', id: 's', screens: ['market'], render: row => {
         p.advance(Number(String(row.slot).split('_').at(-1)) % 3 === 0 ? 0.9 : 0.2);
         return chip('s');

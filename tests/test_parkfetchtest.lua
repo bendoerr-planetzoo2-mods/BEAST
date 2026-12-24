@@ -1,7 +1,3 @@
--- Test ParkFetchTest: its script is on the park page's list.
---
--- Usage: lua5.3 tests/test_parkfetchtest.lua
-
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/ParkFetchTest/Main/"
 local check = G.check

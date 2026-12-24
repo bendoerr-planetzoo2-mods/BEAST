@@ -1,7 +1,3 @@
-// Test toolbar.js with beast.js: a page that covers a button clears its hover.
-//
-// Usage: node --test tests/toolbarwiring.test.mjs
-
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';

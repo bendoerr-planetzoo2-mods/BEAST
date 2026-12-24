@@ -1,7 +1,3 @@
-// Check fieldkit.css and BEAST's page scripts for CSS that is slow or doesn't work in the game.
-//
-// Usage: node --test tests/fieldkit.test.mjs
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';

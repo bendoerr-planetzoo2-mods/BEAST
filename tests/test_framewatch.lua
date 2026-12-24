@@ -1,7 +1,4 @@
--- Test FrameWatch, which times each screen's frames and copies its report to the clipboard. It
--- runs without BEAST, so it has its own stand-ins here.
---
--- Usage: lua5.3 tests/test_framewatch.lua
+-- FrameWatch runs without BEAST, so it has its own stand-ins here.
 
 local DIR = "lab/FrameWatch/Main/"
 local nFailed, nPassed = 0, 0
@@ -90,7 +87,6 @@ local function frames(n, nMs)
 	end
 end
 
--- FrameWatch loads and makes its first copy
 local Pack = assert(loadfile(DIR .. "database.framewatchluadatabase.lua"))("Database.FrameWatchLuaDatabase")
 Pack = Pack or package.loaded["database.framewatchluadatabase"]
 check(type(Pack.AddContentToCall) == "function", "FrameWatch's database file loads")
@@ -105,7 +101,6 @@ check(string.find(sClipboard, "mods: FrameWatch, PZ2Guardian, PZ2QoL", 1, true) 
 frames(3)
 check(nGameTicks == 3, "the game's own OnAdvance still runs every frame")
 
--- ModeHelper loads later and is still hooked
 package.loaded["gamehelpers.modehelper"] = ModeHelper
 sWorld = "startscreenglobe"
 local nCopiesBefore = nCopies
@@ -121,7 +116,6 @@ tHelpers[1].sMode = "HubAnimalStorage"
 frame()
 frame(120)
 frames(10)
--- A frame with no helper keeps the last label
 tHelpers = {}
 frames(5)
 tHelpers = { helper("HubAnimalStorage"), helper("Overlay") }
@@ -145,7 +139,6 @@ local tSpike = FrameWatchState.tSpikes[#FrameWatchState.tSpikes]
 check(tSpike and tSpike[2] >= 119 and tSpike[3] == "startscreenglobe / HubAnimalStorage" and tSpike[4] > 0.1 and tSpike[4] < 0.2,
 	"the 120 ms frame is listed with its screen and the time since that screen began")
 
--- A world change copies the report, and the slow frame after the copy isn't counted
 tHelpers = { helper("Select") }
 sWorld = "sandbox"
 nCopiesBefore = nCopies
@@ -157,7 +150,6 @@ check(FrameWatchState.nSkipped == nSkipped + 1, "the frame after a copy isn't co
 check((screenRow("sandbox / Select") or {}).nMax < 400, "that frame isn't in the screen's numbers")
 frames(30)
 
--- A replaced ModeHelper is hooked again
 local ModeHelper2 = makeModeHelper()
 package.loaded["gamehelpers.modehelper"] = ModeHelper2
 tHelpers = { setmetatable({ sMode = "SelectMode" }, ModeHelper2) }
@@ -165,7 +157,6 @@ frames(150)
 check(FrameWatchState.tWrapped[ModeHelper2] == true, "the new ModeHelper is wrapped")
 check(screenRow("sandbox / SelectMode") ~= nil, "its helpers name the screen")
 
--- The quit copies the whole report
 sWorld = "nil"
 frame()
 check(string.find(sClipboard, "world sandbox -> nil", 1, true) ~= nil, "the world change at the quit makes a copy")

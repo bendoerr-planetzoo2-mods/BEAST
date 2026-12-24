@@ -1,7 +1,3 @@
--- Test BEAST.Core: start-up, mod registration, version checks and the log.
---
--- Usage: lua5.3 tests/test_core.lua
-
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -31,7 +27,6 @@ local function beastEntries()
 	return n
 end
 
--- Packs before and after BEAST can both register
 G.reset()
 G.addPack("AlphaMod", G.modPack(function(fnAdd) fnAdd(mod("AlphaMod", { version = "1.0.0" })) end))
 G.addPack("ZuluMod", G.modPack(function(fnAdd)
@@ -63,7 +58,6 @@ G.rerun("Database.BEASTLuaDatabase")
 check(BEASTState.nRuns == 3 and BEASTState.bBooted and #require("BEAST.Core").Mods() == 2, "running the files again keeps BEAST started and its mods registered")
 check(G.logHas("database file ran 3 times; boot kept from the first run"), "the log says the files ran again")
 
--- Registration still works if the files run again before Setup
 G.reset()
 G.addPack("AlphaMod", G.modPack(function(fnAdd) fnAdd(mod("AlphaMod")) end))
 G.start({ "AlphaMod", "BEAST" }, function()
@@ -76,7 +70,6 @@ check(names(require("BEAST.Core").Mods()) == "AlphaMod", "a mod can still regist
 check(beastEntries() == 1, "BEAST is in the content list once, even if AddContentToCall runs twice")
 check(BEASTState.nRuns == 2, "BEAST counts both runs")
 
--- A mod loads only if BEAST has the same major version as needsBEAST and isn't older
 Core = require("BEAST.Core")
 local tParse = {
 	{ "0.1", "0.1.0" }, { "0.1.0", "0.1.0" }, { "1", "1.0.0" }, { "00.01", "0.1.0" }, { "0.10", "0.10.0" },
@@ -125,7 +118,6 @@ for _, c in ipairs(tRule) do
 	end
 end
 
--- A bad mod table is skipped and logged, and never throws
 G.reset()
 local tBad = {
 	{ nil, "AddBEASTMod gave a nil" },
@@ -169,7 +161,6 @@ for _, c in ipairs(tBad) do
 end
 check(G.logHas("3 mods registered from 1 AddBEASTMod entries") and G.logHas("20 skipped"), "the summary counts the skipped mods")
 
--- If one pack's AddBEASTMod throws, the packs after it still register
 G.reset()
 G.addPack("AlphaMod", G.modPack(function(fnAdd) fnAdd(mod("AlphaMod")) end))
 G.addPack("BrokenMod", G.modPack(function(fnAdd)
@@ -191,7 +182,6 @@ end
 check(bSkippedFirst, "the dropped mod is listed as skipped, with the reason")
 check(G.logHas("an AddBEASTMod threw") and G.logHas("BrokenFirst registered before the error included") and G.logHas("broken on purpose"), "the log names the dropped mod")
 
--- If BEAST.Core fails to load, the game runs as without BEAST
 G.reset()
 package.preload["BEAST.Core"] = function() error("core broken on purpose") end
 G.addPack("AlphaMod", G.modPack(function(fnAdd) fnAdd(mod("AlphaMod")) end))
@@ -201,7 +191,6 @@ check(api.beast == nil and BEASTState.bBooted == nil, "BEAST doesn't start")
 check(string.find(tostring(BEASTState.sBootError), "core broken on purpose", 1, true) ~= nil, "the reason is kept: " .. tostring(BEASTState.sBootError))
 check(#G.contentList() == 1, "only the mod's entry is in the content list")
 
--- The log keeps the newest 500 lines
 G.reset()
 G.start({ "BEAST" })
 local Log = require("BEAST.Log")
@@ -228,7 +217,6 @@ G.nTime = 12.5
 Log.Append("info", "test", "timed")
 check(select(1, Log.ReadAll())[Log.MAX].nTime == 12.5, "each line has the game time")
 
--- A line that can't be turned into text is dropped, and nothing throws
 local nLines = Log.Count()
 Log.Append("info", "test", setmetatable({}, { __tostring = function() error("no text") end }))
 Log.Append("info", "test", "after it")
@@ -239,7 +227,6 @@ tLast = Log.ReadAll()
 check(tLast[#tLast].sLevel == "warn" and tLast[#tLast].sSource == "overlays" and tLast[#tLast].sText == "from a logger",
 	"Logger gives a log function that fills in the source")
 
--- If BEAST.Log fails to load, the game runs as without BEAST
 G.reset()
 package.preload["BEAST.Log"] = function() error("log broken on purpose") end
 local nSetups = 0
@@ -249,7 +236,6 @@ check(bOk and nSetups == 1, "the game starts, and the other mod is set up")
 check(BEASTState.tEntry == nil and api.beast == nil, "BEAST doesn't start")
 check(string.find(tostring(BEASTState.sBootError), "log broken on purpose", 1, true) ~= nil, "the reason is kept: " .. tostring(BEASTState.sBootError))
 
--- A BEAST module that fails to load is tried once by each file and logged once
 G.reset()
 G.start({ "BEAST" })
 local nTries = 0

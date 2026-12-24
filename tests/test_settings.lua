@@ -1,8 +1,3 @@
--- Test BEAST.Settings: mods' settings, BEAST's pause between actions, and listeners for
--- changes.
---
--- Usage: lua5.3 tests/test_settings.lua
-
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -74,7 +69,6 @@ local function game(tPacks, fnBefore)
 	return require("BEAST.Settings")
 end
 
--- Settings start at their defaults
 local Settings = game({ { "Tcm", mod("Tcm", FIELDS) }, { "Plain", mod("Plain", nil) } })
 local h = tHandles.Tcm
 check(h.settings ~= nil and h.beastSettings ~= nil, "a mod with settings can read its own and BEAST's")
@@ -84,7 +78,6 @@ check(h.beastSettings.Get("actionPause") == 1.5, "BEAST's pause starts at 1.5 s"
 check(tHandles.Plain.beastSettings:Get("actionPause") == 1.5, "every mod reads the same pause")
 check(h.settings.Get("nope") == nil, "an unknown setting is nil")
 
--- The pause stays between 1 and 10 s, and a value of the wrong type is refused
 check(Settings.Set("BEAST", "actionPause", 0.5) == true and Settings.Get("BEAST", "actionPause") == 1, "the pause is never under 1 s")
 check(Settings.Set("BEAST", "actionPause", 25) == true and Settings.Get("BEAST", "actionPause") == 10, "the pause is at most 10 s")
 check(Settings.Set("BEAST", "actionPause", 2) == true and h.beastSettings.Get("actionPause") == 2, "a pause of 2 s is kept")
@@ -98,7 +91,6 @@ bOk, sWhy = Settings.Set("Nobody", "x", 1)
 check(bOk == nil and sWhy == "no settings for Nobody", "a name without settings is refused")
 check(Settings.Set("Tcm", "bargainPct", 0 / 0) == nil, "NaN is refused")
 
--- A change reaches the mod and the open pages
 Settings = game({ { "Tcm", mod("Tcm", FIELDS, function(hh)
 	hh.settings.OnChange(function(k, v) tHeard[#tHeard + 1] = "own:" .. k .. "=" .. tostring(v) end)
 	hh.beastSettings:OnChange(function(k, v) tHeard[#tHeard + 1] = "beast:" .. k .. "=" .. tostring(v) end)
@@ -119,7 +111,6 @@ Settings.Set("Tcm", "bargainPct", 40)
 check(#tHeard == 0 and #sent(oHub, "BEAST_Settings") == 2, "setting the same value again changes nothing")
 check(count("setting bargainPct = 40") == 1, "a change is logged once")
 
--- Listeners stop after 3 errors, while mods are off, and when their mod is dropped
 local nFails = 0
 local fnStop
 Settings = game({ { "Tcm", mod("Tcm", FIELDS, function(hh)
@@ -169,7 +160,6 @@ for _, t in ipairs(Settings.ListFor()) do
 end
 check(not bListed, "a dropped mod's settings aren't on the page's list")
 
--- A mod with a bad settings field is skipped, and the log says why
 local function skipped(tSettings)
 	game({ { "Bad", mod("Bad", tSettings) } })
 	local sWhy

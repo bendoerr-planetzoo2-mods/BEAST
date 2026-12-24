@@ -1,6 +1,4 @@
--- Test BEAST.World: the world events mods get. The park stays loaded behind Trading & Storage.
---
--- Usage: lua5.3 tests/test_world.lua
+-- The park stays loaded behind Trading & Storage.
 
 local G = dofile("tests/standins.lua")
 local check = G.check
@@ -37,7 +35,6 @@ local function mod(sName, fnOnWorld, sNeeds)
 	return { name = sName, version = "0.1.0", needsBEAST = sNeeds or "0.1", onWorld = fnOnWorld }
 end
 
--- A full world change
 local function transition(sOld, sNew, nLoading)
 	G.GameScript:TransitionToNewWorld(sOld, sNew)
 	if (nLoading or 0) > 0 then
@@ -48,7 +45,6 @@ local function transition(sOld, sNew, nLoading)
 	G.advance(1)
 end
 
--- From the intro to the quit, each event comes once and in order
 local World = game({ mod("Watcher", watcher("Watcher")) })
 G.advance(5)
 check(events() == "", "the intro sends no events")
@@ -78,7 +74,6 @@ check(G.logHas("world event park-open (franchise)") and G.logHas("world change s
 	"events and world changes are logged by name")
 check(G.logHas("world loadingscreen (ticks see \"loading\")"), "the loading screen is logged by name")
 
--- Going to the menu closes the park behind Trading & Storage
 game({ mod("Watcher", watcher("Watcher")) })
 transition("introsequence", "startscreenglobe")
 transition("startscreenglobe", "franchise", 1)
@@ -95,7 +90,6 @@ events()
 G.quit()
 check(events() == "park-close,shutdown", "a quit from a park closes the park, then sends shutdown")
 
--- A quit from Trading & Storage closes the hub, then the park
 game({ mod("Watcher", watcher("Watcher")) })
 transition("introsequence", "startscreenglobe")
 transition("startscreenglobe", "franchise", 1)
@@ -105,7 +99,6 @@ events()
 G.quit()
 check(events() == "hub-close,park-close,shutdown", "a quit from Trading & Storage closes the hub, then the park, then sends shutdown")
 
--- A park reloaded under the same name closes, then opens again
 game({ mod("Watcher", watcher("Watcher")) })
 transition("introsequence", "startscreenglobe")
 transition("startscreenglobe", "franchise", 1)
@@ -113,7 +106,6 @@ events()
 transition("franchise", "franchise", 2)
 check(events() == "park-close,park-open", "a park reloaded under the same name closes, then opens again")
 
--- The old park is still active during the change
 G.GameScript:TransitionToNewWorld("franchise", "startscreenglobe")
 G.sWorld, G.bNoWorldScript, G.bInWorldSwitch = "franchise", false, true
 G.advance(3)
@@ -133,7 +125,6 @@ require("BEAST.World").State().tSent = nil
 G.GameScript:TransitionToNewWorld("startscreenglobe", "franchise")
 check(G.logHas("world closes failed before a world change (logged once)"), "a close that fails is logged")
 
--- A BEAST module that won't load isn't tried again every frame
 G.reset()
 tGot, tSeenAt = {}, {}
 G.addPack("WorldMods", G.modPack(function(fnAdd) fnAdd(mod("Watcher", watcher("Watcher"))) end))
@@ -151,7 +142,6 @@ require = fnRequire0
 check(nRequires0 == 0, "a module that failed to load isn't asked for every frame: " .. nRequires0)
 check(events() == "hub-open", "world events still work")
 
--- One mod's failing handler doesn't stop the others
 local nThrows = 0
 game({
 	mod("Thrower", function() nThrows = nThrows + 1; error("world boom") end),
@@ -190,7 +180,6 @@ G.advance(10)
 require = fnRequire
 check(nRequires == 0, "world events and ticks call require " .. nRequires .. " times in ten frames")
 
--- A place's ticks stop when it closes
 local tOrder = {}
 game({
 	{ name = "ParkTicker", version = "0.1.0", needsBEAST = "0.1",
@@ -205,7 +194,6 @@ tOrder = {}
 G.advance(1)
 table.sort(tOrder)
 check(table.concat(tOrder, ",") == "any:park,tick:park", "in an open park both ticks run: " .. table.concat(tOrder, ","))
--- The closing park is still the active world
 tOrder = {}
 G.GameScript:TransitionToNewWorld("franchise", "startscreenglobe")
 G.sWorld, G.bNoWorldScript, G.bInWorldSwitch = "franchise", false, true
@@ -221,7 +209,6 @@ G.advance(3)
 check(table.concat(tOrder, ",") == "ev:hub-close,ev:shutdown", "after the quit's events no tick runs: " .. table.concat(tOrder, ","))
 check(require("BEAST.World").State().nAfterShutdown == 3, "the frames after the shutdown are counted")
 
--- At a quit, the open worlds close as soon as the world goes to none
 local tQuit = {}
 local function quitWatcher(sEvent, tInfo)
 	tQuit[#tQuit + 1] = sEvent .. (tInfo.parkKept and "(kept)" or "") .. (tInfo.quitting and "(quitting)" or "")
@@ -232,7 +219,6 @@ local function quitEvents()
 	return s
 end
 
--- From the main menu, with a park still loaded
 game({ mod("Quitter", quitWatcher) })
 transition("introsequence", "startscreenglobe")
 transition("startscreenglobe", "franchise", 1)
@@ -249,7 +235,6 @@ check(quitEvents() == "", "the next frames send nothing more")
 G.quit()
 check(quitEvents() == "shutdown(quitting)" and G.logHas("world event shutdown (none, quitting)"), "OnPrepareToShutdown then sends only shutdown")
 
--- The same from a park. A nil world counts as none.
 game({ mod("Quitter", quitWatcher) })
 transition("introsequence", "startscreenglobe")
 transition("startscreenglobe", "franchise", 1)
@@ -258,7 +243,6 @@ G.sWorld, G.bNoWorldScript = nil, true
 G.advance(1)
 check(quitEvents() == "park-close(quitting)", "in a quit from a park, the park closes when the world goes to nil")
 
--- None during a world change isn't a quit
 game({ mod("Quitter", quitWatcher) })
 transition("introsequence", "startscreenglobe")
 quitEvents()
@@ -269,7 +253,6 @@ G.sWorld, G.bNoWorldScript, G.bInWorldSwitch = "startscreenglobe", false, false
 G.advance(1)
 quitEvents()
 
--- Before any world opens, none closes nothing
 game({ mod("Quitter", quitWatcher) })
 G.sWorld, G.bNoWorldScript = "", true
 G.advance(3)
@@ -286,7 +269,6 @@ G.advance(1)
 check(quitEvents() == "hub-close(quitting),hub-open" and G.logHas("a world came back, so the game isn't quitting after all"),
 	"if a world comes back after none, the hub opens again, and that is logged")
 
--- If the world never goes to none, the worlds close at the shutdown
 game({ mod("Quitter", quitWatcher) })
 transition("introsequence", "startscreenglobe")
 quitEvents()

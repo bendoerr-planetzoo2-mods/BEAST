@@ -1,7 +1,3 @@
--- Test ErrorTest: both its listeners log a server error.
---
--- Usage: lua5.3 tests/test_errortest.lua
-
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/ErrorTest/Main/"
 local check = G.check

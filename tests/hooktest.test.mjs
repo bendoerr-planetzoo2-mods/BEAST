@@ -1,7 +1,3 @@
-// Test HookTestB's page script, which writes its store slot once and reports Lua's answer.
-//
-// Usage: node --test tests/hooktest.test.mjs
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStores } from '../packs/BEAST/UI/UIGameface/js/beast/storecore.js';
@@ -38,7 +34,6 @@ test('the page reports its slot, writes it once with the exact ID, and reports t
     f.run();
     await f.settle();
     assert.equal(f.reports.at(-1), 'HookTestB info page store write ok: page writes 1');
-    // A later push brings no second write
     f.stores.onPush({ mod: 'HookTestB', ready: false, text: '{}' });
     f.stores.onPush({ mod: 'HookTestB', ready: true, text: LUA });
     f.run();

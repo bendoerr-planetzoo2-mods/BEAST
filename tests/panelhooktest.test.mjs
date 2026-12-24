@@ -1,13 +1,8 @@
-// Test PanelHookTest's hub script: its chips stay on the panel when the game redraws it.
-//
-// Usage: node --test tests/panelhooktest.test.mjs
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHooks, MAX_ERRORS } from '../packs/BEAST/UI/UIGameface/js/beast/hookcore.js';
 import { install, ROOT, ACTIONS } from '../lab/PanelHookTest/UI/UIGameface/js/mods/panelhooktest/hub.js';
 
-// A small DOM
 function node(className = '') {
     const n = {
         className, children: [], textContent: '',
@@ -45,7 +40,6 @@ test('the two chips come last on the panel and stay there, even after the failin
     assert.deepEqual(h.stats().hooks, ['PanelHookTest:a', 'PanelHookTest:b', 'PanelHookTest:c (off)']);
     assert.equal(reports.length, 2);
     assert.ok(reports[1].startsWith(`PanelHookTest fail component hook c switched off after ${MAX_ERRORS} errors`));
-    // A redraw drops the chips, and the next update puts them back
     p.actions.children.splice(1);
     options.afterUpdate(p.component);
     assert.deepEqual(p.actions.children.map(c => c.textContent), ['', 'PH-A', 'PH-B']);

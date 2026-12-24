@@ -1,7 +1,3 @@
--- Test BEAST.Tick: mods' per-frame functions, which share 2 ms a frame.
---
--- Usage: lua5.3 tests/test_ticks.lua
-
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -18,7 +14,6 @@ local function callSet()
 	return calls()
 end
 
--- nCost: ms the tick takes
 local function tick(sName, sWhere, nBudget, nCost, bPlace, tDeltas)
 	return { where = sWhere, budgetMs = nBudget, fn = function(nDelta, sPlace)
 		tCalls[#tCalls + 1] = bPlace and (sName .. "@" .. tostring(sPlace)) or sName
@@ -55,7 +50,6 @@ local function countLog(sPlain)
 	return n
 end
 
--- A tick runs only where it asked to: the hub, the park or anywhere
 local Tick = game({
 	mod("AnyMod", tick("any", "any", nil, 0, true)),
 	mod("HubMod", tick("hub", "hub", nil, 0, true)),
@@ -114,7 +108,6 @@ game({ mod("DeltaMod", tick("d", "any", nil, 0, false, tDeltas)) })
 G.advance(2)
 check(#tDeltas == 2 and math.abs(tDeltas[1] - 1 / 60) < 1e-9, "a tick gets the time from OnAdvance: " .. tostring(tDeltas[1]))
 
--- Ticks share 2 ms a frame, and one that had to wait goes first in the next
 local tDeltaC = {}
 Tick = game({
 	mod("A", tick("A", "any", 1, 1)),
@@ -135,7 +128,6 @@ for _, s in ipairs(Tick.Status()) do
 end
 check(nWaits == 3, "Status counts how often ticks waited: " .. nWaits)
 
--- Light ticks all run every frame
 game({
 	mod("A", tick("A", "any", nil, 0.1)),
 	mod("B", tick("B", "any", nil, 0.1)),
@@ -144,12 +136,10 @@ game({
 G.advance(2)
 check(calls() == "A,B,C,B,C,A", "light ticks all run every frame, and a different one goes first")
 
--- The first tick in a frame always runs, even a heavy one
 game({ mod("Heavy", tick("H", "any", 2, 3)), mod("Light", tick("L", "any", nil, 0.1)) })
 G.advance(2)
 check(calls() == "H,L,H", "a heavy tick that goes first still runs, and the next one waits")
 
--- A tick that keeps failing or going over twice its budget is switched off
 local nThrows = 0
 game({
 	mod("Thrower", { fn = function() nThrows = nThrows + 1; error("tick boom") end }),
@@ -203,7 +193,6 @@ check(countLog("mods' ticks took 6.00 ms in one game frame, over the 5 ms limit 
 	"a frame over 5 ms is logged")
 check(countLog("over the 5 ms limit") == 1, "it is logged at most once every REPORT_EVERY frames")
 
--- BEAST's own errors, mods off, bad ticks and no timer never stop the game
 Tick = game({ mod("Fine", tick("F", "any")) })
 G.advance(1)
 calls()

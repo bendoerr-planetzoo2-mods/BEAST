@@ -1,7 +1,3 @@
--- Test BEAST.Errors: server errors reach mods' listeners and the pages' banner.
---
--- Usage: lua5.3 tests/test_errors.lua
-
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -84,7 +80,6 @@ local function game(fnBefore)
 	return require("BEAST.Errors")
 end
 
--- Every mod's listener hears a server error, with its name
 local Errors = game()
 check(#G.tReceivers == 1 and G.tReceivers[1].nType == api.messaging.MsgType_DatabaseErrorMessage, "BEAST registers one receiver for database errors")
 check(Errors.State().bInstalled == true, "BEAST.Errors is installed")
@@ -98,7 +93,6 @@ check(#tFlash == 1 and tFlash[1].mod == "BEAST" and tFlash[1].text == "Server er
 check(#require("BEAST.Swap").ListFor("hub", "ask").notices == 0, "the error isn't kept as a notice, so pages opened later don't show it")
 check(count("server error: NotEnoughCC (request 3)") == 1, "the error is logged")
 
--- Ok isn't an error, and one message can hold several errors
 G.serverError({ { nError = 0, nRequestType = 3 } })
 check(heard() == "" and #sent(oHub, "BEAST_Notice") == 1, "Ok reaches no listener and shows no banner")
 G.serverError({ { nError = 99, nRequestType = 1 }, { nError = 6, nRequestType = 2 } })
@@ -110,7 +104,6 @@ G.serverError("not a list")
 G.serverError({ "not a message" })
 check(heard() == "", "anything that isn't a list of errors is ignored")
 
--- A listener that throws is switched off after 3 errors, and the others still run
 check(nFails == 3, "ModC's listener has thrown 3 times")
 local tC = Errors.State().tListeners[3]
 check(tC.sMod == "ModC" and tC.bOff == true and tC.nErrors == 3, "ModC's listener is switched off")
@@ -120,7 +113,6 @@ G.serverError({ { nError = 7, nRequestType = 4 } })
 check(heard() == "ModA:7:NotAuthorised:4,ModB:7:NotAuthorised:4", "only the other listeners are called")
 check(nFails == 3, "ModC's listener isn't called again")
 
--- With mods off, no listener runs, but the player still sees the banner
 Errors = game()
 oHub = page("UI.Controllers.FrontEndUI", HUB)
 require("BEAST.FailSafe").Stage("e", "a test")
@@ -129,7 +121,6 @@ check(heard() == "", "no listener runs while mods are off")
 check(#sent(oHub, "BEAST_Notice") >= 1 and count("server error: NotEnoughCC") == 1, "the error is still logged and shown")
 check(Errors.State().nHeard == 1 and Errors.State().nPassed == 0, "BEAST counts the error as heard but not passed on")
 
--- BEAST copes with missing game functions and bad listeners
 Errors = game()
 check(Errors.Install() == true and #G.tReceivers == 1, "installing again adds no second receiver")
 check(tHandles.ModA:AddServerErrorListener("not a function") == false, "a listener that isn't a function is refused")
@@ -151,7 +142,6 @@ G.serverError({ { nError = 0, nRequestType = 3 } })
 G.tFranchise = tSaved
 check(heard() == "ModA:0:nil:3,ModB:0:nil:3,ModC:0:nil:3", "without the franchise API, even Ok's code is passed on, without a name")
 
--- A dropped mod hears nothing, and a removed listener stops
 local tLate = {}
 G.reset()
 tHeard, tHandles, nFails = {}, {}, 0
