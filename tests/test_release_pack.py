@@ -274,6 +274,29 @@ class Cli(unittest.TestCase):
             repo.git("tag", "v0.1.0")
             self.assertEqual(run(["previous-tag", "v0.2.0"])[:2], (0, "v0.1.0\n"))
 
+    def test_previous_tag_skips_a_release_that_is_not_an_ancestor(self):
+        # After main is rewritten, an old release tag can sit on a commit HEAD does not descend
+        # from. Comparing against it has no common ancestor, so only ancestors count.
+        repo = GitRepo(self.tmp / "repo")
+        repo.commit("first")
+        repo.git("tag", "v0.1.0")
+        repo.commit("second")
+        repo.git("tag", "v0.1.5")
+        repo.git("checkout", "-q", "-b", "rewritten", "v0.1.0")
+        repo.commit("second, rewritten")
+        with cwd(repo.root):
+            self.assertEqual(run(["previous-tag", "v0.2.0"])[:2], (0, "v0.1.0\n"))
+
+    def test_previous_tag_falls_back_to_this_history_root(self):
+        repo = GitRepo(self.tmp / "repo")
+        repo.commit("first")
+        repo.git("tag", "v0.1.0")
+        repo.git("checkout", "-q", "--orphan", "rewritten")
+        root = repo.commit("first, rewritten")
+        repo.commit("second")
+        with cwd(repo.root):
+            self.assertEqual(run(["previous-tag", "v0.2.0"])[:2], (0, root + "\n"))
+
     def test_previous_tag_refuses_a_shallow_clone(self):
         repo = GitRepo(self.tmp / "repo")
         repo.commit("first")

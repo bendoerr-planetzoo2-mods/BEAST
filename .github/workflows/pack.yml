@@ -330,6 +330,7 @@ jobs:
           name: notes
           path: .
       - name: Publish
+        id: publish
         env:
           MODE: ${{ inputs.mode }}
           DISPLAY: ${{ inputs.display-name }}
@@ -342,6 +343,14 @@ jobs:
           if [ "$MODE" = test ]; then title="$title test build $STAMP"; fi
           want=$(cd dist && printf '%s\n' *.zip | sort | tr '\n' ' ')
           tagged=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha 2>/dev/null || true)
+
+          # A test tag is the version plus the commit's time to the second, so two commits made in
+          # the same second share one. The first keeps it, and the second gets no test build.
+          if [ "$MODE" = test ] && [ -n "$tagged" ] && [ "$tagged" != "$COMMIT" ]; then
+            echo "::warning::$TAG is already on $tagged (a commit made in the same second); no test build for $COMMIT"
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
 
           if gh release view "$TAG" --json tagName > /dev/null 2>&1; then
             if [ "$tagged" != "$COMMIT" ]; then
@@ -368,10 +377,21 @@ jobs:
             gh release create "$TAG" dist/*.zip --verify-tag --title "$title" --notes-file notes.md --latest
           fi
       - name: Check the published release
+        if: steps.publish.outputs.skipped != 'true'
         env:
           MODE: ${{ inputs.mode }}
           TAG: ${{ needs.build.outputs.tag }}
+          COMMIT: ${{ needs.build.outputs.commit }}
         run: |
+          # GitHub ignores --target when the tag already exists, so check where the tag is.
+          tagged=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha) || {
+            echo "::error::cannot read the commit of $TAG"
+            exit 1
+          }
+          if [ "$tagged" != "$COMMIT" ]; then
+            echo "::error::$TAG is on $tagged, not on $COMMIT"
+            exit 1
+          fi
           want=$(cd dist && printf '%s\n' *.zip | sort | tr '\n' ' ')
           got=$(gh release view "$TAG" --json isDraft,isPrerelease,assets \
             --jq '"\(.isDraft) \(.isPrerelease) \([.assets[].name] | sort | join(" ")) "')

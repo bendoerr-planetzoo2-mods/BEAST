@@ -198,13 +198,13 @@ def git(*args):
 
 
 def previous_tag(tag):
-    """Return the release before `tag` in this clone, or the root commit before a first release."""
+    """Return the release before `tag` that HEAD descends from, or HEAD's root commit if none."""
     if not RELEASE_TAG.match(tag):
         raise BadInput(f"{tag} is not vX.Y.Z")
     if git("rev-parse", "--is-shallow-repository") == "true":
         raise BadInput("shallow clone: it has no tags and its root commit is HEAD; "
                        "check out with fetch-depth: 0")
-    found = previous_release(git("tag", "-l").split(), tag)
+    found = previous_release(git("tag", "-l", "--merged", "HEAD").split(), tag)
     return found or git("rev-list", "--max-parents=0", "HEAD").splitlines()[-1]
 
 
