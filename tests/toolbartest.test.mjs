@@ -1,5 +1,3 @@
-// Test ToolbarTest's park script: Good toggles, and Bad is switched off after its errors.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createToolbar, MAX_ERRORS, TOOLS_ROOT } from '../packs/BEAST/UI/UIGameface/js/beast/toolbarcore.js';

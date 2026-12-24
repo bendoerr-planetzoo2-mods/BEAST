@@ -1,5 +1,3 @@
-// Test js/beast/parkdata.js: giving each mod the park data it asked for.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createParkData, GROUPS, MAX_ERRORS } from '../packs/BEAST/UI/UIGameface/js/beast/parkdata.js';
@@ -91,7 +89,6 @@ test('a bad subscription is refused, and a subscriber that throws is dropped aft
     let good = 0;
     s.park.subscribe([], () => { throw new Error('bad'); }, 'Bad');
     s.park.subscribe([], () => { good += 1; }, 'Good');
-    // Once the failing subscriber is dropped, Lua hears only the good one's groups
     s.park.subscribe(['genes'], () => { throw new Error('worse'); }, 'Mixed');
     s.park.subscribe([], () => {}, 'Mixed');
     for (let seq = 1; seq <= MAX_ERRORS + 1; seq++) {
@@ -132,7 +129,7 @@ test("a subscriber that subscribes again during a snapshot isn't called twice, a
     const all = { groups: ['list', 'genes', 'parents'] };
     let calls = 0;
     let off = null;
-    // Subscribes again from its own callback. Stops after 5 calls, so a bug can't hang the test.
+    // Stops after 5 calls, so a bug can't hang the test.
     const widen = () => {
         calls += 1;
         if (calls >= 5) return;
@@ -140,7 +137,6 @@ test("a subscriber that subscribes again during a snapshot isn't called twice, a
         off = s.park.subscribe(['genes', 'parents'], widen, 'Zbm');
     };
     off = s.park.subscribe(['genes'], widen, 'Zbm');
-    // Ends two other subscriptions before their turn
     let later = 0;
     let second = 0;
     let offLater = null;
@@ -162,7 +158,6 @@ test("a subscriber that subscribes again during a snapshot isn't called twice, a
 test("every subscriber and latest() get the same snapshot object, so mods mustn't change it", () => {
     const s = setup();
     const seen = [];
-    // Changes the shared snapshot, which mods mustn't do
     s.park.subscribe([], ({ snapshot }) => {
         seen.push(snapshot);
         snapshot.animals.sort((a, b) => a.name.localeCompare(b.name));

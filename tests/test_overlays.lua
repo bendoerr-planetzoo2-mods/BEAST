@@ -1,5 +1,3 @@
--- Test BEAST.Overlays: loading overlays at start-up and unloading them at the quit.
-
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -19,7 +17,6 @@ local function uiCalls()
 	return table.concat(G.tUiCalls, ",")
 end
 
--- BEAST waits for its own overlay and check page, then loads the mods' overlays
 G.reset()
 G.addPack("AlphaMod", G.modPack(function(fnAdd) fnAdd(mod("AlphaMod", "AlphaMod/UI/AlphaModUI")) end))
 G.addPack("ZuluMod", G.modPack(function(fnAdd) fnAdd(mod("ZuluMod")) end))
@@ -36,7 +33,6 @@ check(tMods.ZuluMod.sStatus == "ready", "a mod without an overlay is ready")
 check(G.logHas("1 of 1 mod overlays mapped"), "the log counts the mapped overlays")
 check(string.find(uiCalls(), "load BEASTUI", 1, true) == 1, "BEAST's overlay is loaded first")
 
--- The quit unloads every overlay before the game shuts down
 G.tUiCalls = {}
 G.quit()
 check(uiCalls() == "unmap AlphaModUI,unmap BEASTUI,unload AlphaModUI,unload BEASTUI,game prepares to shut down",
@@ -46,7 +42,6 @@ G.tUiCalls = {}
 G.quit()
 check(uiCalls() == "game prepares to shut down", "a second OnPrepareToShutdown doesn't unmap the overlays again")
 
--- One mod's broken overlay doesn't stop the others
 G.reset()
 G.tOverlayRules.ThrowsUI = { bLoadThrows = true }
 G.tOverlayRules.NeverUI = { bNeverLoads = true }
@@ -65,7 +60,6 @@ G.addPack("MixMod", G.modPack(function(fnAdd)
 	fnAdd(mod("OddName", "Fine/UI/OtherUI"))
 	fnAdd(mod("Absent", "Absent/UI/AbsentUI"))
 end))
--- Every overlay's pack is loaded except Absent's
 G.start({ "BEAST", "MixMod" }, function()
 	for _, s in ipairs({ "Throws", "Never", "MapFails", "Slow", "Shared", "Fine" }) do
 		G.tPacks[#G.tPacks + 1] = s
@@ -84,7 +78,6 @@ check(tMods.First.sStatus == "ready" and tMods.Second.sStatus == "skipped" and G
 check(tMods.Slow.sStatus == "ready" and tMods.Fine.sStatus == "ready", "slow and good overlays load")
 check(tMods.Never.sStatus == "registered", "a mod stays pending while its overlay is still loading")
 check(G.logHas("3 of 6 mod overlays mapped after " .. Overlays.MAP_FRAMES .. " frames; still loading: NeverUI"), "BEAST stops waiting after a limit, and logs it")
--- An overlay that loads late
 G.tOverlayRules.NeverUI.bNeverLoads = false
 Overlays.MapPending(require("BEAST.Core").Mods())
 check(tMods.Never.sStatus == "ready" and G.tOverlays.NeverUI.bMapped, "MapPending maps an overlay that loads late")
@@ -96,7 +89,6 @@ for _, s in ipairs({ "SlowUI", "SharedUI", "FineUI", "NeverUI", "BEASTUI" }) do
 	check(G.tOverlays[s].bUnloaded and not G.tOverlays[s].bMapped, s .. " is unmapped and unloaded at the quit")
 end
 
--- If BEAST's own overlay or check page fails, the game's pages stay
 G.reset()
 G.tOverlayRules.BEASTUI = { bNeverLoads = true }
 G.start({ "BEAST" })

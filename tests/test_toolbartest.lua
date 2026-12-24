@@ -1,5 +1,3 @@
--- Test ToolbarTest: its script is on the park page's list only.
-
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/ToolbarTest/Main/"
 local check = G.check

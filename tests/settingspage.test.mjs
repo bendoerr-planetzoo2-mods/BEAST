@@ -1,5 +1,3 @@
-// Test js/beast/settingspage.js: the page that shows BEAST's and each mod's settings.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPages, CANCEL, TRADE_ROOT } from '../packs/BEAST/UI/UIGameface/js/beast/pages.js';
@@ -94,7 +92,6 @@ test("the gear on a mod's page opens the settings over it, with BEAST's first an
     assert.deepEqual(sections(s).map(sec => sec.querySelector('.BEAST_setOwner').textContent), ['BEAST', 'Tcm']);
     const labels = sections(s).flatMap(sec => rowsOf(sec).map(r => (r.children[0] || {}).textContent));
     assert.deepEqual(labels.filter(l => l !== 'Reset'), ['Seconds between actions', 'Default price', 'Recommended ±%', 'quiet'], "a field's label is its help text, or else its key");
-    // A mod with no settings
     s.pages.handle('Plain').get('P').show();
     s.sp.open('Plain');
     assert.deepEqual(sections(s).map(sec => sec.querySelector('.BEAST_setOwner').textContent), ['BEAST']);

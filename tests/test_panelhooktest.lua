@@ -1,5 +1,3 @@
--- Test PanelHookTest: its overlay loads, and its script is on the hub page's list.
-
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/PanelHookTest/Main/"
 local check = G.check

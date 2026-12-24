@@ -1,14 +1,11 @@
-// Test js/beast/beast.js: loading mods' scripts on a page, and reporting to Lua.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPage, modsLine, ASK_MS, GIVE_UP_MS, LOAD_MS, LINE_MS, VERSION, report as moduleReport, page as modulePage } from '../packs/BEAST/UI/UIGameface/js/beast/beast.js';
 
-// A page whose clock moves only with advance()
 function fakePage(scripts = {}, extra = {}) {
     let now = 0;
     let nextId = 1;
-    const timers = new Map(); // id -> { at, fn, every }
+    const timers = new Map();
     const handlers = {};
     const sent = [];
     const imported = [];
@@ -39,7 +36,6 @@ function fakePage(scripts = {}, extra = {}) {
     };
     const lines = [];
     const settle = () => new Promise(r => setImmediate(r));
-    // Moves the clock 1 ms at a time
     async function advance(n) {
         for (let i = 0; i < n; i++) {
             now += 1;
@@ -245,7 +241,6 @@ test("the line with the loaded mods shows while the game's Build label does, or 
     label.hidden = false;
     tick();
     assert.equal(line.state().shown, true, 'shown again on the main menu');
-    // If the Build label never appears, the line shows after FALLBACK_MS
     label = null;
     const line2 = createModsLine({ ...env, setInterval: fn => { timers.push(fn); return 1; } });
     timers.length = 0;
@@ -341,7 +336,6 @@ test("if the list doesn't say whether the hub is open, that stays unknown; an em
     assert.equal(f.p.hubOpen(), null);
 });
 
-// Mods' own pages
 test('on the hub page, only a mod that declared pages gets mod.pages', async () => {
     const calls = [];
     const f = fakePage({
@@ -369,7 +363,6 @@ test('on the hub page, only a mod that declared pages gets mod.pages', async () 
     assert.equal(calls[2].pages, null, 'no pages on the park page');
 });
 
-// Mods' own pages in the zoo
 test("on the park page, mod.pages has the mod's park pages but not its hub pages", async () => {
     const calls = [];
     const park = fakePage({ 'js/mods/zbm/park.js': { ms: 5, module: { start: mod => { calls.push(mod); } } } });
@@ -384,7 +377,6 @@ test("on the park page, mod.pages has the mod's park pages but not its hub pages
     assert.equal(park.p.page().hubOpen, null, "closing the park doesn't change whether the hub is open");
 });
 
-// A small DOM for pages.js
 function pageDoc() {
     const node = () => {
         const classes = new Set();

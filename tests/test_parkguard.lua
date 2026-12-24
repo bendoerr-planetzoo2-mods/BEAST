@@ -1,6 +1,3 @@
--- Test the park guard in BEAST.World. Park ticks run only while the park is open, the start
--- screen is down, no world change is under way, and the heat map advanced in the last second.
-
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -49,7 +46,6 @@ local function game(fnBefore)
 	return require("BEAST.World")
 end
 
--- Counts park ticks over n frames
 local function runs(n)
 	tCalls = {}
 	G.advance(n or 1)
@@ -70,7 +66,6 @@ local function count(sPlain)
 	return n
 end
 
--- Goes from the main menu to a park
 local function toPark()
 	G.sWorld = "startscreenglobe"
 	G.startScreen(true)
@@ -79,7 +74,6 @@ local function toPark()
 	G.startScreen(false)
 end
 
--- In an open park the tick runs every frame
 local World = game()
 local oHub = page("UI.Controllers.FrontEndUI", HUB)
 local tList = sent(oHub, "BEAST_List")[1]
@@ -100,14 +94,12 @@ check(G.nHeatAdvances > 0 and World.State().tGuard.nAdvances == G.nHeatAdvances,
 local oPark = page("UI.Controllers.HUDUI", PARK)
 check(sent(oPark, "BEAST_List")[1].hubOpen == nil, "the park page's list doesn't mention the hub")
 
--- No park tick runs during a world change
 G.bInWorldSwitch = true
 check(runs(3) == 0, "no park tick during a world change, even with a fresh heat map")
 check(reason() == "world switch", "the guard gives the reason: " .. tostring(reason()))
 G.bInWorldSwitch = false
 check(runs(1) == 1, "after the change it runs again")
 
--- No park tick runs when the heat map has stopped
 G.bHeatMapStopped = true
 G.nPerf = G.nPerf + World.GUARD_FRESH_MS - 1
 check(runs(1) == 1, "it runs if the heat map advanced within the last second")
@@ -117,15 +109,13 @@ check(reason() == "heat map stale", "the guard gives the reason: " .. tostring(r
 G.bHeatMapStopped = false
 check(runs(1) == 1, "it runs again when the heat map advances")
 
--- No park tick runs while the start screen is up
 G.startScreen(true)
 check(runs(2) == 0, "no park tick while the start screen is up, even with a fresh heat map")
 check(reason() == "start screen up", "the guard gives the reason: " .. tostring(reason()))
 G.startScreen(false)
 check(runs(1) == 1, "it runs again once the start screen is gone")
 
--- After the start screen, park ticks wait for the heat map to advance again. Reading the park
--- too early has crashed the game.
+-- Reading the park too early has crashed the game.
 G.bHeatMapStopped = true
 G.startScreen(true)
 G.startScreen(false)
@@ -134,11 +124,9 @@ check(reason() == "no heat-map frame since the start screen or the last park", "
 G.bHeatMapStopped = false
 check(runs(1) == 1, "it runs after the next heat map advance")
 
--- No park tick runs in Trading & Storage
 G.startScreen(true)
 G.sWorld = "startscreenglobe"
 check(runs(2) == 0, "no park tick in Trading & Storage")
--- The guard's answer now, not at the last park tick
 check(string.find(World.GuardText(), "park guard: shut: ", 1, true) == 1, "BEAST Debug says the guard is shut: " .. World.GuardText())
 tWorld = sent(oHub, "BEAST_World")
 check(#tWorld == 3 and tWorld[3].event == "hub-open", "the hub page hears that the hub opened, with the park still loaded")
@@ -156,7 +144,6 @@ check(string.find(sText, "park guard: open; heat map ", 1, true) == 1 and string
 	"BEAST Debug says the guard is open: " .. sText)
 check(count("park features are off") == 0, "no warning while the game has every function the guard hooks")
 
--- If HeatMapManager.Advance is missing, park ticks stay off and the player is told once
 World = game(function() G.HeatMapManager.Advance = nil end)
 oPark = page("UI.Controllers.HUDUI", PARK)
 toPark()
@@ -175,7 +162,6 @@ tList = sent(oHub, "BEAST_List")[1]
 check(#tList.notices == 1 and tList.notices[1].text == "park features are off: Managers.HeatMapManager.Advance is missing",
 	"a page opened later gets it in its list")
 
--- The same if StartScreenHUD.Activate is missing
 World = game(function() G.StartScreenHUD.Activate = nil end)
 oPark = page("UI.Controllers.HUDUI", PARK)
 toPark()
@@ -186,7 +172,6 @@ tNotices = sent(oPark, "BEAST_Notice")
 check(#tNotices == 1 and tNotices[1].text == "park features are off: StartScreen.Shared.StartScreenHUD.Activate is missing",
 	"the banner shows it")
 
--- The same if Deactivate or the heat map's module is missing
 World = game(function() G.StartScreenHUD.Deactivate = nil end)
 toPark()
 check(runs(World.GUARD_MISSING_FRAMES + 5) == 0 and reason() == "no StartScreen.Shared.StartScreenHUD.Deactivate",
@@ -197,7 +182,6 @@ check(runs(World.GUARD_MISSING_FRAMES + 5) == 0 and reason() == "no Managers.Hea
 	"no park tick if the heat map's module never loaded (" .. tostring(reason()) .. ")")
 check(count("isn't hooked or gives nothing (absent, renamed, or its module never loaded)") == 1, "the warning is logged")
 
--- The same if BEAST's hook on Activate is switched off
 World = game()
 toPark()
 check(runs(2) == 2, "it runs with all three functions hooked")
@@ -212,7 +196,6 @@ check(runs(World.GUARD_MISSING_FRAMES + 5) == 0 and reason() == "no StartScreen.
 	"no park tick once BEAST's hook on Activate is off (" .. tostring(reason()) .. ")")
 check(count("park features are off: the game's StartScreen.Shared.StartScreenHUD.Activate") == 1, "the warning is logged")
 
--- The same if the performance timer gives nothing
 World = game()
 toPark()
 check(runs(2) == 2, "it runs with a timer")
@@ -223,7 +206,6 @@ check(count("park features are off: the game's api.time.GetPerformanceTimer") ==
 check(string.find(World.GuardText(), "the performance timer gives nothing", 1, true) ~= nil, "BEAST Debug says why: " .. World.GuardText())
 G.bNoPerfTimer = false
 
--- In another park, ticks wait for that park's heat map
 World = game()
 toPark()
 check(runs(1) == 1, "it runs in the first park")
@@ -235,7 +217,6 @@ check(runs(2) == 0 and reason() == "no heat-map frame since the start screen or 
 G.bHeatMapStopped = false
 check(runs(1) == 1, "it runs once that heat map advances")
 
--- The update check covers the functions the guard needs
 local tHooked = {}
 for _, h in ipairs(require("BEAST.Pages").tHooks) do
 	tHooked[h.sModule .. "." .. h.sFunc] = true

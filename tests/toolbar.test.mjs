@@ -1,5 +1,3 @@
-// Test js/beast/toolbarcore.js: mods' buttons in the zoo's left toolbar.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -43,7 +41,6 @@ function node(tag = 'div') {
             for (const fn of listeners[ev] || []) fn(e);
             return e;
         },
-        // The dock's height follows its slots. Other boxes are set by the test.
         getBoundingClientRect() {
             if (n.box) return n.box;
             if (classes.has('BEAST_toolDock')) {
@@ -94,13 +91,11 @@ function setup() {
 }
 
 const PARTS = ['Button_root', 'Button_bg', 'Button_bgPattern', 'ButtonOutline_root', 'Button_content', 'Icon_root'];
-// A button's parts, by first class
 const parts = slot => {
     const r = slot.children[0];
     const all = [r, ...r.children, ...r.children[3].children];
     return Object.fromEntries(all.map(p => [p.className.split(' ')[0], p]));
 };
-// The parts with this modifier
 const carrying = (slot, name) => PARTS.filter(p => parts(slot)[p].classList.contains(name));
 const button = (id, more) => Object.assign({ mod: 'Pt', id, icon: 'img/icons/IconAnimals.svg', label: id, onClick: () => {} }, more);
 
@@ -170,7 +165,6 @@ test('when a page covers a button, its hover, press and label are cleared', () =
     s.bar.addToolbarButton(button('b', { order: 2 }));
     const [a, b] = slots(s);
     const left = slot => [carrying(slot, 'hover'), carrying(slot, 'down'), slot.classList.contains('BEAST_toolHover')];
-    // A click that opens no page keeps the hover
     b.fire('mouseenter');
     b.fire('click');
     s.tick();
@@ -183,7 +177,6 @@ test('when a page covers a button, its hover, press and label are cleared', () =
     a.fire('click');
     assert.deepEqual(left(a), [[], [], false]);
     assert.deepEqual(carrying(a, 'toggled'), PARTS, 'its page shows');
-    // Lua opens the page while a button is held down
     s.page.shown = false;
     b.fire('mouseenter');
     b.fire('mousedown', { button: 0 });
@@ -244,7 +237,7 @@ test('the dock hides with the tools column, and gives up buttons to make room fo
     assert.ok(s.bar.dock().classList.contains('BEAST_toolDockOff'));
     assert.equal(s.bar.stats().hiddenBy, 'no room');
     assert.deepEqual([carrying(b, 'hover'), b.classList.contains('BEAST_toolHover')], [[], false], "b's hover is cleared as the dock goes");
-    alerts.box = null;                                                          // no alerts
+    alerts.box = null;
     s.tick();
     assert.equal(shown(s).length, 3);
     assert.ok(!s.bar.dock().classList.contains('BEAST_toolDockOff'));
@@ -264,7 +257,6 @@ test('a button that throws is switched off after MAX_ERRORS errors in a row, and
     assert.equal(s.reports.length, 2, 'its code no longer runs');
     slots(s)[0].fire('click');
     assert.equal(good, 1, 'the other button still works');
-    // isOn throws
     const s2 = setup();
     s2.bar.addToolbarButton({ mod: 'Bad', id: 'c', icon: 'img/icons/IconAnimals.svg', label: 'C', onClick: () => {}, isOn: () => { throw new Error('nope'); } });
     for (let i = 0; i < MAX_ERRORS; i++) s2.tick();
@@ -275,7 +267,6 @@ test('a button that throws is switched off after MAX_ERRORS errors in a row, and
 
 test('a call that works starts the count of errors again', () => {
     const s = setup();
-    // x throws, o succeeds
     const plan = 'xxo'.repeat(4) + 'x'.repeat(MAX_ERRORS);
     let calls = 0;
     s.bar.addToolbarButton(button('a', { isOn: () => {
@@ -309,7 +300,6 @@ test("a working isOn doesn't reset the count of onClick's errors", () => {
 test("isOn runs on each tick and after the button's own click, but not when a button is added", () => {
     const s = setup();
     const ran = { a: 0, b: 0, c: 0 };
-    // Both callbacks throw
     s.bar.addToolbarButton(button('a', { order: 1, onClick: () => { throw new Error('click'); },
         isOn: () => { ran.a += 1; throw new Error('not ready'); } }));
     s.bar.addToolbarButton(button('b', { order: 2, isOn: () => { ran.b += 1; return false; } }));
@@ -413,7 +403,6 @@ test("the dock stays under the game's menus and messages, whichever was added fi
     s.tick();
     assert.deepEqual(order(s), [HUD_ROOT, 'BEAST_toolDock', LAYERS]);
     assert.equal(moves, 0, "it is already before them, so it isn't moved");
-    // Move the dock after the layers
     s.body.appendChild(dock);
     s.tick();
     assert.deepEqual(order(s), [HUD_ROOT, 'BEAST_toolDock', LAYERS]);

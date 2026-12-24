@@ -1,6 +1,3 @@
--- Test BEAST.FailSafe: when a start-up stage fails, mods are off, pages opened later are the
--- game's and a notice shows. The notice names the stage, (a) to (e).
-
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -25,7 +22,6 @@ local function packs()
 	G.addPack("AlphaMod", Pack)
 end
 
--- Calls the game function that AlphaMod hooks. Returns how often the hook has run.
 local function callHooked()
 	package.preload["Game.Thing"] = function() return { Advance = function() end } end
 	require("Game.Thing").Advance()
@@ -58,7 +54,6 @@ local function notice()
 	return t and t.tData.secondaryLabel or ""
 end
 
--- When a stage fails before any page opens, the game's pages stay and one notice shows
 local function checkEarlyStage(sStage, sWhy)
 	local FailSafe = require("BEAST.FailSafe")
 	check(FailSafe.ModsOff() and FailSafe.State().tStages[sStage] ~= nil, "stage (" .. sStage .. ") is recorded, and mods are off")
@@ -140,7 +135,6 @@ check(#G.tDialogs == 1 and string.find(notice(), "(e) ", 1, true), "(e) one noti
 local oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
 check(oPark.sLoaded == PARK, "(e) pages opened later are the game's")
 
--- If beast.js starts, no notice shows
 G.reset()
 packs()
 G.start({ "AlphaMod", "BEAST" })
@@ -155,7 +149,6 @@ check(not FailSafe.ModsOff() and #G.tDialogs == 0 and next(FailSafe.State().tWat
 oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
 check(oPark.sLoaded == "coui://UIGameface/BEASTHUD.html", "the park page is BEAST's")
 
--- The notice also lists conflicts with other mods
 G.reset()
 packs()
 G.start({ "AlphaMod", "BEAST" })
@@ -182,7 +175,6 @@ check(G.tDialogs[1].tData.header == require("BEAST.FailSafe").Plain(require("BEA
 oPark = open("UI.Controllers.HUDUI", PARK, "HUD")
 check(oPark.sLoaded == "coui://UIGameface/BEASTHUD.html", "the park page is still BEAST's")
 
--- The notice waits until a world can show it
 G.reset()
 packs()
 G.bNoDialogStack = true
@@ -199,7 +191,6 @@ G.bNoDialogStack = false
 G.advance(1)
 check(#G.tDialogs == 1 and FailSafe.State().sNoticeState == "shown", "the notice shows as soon as a world can show it")
 
--- If the dialog throws, BEAST stops trying and logs it
 G.reset()
 packs()
 G.tOverlayRules.BEASTUI = { bNeverLoads = true }
@@ -216,7 +207,6 @@ G.DialogStack.ShowDialog = fnShow
 G.advance(10)
 check(#G.tDialogs == 0, "the notice doesn't show later")
 
--- If no world can ever show the notice, BEAST gives up and logs it
 G.reset()
 packs()
 G.bNoDialogStack = true
@@ -236,7 +226,6 @@ check(FailSafe.State().sNoticeState == "failed" and G.logHas("no world could sho
 	"BEAST gives up once both WAIT_ADVANCES frames and WAIT_SECONDS have passed, and logs it")
 G.bNoDialogStack = false
 
--- Without a game clock BEAST counts frames instead, so its limits still work
 G.reset()
 packs()
 G.bNoClock = true
@@ -268,7 +257,6 @@ for _, e in ipairs((require("BEAST.Log").ReadAll())) do
 end
 check(nLogged == 1, "the missing clock is logged once, not every frame: " .. nLogged)
 
--- Without a clock, BEAST also gives up on a notice no world can show
 G.reset()
 packs()
 G.bNoClock = true
@@ -286,7 +274,6 @@ check(FailSafe.State().sNoticeState == "failed" and G.logHas("no world could sho
 G.bNoDialogStack = false
 G.bNoClock = false
 
--- With nothing pending, the fail-safe does no work each frame
 G.reset()
 packs()
 G.start({ "AlphaMod", "BEAST" })

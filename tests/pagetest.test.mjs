@@ -1,5 +1,3 @@
-// Test PageTest's page scripts: the chips open pages, and a ping gets a pong.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHooks } from '../packs/BEAST/UI/UIGameface/js/beast/hookcore.js';

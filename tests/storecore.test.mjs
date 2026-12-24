@@ -1,5 +1,3 @@
-// Test js/beast/storecore.js: the store's text form, and each mod's slot on the page.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { serialise, parse, createStores, MAX_DEPTH, SET_MS } from '../packs/BEAST/UI/UIGameface/js/beast/storecore.js';
@@ -103,7 +101,6 @@ test("a value the page can't write is refused, with the reason", () => {
     }
 });
 
-// Stores with a fake engine and timers
 function fakeStores() {
     const sent = [];
     const reports = [];

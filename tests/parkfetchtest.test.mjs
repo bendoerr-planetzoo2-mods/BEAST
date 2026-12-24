@@ -1,5 +1,3 @@
-// Test ParkFetchTest's park script: it shows each snapshot on its chip and in the log.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createParkData } from '../packs/BEAST/UI/UIGameface/js/beast/parkdata.js';

@@ -1,5 +1,3 @@
-// Test js/beast/datacore.js: one shared read of the Market and Storage lists.
-//
 // As in the game, a change removes every row, then adds every row; a row's id is its slot; and
 // values can change without an event. ROW_MS and VALUE_MS were measured in the game.
 
@@ -27,12 +25,12 @@ function fakeGame() {
         frameCount: 0, frameMs: [],
     };
     g.now = () => t;
-    g.burn = ms => { t += ms; };   // time a subscriber takes
+    g.burn = ms => { t += ms; };
     g.env = {
         ds: {
             getValues(ctx, names) {
                 g.calls.getValues += 1;
-                t += ROW_MS + (g.rowCost ? g.rowCost(ctx[ctx.length - 1]) : 0);   // a slow row, when a test asks
+                t += ROW_MS + (g.rowCost ? g.rowCost(ctx[ctx.length - 1]) : 0);
                 const a = g.data.get(ctx.join('/'));
                 const out = {};
                 for (const n of names) out[n] = a ? (n === 'id' ? String(a.slot) : a[n]) : null;
@@ -66,7 +64,6 @@ function fakeGame() {
     function fire(screen, kind, child, index) {
         for (const l of [...g.listeners.values()]) if (l.ctx.join('/') === SCREENS[screen].join('/')) l.fn(kind, child, index);
     }
-    // Removes every row, last first
     g.clear = screen => {
         const list = g.lists[screen];
         for (let i = list.length - 1; i >= 0; i--) {
@@ -76,7 +73,6 @@ function fakeGame() {
         }
         g.lists[screen] = [];
     };
-    // Adds every row
     g.fill = (screen, animals) => {
         g.lists[screen] = [];
         animals.forEach((a, i) => {
@@ -88,7 +84,6 @@ function fakeGame() {
     };
     g.redraw = (screen, animals) => { g.clear(screen); g.fill(screen, animals); };
     g.setValue = (screen, slot, field, v) => { g.data.get(SCREENS[screen].concat([`animal_${slot}`]).join('/'))[field] = v; };
-    // Runs the frames and intervals due in this time
     g.advance = ms => {
         const end = t + ms;
         while (t < end) {
@@ -410,7 +405,6 @@ test('read times go to Lua every STATS_MS, and a quiet period is added to the ne
     g.advance(STATS_MS + 1000);
     assert.equal(lines().length, 2);
     assert.match(lines()[1], / reads=0 rereads=1 rows=100 /);
-    // No rows, so no line
     g.clear('market');
     g.advance(STATS_MS);
     const n = lines().length;
@@ -442,7 +436,7 @@ test("a subscriber's time counts for its mod, not for the read", () => {
 test("the first report's period starts with the first list, not when the script loads", () => {
     const g = fakeGame();
     const d = createData(g.env);
-    g.advance(60000);                  // a minute before any mod asks
+    g.advance(60000);
     d.subscribe('market', [], () => {}, 'Test');
     g.fill('market', animals(5));
     g.advance(STATS_MS + 1000);
@@ -459,7 +453,6 @@ test('a frame stops reading before the next row would take it past SLICE_MS', ()
     assert.ok(notices.some(n => n.complete), 'the read finished');
     const worst = Math.max(...g.frameMs);
     assert.ok(worst < SLICE_MS, `every frame is within SLICE_MS; the slowest took ${worst.toFixed(3)} ms`);
-    // The report has the slowest frame's rows and read time
     g.advance(STATS_MS);
     const line = g.reports.find(r => r.startsWith('BEAST datatiming '));
     const num = k => Number(line.match(new RegExp(` ${k}=([0-9.]+)`))[1]);
@@ -491,7 +484,7 @@ test("a list that isn't on screen isn't read again until it shows", () => {
     d.shown('market', false);
     g.advance(3 * REREAD_MS);
     assert.equal(d.stats().rereads, 0, "no reads every 10 s while it isn't on screen");
-    g.setValue('market', 0, 'name', '[STRING_LITERAL:Value=|Changed|]');   // no event
+    g.setValue('market', 0, 'name', '[STRING_LITERAL:Value=|Changed|]');
     notices.length = 0;
     d.shown('market', true);
     assert.equal(d.rows('market').complete, false, 'the list is unfinished until it is read again');
@@ -516,7 +509,7 @@ test('nothing is read while the hub is closed, and the list is read again when i
     assert.equal(d.state('market').hubOpen, false);
     g.advance(3 * REREAD_MS);
     assert.equal(d.stats().rereads, 0, 'no reads every 10 s while the hub is closed');
-    g.redraw('market', animals(6));                 // a change while the page is hidden
+    g.redraw('market', animals(6));
     g.advance(2000);
     assert.equal(d.stats().reads, reads, 'nothing is read while the hub is closed');
     assert.equal(d.rows('market').complete, false, 'the change waits for the hub');
@@ -553,7 +546,6 @@ test('closing the hub drops a read halfway, and opening it reads the list from t
 test('a frame stays within SLICE_MS even when slow and fast rows alternate', () => {
     const { g, notices, on } = setup();
     on('market');
-    // Every third row is slow
     g.rowCost = slot => (Number(String(slot).split('_')[1]) % 3 === 0 ? 1.4 : 0.4);
     g.fill('market', animals(30));
     g.advance(2000);

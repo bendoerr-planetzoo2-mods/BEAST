@@ -1,5 +1,3 @@
--- Test how BEAST.Settings saves to the player's profile and reads it back.
-
 local G = dofile("tests/standins.lua")
 local check = G.check
 
@@ -55,14 +53,12 @@ local function game(tPacks)
 	return require("BEAST.Settings")
 end
 
--- Default values aren't saved
 local Settings = game({})
 G.loadPlayer({})
 G.advance(QUIET_FRAMES + 2)
 G.savePlayer()
 check(G.tDisk.BEAST == nil, "BEAST's default values add nothing to the profile")
 
--- A change from the page is checked, sent to the open pages and saved
 Settings = game({ { "Tcm", mod("Tcm") } })
 G.loadPlayer({})
 local oHub = hubPage()
@@ -88,7 +84,6 @@ local tSaved = tDisk.BEAST._settings
 check(type(tSaved) == "table" and tSaved.BEAST == "actionPause=2.5", "the profile has BEAST's settings")
 check(tSaved.Tcm == "priceRule=odd%3Bone; recommendedPct=-50; quiet=false", "the profile has every setting of the mod, with ; escaped")
 
--- The next load reads the values back
 tDisk.BEAST._settings.Gone = "x=1"
 tDisk.BEAST._settings.Tcm = "priceRule=fixed; recommendedPct=abc; quiet=true; extra=1"
 Settings = game({ { "Tcm", mod("Tcm") } })
@@ -105,7 +100,6 @@ tDisk = G.savePlayer()
 check(tDisk.BEAST._settings.Gone == "x=1", "a mod that isn't registered keeps its saved text")
 check(tDisk.BEAST._settings.Tcm == "priceRule=fixed; recommendedPct=-3; quiet=false", "the registered mod's text is written again")
 
--- A mod's settings can be reset
 tHeard = {}
 fire(oHub, "BEAST_SettingsReset", "Tcm")
 check(Settings.Get("Tcm", "priceRule") == "recommended" and Settings.Get("BEAST", "actionPause") == 2.5, "Reset puts one mod's settings back to their defaults")
@@ -117,7 +111,6 @@ check(tDisk.BEAST._settings.Tcm == nil and tDisk.BEAST._settings.BEAST == "actio
 fire(oHub, "BEAST_SettingsReset", "Nobody")
 check(done(oHub).ok == false and done(oHub).why == "no settings for Nobody", "Reset is refused for a mod without settings")
 
--- Dropped and skipped mods keep their saved settings
 local tKeep = { BEAST = { _settings = { Tcm = "priceRule=fixed; recommendedPct=12; quiet=true" } } }
 for _, sHow in ipairs({ "dropped", "overlay skipped" }) do
 	Settings = game({ { "Tcm", mod("Tcm") } })
@@ -136,7 +129,6 @@ for _, sHow in ipairs({ "dropped", "overlay skipped" }) do
 		"a mod that registered but was then left out keeps its saved text: " .. sHow)
 end
 
--- A second profile starts from the defaults
 Settings = game({ { "Tcm", mod("Tcm") } })
 G.loadPlayer(G.deepCopy(tKeep))
 check(Settings.Get("Tcm", "recommendedPct") == 12, "the first profile has its own value")
@@ -156,7 +148,6 @@ G.loadPlayer({ BEAST = { _settings = { Tcm = "quiet=true" } } })
 check(Settings.Get("Tcm", "quiet") == true and Settings.Get("Tcm", "recommendedPct") == -3, "a setting that isn't in the text gets its default")
 check(Settings.Get("BEAST", "actionPause") == 1.5, "so does BEAST's")
 
--- Resetting the last changed value leaves nothing in the profile
 Settings = game({ { "Tcm", mod("Tcm") } })
 G.loadPlayer({ BEAST = { _settings = { Tcm = "quiet=true" } } })
 oHub = hubPage()
@@ -167,7 +158,6 @@ check(tDisk.BEAST == nil or tDisk.BEAST._settings == nil, "with every value at i
 fire(oHub, "BEAST_SettingsSet", "Tcm\tquiet\tfalse")
 check(Settings.Dirty() == false and done(oHub).ok == true, "setting the same value again works, and asks for no save")
 
--- If a save doesn't come, BEAST asks again
 Settings = game({ { "Tcm", mod("Tcm") } })
 G.loadPlayer({})
 oHub = hubPage()

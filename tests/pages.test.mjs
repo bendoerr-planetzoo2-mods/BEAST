@@ -1,11 +1,8 @@
-// Test js/beast/pages.js: mods' pages over the game's hub and park pages.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createPages, CANCEL, DARKEN, ESC_GAP_MS, LAYERS, MAX_ERRORS, OPEN_CHECK_MS, PAUSE, TRADE_ROOT } from '../packs/BEAST/UI/UIGameface/js/beast/pages.js';
 
-// querySelector takes one class
 function node(tag = 'div') {
     const classes = new Set();
     const listeners = {};
@@ -69,7 +66,6 @@ function setup(extra = {}) {
     return { d, pages, reports, sent, timers, tick };
 }
 
-// The game's Cancel input
 const cancel = (pressed = true) => ({ inputName: CANCEL, button: { isPressed: () => pressed } });
 
 test('a page is built, hidden, when its mod first asks for it; an undeclared page is null', () => {
@@ -160,7 +156,6 @@ test('only one page shows at a time, and hide() and the X close it', () => {
     a.element.querySelector('.BEAST_pageClose').dispatch('click');
     assert.equal(a.isShown(), false);
     assert.deepEqual(why, ['a:another', 'b:mod', 'a:x']);
-    // Clicks and the wheel don't reach the game
     assert.equal(a.element.dispatch('click').stopped, true);
     const w = s.d.doc.body.children[1].dispatch('wheel');
     assert.equal(w.stopped && w.prevented, true);
@@ -244,7 +239,6 @@ test("BEAST hooks the game's input once, when the first page is built", async ()
     assert.equal(added.length, 1);
     assert.equal(added[0], s.pages.blockInput);
     assert.equal(s.pages.useInput({ add: fn => added.push(fn) }), false, 'it is hooked once');
-    // An Input.js without onShouldBlockInput is reported
     const t = setup({ loadInput: async () => ({}) });
     t.pages.handle('Tcm').get('SalesDesk');
     await new Promise(r => setImmediate(r));
@@ -305,7 +299,6 @@ test('a listener that throws is reported twice and switched off after MAX_ERRORS
         `Tcm error page event listener switched off after ${MAX_ERRORS} errors; last: bad`]);
 });
 
-// Park pages
 const PARK_MODS = [
     { name: 'Zbm', pages: [{ name: 'Main', title: 'Zoo Breeding Master', where: 'park', width: 98 }, { name: 'Desk', title: 'A hub page' }] },
 ];
@@ -420,7 +413,6 @@ test("in the trade centre, the Esc that closes the page doesn't also go back a s
         now += ESC_GAP_MS;
         assert.equal(s.pages.blockInput(second()), false, 'the game gets the next press');
     }
-    // A page closed without Esc
     p.show();
     p.hide();
     assert.equal(s.pages.blockInput(cancel()), false);

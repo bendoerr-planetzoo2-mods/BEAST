@@ -1,5 +1,3 @@
-// Test BEAST Console: running typed lines, and its helpers.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createConsole, format, lastSemicolon, VERSION, SHOW_LINES, SHOW_CHARS, RUN_MS, COPY_SHOW_MS, KEY }
@@ -292,7 +290,6 @@ test("if the page can't build code from text, only helper commands run", async (
     assert.ok(f.lines().some(l => l.startsWith('! Error: no helper "nothing" (commands only: dump, first, log, copy, help, $_, S)')));
 });
 
-// A Trading list with its first row half scrolled out of view
 function page() {
     const body = new El('body');
     const repeater = el('div', 'Repeater_root', { x: 0, y: 100, w: 800, h: 300 });
@@ -381,7 +378,6 @@ test("first() gives the first visible row, with its badges' text and styles", ()
     assert.deepEqual(leaves.map(l => [l.cls, l.text, l.rect.w]), [['GeneLensMaster_score', '61', 0], ['GeneLensMaster_key', 'B', 8]]);
     assert.equal(leaves[0].textNodes, 1);
     assert.equal(leaves[0].style.color, 'rgb(1, 2, 3)');
-    // A badge box outside the name column
     const row = rows[1];
     const box = row.querySelector(BOX);
     row.querySelector(HOST).removeChild(box);

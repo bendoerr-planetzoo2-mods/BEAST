@@ -1,7 +1,5 @@
--- Stand-ins for the parts of the game BEAST's tests use. They can hide real game behaviour.
---
--- As in the game, a file's bare globals go to its module table after module(), and require ignores
--- case.
+-- These can hide real game behaviour. As in the game, a file's bare globals go to its module table
+-- after module(), and require ignores case.
 
 local G = {}
 
@@ -27,7 +25,6 @@ function G.done(sName)
 	os.exit(G.nFailed == 0 and 0 or 1)
 end
 
--- Kept by reset()
 local tBaseLoaded = {}
 for k in pairs(package.loaded) do
 	tBaseLoaded[k] = true
@@ -106,7 +103,6 @@ end
 api = {
 	time = {
 		GetTotalTimeUnscaled = function() if G.bNoClock then return nil end return G.nTime end,
-		-- In ms. Every read adds G.nPerfStep.
 		GetPerformanceTimer = function()
 			if G.bNoPerfTimer then
 				return nil
@@ -272,7 +268,6 @@ G.DialogStack = {
 	end,
 }
 
--- Runs n frames
 function G.advance(n)
 	for _ = 1, n do
 		G.frame()
@@ -351,7 +346,6 @@ function G.contentList()
 	return tContentToCall
 end
 
--- A mod pack with one entry: AddBEASTMod
 function G.modPack(fnAddMod)
 	return {
 		AddContentToCall = function(t)
@@ -364,7 +358,6 @@ function G.addPack(sPack, tDatabase)
 	package.loaded[string.lower("Database." .. sPack .. "LuaDatabase")] = tDatabase
 end
 
--- Clears BEAST's state and the test modules
 function G.reset()
 	for k in pairs(package.loaded) do
 		if not tBaseLoaded[k] then
@@ -379,11 +372,11 @@ function G.reset()
 	BEASTState = nil
 	api.beast = nil
 	G.nTime = 0
-	G.bNoClock = false      -- true: the clock gives no time (nil)
+	G.bNoClock = false
 	G.nPerf, G.nPerfStep, G.bNoPerfTimer = 0, 0, false
 	G.sWorld = "startscreenglobe" -- api.world.GetCurrent / GetActive
 	G.bNoWorldScript = false      -- true: the world has no script, as in the intro
-	G.bInWorldSwitch = false      -- true: the game is between worlds
+	G.bInWorldSwitch = false
 	G.nFrames = 0
 	G.nExpensive = 0
 	G.nSaveRequests, G.bSaveThrows = 0, false
@@ -400,14 +393,13 @@ function G.reset()
 	G.ViewWrapper = makeViewWrapper()
 	package.preload["UI2.ViewWrapper"] = function() return G.ViewWrapper end
 	G.GameScript = { OnAdvance = function() end, OnPrepareToShutdown = function() G.tUiCalls[#G.tUiCalls + 1] = "game prepares to shut down" end,
-		-- A full world change
 		TransitionToNewWorld = function(self, sOld, sNew)
 			G.tUiCalls[#G.tUiCalls + 1] = "transition " .. tostring(sOld) .. " -> " .. tostring(sNew)
 			G.sWorld = sNew
 			return sNew
 		end }
 	package.loaded["game.gamescript"] = G.GameScript
-	-- For the park guard. A test can remove one of these functions before G.start.
+	-- A test can remove one of these functions before G.start.
 	G.nHeatAdvances, G.bHeatMapStopped = 0, false
 	G.HeatMapManager = { Advance = function() G.nHeatAdvances = G.nHeatAdvances + 1 end }
 	G.oHeatMap = setmetatable({}, { __index = G.HeatMapManager })
@@ -416,7 +408,6 @@ function G.reset()
 	package.loaded["startscreen.shared.startscreenhud"] = G.StartScreenHUD
 end
 
--- Shows (true) or hides (false) the start screen
 function G.startScreen(bUp)
 	local HUD = package.loaded["startscreen.shared.startscreenhud"]
 	local fn = HUD and (bUp and HUD.Activate or HUD.Deactivate)
@@ -486,7 +477,6 @@ function G.quit()
 	end)
 end
 
--- Runs a module's file again into its existing table
 function G.rerun(sName)
 	local sFile = assert(findFile(sName), "no file for " .. sName)
 	assert(loadfile(sFile))(sName)

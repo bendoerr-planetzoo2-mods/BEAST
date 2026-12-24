@@ -1,5 +1,3 @@
-// Test BEAST Debug's panel: the log, the packs, the mods, the profiler and Copy.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDebugPanel, ASK_MS, PAGE_LINES, KEEP, COPY_SHOW_MS } from '../packs/BEASTDebug/UI/UIGameface/js/mods/beastdebug/debugcore.js';
@@ -11,7 +9,6 @@ class El {
     get firstChild() { return this.childNodes[0] || null; }
     addEventListener(n, fn) { this.listeners[n] = fn; }
     click() { this.listeners.click(); }
-    // Every text in this element and below
     texts() { return [this.textContent, ...this.childNodes.flatMap(c => c.texts())].filter(Boolean); }
     find(text) {
         if (this.textContent.startsWith(text)) return this;

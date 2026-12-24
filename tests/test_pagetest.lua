@@ -1,5 +1,3 @@
--- Test PageTest: each page's ping comes back as a pong.
-
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/PageTest/Main/"
 local check = G.check
@@ -20,7 +18,6 @@ check(#tParkList.mods == 1 and tParkList.mods[1].scripts[1] == "js/mods/pagetest
 check(#tParkList.mods[1].pages == 1 and tParkList.mods[1].pages[1].name == "Zoo" and tParkList.mods[1].pages[1].where == "park",
 	"the park page's list has its park page")
 
--- The hub page
 package.preload["UI.Controllers.FrontEndUI"] = function() return G.subclass(require("UI2.ViewWrapper")) end
 local o = require("UI.Controllers.FrontEndUI"):new()
 o:Init({ sViewName = "FrontEnd", sViewAddress = "coui://UIGameface/Frontend.html" })
@@ -37,7 +34,6 @@ end
 check(tPong ~= nil and tPong.page == "Two" and tPong.op == "send" and tPong.event == "pong" and tPong.data == "Two-1", "page Two gets the pong")
 check(PageTestState.nPings == 1, "one ping is counted")
 
--- The park page
 package.preload["UI.Controllers.HUDUI"] = function() return G.subclass(require("UI2.ViewWrapper")) end
 local oPark = require("UI.Controllers.HUDUI"):new()
 oPark:Init({ sViewName = "HUD", sViewAddress = "coui://UIGameface/HUD.html" })

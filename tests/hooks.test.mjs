@@ -1,5 +1,3 @@
-// Test js/beast/hookcore.js: mods' hooks on the page's components.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHooks, MAX_ERRORS } from '../packs/BEAST/UI/UIGameface/js/beast/hookcore.js';
@@ -16,7 +14,6 @@ function fake(opts = {}) {
     const earlier = [];
     if (opts.previous) options.afterUpdate = c => earlier.push(c);
     const h = createHooks({ options, report: (m, s, x) => reports.push(`${m} ${s} ${x}`), now: () => (t += 1) });
-    // preact's call after an update
     const update = component => options.afterUpdate && options.afterUpdate(component, {}, {}, {});
     return { h, options, reports, earlier, update };
 }

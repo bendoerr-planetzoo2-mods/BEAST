@@ -1,5 +1,3 @@
-// Test js/beast/settings.js: reading settings and hearing changes.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSettings, beastSettings, setActive, BEAST_OWNER } from '../packs/BEAST/UI/UIGameface/js/beast/settings.js';
@@ -67,7 +65,6 @@ test("beastSettings reads BEAST's settings on the open page, and is safe to use 
     setActive(null);
 });
 
-// A fake page for beast.js
 function fakePage(scripts) {
     let now = 0;
     let nextId = 1;

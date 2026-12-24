@@ -1,11 +1,8 @@
--- Test FailTest: its mods fail on purpose, and the other mods keep running.
-
 local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "lab/FailTest/Main/"
 G.DIRS[#G.DIRS + 1] = "packs/BEASTDebug/Main/"
 local check = G.check
 
--- The game module that FailHook and FailAround both hook
 local nAdvance = 0
 local function modeHelper()
 	package.loaded["gamehelpers.modehelper"] = {
@@ -63,7 +60,6 @@ for _, t in ipairs(tList and tList.skipped or {}) do
 end
 check(tSkippedNames.FailNeeds ~= nil, "the page's list has the skipped mod")
 
--- Broken hooks, ticks and stores don't stop the game
 G.loadPlayer({})
 G.advance(1)
 check(G.logHas("FailBudget: store Set refused: over budget: ") or G.logHas("store Set refused: over budget: "),
@@ -104,7 +100,6 @@ G.savePlayer()
 local tDisk = G.deepCopy(G.tDisk)
 check(tDisk.BEAST.FailMigrate ~= nil and tDisk.BEAST.FailMigrate.v == "1", "the second save has both records")
 
--- On the next start, BEAST sets both bad slots aside and the mods start empty
 G.reset()
 modeHelper()
 G.start({ "BEAST", "FailTest", "BEASTDebug" })
