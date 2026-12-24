@@ -58,8 +58,8 @@ local Store = module(...)
 
 local PART            = 4000     -- characters per part. The game stores a string's length in 2 bytes
 local MAX_PARTS       = 1000     -- a record that says it has more is damaged
-local DEFAULT_BUDGET  = 4000
-local MAX_BUDGET      = 262144
+local DEFAULT_BUDGET  = 4000     -- characters
+local MAX_BUDGET      = 262144   -- characters
 local QUIET           = 4        -- s without a change before BEAST asks for a save
 local MAX_WAIT        = 30       -- s after the first unsaved change, at the latest
 local RETRY           = 30       -- s before asking again if no save came
