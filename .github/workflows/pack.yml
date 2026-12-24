@@ -369,7 +369,11 @@ jobs:
               echo "::error::$TAG is on ${tagged:-an unknown commit}, not on $COMMIT"
               exit 1
             fi
-            have=$(gh release view "$TAG" --json assets --jq '[.assets[].name] | sort | .[]' | tr '\n' ' ')
+            if ! have=$(gh release view "$TAG" --json assets --jq '[.assets[].name] | sort | .[]'); then
+              echo "::error::cannot read the assets of release $TAG"
+              exit 2
+            fi
+            have=$(tr '\n' ' ' <<<"$have")
             if [ "$have" = "$want" ]; then
               echo "already published: $TAG"
               exit 0
