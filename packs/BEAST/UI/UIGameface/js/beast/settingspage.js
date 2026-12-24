@@ -30,7 +30,7 @@ export function parseNumber(s) {
 export function createSettingsPage(env) {
     let page = null;
     let owners = [];                   // whose settings are on the page: BEAST, and maybe a mod
-    const views = new Map();           // owner -> { updates: Map(key -> update(value)), result, paste }
+    const views = new Map();           // owner -> { updates: Map(key -> update(value)), result }
     let stops = [];
 
     function element(tag, className, text) {
