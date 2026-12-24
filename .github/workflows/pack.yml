@@ -175,7 +175,7 @@ jobs:
           python-version: "3.11"
       - name: Install cobra-tools' requirements
         run: |
-          python -m pip install --only-binary=:all: numpy==1.26.4 bitarray==2.9.3 pillow==13.0.0 imageio==2.39.0
+          python -m pip install --only-binary=:all: --require-hashes -r beast/tools/build-requirements.txt
       - name: Test the packager on Windows
         run: python beast/tests/test_release_pack.py
       - name: Build the packs

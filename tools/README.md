@@ -6,6 +6,7 @@
 | [`export_game_source.py`](export_game_source.py) | Export the game's scripts, UI and databases to read |
 | [`check_game_update.py`](check_game_update.py) | Compare two exports and list the changed files that BEAST depends on |
 | [`release_pack.py`](release_pack.py) | Zip built packs for a test build or a release, and write their notes (used by CI) |
+| [`build-requirements.txt`](build-requirements.txt) | The Python packages `build_pack.py` needs on CI, pinned by hash |
 
 Run from the repo root, with Python 3.11 or newer:
 
