@@ -225,7 +225,6 @@ copyReport = function(sReason)
 	S.bSkipNext = true
 end
 
--- A module table can be replaced during start-up, so each new one is wrapped
 local function noteMode(oHelper)
 	local s = oHelper:GetCurrentModeName()
 	if type(s) == "string" and s ~= "" then
@@ -259,6 +258,7 @@ local function wrapModes(t, sWhen)
 	return true
 end
 
+-- A module table can be replaced during start-up, so each new one is wrapped
 local function hook(sWhen)
 	local tScript = global.package.loaded[SCRIPT_KEY]
 	if type(tScript) == "table" and not S.tWrapped[tScript] then
