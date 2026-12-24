@@ -54,7 +54,6 @@ local function game(tPacks)
 		tNames[#tNames + 1] = p[1]
 	end
 	G.start(tNames)
-	api.input = { CopyToClipboard = function(s) G.sClipboard = s end }
 	return require("BEAST.Settings")
 end
 

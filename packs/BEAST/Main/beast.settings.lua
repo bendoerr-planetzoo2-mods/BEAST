@@ -396,7 +396,7 @@ local function textValue(tField, s)
 	return (string.gsub(s, "%%(%x%x)", function(h) return string.char(global.tonumber(h, 16)) end))
 end
 
--- An owner's values as "key=value; key=value": one line, so it can be pasted into a text box
+-- An owner's values as "key=value; key=value", for the save
 local function linesOf(tOwner)
 	local t = {}
 	for _, f in ipairs(tOwner.tFields) do

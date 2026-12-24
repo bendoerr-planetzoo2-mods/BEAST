@@ -10,7 +10,7 @@ Status: planning. Nothing built. Updated: 2026-12-01 (ACSE ideas, 3.1; game-code
 
 1.3. BEAST owns both layers:
 - **Pages** (4A): one page swap; mods register scripts and stylesheets; BEAST loads them all. Mods may also open pages of their own (4.9a).
-- **Game code** (4B): the game's own pack hooks first (4.11a), one patch hook for game scripts, one game-wide tick, and shared save storage in the player profile: a slot and budget per mod, crash-safe writes and copy/paste backup (4.12).
+- **Game code** (4B): the game's own pack hooks first (4.11a), one patch hook for game scripts, one game-wide tick, and shared save storage in the player profile: a slot and budget per mod, crash-safe writes (4.12).
 
 1.3a. Other authors already work around 1.1 by hand: PZ2Guardian keeps a fixed list of five neighbour mods whose HUD pages it may replace and whose scripts it loads, and fakes its page's address for one of them (2.25). It is a kludge: it works only for mods that know each other, every new mod means updating every other mod's list, and it depends on other mods' private details. It shows the problem is real; BEAST takes nothing else from it.
 
@@ -259,7 +259,7 @@ BEAST adds its own module to the list the same way, keeps the list (the game pas
 - g. **Two tiers for history:** the save keeps a trimmed history within budget; the full session history can be copied out.
 - h. **Backup: a copy of the Saves folder.** The player profile is its file `player`, with every mod's data in it; a damaged one takes all of that with it (2.31). BEAST Debug's "Copy BEAST data" puts the stored data on the clipboard, for reading.
 - i. **Store only choices:** settings, assignments, pins and short logs. Anything the game can give again (Kin data, genes, lineage) is recomputed, not stored.
-- j. **Removal:** a mod's slot stays when the mod is removed and the game never reads it; BEAST offers "Forget this mod's data".
+- j. **Removal:** a mod's slot stays when the mod is removed, and the game never reads it.
 - k. **Files: ruled out.** X10 failed (S16): retail disables the debug file calls (2.21), so a mod keeps its data in the player profile only.
 
 4.13. Game-world events BEAST passes on, so mods need not patch for them: park opened and closed, hub opened and closed, game shutting down. Taken from the game's own pack hooks (`Setup`, `Shutdown`, 2.28) where they fit, and from patches only where they don't. Park open and close: the world's `Load` / `Unload` (`Start` / `Stop`), to check. How to tell the hub has opened is open; the `OnAdvance` tick plus a check of the current world is one way.
