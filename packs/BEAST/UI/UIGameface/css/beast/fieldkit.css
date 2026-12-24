@@ -1,7 +1,7 @@
-/* BEAST field kit (spec 4.7): shared classes so mods' page elements line up and look alike.
-   beast.js loads it on every BEAST page before the mods' own stylesheets.
-   Gameface's default display differs from browsers': set display: flex explicitly
-   (PZ2QoL fork, ui-gameface.md). Badge look after PZ2QoL's score badge (credited in ACKNOWLEDGMENTS.md). */
+/* BEAST's shared classes, so that mods' page elements look alike, and like the game.
+   beast.js loads this on the hub page and the park page, before the mods' own stylesheets.
+   Gameface needs `display` set on every element.
+   The badges look like PZ2QoL's score badges (credited in ACKNOWLEDGMENTS.md). */
 
 :root {
   --beast-card: #f7f1e6;
@@ -11,15 +11,13 @@
   --beast-error: #b8433a;
 }
 
-/* the box BEAST's row helper puts on each Trading and Storage row; mods' badges go inside it,
-   in order, one under another. It sits in the row's name column (the game's label container,
-   already position: relative), at its right end and centred on the row's height, so neither
-   edge of the list can cut it. S18: astride the row's top edge (PZ2QoL's place), the list's top
-   edge cut the first row's badge through its text. Never style the game's own elements: the
-   game's Repeater places rows (PZ2QoL badges.js). */
-/* `> *` or a class, never ` *`: a rule keyed on `*` is tried on every element of the page at each restyle, and a
-   descendant one walks all its ancestors (`> *` checks the parent only). S25: BEAST alone, with no badges, made
-   the Market's next page slower. A mod sets display on its own elements below its badge (rows.js) */
+/* The box that rowcore.js puts in a row's name column, at its right end and centred. The mods'
+   badges go inside it, one under another. It stays inside the row, because the list cuts off
+   what sticks out of its first row. Don't move or resize the game's rows: the game places them
+   itself. */
+/* Write `> *` or a class, never ` *`. Gameface tries a ` *` rule on every element of the page, and
+   that slowed down the Market even without badges. A mod sets `display` on the elements inside
+   its badge (rows.js). */
 .BEAST_rowBadges, .BEAST_rowBadges > * {
   display: flex;
 }
@@ -39,11 +37,9 @@
   margin-bottom: 0.08rem;
 }
 
-/* the other named places (phase 2 step 7; step 6 survey 3.6). A column's box sits like the name
-   column's: inside the column (the game's MarketAnimalListItem_container, position: relative), at
-   its right end, centred on the row's height. The portrait's sits over the picture's lower right
-   corner. A mod's own anchor gets a box in the flow, placed as the mod asked: the mod styles its
-   element */
+/* The other places (PLACES in rowcore.js): at the right end of their column and centred. The
+   portrait's is over the picture's lower right corner. At a mod's own anchor the box takes up space
+   there, with its badges side by side, and the mod styles them. */
 .BEAST_rowBadges.BEAST_at_gender,
 .BEAST_rowBadges.BEAST_at_maturity,
 .BEAST_rowBadges.BEAST_at_ratings,
@@ -69,7 +65,7 @@
   align-items: center;
 }
 
-/* a small rounded label, the shape of PZ2QoL's score badge */
+/* A small rounded label, shaped like PZ2QoL's score badge */
 .BEAST_chip, .BEAST_chip > * {
   display: flex;
 }
@@ -98,7 +94,7 @@
   white-space: nowrap;
 }
 
-/* the error banner (banner.js): mods' errors, top centre, click to close */
+/* The error banner (banner.js) */
 .BEAST_banner, .BEAST_bannerLine {
   display: flex;
 }
@@ -132,11 +128,9 @@
   flex-direction: row;
 }
 
-/* mods' pages (pages.js; phase 4 plan 5d E1): the game's window over the game's dim layer; the mod fills
-   .BEAST_pageBody. Fixed layers over the game's page, as PZ2QoL's Market desk sat (z-index 54 and 55), under BEAST's
-   banner. Values are the game's (DESIGN.md): the dim is Layer.css .darken; the card is Container.css (cream, its
-   corners, its shadow); the header band is Workshop Plum with the game's header splatter and its header text;
-   the X and the gear are the game's white round32 buttons, as on PinnedReleaseGroupPanel's header */
+/* Mods' pages (pages.js). The dimmed background, the card, its header and the round buttons have
+   the game's own colours and sizes (DESIGN.md). The mod fills .BEAST_pageBody. The pages are over
+   the game's page, and under BEAST's banner. */
 .BEAST_pageScrim, .BEAST_page, .BEAST_pageHead, .BEAST_pageTitle, .BEAST_pageBody {
   display: flex;
 }
@@ -178,7 +172,7 @@
   color: var(--white);
   overflow: hidden;
 }
-/* Container.css .Container_headerSplatter */
+/* As .Container_headerSplatter in the game's Container.css */
 .BEAST_pageSplatter {
   display: flex;
   position: absolute;
@@ -193,8 +187,8 @@
   filter: var(--brown20-filter);
   pointer-events: none;
 }
-/* the page's icon before its title, as the game's card header draws one (Container.css .Container_headerIcon: its size,
-   its white filter, its gap); the mod names the icon (BEAST.ModPages), set as the background image */
+/* The icon before a page's title, as .Container_headerIcon in the game's Container.css. pages.js sets
+   the image. */
 .BEAST_pageIcon {
   display: flex;
   position: relative;
@@ -218,15 +212,14 @@
   margin-left: 0.2777777778rem;
 }
 .BEAST_pageBody {
-  /* flex: 1 (a basis of 0), not flex-grow: Gameface doesn't shrink a flex box below its content, so the body was the
-     card's whole height and ran 58 px past its bottom (S27c, measured) */
+  /* Not flex-grow: Gameface then makes the body as high as its content, and it sticks out of the card */
   flex: 1;
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
 }
 
-/* BEAST's own page over a mod's (the settings page, settingspage.js; TCM plan B5): one layer up, narrower */
+/* BEAST's settings page (settingspage.js): over a mod's page, and narrower */
 .BEAST_pageScrim.BEAST_pageOver {
   z-index: 56;
 }
@@ -237,18 +230,19 @@
   width: 56vw;
   height: 76vh;
 }
-/* the game's layers (Layer.js: its messages, pop-ups and tooltips) over the pages, as over its own screens. Without a
-   z-index of their own they opened behind a page, where "Quit Planet Zoo 2?" couldn't be seen or answered (S37) */
+/* The game's messages, pop-ups and tooltips go over the pages. Without this they opened behind them,
+   where the player couldn't see or answer them. */
 .LayerCollection {
   z-index: 58;
 }
 
-/* The Keeper's Ledger (DESIGN.md): shared classes for mods' pages, on the game's colour variables and sizes, so each
-   mod doesn't re-invent them. Text sizes are em, set on the element that holds the text, under a parent still at the
-   body's size (em compounds); boxes are rem. A colour from a variable goes in a per-side longhand (border-top-color),
-   never in the border-color or border shorthand, as the game writes it: Gameface doesn't support a variable there */
+/* Shared classes for mods' pages, in the game's colours and sizes (DESIGN.md).
+   Text sizes are in em, which multiply when nested, so set them only on the element that holds the
+   text. Boxes are in rem.
+   Put a colour variable in border-top-color and the like, never in border or border-color, where
+   Gameface doesn't support it. */
 
-/* text: page title, title, body, label; quieter ink by alpha */
+/* Text */
 .BEAST_title {
   font-size: 1.1111111111em;
   font-weight: bold;
@@ -270,8 +264,8 @@
   color: rgba(var(--brown-triplet), 0.45);
 }
 
-/* the traffic light: the player's own good, borderline and bad colours (game options; the body's positiveColorN
-   classes, Shared.css). Plain var(), as the game writes it: Gameface doesn't support var() fallbacks */
+/* Good, borderline and bad, in the colours that the player chose in the game's options.
+   var() has no fallback here, because Gameface doesn't support that. */
 .BEAST_good {
   color: var(--positive);
 }
@@ -282,7 +276,7 @@
   color: var(--negative);
 }
 
-/* an icon: the game's svg, recoloured by the game's filter (brown; white on a filled button or a selected row) */
+/* One of the game's icons, in brown. White on a filled button or a selected row. */
 .BEAST_icon {
   display: flex;
   flex-shrink: 0;
@@ -300,9 +294,8 @@
   background-image: url(/img/icons/IconSettings.svg);
 }
 
-/* buttons (Button.css, ButtonOutline.css). An action button: a green pill with cream text and the game's raised
-   edge (0.1111111111rem, 0.2222222222rem at the bottom, Outline Dark at 90%); a colour for what it does. Hover: Blush
-   with a pink edge and brown text. Pressed: Rose Pink Dark. Disabled: the whole button at 50% */
+/* Buttons, as in the game's Button.css and ButtonOutline.css. Green, or another colour with
+   BEAST_secondary, BEAST_blue, BEAST_negative, BEAST_positive or BEAST_workshop. */
 .BEAST_button {
   display: flex;
   flex-direction: row;
@@ -378,7 +371,7 @@
   cursor: default;
 }
 
-/* a round button (Button.css round32, white): a cream circle with a brown icon; Rose Pink when toggled on */
+/* A round button with an icon, as in the game's Button.css. BEAST_on: switched on */
 .BEAST_round {
   display: flex;
   flex-shrink: 0;
@@ -410,7 +403,7 @@
   filter: var(--white-filter);
 }
 
-/* a choice of a few (MultiToggle.css): pills on a dark track, the chosen one Rose Pink with cream text */
+/* A choice of a few options, as in the game's MultiToggle.css. BEAST_on: the chosen one */
 .BEAST_toggle, .BEAST_option {
   display: flex;
   flex-direction: row;
@@ -445,8 +438,8 @@
   color: var(--white);
 }
 
-/* panes: one paper shade darker than the page for each level of grouping; a section's heading; the game's dotted
-   divider (Divider.css .dotted: brown at 20%, 0.2222222222rem dashes) */
+/* Groups of content: a pane inside another one is a shade darker. The divider is the game's dotted
+   one (Divider.css). */
 .BEAST_pane {
   display: flex;
   flex-direction: column;
@@ -465,9 +458,9 @@
   background-image: repeating-linear-gradient(to right, rgba(var(--brown-triplet), 0.2), rgba(var(--brown-triplet), 0.2) 0.2222222222rem, transparent 0.2222222222rem, transparent 0.4444444444rem);
 }
 
-/* tables (ListItemBackground.css): a header row of labels; rows are cream pills with the white button's raised edge,
-   on a pane; hover rings a row in Rose Pink; a selected row is Rose Pink with cream text; the sorted column is Rose
-   Pink at 20%; Blush behind a row's key column */
+/* Tables: a header row with labels, then the rows, as in the game's ListItemBackground.css.
+   BEAST_on: a selected row, BEAST_off: a disabled one, BEAST_sorted: the cells of the column the table is
+   sorted by, BEAST_keyCell: a cell that says what the row is, such as its species */
 .BEAST_tableHead, .BEAST_row, .BEAST_cell {
   display: flex;
   flex-direction: row;
@@ -529,7 +522,7 @@
   background-color: var(--pinkLight);
 }
 
-/* the settings page's sections, rows and controls: the Ledger's text, toggles and boxes */
+/* The parts of BEAST's settings page (settingspage.js) */
 .BEAST_setSection, .BEAST_setRow, .BEAST_setOwner, .BEAST_setLabel, .BEAST_setChip, .BEAST_setRange, .BEAST_setResult {
   display: flex;
 }
@@ -606,10 +599,9 @@
   margin-left: 0.2777777778rem;
 }
 
-/* BEAST's buttons in the zoo's left toolbar (toolbarcore.js; ZBM plan B7): a column of the game's own round tool buttons
-   (Button.css and ButtonOutline.css draw them) just above the game's tools column, as wide as its buttons and centred
-   on them; under the pages (54). The gap between buttons is the game's: each button's root carries ToolsBar_bigButton
-   and its bottom margin. The label shows to the right while the mouse is over a button, as the game's tooltip does */
+/* BEAST's buttons in the zoo's left toolbar (toolbarcore.js). The game's own Button.css and
+   ButtonOutline.css draw the buttons, and ToolsBar_bigButton gives the space between them. The
+   dock is under the mods' pages. The label shows while the mouse is on a button. */
 .BEAST_toolDock {
   position: fixed;
   display: flex;

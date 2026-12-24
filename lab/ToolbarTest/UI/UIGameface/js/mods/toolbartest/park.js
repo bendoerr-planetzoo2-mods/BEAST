@@ -1,7 +1,5 @@
-// ToolbarTest's park script (phase 4 plan 5d E8; Zoo Breeding Master release 1 plan B7). Test equipment, not a
-// product. Two buttons above the zoo's tools column: "TT Good" turns on and off with each click; "TT Bad" always throws,
-// so BEAST reports it and switches it off after its third error, keeping Good. No game imports at the top, so Node
-// tests it.
+// Two buttons above the zoo's tools column: "TT Good" turns on and off with each click. "TT Bad" always throws, so BEAST
+// reports it and switches it off after its third error, while Good stays. No game imports at the top, so Node can test it.
 
 export function install(addToolbarButton) {
     let on = false;

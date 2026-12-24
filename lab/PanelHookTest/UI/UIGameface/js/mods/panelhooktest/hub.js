@@ -1,7 +1,6 @@
-// PanelHookTest's hub page (phase 4 plan 5d E8; Trade Center Master release 1 plan B3). Test equipment, not a
-// product. Three hooks on the game's storage info panel through BEAST's component hooks: "a" and "b" each keep a chip at
-// the end of the panel's action buttons, the place Trade Center Master's Quick List takes; "c" throws on every call, so
-// BEAST switches it off after three and the chips stay. No game imports at the top, so Node tests it.
+// Three hooks on the game's storage info panel: "a" and "b" each keep a chip at the end of the panel's action buttons, and
+// "c" throws on every call, so BEAST switches it off after three errors while the chips stay. No game imports at the top,
+// so Node can test it.
 export const ROOT = 'AnimalStorageInfoPanel_root';
 export const ACTIONS = '.AnimalStorageInfoPanel_actionButtonsContainer';
 

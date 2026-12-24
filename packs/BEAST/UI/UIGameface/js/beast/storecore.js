@@ -1,48 +1,37 @@
-// BEAST's page store: js/beast/storecore.js. Phase 2 plan step 4 (D3).
+// A mod's saved data on the page. Lua keeps it (beast.store.lua). A mod that declared a store gets it in
+// start(mod) (beast.js):
 //
-// A mod's page script may export start(mod); beast.js calls it once per page with the mod's page handle.
-// When the mod registered a store in Lua, mod.store is its slot on the page:
-// - get(): the slot's value, a fresh copy (null until Lua says the slot has loaded). Right after set(t)
-//   it gives t, before Lua answers.
-// - set(t): sends t to Lua and returns a promise. It resolves when Lua has taken the write, and rejects
-//   with Lua's reason when Lua refuses it (over budget, not loaded, a value that can't be stored); get()
-//   then gives Lua's value again. A value the page can't write is rejected at once.
-// - onReady(fn): fn(value) after each load of the slot, and at once when it has loaded already.
-// Lua owns the data (BEAST.Store): the page sends a write as BEAST_StoreSet "mod<TAB>id<TAB>text", and Lua
-// answers on BEAST_Store { mod, id, ok, why, ready, text }; it also pushes { mod, ready, text } when the
-// slot loads, when Lua code changes it, and when the page asks for the mod list again.
+//   mod.store.get()        a new copy of the data, or null until it has loaded
+//   mod.store.set(t)       sends t to Lua. Returns a promise that resolves when Lua has taken it, or rejects with
+//                          the reason. get() gives t at once, and Lua's data again if t was refused
+//   mod.store.onReady(fn)  calls fn(data) each time the data loads, and also if it already has
 //
-// The text is BEAST's form (BEAST.StoreText): { key=value,... }, strings in double quotes with \\, \" and
-// every byte outside 32..126 as \ and three digits (UTF-8 bytes), so the text is printable ASCII. Page
-// values: plain objects (string keys), arrays (stored with keys 1..n), strings, numbers, booleans.
-// Refused: null, undefined in an array, functions, other objects (a Map, a Date), NaN, infinities, a
-// value inside itself, nesting deeper than MAX_DEPTH. A key left undefined in an object is left out.
-// Read back: a table whose keys are exactly 1..n is an array, any other an object (number keys as
-// strings), {} an empty object.
-// Number keys: an object parse() gives remembers, out of sight (a WeakMap), which of its
-// keys were Lua number keys and Lua's own text for each; write() sends those back bare, so Lua's t[12]
-// stays t[12], never t["12"], and a big id key stays exact with or without BigInt. Keys the page adds
-// are strings. A copy the mod makes (a spread, JSON) doesn't carry the memory: change the object get()
-// gave, or its keys go to Lua as strings.
-// Numbers: Lua's 64-bit integers past 2^53 read as BigInt where the page has it, and a
-// BigInt is written back as its digits, so an id stays exact both ways. A JS number that is a whole
-// number past 2^53 (and below 2^63) is refused, never written rounded: without BigInt, a slot holding
-// such an id can be read on the page but not written whole; keep big ids as strings. The page is
-// type-blind otherwise: a whole number written from the page is an integer, so a Lua float like 3.0
-// comes back to Lua as 3 after a page write. A Lua float of 2^53 or more (1e16, say) reads on the page as
-// a whole JS number past 2^53, so writing the unchanged object back is refused too.
-// Lua's answers are applied from a timer, not inside the engine's handler (triggers started inside a
-// handler were lost in the browser harness, beast.js).
+// t can hold plain objects, arrays, strings, numbers and booleans. A key whose value is undefined is left out.
+// Not possible: null, undefined in an array, functions, other objects (a Map, a Date), NaN, infinity, an object
+// inside itself, and more than MAX_DEPTH levels.
+//
+// Lua's tables and numbers are different from JavaScript's:
+// - A table with the keys 1 to n becomes an array, and any other table an object. An empty one becomes {}.
+// - Number keys become strings. BEAST remembers which ones were numbers, but only in the object that get()
+//   returned. So change that object: from a copy of it, all keys go to Lua as strings. A key that the page adds is
+//   always a string in Lua.
+// - An integer beyond 2^53 becomes a BigInt, if the page has that, and goes back exactly. As a JavaScript number
+//   it is refused, because it may not be exact. It is safer to keep large IDs as strings.
+// - 3.0 goes back to Lua as the integer 3. A float from 2^53 up to 2^63 can be read but not written back.
+//
+// The page sends BEAST_StoreSet "mod<TAB>id<TAB>text", and Lua answers with BEAST_Store { mod, id, ok, why, ready,
+// text }. Lua also sends { mod, ready, text } when the page is ready or asks for its mod list again, when the
+// data loads, and when it changes. beast.storetext.lua explains the text.
 
 export const MAX_DEPTH = 32;
-export const SET_MS = 10000;   // a write Lua never answers is rejected after this
+export const SET_MS = 10000;   // a set() that Lua doesn't answer is rejected after this
 
 const TOO_BIG = 2 ** 63;
 
-// object -> Map(key -> Lua's text for that number key): parse() fills it, write() writes those keys bare
+// object -> Map(key -> Lua's text for it), for keys that were numbers in Lua. parse() fills it, write() uses it.
 const LUA_NUMBER_KEYS = new WeakMap();
 
-// UTF-8 bytes of a JS string (lone surrogates as U+FFFD)
+// A string as UTF-8 bytes. Half of a surrogate pair becomes U+FFFD.
 function utf8(s) {
     const out = [];
     for (let i = 0; i < s.length; i++) {
@@ -66,7 +55,7 @@ function utf8(s) {
     return out;
 }
 
-// a JS string from UTF-8 bytes (a bad sequence as U+FFFD)
+// UTF-8 bytes as a string. Invalid bytes become U+FFFD.
 function fromUtf8(bytes) {
     let s = '';
     for (let i = 0; i < bytes.length;) {
@@ -109,17 +98,16 @@ function quote(s) {
 
 function numberText(n, where) {
     if (!Number.isFinite(n)) throw new Error(`${Number.isNaN(n) ? 'NaN' : 'an infinite number'} can't be stored${where}`);
-    // past Lua's 64-bit integers, a float (Lua reads %d text as an integer)
+    // Too large for Lua's 64-bit integers, so write it as a float
     if (Number.isInteger(n) && Math.abs(n) >= TOO_BIG) return n.toExponential();
-    // a whole number JS can't hold exactly: written, it would be a different, valid Lua integer
+    // JavaScript can't hold this exactly, so Lua could get a different number
     if (Number.isInteger(n) && !Number.isSafeInteger(n)) {
         throw new Error(`an integer past 2^53 can't be written exactly from the page${where}; keep it as a string, or as the BigInt get() gives`);
     }
     return String(n);
 }
 
-// a BigInt as Lua's integer digits; only reached where the page has BigInt (no BigInt literals in this
-// file: a page without BigInt must still load it)
+// A BigInt as digits. There are no BigInt literals in this file, so that it also loads on a page without BigInt.
 function bigText(b, where) {
     if (b > BigInt('9223372036854775807') || b < BigInt('-9223372036854775808')) {
         throw new Error(`a BigInt past Lua's 64-bit integers can't be stored${where}`);
@@ -127,7 +115,6 @@ function bigText(b, where) {
     return b.toString();
 }
 
-// Lua's integer text past 2^53 as a BigInt, where the page has it
 function hasBigInt() {
     return typeof BigInt === 'function';
 }
@@ -175,7 +162,7 @@ function write(v, out, onPath, path, depth) {
                 path.push(k);
                 write(v[k], item, onPath, path, depth + 1);
                 path.pop();
-                // a key that was a Lua number goes back as one, in Lua's own text
+                // A key that was a number in Lua goes back as Lua wrote it
                 const keyText = numberKeys ? numberKeys.get(k) : undefined;
                 parts.push(`${keyText !== undefined ? keyText : quote(k)}=${item.join('')}`);
             }
@@ -187,7 +174,7 @@ function write(v, out, onPath, path, depth) {
     }
 }
 
-// a plain object or array as BEAST's text; throws an Error saying why it can't be stored
+// An object or array as BEAST's text. Throws the reason if it can't be stored.
 export function serialise(v) {
     if (v === null || typeof v !== 'object') throw new Error(`a store slot holds an object, not ${v === null ? 'null' : `a ${typeof v}`}`);
     const out = [];
@@ -195,8 +182,8 @@ export function serialise(v) {
     return out.join('');
 }
 
-// BEAST's text as a value; throws on text that isn't BEAST's form. opts.bigint: read integers past 2^53
-// as BigInt (default: when the page has BigInt)
+// BEAST's text as an object or array. Throws if the text isn't valid.
+// opts.bigint: read integers beyond 2^53 as BigInt. Default: true if the page has it.
 export function parse(text, opts = {}) {
     const s = String(text);
     const big = 'bigint' in opts ? opts.bigint === true : hasBigInt();
@@ -226,7 +213,7 @@ export function parse(text, opts = {}) {
         const m = /^-?[\d.]+[eE]?[+-]?\d*/.exec(s.slice(i));
         if (!m || Number.isNaN(Number(m[0]))) fail('a bad value');
         i += m[0].length;
-        // an integer JS can't hold exactly: a BigInt, so it goes back to Lua unchanged
+        // JavaScript can't hold this exactly
         if (big && /^-?\d+$/.test(m[0]) && !Number.isSafeInteger(Number(m[0]))) return BigInt(m[0]);
         return Number(m[0]);
     }
@@ -246,7 +233,7 @@ export function parse(text, opts = {}) {
         if (s[i] === '}') { i += 1; return {}; }
         for (;;) {
             let key;
-            let keyText = null;   // Lua's text for a number key
+            let keyText = null;   // Lua's text for a key that is a number
             if (s[i] === '"') {
                 key = str();
             } else {
@@ -261,7 +248,7 @@ export function parse(text, opts = {}) {
             if (s[i] !== ',') fail(', or } expected');
             i += 1;
         }
-        // keys exactly 1..n: an array
+        // If the keys are 1 to n, it is an array
         if (entries.every(([k]) => typeof k === 'number')) {
             const sorted = entries.slice().sort((a, b) => a[0] - b[0]);
             if (sorted.every(([k], n) => k === n + 1)) return sorted.map(([, v]) => v);
@@ -285,7 +272,7 @@ export function parse(text, opts = {}) {
 
 // env: { trigger(line), setTimeout, clearTimeout, report(mod, status, text) }
 export function createStores(env) {
-    const slots = new Map();   // mod name -> { ready, text, pending: id -> { resolve, reject, timer }, lastId, readyFns, handle }
+    const slots = new Map();   // mod name -> its slot, as slot() makes it
     let nextId = 1;
     let pushes = 0;
 
@@ -341,7 +328,7 @@ export function createStores(env) {
         });
     }
 
-    // a mod's page handle's store
+    // What a mod gets as mod.store
     function handle(name) {
         const s = slot(String(name));
         if (!s.handle) {
@@ -372,10 +359,10 @@ export function createStores(env) {
                 if (p.ok === true) w.resolve();
                 else w.reject(new Error(String(p.why || 'refused')));
             }
-            // the newest write's answer carries Lua's value: confirmed, or put back after a refusal
+            // The answer to the newest set() has Lua's data: the new data, or the old if it was refused
             if (p.id === s.lastId) s.text = text;
         } else if (s.pending.size === 0) {
-            // a push between writes; one during a write waits for that write's answer
+            // Not an answer to a set(). If one is still waiting, its answer decides.
             s.text = text;
         }
         if (s.ready && !wasReady) {
@@ -383,7 +370,7 @@ export function createStores(env) {
         }
     }
 
-    // BEAST_Store from Lua: applied from a timer, outside the engine's handler
+    // Handle BEAST_Store. From a timer, because triggers sent from inside an engine.on handler were lost.
     function onPush(p) {
         pushes += 1;
         env.setTimeout(() => apply(p), 0);

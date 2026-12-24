@@ -1,7 +1,6 @@
-// PageTest's hub page (phase 4 plan 5d E1; Trade Center Master release 1 plan B4). Test equipment, not a
-// product. Two chips at the end of the storage panel's actions, "PT-1" and "PT-2", open BEAST pages One and Two. Each
-// page shows a line per show, hide, event and pong, and a Ping button whose text Lua sends back as "pong". No game
-// imports at the top, so Node tests it.
+// PageTest on the hub page: two chips at the end of the storage panel's actions, "PT-1" and "PT-2", open the pages One and
+// Two. Each page shows a line per show, hide, event and pong, and has a Ping button. No game imports at the top, so Node
+// can test it.
 export const ROOT = 'AnimalStorageInfoPanel_root';
 export const ACTIONS = '.AnimalStorageInfoPanel_actionButtonsContainer';
 const MAX_LINES = 12;

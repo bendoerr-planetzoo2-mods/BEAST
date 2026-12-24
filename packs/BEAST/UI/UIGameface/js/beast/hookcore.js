@@ -1,37 +1,25 @@
-// BEAST's component hooks for mods, the logic (phase 4 plan 5d E8, 3.9; Trade Center Master release 1 plan B3). hooks.js
-// wires it to the game's preact; this file takes everything it uses from `env`, so Node can test it. Written new.
+// BEAST's component hooks: run mods' code after a game component updates. hooks.js connects this to the
+// game, and says how a mod uses it. Everything it needs comes in through env, so that Node can test it.
 //
-//   import { addComponentHook } from '/js/beast/hooks.js';
-//   addComponentHook({
-//       mod: 'TradeCenterMaster', id: 'quicklist',
-//       root: 'AnimalStorageInfoPanel_root',   // a class the component's root element carries (its rootClassName)
-//       order: 10,                             // a component's hooks run in order, then mod, then id
-//       after(el, component) { ... },          // after each update of such a component; el is its root element
-//   });
+// The game's components have no names, so a hook names a class on the component's root element. Preact calls
+// options.afterUpdate after every update of every component, about 250 times a game frame on the Market. So a
+// component's hooks are looked up once, and again only when its root element changes or a hook is added. A
+// class that is added to the element later isn't noticed.
 //
-// The game's components are anonymous classes (Focusable.decorate(class extends preact.Component ...)), so a hook names
-// its component by a class on the component's root element: a static class, as a component's rootClassName is. The
-// hooks are matched once per root element, so a class added to an element later isn't seen. The game's preact calls
-// options.afterUpdate after every component update, and nothing on mount (preact.js:642-656), so a hook first runs at
-// the component's first update. On the Market that is about 250 calls a game frame (spec 2.75): each component's hooks
-// are worked out once and kept with it (a WeakMap, done again only when its root element changes or a hook is added), so
-// an update of any other component costs one lookup. Several components can share one root element (a decorator and the
-// component it wraps), so after() runs on each of their updates: it must be cheap and idempotent.
+// Several components can share one root element, such as a decorator and what it wraps. after() then runs for
+// each of them.
 //
-// What after() keeps: the game's differ never touches an element it didn't create. It reuses or removes only children
-// carrying preact's own mark, and places new ones before its own (preact.js:286-297, :330-337, :347-350, build
-// 27123509). So append a mod's element at the end of a container: there it stays through the game's redraws, and only
-// the container itself being replaced drops it. In the middle, the differ's reordering can remove it (:333). When the
-// component unmounts (a panel closed, or redrawn as another), preact removes an element built with DOM calls from its
-// parent and takes its children apart too (:436-457; the emptied element seen in S26): one kept for the next mount
-// comes back empty. One rendered with the game's preact carries the mark, leaves whole with the panel, and may come back
-// inside a recycled one (:710-720; read, not measured). Either way after() checks its element and builds it again when
-// it is missing or emptied, nothing more.
+// What preact does with elements that a mod adds:
+// - When it redraws, it only touches elements it made itself, and puts new ones before the mod's. So an element
+//   at the end of a container stays until the container itself is replaced. In the middle it can be removed.
+// - When a component closes, preact takes out elements made with DOM calls, and their children too. A mod that
+//   keeps such an element gets it back empty.
+// - An element that the mod drew with the game's preact goes away whole with its panel, and may come back with
+//   it. This is from reading preact.js, and hasn't been tried.
 //
-// Each hook runs in its own try/catch: one that throws MAX_ERRORS times in a row is off for the page's life, reported to
-// BEAST's log, and the other hooks go on; a call that succeeds starts the count again. Nothing a hook does can throw
-// into the game's render. The game's debug Render Visualiser assigns options.afterUpdate outright
-// (RenderVisualiser.js:32), which drops BEAST's wrapper, and the row helper's, until a reload: debug only.
+// The game's Render Visualiser, a debug tool, replaces options.afterUpdate. That stops these hooks and the row
+// badges until the page reloads.
+
 export const MAX_ERRORS = 3;
 
 const NAME = /^[A-Za-z]\w*$/;
@@ -49,7 +37,7 @@ export function createHooks(env) {
     let installed = false;
     const stats = { calls: 0, ms: 0, errors: 0 };
 
-    // the hooks of the component's root element, kept with the component until its root element changes
+    // The hooks for a component, kept until its root element changes
     function listFor(component) {
         const base = component && component.base;
         if (!base || !base.classList) return null;
@@ -60,12 +48,12 @@ export function createHooks(env) {
         return list;
     }
 
-    // a report that throws mustn't stop the other hooks of this update
+    // A report that throws must not stop the other hooks
     function tell(mod, text) {
         try {
             env.report(mod, 'fail', text);
         } catch (e) {
-            // nowhere to tell it
+            // there is no other way to report it
         }
     }
 
@@ -105,12 +93,12 @@ export function createHooks(env) {
             try {
                 run(component);
             } catch (e) {
-                // BEAST's own: never into the game's render
+                // BEAST's own errors must not reach the game's render either
             }
         };
     }
 
-    // the reason a spec can't be a hook, or null
+    // Why a hook can't be added, or null
     function problem(spec) {
         if (!spec || typeof spec !== 'object') return 'a hook is an object';
         if (typeof spec.mod !== 'string' || !NAME.test(spec.mod)) return 'mod must be the mod\'s name';
@@ -122,7 +110,7 @@ export function createHooks(env) {
         return null;
     }
 
-    // true when added; false, reported, when refused
+    // Returns true, or false if the hook was refused. The reason is reported.
     function addComponentHook(spec) {
         const why = problem(spec);
         if (why !== null) {
@@ -132,7 +120,7 @@ export function createHooks(env) {
         }
         hooks.push({ mod: spec.mod, id: spec.id, root: spec.root, order: spec.order || 0, after: spec.after, errors: 0, off: false });
         hooks.sort((a, b) => a.order - b.order || (a.mod < b.mod ? -1 : a.mod > b.mod ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-        // every component's hooks worked out again at its next update
+        // Look up every component's hooks again
         lists = new WeakMap();
         install();
         return true;

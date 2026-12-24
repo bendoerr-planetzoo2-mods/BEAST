@@ -1,10 +1,10 @@
-/* ThirdTest (test equipment): its chip, on top of BEAST's field kit (.BEAST_chip) */
+/* ThirdTest's chip, on top of BEAST's field kit (.BEAST_chip) */
 .ThirdTest_chip {
   background-color: #dfe9f5;
   border-color: #8aa4c4;
 }
 
-/* the "Copy BEAST log" button (S17), bottom right, clear of the game's own buttons */
+/* the "Copy BEAST log" button, bottom right, clear of the game's own buttons */
 .ThirdTest_copy {
   display: flex;
   position: fixed;

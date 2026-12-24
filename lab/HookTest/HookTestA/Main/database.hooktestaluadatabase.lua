@@ -1,46 +1,22 @@
------------------------------------------------------------------------
---  Database.HookTestALuaDatabase and Database.HookTestBLuaDatabase:
---  HookTest, test equipment for BEAST phase 2 (plan step 4a; G1, G5, G6;
---  session S20). Not a product.
+-- HookTest: two mods that hook the same game function, GameHelpers.ModeHelper.Advance, which the
+-- game calls every frame in the hub and in parks. Not for players.
 --
---  HookTestA and HookTestB are the same code; only CONFIG differs
---  (tests/test_hooktest.lua checks that):
---  - HookTestA: a before and an after hook on
---    GameHelpers.ModeHelper.Advance, which the game calls every frame in
---    the hub and in parks (S3, 2.51);
---  - HookTestB: an around hook on the same function, and the probes
---    (CONFIG.bProbes; review point A, Lilith on #27):
---    - at Setup, the yield check: does a yield cross pcall in the game's
---      Lua? Step 1's around runs the original inside a pcall, and game
---      code can yield (2.41); the offline Lua 5.3.6 says yes. It logs
---      _VERSION too;
---    - at Shutdown (the game's pack hook, after OnPrepareToShutdown,
---      2.63), the quit trace: BEAST's whole log and the store's counters
---      to the clipboard, so a quit save that didn't reach the disk says
---      why (S20 reads the clipboard right after each quit);
---    - a hub page script (js/mods/hooktestb/hub.js) that reaches the same
---      store slot through start(mod): the page store, in game.
---  Each also has a tick (where "any"), onWorld, and a store slot holding a
---  fractional value and a 64-bit integer:
---  - at each load: whether the slot read back exactly (0.07 a float,
---    9007199254740993 an integer), the run count, and the last world
---    close the previous run stored, so S20 can see that the quit's close
---    reached the disk (spec 4.12d). A "run" is a profile load (onReady
---    runs after every LoadPlayer), not a game start: if the game reloads
---    the profile mid-session (RemovePlayer, then LoadPlayer), one start
---    counts two runs (Kitten on #26);
---  - at each world close: the close is stored with Set, with its run,
---    before BEAST's own save at that close (plan deviation 9.4 k).
---  Reports are lines in BEAST's log under the pack's name (BEAST Debug's
---  Copy): one at each world event, with the hook, tick and place counts so
---  far; nothing every frame. State lives in the global HookTestState
---  (2.46). Writes only its own store slot, tData.BEAST.<pack>.
---  0.2.0 (S21 build 2.4; Lilith on #37): HookTestA's tick keeps the CPU
---  busy for CONFIG.nSpinMs (0.1 ms) on the performance timer, a known
---  cost for the profiler to find (S21 Q7); HookTestB's spins 0.
---  Uninstall: delete Win64\ovldata\HookTestA (or B) while the game is
---  closed; the slot stays in the profile, unread (4.12j).
------------------------------------------------------------------------
+-- HookTestA and HookTestB are the same code, and only CONFIG differs (tests/test_hooktest.lua checks
+-- that). A has a before and an after hook, B an around hook. B also has the probes:
+-- - At Setup, the yield check: does a yield cross pcall in the game's Lua? BEAST runs the game's
+--   function inside a pcall, and game code can yield.
+-- - At Shutdown, the quit trace: BEAST's log and the store's counters go to the clipboard, because
+--   nothing can read the log once the game has quit.
+-- - A hub page script (js/mods/hooktestb/hub.js) that uses the same store slot from the page.
+--
+-- Each also has a tick, onWorld and a store slot with a fraction and a 64-bit integer. Each load of
+-- the player profile counts as a run. It logs whether the slot read back exactly, and the last world
+-- close that the run before stored, to show whether the close at a quit reached the disk. Each
+-- world close is stored before BEAST's own save at that close.
+--
+-- Each world event logs the hook, tick and place counts so far. A's tick keeps the CPU busy for
+-- CONFIG.nSpinMs, a known cost for the profiler to find.
+
 local global    = _G
 local api       = global.api
 local pcall     = global.pcall
@@ -58,7 +34,7 @@ local Database = module(...)
 local CONFIG = { sName = "HookTestA", sForm = "before-after", bProbes = false, nSpinMs = 0.1 }
 
 local VERSION  = "0.2.0"
-local FRACTION = 0.07               -- 2.73's example: a 32-bit float needs %.9g
+local FRACTION = 0.07               -- a 32-bit float needs %.9g
 local ID       = 9007199254740993   -- 2^53 + 1: exact only as a 64-bit integer
 local PLACES   = { "intro", "hub", "loading", "park" }
 
@@ -139,10 +115,10 @@ end
 -----------------------------------------------------------------------
 -- Tick, world events, the hook
 -----------------------------------------------------------------------
--- the CPU kept busy for nMs on the performance timer (S21 Q7: a known cost);
--- bounded (10,000 reads is far more than 0.1 ms, and a frozen timer costs a
--- hitch, not a stall), quiet if the timer is missing, and no closure a tick
--- (Kitten on #41), so the GC adds no noise to the known cost
+-- the CPU kept busy for nMs on the performance timer; bounded (10,000 reads
+-- is far more than 0.1 ms, and a frozen timer costs a hitch, not a stall),
+-- quiet if the timer is missing, and no closure a tick, so the GC adds no
+-- noise to the known cost
 local function spinBody(nMs)
 	local t0 = api.time.GetPerformanceTimer()
 	for _ = 1, 10000 do
@@ -172,7 +148,7 @@ local function onWorld(sEvent, tInfo)
 	if (sEvent == "hub-close" or sEvent == "park-close") and M.tSlot ~= nil then
 		M.tSlot.closes = M.tSlot.closes + 1
 		-- with the run, so the next load names which run's close reached the disk
-		-- (a main-menu quit's close is hub-close every run; Kitten on #26)
+		-- (a main-menu quit's close is hub-close every run)
 		M.tSlot.last = sEvent .. " " .. tostring(tInfo.world) .. " (run " .. M.tSlot.runs .. ")"
 		save(sEvent)
 	end
@@ -214,8 +190,8 @@ local function yieldCheck()
 		.. tostring(global._VERSION) .. ", math.type " .. (math.type ~= nil and "present" or "missing"))
 end
 
--- the quit trace (Lilith on #27): at the game's Shutdown pack hook, after
--- OnPrepareToShutdown (2.63), BEAST's whole log and the store's counters to
+-- the quit trace: at the game's Shutdown pack hook, after
+-- OnPrepareToShutdown, BEAST's whole log and the store's counters to
 -- the clipboard. Nothing can read the log once the game has quit, so this
 -- is how a quit save that didn't reach the disk says why: RemovePlayer
 -- first, a request never served, or a save that didn't finish
@@ -234,7 +210,7 @@ local function quitTrace()
 		tLines[#tLines + 1] = "store: loaded " .. tostring(St.bLoaded) .. ", loads " .. tostring(St.nLoads) .. ", SavePlayer calls "
 			.. tostring(St.nSaves) .. ", save requests " .. tostring(St.nRequests) .. ", slots waiting " .. nWaiting
 	end
-	-- the quit's world events, and the game frames since (Old Man on #27)
+	-- the quit's world events, and the game frames since
 	local W = type(S0) == "table" and S0.tWorld or nil
 	if type(W) == "table" then
 		local tSent = type(W.tSent) == "table" and W.tSent or {}
@@ -257,7 +233,7 @@ local function quitTrace()
 end
 
 -----------------------------------------------------------------------
--- Registration (spec 4.1; plan 5a)
+-- Registration
 -----------------------------------------------------------------------
 local Entry = {
 	AddBEASTMod = function(fnAdd)
@@ -266,11 +242,11 @@ local Entry = {
 			version = VERSION,
 			needsBEAST = "0.1",
 			-- the default budget: at 0.05 ms, a GC step inside the tick's pcall
-			-- could switch it off mid-run and look like a world problem (Kitten on #27)
+			-- could switch it off mid-run and look like a world problem
 			tick = { fn = tick, where = "any", budgetMs = 0.25 },
 			onWorld = onWorld,
 			store = { budget = 1000, version = 1, onReady = onReady },
-			-- the probes' hub page script: the page store in game (Lilith on #27)
+			-- the probes' hub page script: the page store in game
 			overlay = CONFIG.bProbes and (CONFIG.sName .. "/UI/" .. CONFIG.sName .. "UI") or nil,
 			hub = CONFIG.bProbes and { scripts = { "js/mods/" .. string.lower(CONFIG.sName) .. "/hub.js" } } or nil,
 		})
@@ -281,7 +257,7 @@ local Entry = {
 		fnAdd(hookSpec())
 	end,
 }
--- game hook names (2.28): the game calls them on every pack, without self (2.41)
+-- game hook names: the game calls them on every pack, without self
 if CONFIG.bProbes then
 	Entry.Setup = function()
 		local bOk, sErr = pcall(yieldCheck)

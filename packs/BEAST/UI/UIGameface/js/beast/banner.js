@@ -1,9 +1,11 @@
-// BEAST's error banner (spec 4.7): a mod tells the player something went wrong, top centre, in the field
-// kit's look (.BEAST_banner). The last MAX_LINES messages show; a click closes it; it closes itself after
-// BANNER_MS. Each message also goes to BEAST's log.
+// BEAST's error banner at the top of the page, where a mod tells the player that something went wrong:
 //
 //   import { showBanner } from '/js/beast/banner.js';
 //   showBanner('GeneLensMaster', 'score badges failed and were switched off');
+//
+// It shows the last MAX_LINES messages, and closes on a click or BANNER_MS after the last one. Each message also
+// goes to BEAST's log, and marks the mod as failed on this page.
+
 import { report } from './beast.js';
 
 export const BANNER_MS = 15000;
@@ -55,8 +57,7 @@ export function showBanner(mod, text) {
     bannerLine(mod, text);
 }
 
-// a line on the page's one banner without a report: BEAST's own notices, which Lua has logged already
-// (beast.js; phase 4 plan 3.12)
+// For BEAST's own notices, which Lua has already logged
 export function bannerLine(mod, text) {
     if (banner) banner.show(String(mod), String(text));
 }

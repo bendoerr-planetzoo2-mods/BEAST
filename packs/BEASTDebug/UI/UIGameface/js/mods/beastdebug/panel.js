@@ -1,6 +1,5 @@
-// BEAST Debug's panel on BEAST's hub page (spec 4.8; phase 1 plan step 9). Loaded by beast.js.
-// The logic is in debugcore.js. Hub page only: it stays drawn over a park, and panel clicks in a park
-// arrive through it (spec 2.74).
+// BEAST Debug on the hub page. The hub page stays drawn over a park, so the panel works there too.
+
 import { createDebugPanel } from './debugcore.js';
 
 if (globalThis.engine && typeof globalThis.engine.on === 'function') {

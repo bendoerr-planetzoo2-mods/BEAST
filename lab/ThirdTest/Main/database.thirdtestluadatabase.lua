@@ -1,22 +1,9 @@
------------------------------------------------------------------------
---  Database.ThirdTestLuaDatabase: ThirdTest, BEAST's dummy third mod
---  (phase 1 plan steps 8 and 12, 9.4). Test equipment, not a product.
---  0.2.0 (step 12): its chip sits beside Gene Lens's badge; one deliberate
---  error, switched by FAIL in hub.js (a build copy only).
---  0.3.0 (S21 build 2.2): its chip reads appeal through the data layer;
---  a second chip, "T3b", before the name column's sub-label on Trading.
+-- ThirdTest: labels on animal rows, beside another mod's. Not for players.
 --
---  Registers with BEAST (spec 4.1): hub and park scripts, a stylesheet,
---  and onPage, which registers a page event (ThirdTest_Ping, answered
---  with ThirdTest_Pong) to prove a mod can talk to its page through
---  BEAST. Its page scripts badge Trading and Storage rows through BEAST's
---  row helper and report to BEAST's log. For S17, before BEAST Debug
---  exists (step 9), its pages carry a "Copy BEAST log" button: the log
---  goes to the clipboard through Lua (api.input.CopyToClipboard, as the
---  lab's Copy results). State lives in the global
---  ThirdTestState (spec 2.46). Writes nothing to saves.
---  Uninstall: delete Win64\ovldata\ThirdTest while the game is closed.
------------------------------------------------------------------------
+-- Its onPage answers the page event ThirdTest_Ping with ThirdTest_Pong, to show that a mod can talk
+-- to its page through BEAST, and copies BEAST's log to the clipboard for the page's "Copy BEAST log"
+-- button.
+
 local global   = _G
 local api      = global.api
 local pcall    = global.pcall
@@ -61,7 +48,7 @@ local function onPage(oView, sWhere)
 	end, oView)
 end
 
--- only BEAST's names (spec 4.1): the game calls every hook it finds here
+-- Only BEAST's names: the game calls any of its own hooks it finds here
 local BEASTEntry = {
 	AddBEASTMod = function(fnAdd)
 		fnAdd({

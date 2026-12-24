@@ -1,6 +1,5 @@
-// BEAST Console on BEAST's hub page (phase 1 plan 9.18), a developer pack. Loaded by beast.js. The logic is
-// in consolecore.js and helpers.js. Hub page only: it stays drawn over a park, and panel clicks in a park
-// arrive through it (spec 2.74).
+// BEAST Console on the hub page. The hub page stays drawn over a park, so the console works there too.
+
 import { createConsole } from './consolecore.js';
 import { createHelpers, HELP } from './helpers.js';
 import { screenSource } from '/js/beast/rowcore.js';

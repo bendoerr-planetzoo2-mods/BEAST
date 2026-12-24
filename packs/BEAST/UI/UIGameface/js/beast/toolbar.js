@@ -1,5 +1,6 @@
-// BEAST's buttons in the zoo's left toolbar (phase 4 plan 5d E8; Zoo Breeding Master release 1 plan B7): toolbarcore.js
-// wired to the page. Mods take addToolbarButton from hooks.js; the dock is built when the first button is added.
+// Connects toolbarcore.js to the page. Mods import addToolbarButton from hooks.js. Nothing is built until the
+// first button is added.
+
 import { pageShown, report } from '/js/beast/beast.js';
 import { createToolbar } from '/js/beast/toolbarcore.js';
 
@@ -20,5 +21,5 @@ function toolbar() {
 }
 
 export const addToolbarButton = spec => toolbar().addToolbarButton(spec);
-// buttons, their ids, ticks, why the dock is hidden: for BEAST Console
+// For BEAST Console
 export const toolbarStats = () => (bar ? bar.stats() : { buttons: 0, ids: [], placed: 0, hiddenBy: '', ticking: false });

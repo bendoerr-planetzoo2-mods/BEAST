@@ -1,42 +1,29 @@
------------------------------------------------------------------------
---  Database.FailTestLuaDatabase: FailTest 0.2.0, test equipment for S19
---  and S22 (phase 1 plan step 13, 9.21; phase 2 plan step 9). Not a mod
---  for players.
+-- FailTest: fourteen mods in one pack, each failing in one way, to show that BEAST contains them.
+-- Not for players.
 --
---  One pack registers fourteen mods with BEAST, each failing one way, so
---  one start shows every mod-level failure path.
---  Phase 1 (spec 4.1, 4.2, 4.4, 4.7):
---   FailNeeds   needs BEAST 0.2: skipped, with the reason
---   FailOddUI   overlay not named <Pack>UI: skipped, never asked for
---   FailGonePack overlay of a pack that isn't loaded: skipped, never asked for
---   FailOnPage  its onPage throws: logged; the other mods' onPage still run
---   FailHang    its script's import never settles: reported after 10 s
---   FailThrow   its script throws as it loads: reported failed
---   FailRender  its badge's render throws: off after 3 errors
---   FailAfter   loads after FailHang: one stuck mod doesn't stop the rest
---  Phase 2 (0.2.0; spec 4.10-4.12; phase 2 plan step 9):
---   FailHook    a before hook that throws on every call: off after 3
---               errors, logged; the game's function still runs
---   FailAround  an around that throws before fnNext: BEAST calls fnNext
---               itself, so the game's function runs; off after 3 errors
---   FailTick    a tick at three times its budget: off once 20 of its last
---               30 runs were over twice the budget (3.3)
---   FailBudget  a Set over its slot's budget: refused and logged
---   FailCorrupt a slot whose saved checksum it breaks itself: the next
---               start sets the slot aside, reports it, and starts the mod
---               empty (it then writes again, and breaks it again)
---   FailMigrate a version 2 slot whose migrate throws, on a version 1
---               record it plants itself: the next start sets the old
---               record aside, reports it, and starts the mod empty
---  FailCorrupt and FailMigrate reach into BEAST's slots in the player
---  profile on purpose (BEAST.Store's state): test equipment only. Their
---  records live under tData.BEAST like any mod's and go with the profile.
---  No mod with a missing overlay: the game stops at start-up when an
---  overlay file doesn't exist (0xFDEAD, S19 start F; spec 2.79).
---  Hub page only. Uninstall: delete Win64\ovldata\FailTest while the game
---  is closed; FailCorrupt's and FailMigrate's slots stay in the profile
---  until BEAST's "forget" comes (4.12j), as any removed mod's do.
------------------------------------------------------------------------
+-- FailNeeds     needs BEAST 0.2: skipped, with the reason
+-- FailOddUI     its overlay isn't named <Pack>UI: skipped, and the overlay never asked for
+-- FailGonePack  the overlay of a pack that isn't loaded: skipped, and never asked for
+-- FailOnPage    its onPage throws: logged, and the other mods' onPage still run
+-- FailHang      its script's import never settles: reported after 10 s
+-- FailThrow     its script throws as it loads: reported as failed
+-- FailRender    its badge's render throws: off after 3 errors
+-- FailAfter     loads after FailHang: one stuck mod doesn't stop the rest
+-- FailHook      a before hook that throws on every call: off after 3 errors, and the game's function
+--               still runs
+-- FailAround    an around hook that throws before callNext: BEAST makes that call, so the game's
+--               function runs. Off after 3 errors
+-- FailTick      a tick at three times its budget: off once 20 of its last 30 runs took over twice
+--               the budget
+-- FailBudget    a Set over its slot's budget: refused and logged
+-- FailCorrupt   breaks its own slot's checksum: the next start sets the slot aside, reports it and
+--               starts the mod empty. Then it breaks it again
+-- FailMigrate   a version 2 slot whose migrate throws, on a version 1 record that it plants itself:
+--               the next start sets the record aside, reports it and starts the mod empty
+--
+-- FailCorrupt and FailMigrate change BEAST.Store's state on purpose.
+-- No mod here has an overlay file that is missing: that stops the game at start-up.
+
 local global   = _G
 local api      = global.api
 local pcall    = global.pcall
@@ -50,7 +37,7 @@ local Database = module(...)
 
 local VERSION = "0.2.0"
 local OVERLAY = "FailTest/UI/FailTestUI"
-local HOOKED  = "GameHelpers.ModeHelper"  -- runs every frame in a park (S3, 2.51)
+local HOOKED  = "GameHelpers.ModeHelper"  -- runs every frame in a park
 
 local function hub(sScript)
 	return { scripts = { "js/mods/failtest/" .. sScript } }
@@ -116,13 +103,13 @@ local function plant()
 	end
 end
 
--- only BEAST's names (spec 4.1): the game calls every hook it finds here
+-- Only BEAST's names: the game calls any of its own hooks it finds here
 local BEASTEntry = {
 	AddBEASTMod = function(fnAdd)
 		-- one overlay per mod (BEAST's rule): FailHang maps the pack's overlay, and the
 		-- page then reaches all its scripts; the other mods declare none
 		fnAdd({ name = "FailNeeds", version = VERSION, needsBEAST = "0.2", hub = hub("after.js") })
-		-- overlays BEAST must never ask the game for (a missing file stops it, spec 2.79)
+		-- overlays BEAST must never ask the game for (a missing file stops it)
 		fnAdd({ name = "FailOddUI", version = VERSION, needsBEAST = "0.1", overlay = "FailTest/UI/FailOtherUI", hub = hub("after.js") })
 		fnAdd({ name = "FailGonePack", version = VERSION, needsBEAST = "0.1", overlay = "FailGone/UI/FailGoneUI", hub = hub("after.js") })
 		fnAdd({ name = "FailOnPage", version = VERSION, needsBEAST = "0.1",
@@ -131,7 +118,6 @@ local BEASTEntry = {
 		fnAdd({ name = "FailThrow", version = VERSION, needsBEAST = "0.1", hub = hub("throw.js") })
 		fnAdd({ name = "FailRender", version = VERSION, needsBEAST = "0.1", hub = hub("render.js") })
 		fnAdd({ name = "FailAfter", version = VERSION, needsBEAST = "0.1", hub = hub("after.js") })
-		-- phase 2
 		fnAdd({ name = "FailHook", version = VERSION, needsBEAST = "0.1" })
 		fnAdd({ name = "FailAround", version = VERSION, needsBEAST = "0.1" })
 		fnAdd({ name = "FailTick", version = VERSION, needsBEAST = "0.1",
@@ -155,7 +141,7 @@ local BEASTEntry = {
 			store = { budget = 200, version = 2, migrate = function() error("FailMigrate: a deliberate error in migrate") end },
 			onWorld = function() plant() end })
 	end,
-	-- a pack that registers several mods names each hook's owner (phase 2 plan 9.1)
+	-- a pack that registers several mods names each hook's owner
 	AddBEASTHooks = function(fnAdd)
 		fnAdd({ mod = "FailHook", module = HOOKED, func = "Advance",
 			before = function() error("FailHook: a deliberate error in a before hook") end })

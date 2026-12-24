@@ -1,28 +1,24 @@
-// BEAST's settings page: js/beast/settingspage.js (phase 4 plan 5d E4; Trade Center Master release 1 plan B5, its 3.4).
+// BEAST's settings page, with a section for BEAST and one for a mod. It opens from the gear in the header of a
+// mod's page, or with openSettings('MyMod') from settings.js.
 //
-// One page for the declared settings (BEAST.Settings, settings.js). It shows over a mod's page, opened from the gear in
-// that page's header (pages.js), or by a mod's page code: import { openSettings } from '/js/beast/settings.js';
-// openSettings('TradeCenterMaster'). First BEAST's own settings (the global action pause), then the mod's.
-// - A number is a text box: Enter or leaving it sends the value; a choice is a chip per option; a boolean, a chip that
-//   toggles. Lua checks and keeps the value and pushes it back (BEAST_Settings), so the page shows what Lua holds: a
-//   number past its min or max comes back held to it.
-// - Per section: Reset (every value back to its default). Lua answers it and every write (BEAST_SettingsDone); the
-//   section shows why when one is refused.
-// - Labels are the fields' help text, else their keys. No other text (TCM spec 1.3).
+// Lua checks and keeps each value, and sends it back. So the page shows what Lua has: a number beyond its min or
+// max comes back as that limit.
+//
+// In each section, Reset puts back the defaults. Lua answers Reset and each new value with BEAST_SettingsDone, and
+// the section says why if one was refused. Lua sends that only to the hub page, so in a park no reason shows.
 
 export const PAGE = 'Settings';
 export const TITLE = 'BEAST - Settings';
 export const BEAST_OWNER = 'BEAST';
 
-// a value as Lua reads it (BEAST.Settings textValue): a choice escapes %, ;, CR and LF
+// A value as text, as beast.settings.lua reads it
 export function valueText(field, v) {
     if (field.type === 'number') return String(v);
     if (field.type === 'boolean') return v ? 'true' : 'false';
     return String(v).replace(/[%;\r\n]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
 }
 
-// a number typed in a box: digits with an optional sign and a decimal point; commas only as thousands separators
-// ("1,500"; "1,5" is refused); or null
+// The number typed in a box, or null. Commas are only for thousands: "1,500" is a number, "1,5" isn't.
 export function parseNumber(s) {
     const t = String(s == null ? '' : s).trim().replace(/[\s_]/g, '');
     if (!/^[+-]?(\d{1,3}(,\d{3})+|\d+)?([.]\d+)?$/.test(t) || !/\d/.test(t)) return null;
@@ -33,8 +29,8 @@ export function parseNumber(s) {
 // env: { document, pages (createPages), settings (createSettings), trigger(name, value), report(mod, status, text) }
 export function createSettingsPage(env) {
     let page = null;
-    let owners = [];                   // the owners shown now
-    const views = new Map();           // owner -> { fields: Map(key -> update(value)), result }
+    let owners = [];                   // whose settings are on the page: BEAST, and maybe a mod
+    const views = new Map();           // owner -> { updates: Map(key -> update(value)), result, paste }
     let stops = [];
 
     function element(tag, className, text) {
@@ -56,7 +52,7 @@ export function createSettingsPage(env) {
         send('BEAST_SettingsSet', `${owner}\t${field.key}\t${valueText(field, v)}`);
     }
 
-    // a field's control; returns its update(value)
+    // Add the control for one setting to its row. Returns a function that shows a value in it.
     function control(owner, field, row) {
         const value = () => env.settings.get(owner, field.key);
         if (field.type === 'number') {
@@ -70,7 +66,7 @@ export function createSettingsPage(env) {
             };
             box.addEventListener('keydown', e => {
                 if (e.key === 'Enter' || e.keyCode === 13) commit();
-                // Esc drops what was typed, as the game's text boxes do; the page (pages.js) then takes the caret out
+                // Esc drops what was typed, as in the game's own text boxes. pages.js then leaves the box.
                 if (e.key === 'Escape' || e.keyCode === 27) show(value());
             });
             box.addEventListener('blur', commit);
@@ -128,14 +124,14 @@ export function createSettingsPage(env) {
         return box;
     }
 
-    // a value pushed from Lua, for an owner shown now
+    // Lua sent a value
     function onValue(owner, key, value) {
         const view = views.get(owner);
         const update = view && view.updates.get(key);
         if (update) update(value);
     }
 
-    // Lua's answer to Reset or a write
+    // Handle BEAST_SettingsDone, Lua's answer to a new value or Reset
     function onDone(arg) {
         let d = arg;
         if (typeof d === 'string') {
@@ -148,11 +144,11 @@ export function createSettingsPage(env) {
         if (!d || typeof d.owner !== 'string') return;
         const view = views.get(d.owner);
         if (!view) return;
-        // a write: the boxes show what Lua holds, even when its fitted value was the one it held, so no push came
+        // Show what Lua has. If the limited value is the one it had before, Lua sent no change.
         if (d.op === 'Set') {
             for (const [key, update] of view.updates) update(env.settings.get(d.owner, key));
         }
-        // a refused one says why, so it isn't taken for a value held to its limit
+        // Say why it was refused, so that it doesn't look like a limited value
         view.result.textContent = d.ok ? '' : String(d.why || '');
     }
 
@@ -169,7 +165,7 @@ export function createSettingsPage(env) {
         }
     }
 
-    // the page over mod's page: BEAST's settings, then mod's when it declared some
+    // Open the page with BEAST's settings, and those of mod if it declared any
     function open(mod) {
         if (!page) page = env.pages.beastPage(PAGE, TITLE);
         render(mod);

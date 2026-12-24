@@ -1,5 +1,4 @@
-// ThirdTest's "Copy BEAST log" button (test equipment, S17): BEAST Debug (step 9) does this later.
-// Bottom right, small; the result shows on the button for a few seconds.
+// The "Copy BEAST log" button, bottom right. The result shows on the button for a few seconds.
 export function addCopyButton(where) {
     const b = document.createElement('div');
     b.className = 'ThirdTest_copy';

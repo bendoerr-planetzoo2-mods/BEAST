@@ -1,21 +1,24 @@
-// BEAST's settings on the page: js/beast/settings.js (phase 4 plan 5d E4; Trade Center Master release 1 plan B2).
+// BEAST's settings on the page. Lua keeps them (beast.settings.lua) and sends every change here.
 //
-// Lua owns the settings (BEAST.Settings). Each page's list carries every owner's fields and values
-// (settings: [{ owner, fields, values }], BEAST's first), and Lua pushes each change as
-// BEAST_Settings { owner, key, value }.
-// - A mod that declared settings gets them on its page handle: mod.settings = { get(key), onChange(fn), fields() }.
-// - Every mod's page code reads BEAST's own (the global action pause, actionPause, in seconds) through
-//   beastSettings: import { beastSettings } from '/js/beast/settings.js'; beastSettings.get('actionPause').
-// get(key) is undefined until the page's list has come; the list comes before any mod's start(mod), so a mod
-// reads its starting values with get. onChange(fn) calls fn(key, value) on each change after it is added (and,
-// for BEAST's own code added before the list, on each value the list brings); it returns the function that
-// removes fn. A listener that throws is reported and the others still run. Writes come from BEAST's settings
-// page (settingspage.js, step B5): a mod's page code opens it with openSettings(modName), as the gear in its page's
-// header does.
+// A mod that declared settings gets them in start(mod), already with their values:
+//   mod.settings.get(key)
+//   mod.settings.onChange((key, value) => { ... })   runs on each later change. Returns a function that removes
+//                                                    the listener
+//   mod.settings.fields()                            the settings as the mod declared them
+// Until the player profile loads, the values are the defaults.
+//
+// BEAST's own settings, for every mod:
+//   import { beastSettings, openSettings } from '/js/beast/settings.js';
+//   beastSettings.get('actionPause')                 seconds your mod should wait between actions that reach the
+//                                                    game's servers. BEAST doesn't enforce it
+//   beastSettings.onChange((key, value) => { ... })
+//
+// Only BEAST's settings page can change values. openSettings('MyMod') opens it. It returns false if
+// the page can't show: the hub page needs Trading & Storage open.
 
 export const BEAST_OWNER = 'BEAST';
 
-// Lua's empty table may arrive as an object, not an array
+// Lua's empty table can arrive as an object
 const listOf = v => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []));
 const asObject = v => (v && typeof v === 'object' ? v : {});
 
@@ -47,7 +50,7 @@ export function createSettings(env = {}) {
         tell(owner, key, value);
     }
 
-    // the list's settings
+    // The settings that come with the page's mod list
     function onList(settings) {
         for (const s of listOf(settings)) {
             if (!s || typeof s.owner !== 'string') continue;
@@ -58,7 +61,7 @@ export function createSettings(env = {}) {
         }
     }
 
-    // a change from Lua
+    // Handle BEAST_Settings, a change from Lua
     function onPush(arg) {
         let p = arg;
         if (typeof p === 'string') {
@@ -84,7 +87,7 @@ export function createSettings(env = {}) {
         return () => listeners.get(owner).delete(fn);
     }
 
-    // the reader for one owner's settings
+    // What a mod gets as mod.settings
     function handle(owner) {
         return {
             get: key => get(owner, key),
@@ -96,13 +99,13 @@ export function createSettings(env = {}) {
     return { onList, onPush, get, handle, owners: () => [...owners.keys()] };
 }
 
-// the page's settings (beast.js sets it), for beastSettings
+// This page's settings, set by beast.js
 let active = null;
 export function setActive(settings) {
     active = settings;
 }
 
-// BEAST's settings page (beast.js sets the opener): BEAST's settings, then mod's; true when it shows
+// What opens BEAST's settings page, set by beast.js
 let opener = null;
 export function setOpener(fn) {
     opener = fn;
@@ -111,7 +114,7 @@ export function openSettings(mod) {
     return opener ? opener(mod) : false;
 }
 
-// BEAST's own settings, for every mod's page code
+// BEAST's own settings, for every mod
 export const beastSettings = {
     get: key => (active ? active.get(BEAST_OWNER, key) : undefined),
     onChange: fn => (active ? active.handle(BEAST_OWNER).onChange(fn) : () => {}),

@@ -5,9 +5,6 @@
 --
 -- Lua only copies the output to the clipboard: the page sends BEASTConsole_Copy (text) and
 -- gets BEASTConsole_CopyResult (text) back.
---
--- Writes nothing to saves. To uninstall, close the game and delete
--- Win64\ovldata\BEASTConsole.
 
 local global   = _G
 local api      = global.api

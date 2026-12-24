@@ -1,4 +1,4 @@
-// ThirdTest's park page script (phase 1 plan 9.4; test equipment). Loaded by BEAST's beast.js.
+// ThirdTest on the park page.
 import { report } from '/js/beast/beast.js';
 import { addCopyButton } from '/js/mods/thirdtest/copy.js';
 

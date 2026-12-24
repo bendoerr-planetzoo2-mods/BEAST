@@ -1,26 +1,16 @@
-// BEAST's park data on the park page: js/beast/parkdata.js (phase 4 plan 5d E5; Zoo Breeding Master release 1 plan
-// B8). The logic; data.js wires it, and mods take it from there:
+// BEAST's park data: give mods the animals that beast.parkfetch.lua reads. data.js connects this to the page, and
+// says how a mod uses it.
 //
-//   import { subscribe, rows } from '/js/beast/data.js';
-//   const off = subscribe('park', ['genes', 'parents', 'bonds'], ({ seq, snapshot }) => { ... }, 'ZooBreedingMaster');
-//   const { snapshot } = rows('park');          // the last one, or null
-//
-// Lua (BEAST.ParkFetch) reads the park's animals and sends one snapshot as JSON in parts (BEAST_ParkChunk { seq, part,
-// parts, text }); this joins them and gives each subscriber the whole snapshot (PZ2QoL's park scan's shape: see
-// beast.parkfetch.lua). fields: the groups a mod needs, of GROUPS ('list' always comes). A subscription asks Lua for a
-// fetch (BEAST_ParkAsk "mod\tgroups\twatch"); watch (the default) also asks Lua to fetch again when the park's animals
-// change. A mod's last unsubscribe tells Lua it no longer asks ("mod\t-"). refresh(mod) asks for a fresh fetch.
-// A snapshot names the groups it holds (snapshot.groups) and goes only to the subscribers whose groups it holds; one
-// that asked more gets the next, which its ask started. The snapshot is one object, shared: every subscriber and
-// latest() get the same one, so it is read-only (a subscriber that sorts or edits it changes it for every other mod;
-// copy first). Subscribers run in their own try/catch; one is dropped after MAX_ERRORS errors, and its mod's ask is
-// sent again (Lua stops fetching for a mod with no subscriber left). They run after the event's handler (env.defer),
-// not inside it: triggers started inside an engine.on handler were lost in Gameface (beast.js). A subscription made or
-// ended inside a subscriber takes effect from the next snapshot.
+// - BEAST_ParkAsk tells Lua which groups a mod needs, for all its subscriptions together. When its last one ends,
+//   Lua is told that the mod needs nothing more.
+// - A snapshot comes as JSON in parts, BEAST_ParkChunk { seq, part, parts, text }. It goes only to subscribers
+//   whose groups are all in it. Others get the next one, which their own request has started.
+// - Subscribers run after the event's handler has finished (env.defer), because triggers sent from inside an
+//   engine.on handler were lost.
 
 export const GROUPS = Object.freeze(['list', 'genes', 'parents', 'bonds', 'growth']);
 export const MAX_ERRORS = 3;
-export const MAX_PARTS = 400;            // a snapshot's parts at most (12,000 characters each)
+export const MAX_PARTS = 400;            // the most parts a snapshot can have, of 12,000 characters each
 
 const message = e => String((e && e.message) || e);
 
@@ -47,7 +37,7 @@ export function createParkData(env) {
         env.trigger('BEAST_ParkAsk', `${mod}\t${[...groups].join(',')}\t${watch ? 1 : 0}`);
     }
 
-    // -> the function that ends it, or null when refused (reported)
+    // Returns the function that ends it, or null if it was refused. The reason is reported.
     function subscribe(fields, fn, mod, { watch = true } = {}) {
         const name = typeof mod === 'string' && mod ? mod : null;
         if (!name) {
@@ -76,15 +66,15 @@ export function createParkData(env) {
         };
     }
 
-    // whether a snapshot holds every group a subscriber asked for ('list' it always holds)
+    // Whether a snapshot has every group a subscriber asked for. It always has 'list'.
     function covers(snap, groups) {
         const held = snap && Array.isArray(snap.groups) ? snap.groups : [];
         for (const g of groups) if (g !== 'list' && !held.includes(g)) return false;
         return true;
     }
 
-    // to the subscribers of the moment it starts: a copy, so one that unsubscribes and subscribes again inside its
-    // callback isn't called twice; one ended by an earlier callback isn't called
+    // Goes through copies, so that a subscription made by a subscriber waits for the next snapshot. One that has
+    // just been ended isn't called any more.
     function deliver() {
         const snap = latest;
         const seq = seqLatest;
@@ -98,7 +88,7 @@ export function createParkData(env) {
                     if (s.errors === 1) env.report(mod, 'error', `park data subscriber: ${message(e)}`);
                     if (s.errors >= MAX_ERRORS && set.delete(s)) {
                         env.report(mod, 'error', `park data subscriber dropped after ${MAX_ERRORS} errors; last: ${message(e)}`);
-                        // as an unsubscribe: an empty mod goes, and Lua hears the mod's groups now, or that it stopped
+                        // As when it unsubscribes: tell Lua which groups the mod still needs, or that it has stopped
                         if (!set.size && subs.get(mod) === set) subs.delete(mod);
                         ask(mod);
                     }
@@ -107,13 +97,13 @@ export function createParkData(env) {
         }
     }
 
-    // one part (BEAST_ParkChunk); a new seq starts over; a snapshot whole and read is delivered
+    // Collect the parts of a snapshot, and deliver it when it is complete
     function onChunk(arg) {
         const p = arg && typeof arg === 'object' ? arg : null;
         if (!p || !Number.isInteger(p.seq) || !Number.isInteger(p.part) || !Number.isInteger(p.parts) || typeof p.text !== 'string') return;
         if (p.parts < 1 || p.parts > MAX_PARTS || p.part < 1 || p.part > p.parts) return;
         if (!pending || pending.seq !== p.seq) {
-            // an older snapshot's late part never displaces a newer one being joined
+            // Ignore late parts of an older snapshot
             if (p.seq <= seqLatest || (pending && p.seq < pending.seq)) return;
             pending = { seq: p.seq, parts: p.parts, got: new Array(p.parts) };
         }
