@@ -342,12 +342,24 @@ jobs:
           title="$DISPLAY $VERSION"
           if [ "$MODE" = test ]; then title="$title test build $STAMP"; fi
           want=$(cd dist && printf '%s\n' *.zip | sort | tr '\n' ' ')
-          tagged=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha 2>/dev/null || true)
+          # The commit the tag is on, or empty if there is no such tag. On an error gh prints the
+          # error body to stdout, so a failed lookup is never read as a value.
+          if ! refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --paginate --jq '.[].ref'); then
+            echo "::error::cannot list the tags of $GH_REPO"
+            exit 2
+          fi
+          tagged=""
+          if grep -qxF "refs/tags/$TAG" <<<"$refs"; then
+            if ! tagged=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha) || ! [[ "$tagged" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::cannot read the commit of $TAG"
+              exit 2
+            fi
+          fi
 
-          # A test tag is the version plus the commit's time to the second, so two commits made in
-          # the same second share one. The first keeps it, and the second gets no test build.
+          # A test tag is the version plus the commit's time to the second, so two commits can
+          # share one. The first keeps it, and the second gets no test build.
           if [ "$MODE" = test ] && [ -n "$tagged" ] && [ "$tagged" != "$COMMIT" ]; then
-            echo "::warning::$TAG is already on $tagged (a commit made in the same second); no test build for $COMMIT"
+            echo "::warning::$TAG is already on $tagged, so $COMMIT gets no test build (a test tag is the version and the commit time to the second)"
             echo "skipped=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
