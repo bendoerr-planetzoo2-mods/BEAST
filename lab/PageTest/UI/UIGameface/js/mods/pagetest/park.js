@@ -1,5 +1,5 @@
-// PageTest on the park page: a chip at the zoo's lower left, "PT-Z", opens the page Zoo, filled as the hub pages are (hub.js
-// fill). No game imports at the top, so Node can test it.
+// PageTest on the park page: a chip at the zoo's lower left, "PT-Z", opens the page Zoo, filled as the hub pages are
+// (hub.js fill).
 import { fill } from './hub.js';
 
 export const CHIP = 'PageTest_Zoo';

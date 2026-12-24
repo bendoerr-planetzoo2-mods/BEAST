@@ -1,6 +1,5 @@
-// PageTest on the hub page: two chips at the end of the storage panel's actions, "PT-1" and "PT-2", open the pages One and
-// Two. Each page shows a line per show, hide, event and pong, and has a Ping button. No game imports at the top, so Node
-// can test it.
+// PageTest on the hub page: two chips at the end of the storage panel's actions, "PT-1" and "PT-2", open the pages One
+// and Two. Each page shows a line per show, hide, event and pong, and has a Ping button.
 export const ROOT = 'AnimalStorageInfoPanel_root';
 export const ACTIONS = '.AnimalStorageInfoPanel_actionButtonsContainer';
 const MAX_LINES = 12;

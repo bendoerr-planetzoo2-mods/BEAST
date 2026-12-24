@@ -1,5 +1,4 @@
-// BEAST Console, for mod developers: a panel that runs JavaScript in the page. console.js connects this to the
-// page. Everything it needs comes in through env, so that Node can test it.
+// BEAST Console, for mod developers: a panel that runs JavaScript in the page. console.js connects this to the page.
 //
 // A "JS" button at the top right opens the panel at the bottom right. Enter or Run runs a line, and Up and Down
 // bring back earlier ones. Copy puts the whole output on the clipboard, through Lua.

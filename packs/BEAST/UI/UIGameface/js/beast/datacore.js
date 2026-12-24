@@ -1,6 +1,5 @@
-// BEAST's data layer: read the animal lists in Trading & Storage once, for all mods. data.js connects
-// it to the game, and says how a mod uses it. Everything it needs comes in through env, so that Node can
-// test it.
+// BEAST's data layer: read the animal lists in Trading & Storage once, for all mods. data.js connects it to the game, and
+// says how a mod uses it.
 //
 // How the game's lists work:
 // - Every sort, filter, new page or refresh removes all rows and then adds all rows, on the Market up to
