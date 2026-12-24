@@ -6,6 +6,7 @@ Usage:
   python tools/release_pack.py previous-tag TAG
   python tools/release_pack.py dist --build DIR --dest DIR --main NAME --mode MODE
       --commit SHA --committed ISO --beast SHA --cobra-tools SHA SRC...
+  python tools/release_pack.py notes --build-json FILE [--pr-number N --pr-title T] [--footer]
 
 A test build is named after the commit's time, so the in-game version never changes:
 pack BEAST at 0.1.0, committed 2026-12-24T21:21:33Z, is BEAST-0.1.0.261224212133.zip
@@ -30,6 +31,8 @@ TEST_TAG = re.compile(r"^v\d+\.\d+\.\d+\.\d+$")
 MODES = ("none", "test", "release", "preview")
 STAMPED = ("none", "test")
 ZIP_TIME = (1980, 1, 1, 0, 0, 0)
+INSTALL = "close the game, then put the folder from each zip in the game's `Win64\\ovldata` folder."
+BEAST_RELEASES = "https://github.com/bendoerr-planetzoo2-mods/BEAST/releases"
 
 
 class Refused(Exception):
@@ -144,6 +147,49 @@ def build_dist(build_dir, dest, srcs, main_pack, mode, commit, committed, beast,
     return build
 
 
+def needs_beast(build):
+    """Return the paragraph a mod's notes carry, or None for BEAST's own notes.
+
+    Every mod says needsBEAST = "0.1" and every BEAST test build is 0.1.0 in the game,
+    so only the commit tells a player which BEAST build matches.
+    """
+    if build["main_pack"] == "BEAST":
+        return None
+    short = build["beast"][:7]
+    return (f"**Needs BEAST.** Install BEAST first, from <{BEAST_RELEASES}>. This build was made with "
+            f"BEAST at `{short}`, so BEAST's test build of `{short}` is the one that matches.")
+
+
+def downloads(build):
+    """Return the download and file tables and the provenance line."""
+    zips = "".join(f"| `{p['zip']}` | `{p['zip_sha256']}` |\n" for p in build["packs"])
+    files = "".join(f"| `{name}` | `{digest}` |\n" for p in build["packs"] for name, digest in p["files"])
+    return (f"| Download | SHA-256 |\n|---|---|\n{zips}\n"
+            f"<details><summary>Files in the zips</summary>\n\n"
+            f"| File | SHA-256 |\n|---|---|\n{files}\n</details>\n\n"
+            f"Built from {build['commit']} with BEAST's builder at {build['beast']} "
+            f"and cobra-tools at {build['cobra_tools']}.\n")
+
+
+def render_test_notes(build, pr):
+    """Return the notes of a test build. pr is {"number", "title"} or None."""
+    source = "from main"
+    if pr:
+        title = pr["title"].replace("|", "\\|")
+        source += f", pull request #{pr['number']}: {title}"
+    first = f"Test build of `{build['commit'][:7]}` {source}. It has not been tried in the game."
+    beast = needs_beast(build)
+    head = [first] + ([beast] if beast else []) + [f"**Install:** {INSTALL}"]
+    return "\n\n".join(head) + "\n\n" + downloads(build)
+
+
+def render_release_footer(build):
+    """Return the part of a release's notes after the changelog."""
+    beast = needs_beast(build)
+    head = ["## Install"] + ([beast] if beast else []) + [INSTALL[0].upper() + INSTALL[1:]]
+    return "\n\n".join(head) + "\n\n" + downloads(build)
+
+
 def git(*args):
     try:
         return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout.strip()
@@ -187,6 +233,12 @@ def main(argv):
     s.add_argument("--cobra-tools", required=True)
     s.add_argument("srcs", nargs="+", type=Path)
 
+    s = sub.add_parser("notes", help="print a test build's notes, or a release's footer")
+    s.add_argument("--build-json", required=True, type=Path)
+    s.add_argument("--pr-number", type=int)
+    s.add_argument("--pr-title")
+    s.add_argument("--footer", action="store_true")
+
     args = p.parse_args(argv)
     try:
         if args.command == "version":
@@ -199,6 +251,16 @@ def main(argv):
             build = build_dist(args.build, args.dest, args.srcs, args.main, args.mode, args.commit,
                                args.committed, args.beast, args.cobra_tools)
             print(f"tag={build['tag']}\nversion={build['version']}\nstamp={build['stamp']}")
+        elif args.command == "notes":
+            try:
+                build = json.loads(args.build_json.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as e:
+                raise BadInput(f"cannot read {args.build_json}: {e}")
+            if args.footer:
+                sys.stdout.write(render_release_footer(build))
+            else:
+                pr = {"number": args.pr_number, "title": args.pr_title or ""} if args.pr_number else None
+                sys.stdout.write(render_test_notes(build, pr))
     except Refused as e:
         print(f"refused: {e}", file=sys.stderr)
         return 1

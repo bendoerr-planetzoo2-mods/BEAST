@@ -286,5 +286,70 @@ class Cli(unittest.TestCase):
         self.assertIn("fetch-depth: 0", err)
 
 
+A, B, C, D, E = "a" * 40, "b" * 40, "c" * 40, "d" * 64, "e" * 64
+
+
+def notes_build(pack):
+    return {"commit": A, "stamp": STAMP, "mode": "test", "main_pack": pack, "version": "0.1.0",
+            "tag": f"v0.1.0.{STAMP}", "beast": B, "cobra_tools": C,
+            "packs": [{"name": pack, "version": "0.1.0", "where": "Main/x.lua:1",
+                       "zip": f"{pack}-0.1.0.{STAMP}.zip", "zip_sha256": D,
+                       "files": [[f"{pack}/Main.ovl", E]]}]}
+
+
+INSTALL = "close the game, then put the folder from each zip in the game's `Win64\\ovldata` folder."
+NEEDS_BEAST = ("**Needs BEAST.** Install BEAST first, from <https://github.com/bendoerr-planetzoo2-mods/BEAST/releases>. "
+               "This build was made with BEAST at `bbbbbbb`, so BEAST's test build of `bbbbbbb` is the one that matches.")
+
+
+def tables(pack):
+    return (f"| Download | SHA-256 |\n|---|---|\n| `{pack}-0.1.0.{STAMP}.zip` | `{D}` |\n\n"
+            f"<details><summary>Files in the zips</summary>\n\n"
+            f"| File | SHA-256 |\n|---|---|\n| `{pack}/Main.ovl` | `{E}` |\n\n</details>\n\n"
+            f"Built from {A} with BEAST's builder at {B} and cobra-tools at {C}.\n")
+
+
+class Notes(unittest.TestCase):
+    PR = {"number": 12, "title": "\u2728 Add a thing"}
+
+    def test_test_notes_exact(self):
+        want = ("Test build of `aaaaaaa` from main, pull request #12: \u2728 Add a thing. "
+                "It has not been tried in the game.\n\n"
+                f"**Install:** {INSTALL}\n\n" + tables("BEAST"))
+        self.assertEqual(rp.render_test_notes(notes_build("BEAST"), self.PR), want)
+
+    def test_test_notes_without_pr(self):
+        got = rp.render_test_notes(notes_build("BEAST"), None)
+        self.assertEqual(got.split("\n")[0], "Test build of `aaaaaaa` from main. It has not been tried in the game.")
+
+    def test_release_footer(self):
+        want = f"## Install\n\n{INSTALL[0].upper()}{INSTALL[1:]}\n\n" + tables("BEAST")
+        self.assertEqual(rp.render_release_footer(notes_build("BEAST")), want)
+
+    def test_pipe_in_title_is_escaped(self):
+        got = rp.render_test_notes(notes_build("BEAST"), {"number": 3, "title": "Fix a | b"})
+        self.assertIn("pull request #3: Fix a \\| b.", got)
+
+    def test_mod_notes_name_beast(self):
+        mod = notes_build("ZooBreedingMaster")
+        test = rp.render_test_notes(mod, self.PR).split("\n\n")
+        self.assertEqual(test[1], NEEDS_BEAST)
+        self.assertEqual(test[2], f"**Install:** {INSTALL}")
+        footer = rp.render_release_footer(mod).split("\n\n")
+        self.assertEqual(footer[:3], ["## Install", NEEDS_BEAST, f"{INSTALL[0].upper()}{INSTALL[1:]}"])
+        self.assertNotIn("Needs BEAST", rp.render_test_notes(notes_build("BEAST"), self.PR))
+        self.assertNotIn("Needs BEAST", rp.render_release_footer(notes_build("BEAST")))
+
+    def test_notes_cli(self):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "build.json").write_text(json.dumps(notes_build("BEAST")), encoding="utf-8")
+        rc, out, _ = run(["notes", "--build-json", str(tmp / "build.json"), "--pr-number", "12",
+                          "--pr-title", self.PR["title"]])
+        self.assertEqual((rc, out), (0, rp.render_test_notes(notes_build("BEAST"), self.PR)))
+        rc, out, _ = run(["notes", "--build-json", str(tmp / "build.json"), "--footer"])
+        self.assertEqual((rc, out), (0, rp.render_release_footer(notes_build("BEAST"))))
+        self.assertEqual(run(["notes", "--build-json", str(tmp / "missing.json")])[0], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
