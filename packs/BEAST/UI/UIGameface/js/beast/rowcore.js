@@ -566,7 +566,8 @@ export function createRows(env) {
         return changed;
     }
 
-    // Whether an anchor is still in this row. When the game replaces it, a box in the old one never shows.
+    // Whether an anchor is still in this row. When the game replaces it, a box in the old one never shows. The old one
+    // can still have parents, in a part that has left the page, so look for the row and not just for a parent.
     function hostInRow(rowEl, host) {
         for (let n = host, i = 0; n && i < HOST_STEPS; n = n.parentNode, i++) {
             if (n === rowEl) return true;

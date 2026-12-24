@@ -1,5 +1,5 @@
 // BEAST's hooks into the game's page components, and buttons in the zoo's left toolbar. How they work is in
-// hookcore.js and toolbarcore.js.
+// hookcore.js and toolbarcore.js. Use these instead of wrapping preact's options yourself.
 //
 // Run code after a component updates:
 //

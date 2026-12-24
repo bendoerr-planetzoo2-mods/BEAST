@@ -16,10 +16,12 @@
 // Any script can write to BEAST's log:
 //
 //   import { report } from '/js/beast/beast.js';
-//   report('MyMod', 'warn', 'text');   // or 'info' or 'error'. 'fail' also marks the mod as failed
+//   report('MyMod', 'warn', 'text');   // or 'info' or 'error'. 'fail' also marks the mod as failed in Lua
+//
+// Import BEAST's files by exactly these paths. Any other URL gives a second copy of the file.
 //
 // page(), from the same file, says what has loaded: page().status is a Map of mod name -> 'loading', 'loaded' or
-// 'failed'.
+// 'failed'. A report of 'fail' doesn't change it.
 //
 // How the page loads: BEAST's page runs the game's own two scripts, and this one apart from them, so an error
 // here can't stop the game's page. Lua sends the mod list when the page is ready. The mods then load in the

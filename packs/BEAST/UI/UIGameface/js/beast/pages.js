@@ -21,8 +21,8 @@
 // Each on... function returns a function that removes the listener. A listener that throws MAX_ERRORS times is
 // switched off. mod.pages.names() gives the names of the mod's pages here.
 //
-// - Only one of the mods' pages is open at a time: opening one closes the other. BEAST's settings page opens
-//   over a mod's page, and closes before it.
+// - Only one of the mods' hub pages is open at a time, and only one of their park pages: opening one closes the
+//   other. BEAST's settings page opens over a mod's page, and closes before it.
 // - A hub page closes with Trading & Storage. A park page closes with the park, but stays open while the player
 //   is in Trading & Storage or the main menu and the park stays loaded.
 // - The mouse wheel doesn't scroll a page by itself. Scroll lists by script, as the game's ScrollPane does.
@@ -36,7 +36,8 @@
 //   so ESC_GAP_MS makes sure that one press closes one page and does nothing else in the game.
 // - On a controller, B is UI_Cancel. The game doesn't ask for it in a park, so there Start closes the page.
 // - The game's own messages, such as "Quit Planet Zoo 2?", show over a page, and get the input while they do.
-// - In a text box, Esc first leaves the box. The next Esc closes the page.
+// - In a text box, Esc first leaves the box. The next Esc closes the page. To drop what was typed as well, do it in
+//   the box's own keydown listener, which runs first.
 
 export const OPEN_CHECK_MS = 250;                        // while a page is open: how often to check that Trading & Storage still is
 export const TRADE_ROOT = 'AnimalMarketModule_root';     // the root of Trading & Storage. Has the class 'hidden' while it is closed

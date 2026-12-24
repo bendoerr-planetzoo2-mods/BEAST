@@ -240,7 +240,7 @@ end
 
 -----------------------------------------------------------------------
 -- The wrappers: each new module table once (a table can be replaced
--- during start-up, 2.57); record in a pcall, call the original outside
+-- during start-up); record in a pcall, call the original outside
 -----------------------------------------------------------------------
 local function noteMode(oHelper)
 	local s = oHelper:GetCurrentModeName()

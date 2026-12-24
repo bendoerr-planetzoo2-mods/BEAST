@@ -200,7 +200,8 @@ export function createData(env) {
     }
 
     // Lua's hub-open (true) and hub-close (false), through beast.js. While the hub is closed nothing is read.
-    // When it opens, each list with rows that is shown starts a new epoch.
+    // When it opens, each list with rows that is shown starts a new epoch. hub-open also comes at the main menu, where
+    // no list has rows, so nothing is read there either.
     function gate(open) {
         if (stopped) return;
         const next = open !== false;
