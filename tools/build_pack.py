@@ -46,6 +46,7 @@ from xml.sax.saxutils import escape
 
 UI_EXTENSIONS = {".html", ".js", ".css", ".svg", ".png", ".json"}
 ALLOWED_GLOBALS = {"_G", "module"}
+UNNAMED = "(unnamed: the function has over 256 constants)"
 MANIFEST = """<ContentPack version="1">
   <Name>{name}</Name>
   <ID>{id}</ID>
@@ -80,8 +81,14 @@ def unsafe_globals(listing):
         module_fetched = False
 
         for line in section.splitlines():
-            op = re.match(r"\s*\d+\s+\[\d+\]\s+(\w+)", line)
+            op = re.match(r"\s*\d+\s+\[\d+\]\s+(\w+)\s+([-\d ]+)", line)
             if not op:
+                continue
+
+            # Past a function's 256th constant, the name is loaded into a register and not listed.
+            key = {"GETTABUP": 2, "SETTABUP": 1}.get(op[1])
+            if key is not None and "; _ENV" in line and int(op[2].split()[key]) >= 0:
+                unsafe.add(UNNAMED)
                 continue
 
             name = re.search(r'; _ENV "([A-Za-z_][A-Za-z0-9_]*)"', line)
@@ -89,6 +96,8 @@ def unsafe_globals(listing):
                 unsafe.add(name[1])
             elif name and name[1] == "module":
                 module_fetched = True
+            elif allowed and op[1] == "GETTABLE" and line.endswith('; "module"'):
+                module_fetched = True  # local module = global.module
             elif op[1] == "CALL" and module_fetched:
                 allowed = set()  # module(...) has run
 
