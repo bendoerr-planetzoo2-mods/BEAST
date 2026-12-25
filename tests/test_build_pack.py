@@ -15,6 +15,7 @@ import build_pack as bp  # noqa: E402
 
 LUAC = sys.argv.pop(1) if len(sys.argv) > 1 else "luac5.3"
 
+UNNAMED = "(unnamed: _ENV[k], or a name past the function's 256th constant)"
 MANY_CONSTANTS = "local t = {\n" + "".join(f'  "k{i}",\n' for i in range(300)) + "}\n"
 
 
@@ -45,12 +46,16 @@ class UnsafeGlobals(unittest.TestCase):
 
     def test_global_past_256_constants(self):
         text = "local global = _G\nlocal M = global.module(...)\n" + MANY_CONSTANTS
-        self.assertEqual(unsafe(text + "print(t)\n"), ["(unnamed: the function has over 256 constants)"])
-        self.assertEqual(unsafe(text + "x = t\n"), ["(unnamed: the function has over 256 constants)"])
+        self.assertEqual(unsafe(text + "print(t)\n"), [UNNAMED])
+        self.assertEqual(unsafe(text + "x = t\n"), [UNNAMED])
 
     def test_ENV_and_upvalue_tables_are_not_globals(self):
         self.assertEqual(unsafe("local global = _G\nlocal M = global.module(...)\nlocal e = _ENV\n"
-                                "local t = {x = 1}\nM.f = function() return t.x, e end\n"), [])
+                                "local t = {x = 1}\nM.f = function(k) return t.x, t[k], e end\n"), [])
+
+    def test_ENV_indexed_by_a_variable(self):
+        self.assertEqual(unsafe("local global = _G\nlocal M = global.module(...)\n"
+                                "M.f = function(k) return _ENV[k] end\n"), [UNNAMED])
 
 
 if __name__ == "__main__":
