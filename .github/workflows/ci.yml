@@ -40,6 +40,10 @@ jobs:
           git ls-files -z '*.lua' | xargs -0 -n1 luac5.3 -p
           echo "compiled $(git ls-files '*.lua' | wc -l) file(s)"
 
+      # The pack build refuses a Lua file whose bare global names are nil in the game.
+      - name: Bare-global check test
+        run: python3 tests/test_build_pack.py luac5.3
+
       # Each suite runs from the repo root (they dofile("tests/standins.lua")).
       - name: Offline tests
         run: |
