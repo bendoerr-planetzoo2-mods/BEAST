@@ -3,8 +3,12 @@ local G = dofile("tests/standins.lua")
 G.DIRS[#G.DIRS + 1] = "packs/BEASTGenes/Main/"
 local check = G.check
 
-local COLOR = "ADBCABABABAB"
-local GENES = ("ABCD"):rep(15)     -- the DLL's other 60 letters, resilience at 25 to 36 included
+local COLOR = "ADBCABACABAB"
+local GENES = ""                    -- the DLL's other 60 letters, resilience at 25 to 36 included; no two genes alike
+for i = 0, 59 do
+	local n = (i * 7 + i // 5) % 4
+	GENES = GENES .. ("ABCD"):sub(n + 1, n + 1)
+end
 
 local function pack(s)
 	local n = 0
@@ -22,7 +26,7 @@ local function letters(nFirst)
 	return t
 end
 
-local tGame, tAnimals, nLoads
+local tGame, tAnimals, nLoads, nMorph
 local function fnGetGenes()
 	return tGame
 end
@@ -37,16 +41,25 @@ local fnGoodLoad = function(sPath, sName)
 	nLoads = nLoads + 1
 	check(sPath == ".\\Win64\\ovldata\\BEASTGenes\\native\\beastgenes.dll" and sName == "ReadGenes",
 		"it loads the pack's own DLL: " .. tostring(sPath))
-	return fnRead
+	return function(...) return fnRead(...) end
+end
+
+local function newAnimals(fn)
+	return { GetGenes = fn, GetColourMorphInt = function() return nMorph end }
 end
 
 local function start(fnLoad)
 	G.reset()
 	G.start({ "BEAST", "BEASTGenes", "Content0" })
 	tGame = { tSize = letters(1), tLongevity = letters(13), tFertility = letters(37), tImmunity = letters(49) }
-	tAnimals = { GetGenes = fnGetGenes }
-	nLoads = 0
+	tAnimals = newAnimals(fnGetGenes)
+	nLoads, nMorph = 0, 99
 	package.loadlib = fnLoad
+	G.startScreen(true)
+	G.advance(2)
+	G.GameScript:TransitionToNewWorld("startscreenglobe", "franchise")
+	G.startScreen(false)
+	G.advance(1)
 	api.world.GetWorldAPIs = function() return { animals = tAnimals } end
 	return require("BEASTGenes.Reader")
 end
@@ -77,12 +90,33 @@ check(s == nil and sWhy == "no zoo is open", "outside a zoo: " .. tostring(sWhy)
 
 local NO_CHECK = "the game gives no genes to check this animal against"
 for sWhat, fnOther in pairs({ ["GetGenes gives nothing"] = function() end, ["GetGenes throws"] = function() error("not a habitat animal") end }) do
-	tAnimals = { GetGenes = fnOther }
+	tAnimals = newAnimals(fnOther)
 	s, sWhy = Reader.ColorGene(7)
 	check(s == nil and sWhy == NO_CHECK, sWhat .. " for this animal: " .. tostring(sWhy))
-	tAnimals = { GetGenes = fnGetGenes }
+	tAnimals = newAnimals(fnGetGenes)
 	check(Reader.ColorGene(7) == COLOR, "and the reader stays on")
 end
+
+G.startScreen(true)
+local fnBefore, nCalls = fnRead, 0
+fnRead = function(...)
+	nCalls = nCalls + 1
+	return fnBefore(...)
+end
+s, sWhy = Reader.ColorGene(7)
+check(s == nil and sWhy == "no zoo is open: start screen up" and nCalls == 0, "on the main menu, with the zoo still loaded: " .. tostring(sWhy))
+fnRead = fnBefore
+G.startScreen(false)
+G.advance(1)
+check(Reader.ColorGene(7) == COLOR, "and back in the zoo it answers")
+
+nMorph = 0
+check(COLOR:sub(1, 1) == "A" and COLOR:sub(7, 7) == "A" and Reader.ColorGene(7) == COLOR, "the game shows the morph that the letters give")
+nMorph = 1
+s, sWhy = Reader.ColorGene(7)
+check(s == nil and sWhy:find("don't match the morph", 1, true) ~= nil and logged("don't match the morph"), "the game shows another morph: no answer")
+nMorph = 99
+check(Reader.ColorGene(7) == nil, "and the reader stays off")
 
 for _, sGene in ipairs({ "tSize", "tLongevity", "tFertility", "tImmunity" }) do
 	Reader = start(fnGoodLoad)

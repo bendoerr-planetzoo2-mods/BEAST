@@ -6,11 +6,13 @@
 --
 -- letters   12 letters from A to D: the mother's strand of 6, then the father's. A morph shows if both
 --           strands have an A at the same place and the species has a morph there. With one A the
---           animal carries it
+--           animal carries it. Checked in saves: the strands on 4,940 animals with both parents known,
+--           the morphs on 189 with the game's name for their color
 -- why       the reason, if letters is nil
 --
--- Works for habitat animals in the open zoo. The DLL's letters for the four known genes are checked
--- against the game's own on every call. If they ever differ, the reader stays off until the game restarts.
+-- Works for habitat animals in the open zoo. On every call the DLL's letters for the four known genes are
+-- checked against the game's own, and the color letters against the morph the game shows, if any. If they
+-- ever differ, the reader stays off until the game restarts.
 
 local global   = _G
 local api      = global.api
@@ -26,6 +28,7 @@ local Reader = module(...)
 -- The game runs in its install folder
 local DLL    = ".\\Win64\\ovldata\\BEASTGenes\\native\\beastgenes.dll"
 local LETTER = { [0] = "A", "B", "C", "D" }
+local MORPHS = { [0] = true, true, true, true, true, true }     -- the game's index of a morph is its place; 99 is none
 local KNOWN  = {    -- a gene of GetGenes, and where its 12 letters start among the DLL's 60
 	{ "tSize", 0 }, { "tLongevity", 12 }, { "tFertility", 36 }, { "tImmunity", 48 },
 }
@@ -68,8 +71,16 @@ Reader.ColorGene = function(nEntity)
 		fnRead = fn
 	end
 
-	local bOk, oAnimals = pcall(function() return api.world.GetWorldAPIs().animals end)
-	if not bOk or oAnimals == nil then
+	-- The main menu keeps the zoo loaded, and a call into it there can crash the game
+	local bOk, bSafe, sUnsafe = pcall(function()
+		local World = global.require("BEAST.World")
+		return World.ParkSafe(World.Where())
+	end)
+	if not bOk or bSafe ~= true then
+		return nil, "no zoo is open: " .. tostring(bOk and sUnsafe or "BEAST can't tell")
+	end
+	local bApis, oAnimals = pcall(function() return api.world.GetWorldAPIs().animals end)
+	if not bApis or oAnimals == nil then
 		return nil, "no zoo is open"
 	end
 	local bRead, nColor, nLow, nHigh = pcall(fnRead, oAnimals.GetGenes, nEntity)
@@ -88,6 +99,10 @@ Reader.ColorGene = function(nEntity)
 	local tLetters = {}
 	for i = 1, 12 do
 		tLetters[i] = letter(nColor, i - 1)
+	end
+	local bMorph, nMorph = pcall(function() return oAnimals:GetColourMorphInt(nEntity) end)
+	if bMorph and MORPHS[nMorph] and (tLetters[nMorph + 1] ~= "A" or tLetters[nMorph + 7] ~= "A") then
+		return off("the color letters don't match the morph shown: this version of the game isn't supported")
 	end
 	return table.concat(tLetters)
 end

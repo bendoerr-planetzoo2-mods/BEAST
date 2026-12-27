@@ -2,7 +2,7 @@
   Returns three integers, or nothing if any step looks unfamiliar:
     color       the color morph gene's 12 letters, 2 bits each (A = 0), the first one lowest
     low, high   the 60 letters of the other five genes, 30 in each. GetGenes gives four of them, to check against
-  It only reads, and writes nothing but its results to Lua's stack.
+  ReadGenes writes nothing but its results, to Lua's stack.
 
   Offsets are from build 1.0.15.1072384. GetGenes is a Lua closure over the game's function and
   its animals object. That function's code names the one that finds an animal's record. }
@@ -46,7 +46,7 @@ begin
   knownCode := code; findRecord := nil;
   if not Copy(code, b, SizeOf(b)) then Exit;
   for i := 0 to $180 do
-    if (b[i] = $48) and (b[i+1] = $8B) and (b[i+2] = $4E) and (b[i+4] = $48) and (b[i+5] = $8B) and (b[i+6] = $D7) and (b[i+7] = $E8) then
+    if (b[i] = $48) and (b[i+1] = $8B) and (b[i+2] = $4E) and (b[i+3] < $80) and (b[i+4] = $48) and (b[i+5] = $8B) and (b[i+6] = $D7) and (b[i+7] = $E8) then
       for k := i + 12 to i + 44 do
         if (b[k] = $0F) and (b[k+1] = $10) and (b[k+2] = $40) and (b[k+3] = GENES) then
         begin
