@@ -97,6 +97,10 @@ class CompileNative(unittest.TestCase):
             self.build(returncode=1, writes=False)
         self.assertIn("Syntax error", self.shown)
 
+    def test_a_failing_compiler_that_still_writes_a_dll_stops_the_build(self):
+        with self.assertRaisesRegex(SystemExit, "does not compile genes.pas"):
+            self.build(returncode=1)
+
     def test_a_missing_dll_stops_the_build(self):
         with self.assertRaisesRegex(SystemExit, "does not compile genes.pas"):
             self.build(writes=False)
