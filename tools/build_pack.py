@@ -2,7 +2,7 @@
 
 Usage:
   python tools/build_pack.py --cobra-tools DIR --src DIR
-      [--out DIR] [--python FILE] [--install DIR]
+      [--out DIR] [--python FILE] [--fpc FILE] [--install DIR]
 
 Inputs:
   --cobra-tools  cobra-tools folder.
@@ -12,21 +12,24 @@ Inputs:
                                  database.<pack>luadatabase.lua is the entry
                                  point.
                    UI/           Optional. HTML, JS, CSS, SVG, PNG and JSON.
+                   native/*.pas  Optional. Each is the source of a 64-bit DLL.
                    Manifest.xml  Holds the pack ID. Created if missing; keep it.
   --out          Output folder. Default: build.
   --python       Python with cobra-tools' requirements. Default: this one.
+  --fpc          Free Pascal compiler, for native/*.pas. Default: fpc.
   --install      Planet Zoo 2 folder. Copies the pack to Win64/ovldata.
                  The game must be closed.
 
 Output:
-  - <out>/<pack>/: Manifest.xml, Main.ovl and, with UI files, UI/<pack>UI.ovl.
-    Replaces an earlier build.
+  - <out>/<pack>/: Manifest.xml, Main.ovl, with UI files UI/<pack>UI.ovl, and
+    native/<name>.dll for each native/<name>.pas. Replaces an earlier build.
   - The SHA-256 of each file.
 
 The build stops if:
   - a Lua file does not compile.
   - a Lua file uses a global that is nil in the game.
   - an archive does not extract to its source files.
+  - a DLL's source does not compile, or there is no compiler for it.
 
 Based on tools/pz2_build_pack.py from the Planet Zoo 2 Modding Kit by Mike's Studios.
 """
@@ -249,6 +252,36 @@ def verify_ui(args, ovl, pack, ui_root, tmp):
     print(f"  {ovl.name}: {len(want)} UI files verified")
 
 
+def native_files(native_src):
+    """Return the DLL sources in a pack's native folder, in sorted order."""
+    return sorted(native_src.glob("*.pas"))
+
+
+def compile_native(fpc, sources, out, tmp):
+    """Compile each Pascal source to a 64-bit DLL in out."""
+    compiler = shutil.which(fpc)
+    if compiler is None:
+        raise SystemExit(f"{fpc} not found: {sources[0].name} needs the Free Pascal compiler (--fpc)")
+
+    out.mkdir()
+    for source in sources:
+        # Free Pascal puts its object files beside the source unless told otherwise.
+        work = tmp / source.stem
+        work.mkdir()
+        dll = work / f"{source.stem}.dll"
+        proc = subprocess.run([compiler, "-Px86_64", "-Twin64", "-O2", "-Xs", "-XX",
+                               f"-FE{work}", f"-FU{work}", f"-o{dll}", source],
+                              capture_output=True, text=True, errors="replace")
+
+        if proc.returncode != 0 or not dll.is_file():
+            sys.stderr.write(proc.stdout[-3000:] + proc.stderr[-3000:])
+            raise SystemExit(f"Free Pascal does not compile {source.name}")
+
+        shutil.copyfile(dll, out / dll.name)
+
+    print(f"  native: {len(sources)} DLL compiled")
+
+
 def is_game_running(game):
     """Return True if the game's executable is locked, which means it is running."""
     exe = game / "PlanetZoo2.exe"
@@ -304,6 +337,7 @@ def main():
     p.add_argument("--src", required=True, type=Path, help="mod source folder; its name is the pack name")
     p.add_argument("--out", default="build", type=Path, help="output folder (default: build)")
     p.add_argument("--python", default=sys.executable, help="Python with cobra-tools' requirements (default: this one)")
+    p.add_argument("--fpc", default="fpc", help="Free Pascal compiler, for native/*.pas (default: fpc)")
     p.add_argument("--install", type=Path, help="Planet Zoo 2 folder; copies the pack to Win64/ovldata")
     args = p.parse_args()
     args.cobra_tools = args.cobra_tools.resolve()
@@ -313,6 +347,7 @@ def main():
     pack = src.name
     main_src = src / "Main"
     ui_root = src / "UI"
+    native = native_files(src / "native")
 
     if not main_src.is_dir():
         raise SystemExit(f"{main_src} not found")
@@ -365,6 +400,9 @@ def main():
 
         if ui_ovl:
             verify_ui(args, ui_ovl, pack, ui_root, tmp)
+
+        if native:
+            compile_native(args.fpc, native, dest / "native", tmp)
 
     for file in sorted(f for f in dest.rglob("*") if f.is_file()):
         print(f"  {sha256(file)}  {file.relative_to(dest)}")

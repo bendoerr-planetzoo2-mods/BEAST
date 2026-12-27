@@ -350,6 +350,14 @@ class Notes(unittest.TestCase):
         want = f"## Install\n\n{INSTALL[0].upper()}{INSTALL[1:]}\n\n" + tables("BEAST")
         self.assertEqual(rp.render_release_footer(notes_build("BEAST")), want)
 
+    def test_a_dll_is_named(self):
+        build = notes_build("GeneLensMaster")
+        self.assertNotIn("DLL", rp.render_test_notes(build, self.PR))
+        build["packs"][0]["files"].append(["GeneLensMaster/native/genelensmaster.dll", E])
+        note = "**Contains a DLL:** `GeneLensMaster/native/genelensmaster.dll`, built from the source in the same repo."
+        self.assertEqual(rp.render_test_notes(build, self.PR).split("\n\n")[3], note)
+        self.assertEqual(rp.render_release_footer(build).split("\n\n")[3], note)
+
     def test_pipe_in_title_is_escaped(self):
         got = rp.render_test_notes(notes_build("BEAST"), {"number": 3, "title": "Fix a | b"})
         self.assertIn("pull request #3: Fix a \\| b.", got)

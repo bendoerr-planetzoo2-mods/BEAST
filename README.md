@@ -180,6 +180,8 @@ python tools\build_pack.py --cobra-tools C:\path\to\cobra-tools --src packs\BEAS
 
 Then copy `build\BEAST` to the game's `Win64\ovldata` folder, with the game closed.
 
+A mod can also have DLLs: the builder compiles each `native\*.pas` with [Free Pascal](https://www.freepascal.org) 3.2.2. Add `--fpc C:\path\to\fpc.exe`.
+
 The builder checks your Lua before packing it, because the game drops a mod with a Lua mistake without saying a word.
 
 <details>
