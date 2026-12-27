@@ -102,7 +102,7 @@ jobs:
       pull-requests: read
     uses: ./.github/workflows/pack.yml
     with:
-      packs: packs/BEAST packs/BEASTDebug packs/BEASTConsole packs/BEASTGenes
+      packs: packs/BEAST packs/BEASTDebug packs/BEASTConsole
       main-pack: BEAST
       display-name: BEAST
       mode: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'test' || 'none' }}

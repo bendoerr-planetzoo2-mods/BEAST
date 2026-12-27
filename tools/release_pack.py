@@ -160,15 +160,6 @@ def needs_beast(build):
             f"BEAST at `{short}`, so BEAST's test build of `{short}` is the one that matches.")
 
 
-def optional_dll(build):
-    """Return the paragraph on the side packs that hold a DLL, or None. The install line covers every zip."""
-    names = [f"`{p['name']}`" for p in build["packs"]
-             if p["name"] != build["main_pack"] and any(name.endswith(".dll") for name, _ in p["files"])]
-    if not names:
-        return None
-    return f"**Optional, with a DLL:** {', '.join(names)}. Install it only for a mod that uses it."
-
-
 def downloads(build):
     """Return the download and file tables and the provenance line."""
     zips = "".join(f"| `{p['zip']}` | `{p['zip_sha256']}` |\n" for p in build["packs"])
@@ -188,16 +179,14 @@ def render_test_notes(build, pr):
         source += f", pull request #{pr['number']}: {title}"
     first = f"Test build of `{build['commit'][:7]}` {source}. It has not been tried in the game."
     beast = needs_beast(build)
-    dll = optional_dll(build)
-    head = [first] + ([beast] if beast else []) + [f"**Install:** {INSTALL}"] + ([dll] if dll else [])
+    head = [first] + ([beast] if beast else []) + [f"**Install:** {INSTALL}"]
     return "\n\n".join(head) + "\n\n" + downloads(build)
 
 
 def render_release_footer(build):
     """Return the part of a release's notes after the changelog."""
     beast = needs_beast(build)
-    dll = optional_dll(build)
-    head = ["## Install"] + ([beast] if beast else []) + [INSTALL[0].upper() + INSTALL[1:]] + ([dll] if dll else [])
+    head = ["## Install"] + ([beast] if beast else []) + [INSTALL[0].upper() + INSTALL[1:]]
     return "\n\n".join(head) + "\n\n" + downloads(build)
 
 
