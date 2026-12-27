@@ -27,7 +27,7 @@ local function fnGetGenes()
 	return tGame
 end
 local function fnRead(fn, nEntity)
-	assert(fn == fnGetGenes, "the DLL needs the game's own GetGenes")
+	assert(fn == tAnimals.GetGenes, "the DLL needs the game's own GetGenes")
 	if nEntity == 7 then
 		return pack(COLOR), pack(GENES:sub(1, 30)), pack(GENES:sub(31))
 	end
@@ -75,6 +75,15 @@ tAnimals = nil
 s, sWhy = Reader.ColorGene(7)
 check(s == nil and sWhy == "no zoo is open", "outside a zoo: " .. tostring(sWhy))
 
+local NO_CHECK = "the game gives no genes to check this animal against"
+for sWhat, fnOther in pairs({ ["GetGenes gives nothing"] = function() end, ["GetGenes throws"] = function() error("not a habitat animal") end }) do
+	tAnimals = { GetGenes = fnOther }
+	s, sWhy = Reader.ColorGene(7)
+	check(s == nil and sWhy == NO_CHECK, sWhat .. " for this animal: " .. tostring(sWhy))
+	tAnimals = { GetGenes = fnGetGenes }
+	check(Reader.ColorGene(7) == COLOR, "and the reader stays on")
+end
+
 for _, sGene in ipairs({ "tSize", "tLongevity", "tFertility", "tImmunity" }) do
 	Reader = start(fnGoodLoad)
 	tGame[sGene][12] = tGame[sGene][12] == "A" and "B" or "A"
@@ -91,5 +100,17 @@ check(s == nil and sWhy == "the DLL didn't load: blocked" and logged("blocked"),
 
 Reader = start(nil)
 check(Reader.ColorGene(7) == nil, "a game without loadlib gives no answer and no error")
+
+Reader = start(fnGoodLoad)
+for i = 1, 255 do
+	local sUp = debug.getupvalue(Reader.ColorGene, i)
+	if sUp == nil then
+		break
+	elseif sUp == "package" then
+		debug.setupvalue(Reader.ColorGene, i, nil)
+	end
+end
+s, sWhy = Reader.ColorGene(7)
+check(s == nil and sWhy:find("the DLL didn't load", 1, true) ~= nil and nLoads == 0, "a game without package: " .. tostring(sWhy))
 
 G.done("test_genes")

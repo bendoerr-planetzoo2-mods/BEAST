@@ -1,7 +1,7 @@
 { ReadGenes(animals.GetGenes, entity), called from Lua: the genes of an animal in the open zoo.
   Returns three integers, or nothing if any step looks unfamiliar:
     color       the color morph gene's 12 letters, 2 bits each (A = 0), the first one lowest
-    low, high   the 60 letters of the other five genes, 30 in each, for the caller to check
+    low, high   the 60 letters of the other five genes, 30 in each. GetGenes gives four of them, to check against
   It only reads, and writes nothing but its results to Lua's stack.
 
   Offsets are from build 1.0.15.1072384. GetGenes is a Lua closure over the game's function and
