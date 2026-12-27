@@ -2,8 +2,12 @@
 --
 -- For a mod:
 --   local Reader = global.tryrequire("BEASTGenes.Reader")     -- nil if BEAST Genes isn't installed
---   local letters, why = Reader.ColorGene(entity)
+--   local letters, why = Reader.ColorGene(entity, animals)
 --
+-- animals   optional, only for a hook on a game function that is reading the zoo's animals itself: the animals API
+--           that function uses, such as Compare Mates' self.animalsAPI. Behind Trading & Storage the zoo isn't the
+--           active world, and only this reaches it. Without it the animals are the running zoo's, and there is no
+--           answer while no zoo is running: the main menu keeps it loaded, and a call into it there can crash the game
 -- letters   12 letters from A to D: the mother's strand of 6, then the father's. A morph shows if both
 --           strands have an A at the same place and the species has a morph there. With one A the
 --           animal carries it. Checked in saves: the strands on 4,940 animals with both parents known,
@@ -59,7 +63,7 @@ local function sameAsGame(tGenes, nLow, nHigh)
 	return true
 end
 
-Reader.ColorGene = function(nEntity)
+Reader.ColorGene = function(nEntity, oAnimals)
 	if sOff ~= nil then
 		return nil, sOff
 	end
@@ -71,19 +75,20 @@ Reader.ColorGene = function(nEntity)
 		fnRead = fn
 	end
 
-	-- The main menu keeps the zoo loaded, and a call into it there can crash the game
-	local bOk, bSafe, sUnsafe = pcall(function()
-		local World = global.require("BEAST.World")
-		return World.ParkSafe(World.Where())
-	end)
-	if not bOk or bSafe ~= true then
-		return nil, "no zoo is open: " .. tostring(bOk and sUnsafe or "BEAST can't tell")
+	if oAnimals == nil then
+		local bOk, bSafe, sUnsafe = pcall(function()
+			local World = global.require("BEAST.World")
+			return World.ParkSafe(World.Where())
+		end)
+		if not bOk or bSafe ~= true then
+			return nil, "no zoo is running: " .. tostring(bOk and sUnsafe or "BEAST can't tell")
+		end
+		pcall(function() oAnimals = api.world.GetWorldAPIs().animals end)
+		if oAnimals == nil then
+			return nil, "no zoo is open"
+		end
 	end
-	local bApis, oAnimals = pcall(function() return api.world.GetWorldAPIs().animals end)
-	if not bApis or oAnimals == nil then
-		return nil, "no zoo is open"
-	end
-	local bRead, nColor, nLow, nHigh = pcall(fnRead, oAnimals.GetGenes, nEntity)
+	local bRead, nColor, nLow, nHigh = pcall(function() return fnRead(oAnimals.GetGenes, nEntity) end)
 	if not bRead or nColor == nil then
 		return nil, "no genes for this animal"
 	end

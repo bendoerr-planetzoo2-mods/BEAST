@@ -104,7 +104,16 @@ fnRead = function(...)
 	return fnBefore(...)
 end
 s, sWhy = Reader.ColorGene(7)
-check(s == nil and sWhy == "no zoo is open: start screen up" and nCalls == 0, "on the main menu, with the zoo still loaded: " .. tostring(sWhy))
+check(s == nil and sWhy == "no zoo is running: start screen up" and nCalls == 0, "on the main menu, with the zoo still loaded: " .. tostring(sWhy))
+local tZoo = tAnimals
+tAnimals = newAnimals(function() error("the storage world's animals") end)
+fnRead = function(fn, nEntity)
+	assert(fn == tZoo.GetGenes, "the animals that the game's screen uses")
+	return pack(COLOR), pack(GENES:sub(1, 30)), pack(GENES:sub(31))
+end
+check(Reader.ColorGene(7, tZoo) == COLOR, "but it answers with the animals of a game screen that reads the zoo itself")
+check(Reader.ColorGene(7, {}) == nil and Reader.ColorGene(7, 5) == nil, "anything else for animals: no answer and no error")
+tAnimals = tZoo
 fnRead = fnBefore
 G.startScreen(false)
 G.advance(1)
