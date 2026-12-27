@@ -160,6 +160,7 @@ addRowBadge({
 | Know when a zoo or the trade centre opens and closes | `onWorld` when you sign up |
 | Run code before, after or around a game function | `AddBEASTHooks`, beside `AddBEASTMod` |
 | Hear the game server's errors | `AddServerErrorListener`, on what `add` returns |
+| Read an animal's color morph gene, which the game hides | `ColorGene` from [BEAST Genes](packs/BEASTGenes), a separate mod with a DLL |
 
 The comment at the top of each file in [`packs/BEAST`](packs/BEAST) explains its part in full, with examples.
 
@@ -179,6 +180,8 @@ python tools\build_pack.py --cobra-tools C:\path\to\cobra-tools --src packs\BEAS
 ```
 
 Then copy `build\BEAST` to the game's `Win64\ovldata` folder, with the game closed.
+
+BEAST Genes also needs [Free Pascal](https://www.freepascal.org) 3.2.2: add `--fpc C:\path\to\fpc.exe`.
 
 The builder checks your Lua before packing it, because the game drops a mod with a Lua mistake without saying a word.
 

@@ -4,6 +4,7 @@
 #   release  release v<version> with notes, from a pushed tag
 #   preview  everything a release does except publishing; notes go to the run summary
 # BEAST files come from this workflow's own commit, so the workflow and the builder always match.
+# If a pack has native/*.pas, the calling repo tests the DLLs in tests/test_native.py, given the build folder.
 name: Pack
 
 on:
@@ -178,6 +179,32 @@ jobs:
           python -m pip install --only-binary=:all: --require-hashes -r beast/tools/build-requirements.txt
       - name: Test the packager on Windows
         run: python beast/tests/test_release_pack.py
+      - name: Look for DLL sources
+        id: native
+        env:
+          PACKS: ${{ inputs.packs }}
+        run: |
+          for p in $PACKS; do
+            if compgen -G "$p/native/*.pas"; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
+          done
+      # The SHA-256 is the one in microsoft/winget-pkgs (FreePascal.FreePascalCompiler 3.2.2).
+      - name: Install Free Pascal
+        if: steps.native.outputs.found == 'true'
+        shell: pwsh
+        env:
+          URL: https://downloads.sourceforge.net/project/freepascal/Win32/3.2.2/fpc-3.2.2.win32.and.win64.exe
+          SHA256: 8C255390544B051388B577EB61C6191A04883264AFE0E3369B3600A56DAF7BDE
+        run: |
+          $setup = "$env:RUNNER_TEMP\fpc-setup.exe"
+          curl.exe -fsSL --retry 5 --retry-all-errors -o $setup $env:URL
+          if ($LASTEXITCODE -ne 0) { throw "cannot download $env:URL" }
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
+          if ($hash -ne $env:SHA256) { throw "the installer's SHA-256 is $hash" }
+          $run = Start-Process $setup -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/DIR=C:\fpc'
+          if ($run.ExitCode -ne 0) { throw "the installer ended with $($run.ExitCode)" }
+          $fpc = Get-ChildItem C:\fpc\bin -Recurse -Filter fpc.exe | Sort-Object FullName | Select-Object -Last 1
+          "$($fpc.FullName): $(& $fpc.FullName -iV)"
+          $fpc.DirectoryName >> $env:GITHUB_PATH
       - name: Build the packs
         env:
           PACKS: ${{ inputs.packs }}
@@ -185,6 +212,9 @@ jobs:
           for p in $PACKS; do
             python beast/tools/build_pack.py --cobra-tools cobra-tools --src "$p" --out build
           done
+      - name: Test the DLLs
+        if: steps.native.outputs.found == 'true'
+        run: python tests/test_native.py build
       - name: Check that the build left the source alone
         run: |
           changed=$(git status --porcelain --untracked-files=all -- . ':!build' ':!beast' ':!cobra-tools' ':!dist')

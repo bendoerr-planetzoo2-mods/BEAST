@@ -26,7 +26,7 @@ jobs:
       pull-requests: read
     uses: ./.github/workflows/pack.yml
     with:
-      packs: packs/BEAST packs/BEASTDebug packs/BEASTConsole
+      packs: packs/BEAST packs/BEASTDebug packs/BEASTConsole packs/BEASTGenes
       main-pack: BEAST
       display-name: BEAST
       mode: ${{ github.event_name == 'push' && 'release' || 'preview' }}
