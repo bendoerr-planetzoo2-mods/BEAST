@@ -37,7 +37,7 @@
 > [!CAUTION]
 > **Compatibility:** Mods that add, remove or change parts of the game's interface aren't compatible with BEAST, or usually with each other, unless they're built to be. Each one takes over a whole game screen, so only one can have it. That's the problem BEAST was built to fix. If you install one anyway, the mods that use BEAST stay off on that screen.
 
-1. Download the `BEAST` zip from the [latest release](https://github.com/bendoerr-planetzoo2-mods/BEAST/releases/latest) and unzip it. You don't need `BEASTDebug` or `BEASTConsole` to play.
+1. Download the `BEAST` zip from [Nexus](https://www.nexusmods.com/planetzoo2/mods/105) or the [latest release](https://github.com/bendoerr-planetzoo2-mods/BEAST/releases/latest) and unzip it. You don't need `BEASTDebug` or `BEASTConsole` to play.
 2. Close the game.
 3. Open the game's folder. In Steam, right-click Planet Zoo 2, then **Manage** > **Browse local files**.
 4. Put the `BEAST` folder in `Win64\ovldata`. Put the mods that need it in the same place.
