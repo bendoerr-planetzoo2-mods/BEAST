@@ -64,7 +64,10 @@ def run(args, cmd_args):
     cmd = [args.python, args.cobra_tools / "ovl_tool_cmd.py", *cmd_args]
 
     # ovl_tool_cmd.py imports its modules relative to the working directory.
-    proc = subprocess.run(cmd, cwd=args.cobra_tools, capture_output=True, text=True)
+    # cobra-tools orders some of an OVL by Python's string hash, which differs on every run. With a fixed seed the
+    # same source always gives the same file.
+    env = {**os.environ, "PYTHONHASHSEED": "0"}
+    proc = subprocess.run(cmd, cwd=args.cobra_tools, env=env, capture_output=True, text=True)
 
     if proc.returncode != 0 or "ERROR" in proc.stdout or "ERROR" in proc.stderr:
         sys.stderr.write(proc.stdout[-3000:] + proc.stderr[-3000:])
