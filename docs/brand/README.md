@@ -11,6 +11,7 @@ For the readme, documentation, a website and anything else outside the game. Scr
 | [beast-paw.svg](beast-paw.svg) | Small square spots: an avatar, a favicon, an app icon |
 | [how-beast-works.svg](how-beast-works.svg) | The readme's diagram, with the letters as shapes |
 | [how-beast-works-text.svg](how-beast-works-text.svg) | Editing the diagram. Live text, like the editable wordmark |
+| [nexus/](nexus) | The pictures in the Nexus pages, which load them from `main`: don't rename or move them. The `eco-` rows are on every mod's page |
 
 ## Colours
 
