@@ -217,7 +217,7 @@ class Dist(unittest.TestCase):
                     "zip_sha256": sha(self.dest / zipname),
                     "files": [[f"{name}/{f}", sha(self.build / name / f)] for f in files]}
         return {"commit": "a" * 40, "stamp": STAMP, "mode": mode, "main_pack": "A", "version": "0.1.0",
-                "tag": tag, "beast": "b" * 40, "cobra_tools": "c" * 40,
+                "tag": tag, "needs_beast": None, "beast": "b" * 40, "cobra_tools": "c" * 40,
                 "packs": [pack("A", "0.1.0", "Main/a.lua:2", za, ["Main.ovl", "Manifest.xml"]),
                           pack("B", "0.2.2", "Main/b.lua:1", zb, ["Main.ovl", "Manifest.xml", "UI/BUI.ovl"])]}
 
@@ -231,6 +231,11 @@ class Dist(unittest.TestCase):
         got = self.dist(mode="release")
         self.assertEqual(got, self.expected("v0.1.0", "A-0.1.0.zip", "B-0.2.2.zip", "release"))
         self.assertEqual(sorted(p.name for p in self.dest.iterdir()), ["A-0.1.0.zip", "B-0.2.2.zip", "build.json"])
+
+    def test_build_dist_reads_what_the_main_pack_needs(self):
+        write(self.a / "Main/z.lua", '--   needsBEAST   the BEAST version it needs\n\t\t\tneedsBEAST = "1.0",\n')
+        write(self.b / "Main/z.lua", 'needsBEAST = "3.0",\n')
+        self.assertEqual(self.dist()["needs_beast"], "1.0")
 
     def test_build_dist_errors(self):
         for kw in ({"build_dir": self.tmp / "missing"}, {"main_pack": "C"}, {"mode": "bogus"}):
@@ -315,7 +320,7 @@ A, B, C, D, E = "a" * 40, "b" * 40, "c" * 40, "d" * 64, "e" * 64
 
 def notes_build(pack):
     return {"commit": A, "stamp": STAMP, "mode": "test", "main_pack": pack, "version": "0.1.0",
-            "tag": f"v0.1.0.{STAMP}", "beast": B, "cobra_tools": C,
+            "tag": f"v0.1.0.{STAMP}", "needs_beast": None if pack == "BEAST" else "1.2", "beast": B, "cobra_tools": C,
             "packs": [{"name": pack, "version": "0.1.0", "where": "Main/x.lua:1",
                        "zip": f"{pack}-0.1.0.{STAMP}.zip", "zip_sha256": D,
                        "files": [[f"{pack}/Main.ovl", E]]}]}
@@ -325,8 +330,10 @@ def install(pack):
     return f"close the game, then put the `{pack}` folder from `{pack}-0.1.0.{STAMP}.zip` in the game's `Win64\\ovldata` folder."
 
 
-NEEDS_BEAST = ("**Needs BEAST.** Install BEAST first, from <https://github.com/bendoerr-planetzoo2-mods/BEAST/releases>. "
-               "This build was made with BEAST at `bbbbbbb`, so BEAST's test build of `bbbbbbb` is the one that matches.")
+TEST_NEEDS = ("**Needs BEAST.** Install BEAST first, from <https://github.com/bendoerr-planetzoo2-mods/BEAST/releases>. "
+              "This build was made with BEAST at `bbbbbbb`, so BEAST's test build of `bbbbbbb` is the one that matches.")
+RELEASE_NEEDS = ("**Needs BEAST 1.2 or a newer 1.x.** Install BEAST first, "
+                 "from <https://github.com/bendoerr-planetzoo2-mods/BEAST/releases/latest>.")
 
 
 def tables(pack):
@@ -376,12 +383,17 @@ class Notes(unittest.TestCase):
     def test_mod_notes_name_beast(self):
         mod = notes_build("ZooBreedingMaster")
         test = rp.render_test_notes(mod, self.PR).split("\n\n")
-        self.assertEqual(test[1], NEEDS_BEAST)
+        self.assertEqual(test[1], TEST_NEEDS)
         self.assertEqual(test[2], f"**Install:** {install('ZooBreedingMaster')}")
         footer = rp.render_release_footer(mod).split("\n\n")
-        self.assertEqual(footer[:3], ["## Install", NEEDS_BEAST, f"C{install('ZooBreedingMaster')[1:]}"])
+        self.assertEqual(footer[:3], ["## Install", RELEASE_NEEDS, f"C{install('ZooBreedingMaster')[1:]}"])
         self.assertNotIn("Needs BEAST", rp.render_test_notes(notes_build("BEAST"), self.PR))
         self.assertNotIn("Needs BEAST", rp.render_release_footer(notes_build("BEAST")))
+
+    def test_a_release_without_needsbeast_is_refused(self):
+        mod = {**notes_build("ZooBreedingMaster"), "needs_beast": None}
+        with self.assertRaises(rp.BadInput):
+            rp.render_release_footer(mod)
 
     def test_notes_cli(self):
         tmp = Path(tempfile.mkdtemp())

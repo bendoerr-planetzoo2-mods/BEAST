@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 VERSION_LINE = re.compile(r'^\s*(?:local\s+)?(?:VERSION|version)\s*=\s*"([^"]*)"')
+NEEDS_LINE = re.compile(r'^\s*needsBEAST\s*=\s*"(\d+(?:\.\d+){0,2})"')
 THREE_PARTS = re.compile(r"^\d+\.\d+\.\d+$")
 RELEASE_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 TEST_TAG = re.compile(r"^v\d+\.\d+\.\d+\.\d+$")
@@ -62,6 +63,16 @@ def pack_version(src):
     if not THREE_PARTS.match(version):
         raise BadInput(f'{where}: version "{version}" is not three numbers')
     return version, where
+
+
+def needed_beast(src):
+    """Return the BEAST version a mod's source asks for, or None."""
+    for path in sorted(Path(src).rglob("*.lua")):
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            m = NEEDS_LINE.match(line)
+            if m:
+                return m.group(1)
+    return None
 
 
 def stamp(committed):
@@ -140,14 +151,15 @@ def build_dist(build_dir, dest, srcs, main_pack, mode, commit, committed, beast,
                       "zip_sha256": zip_sha, "files": files})
 
     version = next(p["version"] for p in packs if p["name"] == main_pack)
+    needs = needed_beast(next(s for s in srcs if s.name == main_pack))
     build = {"commit": commit, "stamp": when, "mode": mode, "main_pack": main_pack, "version": version,
-             "tag": f"v{version}{suffix}", "beast": beast, "cobra_tools": cobra_tools, "packs": packs}
+             "tag": f"v{version}{suffix}", "needs_beast": needs, "beast": beast, "cobra_tools": cobra_tools, "packs": packs}
     (dest / "build.json").write_text(json.dumps(build, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return build
 
 
-def needs_beast(build):
-    """Return the paragraph a mod's notes carry, or None for BEAST's own notes.
+def needs_test_build(build):
+    """Return the paragraph a mod's test build carries, or None for BEAST's own.
 
     Many BEAST test builds share one version in the game, so only the commit tells a
     player which one matches.
@@ -157,6 +169,20 @@ def needs_beast(build):
     short = build["beast"][:7]
     return (f"**Needs BEAST.** Install BEAST first, from <{BEAST_RELEASES}>. This build was made with "
             f"BEAST at `{short}`, so BEAST's test build of `{short}` is the one that matches.")
+
+
+def needs_release(build):
+    """Return the paragraph a mod's release carries, or None for BEAST's own.
+
+    BEAST loads a mod if both have the same first number and BEAST is not older.
+    """
+    if build["main_pack"] == "BEAST":
+        return None
+    needs = build["needs_beast"]
+    if not needs:
+        raise BadInput(f"no needsBEAST line in {build['main_pack']}")
+    return (f"**Needs BEAST {needs} or a newer {needs.split('.')[0]}.x.** "
+            f"Install BEAST first, from <{BEAST_RELEASES}/latest>.")
 
 
 def install(build):
@@ -191,7 +217,7 @@ def render_test_notes(build, pr):
         title = pr["title"].replace("|", "\\|")
         source += f", pull request #{pr['number']}: {title}"
     first = f"Test build of `{build['commit'][:7]}` {source}. It has not been tried in the game."
-    beast = needs_beast(build)
+    beast = needs_test_build(build)
     dll = dll_note(build)
     head = [first] + ([beast] if beast else []) + [f"**Install:** {install(build)}"] + ([dll] if dll else [])
     return "\n\n".join(head) + "\n\n" + downloads(build)
@@ -199,7 +225,7 @@ def render_test_notes(build, pr):
 
 def render_release_footer(build):
     """Return the part of a release's notes after the changelog, or after the notes written by hand."""
-    beast = needs_beast(build)
+    beast = needs_release(build)
     dll = dll_note(build)
     how = install(build)
     head = ["## Install"] + ([beast] if beast else []) + [how[0].upper() + how[1:]] + ([dll] if dll else [])
