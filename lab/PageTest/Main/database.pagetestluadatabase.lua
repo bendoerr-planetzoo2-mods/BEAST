@@ -45,7 +45,7 @@ local Entry = {
 		local handle = fnAdd({
 			name = "PageTest",
 			version = VERSION,
-			needsBEAST = "0.1",
+			needsBEAST = "1.0",
 			overlay = "PageTest/UI/PageTestUI",
 			hub = { scripts = { "js/mods/pagetest/hub.js" } },
 			park = { scripts = { "js/mods/pagetest/park.js" } },

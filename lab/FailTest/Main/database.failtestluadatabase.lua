@@ -1,7 +1,7 @@
 -- FailTest: fourteen mods in one pack, each failing in one way, to show that BEAST contains them.
 -- Not for players.
 --
--- FailNeeds     needs BEAST 0.2: skipped, with the reason
+-- FailNeeds     needs BEAST 1.99: skipped, with the reason
 -- FailOddUI     its overlay isn't named <Pack>UI: skipped, and the overlay never asked for
 -- FailGonePack  the overlay of a pack that isn't loaded: skipped, and never asked for
 -- FailOnPage    its onPage throws: logged, and the other mods' onPage still run
@@ -105,36 +105,36 @@ local BEASTEntry = {
 	AddBEASTMod = function(fnAdd)
 		-- one overlay per mod (BEAST's rule): FailHang maps the pack's overlay, and the
 		-- page then reaches all its scripts; the other mods declare none
-		fnAdd({ name = "FailNeeds", version = VERSION, needsBEAST = "0.2", hub = hub("after.js") })
+		fnAdd({ name = "FailNeeds", version = VERSION, needsBEAST = "1.99", hub = hub("after.js") })
 		-- overlays BEAST must never ask the game for (a missing file stops it)
-		fnAdd({ name = "FailOddUI", version = VERSION, needsBEAST = "0.1", overlay = "FailTest/UI/FailOtherUI", hub = hub("after.js") })
-		fnAdd({ name = "FailGonePack", version = VERSION, needsBEAST = "0.1", overlay = "FailGone/UI/FailGoneUI", hub = hub("after.js") })
-		fnAdd({ name = "FailOnPage", version = VERSION, needsBEAST = "0.1",
+		fnAdd({ name = "FailOddUI", version = VERSION, needsBEAST = "1.0", overlay = "FailTest/UI/FailOtherUI", hub = hub("after.js") })
+		fnAdd({ name = "FailGonePack", version = VERSION, needsBEAST = "1.0", overlay = "FailGone/UI/FailGoneUI", hub = hub("after.js") })
+		fnAdd({ name = "FailOnPage", version = VERSION, needsBEAST = "1.0",
 			onPage = function() error("FailOnPage: a deliberate error in onPage") end })
-		fnAdd({ name = "FailHang", version = VERSION, needsBEAST = "0.1", overlay = OVERLAY, hub = hub("hang.js") })
-		fnAdd({ name = "FailThrow", version = VERSION, needsBEAST = "0.1", hub = hub("throw.js") })
-		fnAdd({ name = "FailRender", version = VERSION, needsBEAST = "0.1", hub = hub("render.js") })
-		fnAdd({ name = "FailAfter", version = VERSION, needsBEAST = "0.1", hub = hub("after.js") })
-		fnAdd({ name = "FailHook", version = VERSION, needsBEAST = "0.1" })
-		fnAdd({ name = "FailAround", version = VERSION, needsBEAST = "0.1" })
-		fnAdd({ name = "FailTick", version = VERSION, needsBEAST = "0.1",
+		fnAdd({ name = "FailHang", version = VERSION, needsBEAST = "1.0", overlay = OVERLAY, hub = hub("hang.js") })
+		fnAdd({ name = "FailThrow", version = VERSION, needsBEAST = "1.0", hub = hub("throw.js") })
+		fnAdd({ name = "FailRender", version = VERSION, needsBEAST = "1.0", hub = hub("render.js") })
+		fnAdd({ name = "FailAfter", version = VERSION, needsBEAST = "1.0", hub = hub("after.js") })
+		fnAdd({ name = "FailHook", version = VERSION, needsBEAST = "1.0" })
+		fnAdd({ name = "FailAround", version = VERSION, needsBEAST = "1.0" })
+		fnAdd({ name = "FailTick", version = VERSION, needsBEAST = "1.0",
 			tick = { where = "any", budgetMs = 0.15, fn = function() spin(0.45) end } })
 		local hBudget
-		hBudget = fnAdd({ name = "FailBudget", version = VERSION, needsBEAST = "0.1",
+		hBudget = fnAdd({ name = "FailBudget", version = VERSION, needsBEAST = "1.0",
 			store = { budget = 40, onReady = function()
 				if hBudget ~= nil then
 					hBudget.store.Set({ text = string.rep("x", 200) })
 				end
 			end } })
 		local hCorrupt
-		hCorrupt = fnAdd({ name = "FailCorrupt", version = VERSION, needsBEAST = "0.1",
+		hCorrupt = fnAdd({ name = "FailCorrupt", version = VERSION, needsBEAST = "1.0",
 			store = { budget = 200, onReady = function(t)
 				if hCorrupt ~= nil and (type(t) ~= "table" or t.n == nil) then
 					hCorrupt.store.Set({ n = 1 })
 				end
 			end },
 			onWorld = function() corrupt() end })
-		fnAdd({ name = "FailMigrate", version = VERSION, needsBEAST = "0.1",
+		fnAdd({ name = "FailMigrate", version = VERSION, needsBEAST = "1.0",
 			store = { budget = 200, version = 2, migrate = function() error("FailMigrate: a deliberate error in migrate") end },
 			onWorld = function() plant() end })
 	end,

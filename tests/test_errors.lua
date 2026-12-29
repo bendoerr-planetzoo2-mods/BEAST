@@ -9,7 +9,7 @@ local tHandles = {}
 -- bDot: call handle.AddServerErrorListener with . instead of :
 local function listener(sName, bDot, fnBody)
 	return G.modPack(function(fnAdd)
-		local h = fnAdd({ name = sName, version = "0.1.0", needsBEAST = "0.1" })
+		local h = fnAdd({ name = sName, version = "0.1.0", needsBEAST = "1.0" })
 		tHandles[sName] = h
 		local fn = function(nError, sError, nRequest)
 			tHeard[#tHeard + 1] = sName .. ":" .. tostring(nError) .. ":" .. tostring(sError) .. ":" .. tostring(nRequest)
@@ -147,7 +147,7 @@ G.reset()
 tHeard, tHandles, nFails = {}, {}, 0
 G.addPack("ModA", listener("ModA", false))
 G.addPack("Late", G.modPack(function(fnAdd)
-	local h = fnAdd({ name = "Late", version = "0.1.0", needsBEAST = "0.1" })
+	local h = fnAdd({ name = "Late", version = "0.1.0", needsBEAST = "1.0" })
 	tLate.handle = h
 	h:AddServerErrorListener(function() tHeard[#tHeard + 1] = "Late" end)
 	error("this pack's AddBEASTMod throws after registering")

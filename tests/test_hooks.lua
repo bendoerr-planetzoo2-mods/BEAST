@@ -66,7 +66,7 @@ local function addQueued()
 end
 
 local function mod(sName, sNeeds)
-	return { name = sName, version = "0.1.0", needsBEAST = sNeeds or "0.1" }
+	return { name = sName, version = "0.1.0", needsBEAST = sNeeds or "1.0" }
 end
 
 local function status(sMod, sTarget)

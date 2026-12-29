@@ -31,7 +31,7 @@ end
 
 local Entry = {
 	AddBEASTMod = function(fnAdd)
-		local handle = fnAdd({ name = "ErrorTest", version = VERSION, needsBEAST = "0.1" })
+		local handle = fnAdd({ name = "ErrorTest", version = VERSION, needsBEAST = "1.0" })
 		if type(handle) ~= "table" or type(handle.AddServerErrorListener) ~= "function" then
 			return
 		end

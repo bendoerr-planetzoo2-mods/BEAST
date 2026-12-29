@@ -107,7 +107,7 @@ test("start(mod) can already read the mod's settings, hears changes, and gets nu
     });
     f.p.start();
     f.deliver('BEAST_List', {
-        where: 'hub', via: 'push', beast: '0.1.0',
+        where: 'hub', via: 'push', beast: '1.0.0',
         mods: [
             { name: 'Tcm', version: '0.1.0', css: [], scripts: ['js/mods/tcm/main.js'], settings: true },
             { name: 'Plain', version: '0.1.0', css: [], scripts: ['js/mods/plain/main.js'] },

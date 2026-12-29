@@ -32,7 +32,7 @@ local function game(tMods)
 end
 
 local function mod(sName, fnOnWorld, sNeeds)
-	return { name = sName, version = "0.1.0", needsBEAST = sNeeds or "0.1", onWorld = fnOnWorld }
+	return { name = sName, version = "0.1.0", needsBEAST = sNeeds or "1.0", onWorld = fnOnWorld }
 end
 
 local function transition(sOld, sNew, nLoading)
@@ -165,7 +165,7 @@ game({ mod("Bad", "not a function"), mod("Watcher", watcher("Watcher")) })
 check(G.logHas("skipped mod Bad: onWorld is a string, not a function"), "a mod with a bad onWorld is skipped")
 
 local tWhere = {}
-game({ { name = "Ticker", version = "0.1.0", needsBEAST = "0.1", tick = { fn = function(_, s) tWhere[#tWhere + 1] = s end } } })
+game({ { name = "Ticker", version = "0.1.0", needsBEAST = "1.0", tick = { fn = function(_, s) tWhere[#tWhere + 1] = s end } } })
 G.advance(1)
 transition("introsequence", "startscreenglobe")
 transition("startscreenglobe", "franchise", 1)
@@ -182,10 +182,10 @@ check(nRequires == 0, "world events and ticks call require " .. nRequires .. " t
 
 local tOrder = {}
 game({
-	{ name = "ParkTicker", version = "0.1.0", needsBEAST = "0.1",
+	{ name = "ParkTicker", version = "0.1.0", needsBEAST = "1.0",
 		tick = { fn = function(_, s) tOrder[#tOrder + 1] = "tick:" .. s end, where = "park" },
 		onWorld = function(sEvent) tOrder[#tOrder + 1] = "ev:" .. sEvent end },
-	{ name = "AnyTicker", version = "0.1.0", needsBEAST = "0.1",
+	{ name = "AnyTicker", version = "0.1.0", needsBEAST = "1.0",
 		tick = { fn = function(_, s) tOrder[#tOrder + 1] = "any:" .. s end, where = "any" } },
 })
 transition("introsequence", "startscreenglobe")

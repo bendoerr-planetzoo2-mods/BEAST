@@ -44,7 +44,7 @@ local BEASTEntry = {
 		fnAdd({
 			name = "BEASTConsole",
 			version = VERSION,
-			needsBEAST = "0.1",
+			needsBEAST = "1.0",
 			overlay = "BEASTConsole/UI/BEASTConsoleUI",
 			hub = { scripts = { "js/mods/beastconsole/console.js" } },
 			onPage = onPage,

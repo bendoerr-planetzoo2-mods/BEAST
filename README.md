@@ -37,13 +37,11 @@
 > [!CAUTION]
 > **Compatibility:** Mods that add, remove or change parts of the game's interface aren't compatible with BEAST, or usually with each other, unless they're built to be. Each one takes over a whole game screen, so only one can have it. That's the problem BEAST was built to fix. If you install one anyway, the mods that use BEAST stay off on that screen.
 
-> [!NOTE]
-> There's no download yet. BEAST 0.1 works in the game, but it hasn't been released.
-
-1. Close the game.
-2. Open the game's folder. In Steam, right-click Planet Zoo 2, then **Manage** > **Browse local files**.
-3. Put the `BEAST` folder in `Win64\ovldata`. Put the mods that need it in the same place.
-4. Start the game. The line at the bottom left of the main menu names the mods that loaded.
+1. Download the `BEAST` zip from the [latest release](https://github.com/bendoerr-planetzoo2-mods/BEAST/releases/latest) and unzip it. You don't need `BEASTDebug` or `BEASTConsole` to play.
+2. Close the game.
+3. Open the game's folder. In Steam, right-click Planet Zoo 2, then **Manage** > **Browse local files**.
+4. Put the `BEAST` folder in `Win64\ovldata`. Put the mods that need it in the same place.
+5. Start the game. The line at the bottom left of the main menu names the mods that loaded.
 
 **Updating?** Replace the old `BEAST` folder with the new one. Don't keep both.
 
@@ -68,9 +66,6 @@ BEAST lets your mod share the game's screens and code with everyone else's. You 
 
 [How it works](#how-it-works) · [Your first mod](#your-first-mod) · [What you can do](#what-you-can-do) · [Developer tools](#developer-tools) · [Build from source](#build-from-source) · [Read more](#read-more)
 
-> [!WARNING]
-> BEAST is at 0.1. Expect parts of it to change before 1.0.
-
 ## How it works
 
 A Planet Zoo 2 mod normally gets onto a game screen by replacing the whole page with its own copy. Two mods that want the same screen can't both have it: only the last one to load shows up. BEAST replaces the page once, then gives every mod its place on it.
@@ -83,7 +78,7 @@ It does the same for the game's Lua, where mods would otherwise wrap the same fu
 
 - **Load order doesn't matter.** BEAST collects every mod first, then loads them.
 - **Errors stay contained.** BEAST catches each mod's errors. If part of a mod keeps failing, BEAST switches that part off and the others carry on.
-- **Versions are checked.** Say which BEAST you need. A mod for 0.1 runs on any later 0.x, but not on 1.0.
+- **Versions are checked.** Say which BEAST you need. A mod for 1.0 runs on any later 1.x, but not on 2.0.
 - **Page-replacing mods aren't supported.** If a mod takes a screen itself, BEAST's mods are off on that screen, and BEAST tells the player.
 
 ## Your first mod
@@ -111,7 +106,7 @@ local BEASTEntry = {
         add({
             name       = "HelloZoo",
             version    = "0.1.0",
-            needsBEAST = "0.1",
+            needsBEAST = "1.0",
             overlay    = "HelloZoo/UI/HelloZooUI",
             hub        = { scripts = { "js/mods/hellozoo/hub.js" } },
         })

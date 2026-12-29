@@ -48,7 +48,7 @@ local Entry = {
 		fnAdd({
 			name = "ParkTick",
 			version = VERSION,
-			needsBEAST = "0.1",
+			needsBEAST = "1.0",
 			tick = { fn = tick, where = "park", budgetMs = 0.25 },
 			onWorld = onWorld,
 		})

@@ -8,7 +8,7 @@ local nHooked = 0
 local function packs()
 	nOnPage, nHooked = 0, 0
 	local Pack = G.modPack(function(fnAdd)
-		fnAdd({ name = "AlphaMod", version = "0.1.0", needsBEAST = "0.1", overlay = "AlphaMod/UI/AlphaModUI",
+		fnAdd({ name = "AlphaMod", version = "0.1.0", needsBEAST = "1.0", overlay = "AlphaMod/UI/AlphaModUI",
 			hub = { scripts = { "js/mods/alpha/hub.js" } }, park = { scripts = { "js/mods/alpha/park.js" } },
 			onPage = function() nOnPage = nOnPage + 1 end })
 	end)
@@ -142,7 +142,7 @@ FailSafe = require("BEAST.FailSafe")
 oHub = open("UI.Controllers.FrontEndUI", HUB, "FrontEnd")
 oHub:_Ready()
 G.advance(30)
-oHub.tListeners.BEAST_Report[1]("BEAST\tstarted\tbeast.js 0.1.0 on the hub page: 1 mods via push")
+oHub.tListeners.BEAST_Report[1]("BEAST\tstarted\tbeast.js 1.0.0 on the hub page: 1 mods via push")
 check(G.logHas("beast.js started on the hub page 30 frames and 0.50 s after its list (stage e needs 600 frames and 20 s)"), "the log says how long beast.js took to start, in frames and seconds")
 G.advance(FailSafe.E_ADVANCES + FailSafe.E_SECONDS * 60 + 10)
 check(not FailSafe.ModsOff() and #G.tDialogs == 0 and next(FailSafe.State().tWatch) == nil, "once beast.js has started, BEAST stops watching and shows no notice")

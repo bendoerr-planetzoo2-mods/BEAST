@@ -17,7 +17,7 @@
 --                see BEAST.ModPages, BEAST.Tick, BEAST.World, BEAST.Store and BEAST.Settings
 -- add() returns the mod's handle, or nil if the mod was skipped. The log says why.
 --
--- Versions are strings such as "0.1.0": one to three whole numbers joined by dots. Missing ones
+-- Versions are strings such as "1.0.0": one to three whole numbers joined by dots. Missing ones
 -- count as 0. A mod loads if BEAST's version has the same first number as its needsBEAST, and
 -- isn't older.
 
@@ -33,7 +33,7 @@ local table    = global.table
 
 local Core = module(...)
 
-local VERSION  = "0.1.0"
+local VERSION  = "1.0.0"
 local NAME_MAX = 40
 local FIELDS   = { name = true, version = true, needsBEAST = true, overlay = true, hub = true, park = true, onPage = true, tick = true, onWorld = true, store = true, settings = true, pages = true }
 local PAGE_FIELDS = { css = true, scripts = true }
@@ -58,7 +58,7 @@ local need = global.require("BEAST.Modules").Loader()
 -- numbers compare exactly.
 local function parseVersion(v)
 	if type(v) ~= "string" then
-		return nil, "is a " .. type(v) .. ", not a string such as \"0.1\""
+		return nil, "is a " .. type(v) .. ", not a string such as \"1.0\""
 	end
 	if #v > 40 or not (string.find(v, "^%d+$") or string.find(v, "^%d+%.%d+$") or string.find(v, "^%d+%.%d+%.%d+$")) then
 		return nil, "\"" .. string.sub(v, 1, 40) .. "\" is not one to three whole numbers joined by dots"
@@ -97,7 +97,7 @@ local function versionText(t)
 	return table.concat(t, ".")
 end
 
--- The full form of a version ("0.1" gives "0.1.0"), or nil and the reason
+-- The full form of a version ("1.0" gives "1.0.0"), or nil and the reason
 Core.ParseVersion = function(v)
 	local t, sWhy = parseVersion(v)
 	if t == nil then

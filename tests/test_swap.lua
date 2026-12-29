@@ -6,15 +6,15 @@ local tPageCalls = {}
 
 local function packs()
 	G.addPack("AlphaMod", G.modPack(function(fnAdd)
-		fnAdd({ name = "AlphaMod", version = "0.1.0", needsBEAST = "0.1", overlay = "AlphaMod/UI/AlphaModUI",
+		fnAdd({ name = "AlphaMod", version = "0.1.0", needsBEAST = "1.0", overlay = "AlphaMod/UI/AlphaModUI",
 			hub = { css = { "css/mods/alpha.css" }, scripts = { "js/mods/alpha/hub.js" } },
 			park = { scripts = { "js/mods/alpha/park.js" } },
 			onPage = function(oView, sWhere) tPageCalls[#tPageCalls + 1] = "Alpha:" .. sWhere end })
 	end))
 	G.addPack("ZuluMod", G.modPack(function(fnAdd)
-		fnAdd({ name = "ZuluMod", version = "0.2", needsBEAST = "0.1", park = { scripts = { "js/mods/zulu/park.js" } },
+		fnAdd({ name = "ZuluMod", version = "0.2", needsBEAST = "1.0", park = { scripts = { "js/mods/zulu/park.js" } },
 			onPage = function() error("zulu onPage broken") end })
-		fnAdd({ name = "GoneMod", version = "0.1", needsBEAST = "0.1", overlay = "ZuluMod/UI/ZuluModUI", hub = { scripts = { "js/mods/gone/a.js" } } })
+		fnAdd({ name = "GoneMod", version = "0.1", needsBEAST = "1.0", overlay = "ZuluMod/UI/ZuluModUI", hub = { scripts = { "js/mods/gone/a.js" } } })
 	end))
 	G.tOverlayRules.ZuluModUI = { bLoadThrows = true }
 end
@@ -74,7 +74,7 @@ oHub.tOnReadyCallbacks[1] = (function(fn) return function() tOrder[#tOrder + 1] 
 oHub:_Ready()
 check(table.concat(tOrder, ",") == "BEAST,game", "when the page is ready, BEAST's work runs before the game's: " .. table.concat(tOrder, ","))
 local tLists = sent(oHub, "BEAST_List")
-check(#tLists == 1 and tLists[1].where == "hub" and tLists[1].via == "push" and tLists[1].beast == "0.1.0", "the page gets the list once")
+check(#tLists == 1 and tLists[1].where == "hub" and tLists[1].via == "push" and tLists[1].beast == "1.0.0", "the page gets the list once")
 check(names(tLists[1]) == "AlphaMod", "the hub page lists the mods with hub files (" .. names(tLists[1]) .. ")")
 local m = tLists[1].mods[1]
 check(m.version == "0.1.0" and m.css[1] == "css/mods/alpha.css" and m.scripts[1] == "js/mods/alpha/hub.js", "a mod's entry has its version, css and scripts")
@@ -186,7 +186,7 @@ check(#oHub.tListeners.BEAST_Report == 1, "each page has one BEAST_Report listen
 local fnReport = oHub.tListeners.BEAST_Report[1]
 W = require("BEAST.Swap").State()
 check(not W.tStarted[oHub], "beast.js hasn't started yet")
-fnReport("BEAST\tstarted\tbeast.js 0.1.0 on the hub page: 1 mods via push")
+fnReport("BEAST\tstarted\tbeast.js 1.0.0 on the hub page: 1 mods via push")
 fnReport("AlphaMod\tloaded\t0.1.0: 2 files in 3.0 ms")
 fnReport("ZuluMod\tfail\tjs/mods/zulu/park.js: SyntaxError")
 fnReport("no tabs at all")
@@ -262,7 +262,7 @@ G.start({ "AlphaMod", "BEAST", "ZuluMod" })
 oHub = open(controller("UI.Controllers.FrontEndUI"), HUB)
 oHub:_Ready()
 fnReport = oHub.tListeners.BEAST_Report[1]
-fnReport("BEAST\tstarted\tbeast.js 0.1.0")
+fnReport("BEAST\tstarted\tbeast.js 1.0.0")
 G.advance(600)
 fnReport("BEAST\ttiming\twindow=10000 passes=600 passMs=2.400 passMax=0.200 scans=20 scanMs=0.600 scanMax=0.300 calls=10 callMs=0.600 reattach=5000 reattachMs=-1")
 check(G.logHas("page work on the hub page: 0.005 ms a game frame over 600 game frames (passes 2.4 ms, scans 0.6 ms, of which mod calls 0.6 ms; re-attaches not timed); worst pass 0.2 ms, worst scan 0.3 ms; 5000 re-attaches; 600 passes and 20 scans"),

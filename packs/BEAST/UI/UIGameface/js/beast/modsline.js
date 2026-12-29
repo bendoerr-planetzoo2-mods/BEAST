@@ -1,4 +1,4 @@
-// The line on the hub page that lists the loaded mods: "BEAST 0.1: GeneLensMaster 0.2, ...".
+// The line on the hub page that lists the loaded mods: "BEAST 1.0: GeneLensMaster 0.2, ...".
 //
 // It sits just above the game's Build label, and shows only while that label does, because the hub page is also
 // drawn behind other screens and over a park. If the label isn't found within FALLBACK_MS, for example because

@@ -13,7 +13,7 @@ local tHeard = {}
 
 local function mod(sName, tSettings, fnAfter)
 	return G.modPack(function(fnAdd)
-		local h = fnAdd({ name = sName, version = "0.1.0", needsBEAST = "0.1", settings = tSettings,
+		local h = fnAdd({ name = sName, version = "0.1.0", needsBEAST = "1.0", settings = tSettings,
 			hub = { scripts = { "js/mods/x/x.js" } } })
 		tHandles[sName] = h
 		if fnAfter then
@@ -142,7 +142,7 @@ check(#tHeard == 0 and Settings.Get("Tcm", "bargainPct") == 60, "while mods are 
 
 local tLate = {}
 Settings = game({ { "Late", G.modPack(function(fnAdd)
-	local hh = fnAdd({ name = "Late", version = "0.1.0", needsBEAST = "0.1", settings = FIELDS })
+	local hh = fnAdd({ name = "Late", version = "0.1.0", needsBEAST = "1.0", settings = FIELDS })
 	tLate.h = hh
 	hh.settings.OnChange(function(k) tHeard[#tHeard + 1] = k end)
 	error("throws after registering")

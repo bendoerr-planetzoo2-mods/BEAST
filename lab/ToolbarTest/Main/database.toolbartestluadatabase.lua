@@ -9,7 +9,7 @@ local Entry = {
 		fnAdd({
 			name = "ToolbarTest",
 			version = "0.1.0",
-			needsBEAST = "0.1",
+			needsBEAST = "1.0",
 			overlay = "ToolbarTest/UI/ToolbarTestUI",
 			park = { scripts = { "js/mods/toolbartest/park.js" } },
 		})

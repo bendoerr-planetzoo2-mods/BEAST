@@ -1,7 +1,8 @@
 # Builds the packs on Windows and publishes them as a GitHub release.
 #   none     build only (pull requests)
 #   test     pre-release v<version>.<yymmddhhmmss>, from a push to main
-#   release  release v<version> with notes, from a pushed tag
+#   release  release v<version> with notes, from a pushed tag. The notes list the commits since the last
+#            release, unless the calling repo has its own in docs/release-notes/v<version>.md
 #   preview  everything a release does except publishing; notes go to the run summary
 # BEAST files come from this workflow's own commit, so the workflow and the builder always match.
 # If a pack has native/*.pas, the calling repo tests the DLLs in tests/test_native.py, given the build folder.
@@ -315,7 +316,10 @@ jobs:
         if: inputs.mode == 'release' || inputs.mode == 'preview'
         env:
           CHANGELOG: ${{ steps.changelog.outputs.changelog }}
+          TAG: ${{ inputs.tag }}
         run: |
+          own="docs/release-notes/$TAG.md"
+          if [ -f "$own" ]; then CHANGELOG=$(cat "$own"); fi
           printf '%s\n\n' "$CHANGELOG" > notes.md
           python3 beast/tools/release_pack.py notes --build-json dist/build.json --footer >> notes.md
       - name: Show the notes
