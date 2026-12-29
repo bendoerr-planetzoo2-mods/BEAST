@@ -217,7 +217,7 @@ local Entry = {
 		M.hHandle = fnAdd({
 			name = CONFIG.sName,
 			version = VERSION,
-			needsBEAST = "0.1",
+			needsBEAST = "1.0",
 			-- the default budget: at 0.05 ms, a GC step inside the tick's pcall
 			-- could switch it off mid-run and look like a world problem
 			tick = { fn = tick, where = "any", budgetMs = 0.25 },

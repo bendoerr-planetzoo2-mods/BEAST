@@ -33,7 +33,7 @@
 // The mods load from a timer and not in the BEAST_List handler, because triggers sent from inside a handler were
 // lost.
 
-export const VERSION = '0.1.0';
+export const VERSION = '1.0.0';
 export const ASK_MS = 250;        // how often to ask Lua for the mod list, until it arrives
 export const GIVE_UP_MS = 30000;  // when to stop asking. The list can still arrive
 export const LOAD_MS = 10000;     // how long a script may take to load, and then how long its start(mod) may take
@@ -51,7 +51,7 @@ const FIELD_MAX = 400;
 
 function shortVersion(v) {
     const s = String(v == null ? '?' : v);
-    const t = s.replace(/(\.0)+$/, '');
+    const t = s.replace(/^(\d+\.\d+)(\.0)+$/, '$1');
     return t === '' || t === '0' ? s : t;
 }
 

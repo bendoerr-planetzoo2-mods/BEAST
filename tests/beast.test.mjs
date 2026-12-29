@@ -61,7 +61,7 @@ function fakePage(scripts = {}, extra = {}) {
 }
 
 const LIST = {
-    where: 'hub', via: 'push', beast: '0.1.0',
+    where: 'hub', via: 'push', beast: '1.0.0',
     mods: [
         { name: 'AlphaMod', version: '0.1.0', css: ['css/mods/alpha.css'], scripts: ['js/mods/alpha/a.js', 'js/mods/alpha/b.js'] },
         { name: 'ZuluMod', version: '0.2.0', css: [], scripts: ['js/mods/zulu/z.js'] },
@@ -200,14 +200,14 @@ test('the hub page shows a line with the loaded, failed and skipped mods', async
     f.deliver('BEAST_List', { ...LIST, skipped: [{ name: 'GoneMod', why: 'its overlay Gone/UI/GoneUI failed: LoadOverlay failed: no such overlay Gone/UI/GoneUI' }] });
     await f.advance(ASK_MS + 50);
     assert.equal(f.lines.length, 1);
-    assert.equal(f.lines[0][0], 'BEAST 0.1: AlphaMod 0.1, ZuluMod 0.2 (failed), GoneMod (skipped: its overlay Gone/UI/GoneUI failed: LoadOverlay failed: no...)');
+    assert.equal(f.lines[0][0], 'BEAST 1.0: AlphaMod 0.1, ZuluMod 0.2 (failed), GoneMod (skipped: its overlay Gone/UI/GoneUI failed: LoadOverlay failed: no...)');
     assert.equal(f.lines[0][1], LINE_MS);
     const g = fakePage();
     g.p.start();
     g.deliver('BEAST_List', { ...LIST, where: 'park' });
     await g.advance(ASK_MS + 50);
     assert.equal(g.lines.length, 0, 'the park page has no such line');
-    assert.equal(modsLine({ beast: '1.0.0', mods: [], skipped: [] }, new Map()), 'BEAST 1: no mods');
+    assert.equal(modsLine({ beast: '1.0.0', mods: [], skipped: [] }, new Map()), 'BEAST 1.0: no mods');
     assert.equal(modsLine({ beast: '0.10.0', mods: [{ name: 'A', version: '2.3.1' }], skipped: [] }, new Map()), 'BEAST 0.10: A 2.3.1');
 });
 
@@ -229,7 +229,7 @@ test("the line with the loaded mods shows while the game's Build label does, or 
     const env = { document: doc, now: () => now, setInterval: fn => { timers.push(fn); return timers.length; }, clearInterval: () => { timers.length = 0; }, setTimeout: (fn, n) => { timers.push(() => { if (now >= n) fn(); }); } };
     const tick = () => timers.slice().forEach(fn => fn());
     const line = createModsLine(env);
-    line.show('BEAST 0.1: ThirdTest 0.1');
+    line.show('BEAST 1.0: ThirdTest 0.1');
     assert.equal(line.state().shown, false, 'hidden while there is no label yet');
     label = { classList: { contains: c => c === 'hidden' && label.hidden }, hidden: false };
     tick();
@@ -244,7 +244,7 @@ test("the line with the loaded mods shows while the game's Build label does, or 
     label = null;
     const line2 = createModsLine({ ...env, setInterval: fn => { timers.push(fn); return 1; } });
     timers.length = 0;
-    line2.show('BEAST 0.1: no mods');
+    line2.show('BEAST 1.0: no mods');
     now = FALLBACK_MS;
     tick();
     assert.equal(line2.state().fellBack, true);
@@ -262,7 +262,7 @@ test("each script's start(mod) runs once, with the mod's page handle and store",
     f.p.start();
     f.deliver('BEAST_Store', { mod: 'Paged', ready: true, text: '{"dim"=true}' });
     f.deliver('BEAST_List', {
-        where: 'hub', via: 'push', beast: '0.1.0',
+        where: 'hub', via: 'push', beast: '1.0.0',
         mods: [
             { name: 'Paged', version: '0.2.0', css: [], scripts: ['js/mods/paged/main.js'], store: true },
             { name: 'Plain', version: '0.1.0', css: [], scripts: ['js/mods/plain/main.js'], store: false },
@@ -344,7 +344,7 @@ test('on the hub page, only a mod that declared pages gets mod.pages', async () 
     });
     f.p.start();
     f.deliver('BEAST_List', {
-        where: 'hub', via: 'push', beast: '0.1.0',
+        where: 'hub', via: 'push', beast: '1.0.0',
         mods: [
             { name: 'Tcm', version: '0.1.0', css: [], scripts: ['js/mods/tcm/hub.js'], pages: { 1: { name: 'SalesDesk', title: 'Sales' } } },
             { name: 'Plain', version: '0.1.0', css: [], scripts: ['js/mods/plain/hub.js'] },
@@ -357,7 +357,7 @@ test('on the hub page, only a mod that declared pages gets mod.pages', async () 
     assert.equal(f.p.page().shownPage, null);
     const park = fakePage({ 'js/mods/tcm/park.js': { ms: 5, module: { start: mod => { calls.push(mod); } } } });
     park.p.start();
-    park.deliver('BEAST_List', { where: 'park', via: 'push', beast: '0.1.0',
+    park.deliver('BEAST_List', { where: 'park', via: 'push', beast: '1.0.0',
         mods: [{ name: 'Tcm', version: '0.1.0', css: [], scripts: ['js/mods/tcm/park.js'], pages: [{ name: 'SalesDesk', title: 'Sales' }] }] });
     await park.advance(ASK_MS + 50);
     assert.equal(calls[2].pages, null, 'no pages on the park page');
@@ -367,7 +367,7 @@ test("on the park page, mod.pages has the mod's park pages but not its hub pages
     const calls = [];
     const park = fakePage({ 'js/mods/zbm/park.js': { ms: 5, module: { start: mod => { calls.push(mod); } } } });
     park.p.start();
-    park.deliver('BEAST_List', { where: 'park', via: 'push', beast: '0.1.0',
+    park.deliver('BEAST_List', { where: 'park', via: 'push', beast: '1.0.0',
         mods: [{ name: 'Zbm', version: '0.1.0', css: [], scripts: ['js/mods/zbm/park.js'],
             pages: [{ name: 'Main', title: 'Zoo Breeding Master', where: 'park' }, { name: 'Desk', title: 'Hub', where: 'hub' }] }] });
     await park.advance(ASK_MS + 50);
@@ -399,7 +399,7 @@ test('when the park closes, its open page closes with the reason "world"', async
     let mod = null;
     const park = fakePage({ 'js/mods/zbm/park.js': { ms: 5, module: { start: m => { mod = m; } } } }, { document: pageDoc() });
     park.p.start();
-    park.deliver('BEAST_List', { where: 'park', via: 'push', beast: '0.1.0',
+    park.deliver('BEAST_List', { where: 'park', via: 'push', beast: '1.0.0',
         mods: [{ name: 'Zbm', version: '0.1.0', css: [], scripts: ['js/mods/zbm/park.js'], pages: [{ name: 'Main', title: 'ZBM', where: 'park' }] }] });
     await park.advance(ASK_MS + 50);
     const page = mod.pages.get('Main');

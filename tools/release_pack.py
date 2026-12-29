@@ -149,8 +149,8 @@ def build_dist(build_dir, dest, srcs, main_pack, mode, commit, committed, beast,
 def needs_beast(build):
     """Return the paragraph a mod's notes carry, or None for BEAST's own notes.
 
-    Every mod says needsBEAST = "0.1" and every BEAST test build is 0.1.0 in the game,
-    so only the commit tells a player which BEAST build matches.
+    BEAST's test builds have the version of its last release in the game, so only the
+    commit tells a player which BEAST build matches.
     """
     if build["main_pack"] == "BEAST":
         return None

@@ -62,9 +62,9 @@ test('BEAST Debug asks Lua for news only while it is open', () => {
 test('the log shows a page at a time, newest page first, and only newer lines are added', () => {
     const f = fake();
     f.p.open();
-    f.handlers.BEAST_Log({ beast: '0.1.0', seq: 30, dropped: 0, entries: entries(1, 30), packs: ['BEAST'], mods: [] });
+    f.handlers.BEAST_Log({ beast: '1.0.0', seq: 30, dropped: 0, entries: entries(1, 30), packs: ['BEAST'], mods: [] });
     let texts = f.p.root().texts();
-    assert.ok(texts[0].startsWith('BEAST 0.1.0 · BEAST Debug 0.2.2 · 30 log lines'));
+    assert.ok(texts[0].startsWith('BEAST 1.0.0 · BEAST Debug 0.2.2 · 30 log lines'));
     assert.ok(texts.includes(`30  30.00  BEAST: line 30`), 'the newest line is on page 1');
     assert.ok(!texts.includes(`${30 - PAGE_LINES}  ${30 - PAGE_LINES}.00  BEAST: line ${30 - PAGE_LINES}`), 'older lines are on later pages');
     assert.ok(texts.includes('page 1 of 3'));
@@ -83,7 +83,7 @@ test('the log shows a page at a time, newest page first, and only newer lines ar
 test('log levels have colours, packs and mods have their own views, and an empty Lua table works as a list', () => {
     const f = fake();
     f.p.open();
-    f.handlers.BEAST_Log({ beast: '0.1.0', seq: 2, dropped: 0, entries: [...entries(1, 1, 'error'), ...entries(2, 2, 'warn')],
+    f.handlers.BEAST_Log({ beast: '1.0.0', seq: 2, dropped: 0, entries: [...entries(1, 1, 'error'), ...entries(2, 2, 'warn')],
         packs: ['BEAST', 'BEASTDebug', 'Content0'], mods: [{ name: 'GeneLensMaster', version: '0.1.0', status: 'ready', why: '', pages: 'hub loaded' },
             { name: 'Old', version: '', status: 'skipped', why: 'needs BEAST 0.9.0', pages: '' }] });
     const err = f.p.root().find('1  1.00');
@@ -129,7 +129,7 @@ test('Copy BEAST data has its own button, and the Mods view shows each store slo
     assert.ok(f.p.root().find('copied BEAST data (120 characters)'));
     f.fireTimeouts();
     assert.ok(f.p.root().texts().includes('Copy BEAST data'), `the button says Copy BEAST data again after ${COPY_SHOW_MS} ms`);
-    f.handlers.BEAST_Log({ beast: '0.1.0', seq: 0, dropped: 0, entries: [], packs: [],
+    f.handlers.BEAST_Log({ beast: '1.0.0', seq: 0, dropped: 0, entries: [], packs: [],
         mods: [{ name: 'Keeper', version: '0.1.0', status: 'ready', why: '', pages: '', store: 'v1, 13 of 100 characters; at load: empty; 1 sets' }] });
     f.p.root().find('Mods (1)').click();
     assert.ok(f.p.root().texts().includes('Keeper 0.1.0: ready; store: v1, 13 of 100 characters; at load: empty; 1 sets'));

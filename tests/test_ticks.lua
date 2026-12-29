@@ -37,7 +37,7 @@ local function game(tMods)
 end
 
 local function mod(sName, tTick, sNeeds)
-	return { name = sName, version = "0.1.0", needsBEAST = sNeeds or "0.1", tick = tTick }
+	return { name = sName, version = "0.1.0", needsBEAST = sNeeds or "1.0", tick = tTick }
 end
 
 local function countLog(sPlain)

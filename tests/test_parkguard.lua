@@ -7,7 +7,7 @@ local tCalls = {}
 
 local function parkMod()
 	return G.modPack(function(fnAdd)
-		fnAdd({ name = "ParkMod", version = "0.1.0", needsBEAST = "0.1",
+		fnAdd({ name = "ParkMod", version = "0.1.0", needsBEAST = "1.0",
 			tick = { where = "park", fn = function() tCalls[#tCalls + 1] = "park" end } })
 	end)
 end

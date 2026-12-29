@@ -12,7 +12,7 @@ local tHandles = {}
 
 local function mod(sName, tPages, fnAfter, tHub)
 	return G.modPack(function(fnAdd)
-		local h = fnAdd({ name = sName, version = "0.1.0", needsBEAST = "0.1", pages = tPages,
+		local h = fnAdd({ name = sName, version = "0.1.0", needsBEAST = "1.0", pages = tPages,
 			hub = tHub or { scripts = { "js/mods/x/hub.js" } }, park = { scripts = { "js/mods/x/park.js" } } })
 		tHandles[sName] = h
 		if fnAfter then
@@ -166,7 +166,7 @@ check(tHandles.Tcm.page("SalesDesk").Show() == false and #sent(oHub, "BEAST_Page
 
 local tLate = {}
 game({ { "Late", G.modPack(function(fnAdd)
-	local hh = fnAdd({ name = "Late", version = "0.1.0", needsBEAST = "0.1", pages = PAGES, hub = { scripts = { "js/mods/l/hub.js" } } })
+	local hh = fnAdd({ name = "Late", version = "0.1.0", needsBEAST = "1.0", pages = PAGES, hub = { scripts = { "js/mods/l/hub.js" } } })
 	tLate.p = hh.page("SalesDesk")
 	tLate.p.OnEvent(function(s) tOk[#tOk + 1] = s end)
 	error("throws after registering")
@@ -238,7 +238,7 @@ check(count("a page event from the park page for a page no mod declared; dropped
 check(skipped({ { name = "A", title = "A", where = "park" } }, { scripts = { "js/mods/x/hub.js" } }) == "", "a park page with a park script is fine")
 local function noPark(tPages)
 	game({ { "NoPark", G.modPack(function(fnAdd)
-		fnAdd({ name = "NoPark", version = "0.1.0", needsBEAST = "0.1", pages = tPages, hub = { scripts = { "js/mods/n/hub.js" } } })
+		fnAdd({ name = "NoPark", version = "0.1.0", needsBEAST = "1.0", pages = tPages, hub = { scripts = { "js/mods/n/hub.js" } } })
 	end) } })
 	return skipWhy("NoPark")
 end

@@ -10,7 +10,7 @@ local Entry = {
 		fnAdd({
 			name = "PanelHookTest",
 			version = "0.1.0",
-			needsBEAST = "0.1",
+			needsBEAST = "1.0",
 			overlay = "PanelHookTest/UI/PanelHookTestUI",
 			hub = { scripts = { "js/mods/panelhooktest/hub.js" } },
 		})

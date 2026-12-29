@@ -264,7 +264,7 @@ local BEASTEntry = {
 		fnAdd({
 			name = "BEASTDebug",
 			version = VERSION,
-			needsBEAST = "0.1",
+			needsBEAST = "1.0",
 			overlay = "BEASTDebug/UI/BEASTDebugUI",
 			-- The hub page stays drawn over a park, so the panel works there too
 			hub = { scripts = { "js/mods/beastdebug/panel.js" } },

@@ -355,7 +355,8 @@ class Notes(unittest.TestCase):
 
     def test_only_the_main_pack_is_for_players(self):
         build = notes_build("BEAST")
-        build["packs"] += [{**build["packs"][0], "name": name} for name in ("BEASTDebug", "BEASTConsole")]
+        debug, console = ({**build["packs"][0], "name": name} for name in ("BEASTDebug", "BEASTConsole"))
+        build["packs"] = [debug, build["packs"][0], console]
         want = install("BEAST") + " You don't need `BEASTDebug` or `BEASTConsole` to play: they're for making mods."
         self.assertEqual(rp.render_test_notes(build, self.PR).split("\n\n")[1], f"**Install:** {want}")
         self.assertEqual(rp.render_release_footer(build).split("\n\n")[1], f"C{want[1:]}")

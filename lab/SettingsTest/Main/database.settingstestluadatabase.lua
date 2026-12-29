@@ -24,7 +24,7 @@ local Entry = {
 		local handle = fnAdd({
 			name = "SettingsTest",
 			version = VERSION,
-			needsBEAST = "0.1",
+			needsBEAST = "1.0",
 			settings = {
 				{ key = "mode", type = "choice", options = { "calm", "busy" }, default = "calm", help = "A choice" },
 				{ key = "level", type = "number", default = 3, min = 1, max = 9, help = "A number from 1 to 9" },

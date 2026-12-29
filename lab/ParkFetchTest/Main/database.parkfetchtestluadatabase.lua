@@ -9,7 +9,7 @@ local Entry = {
 		fnAdd({
 			name = "ParkFetchTest",
 			version = "0.1.0",
-			needsBEAST = "0.1",
+			needsBEAST = "1.0",
 			overlay = "ParkFetchTest/UI/ParkFetchTestUI",
 			park = { scripts = { "js/mods/parkfetchtest/park.js" } },
 		})
