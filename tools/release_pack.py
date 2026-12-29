@@ -31,7 +31,6 @@ TEST_TAG = re.compile(r"^v\d+\.\d+\.\d+\.\d+$")
 MODES = ("none", "test", "release", "preview")
 STAMPED = ("none", "test")
 ZIP_TIME = (1980, 1, 1, 0, 0, 0)
-INSTALL = "close the game, then put the folder from each zip in the game's `Win64\\ovldata` folder."
 BEAST_RELEASES = "https://github.com/bendoerr-planetzoo2-mods/BEAST/releases"
 
 
@@ -160,6 +159,14 @@ def needs_beast(build):
             f"BEAST at `{short}`, so BEAST's test build of `{short}` is the one that matches.")
 
 
+def install(build):
+    """Return the install line. Only the main pack is for players."""
+    main = next(p for p in build["packs"] if p["name"] == build["main_pack"])
+    others = [f"`{p['name']}`" for p in build["packs"] if p is not main]
+    line = f"close the game, then put the `{main['name']}` folder from `{main['zip']}` in the game's `Win64\\ovldata` folder."
+    return line + (f" You don't need {' or '.join(others)} to play: they're for making mods." if others else "")
+
+
 def dll_note(build):
     """Return the paragraph that names the DLLs in the zips, or None."""
     names = [f"`{name}`" for p in build["packs"] for name, _ in p["files"] if name.endswith(".dll")]
@@ -186,15 +193,16 @@ def render_test_notes(build, pr):
     first = f"Test build of `{build['commit'][:7]}` {source}. It has not been tried in the game."
     beast = needs_beast(build)
     dll = dll_note(build)
-    head = [first] + ([beast] if beast else []) + [f"**Install:** {INSTALL}"] + ([dll] if dll else [])
+    head = [first] + ([beast] if beast else []) + [f"**Install:** {install(build)}"] + ([dll] if dll else [])
     return "\n\n".join(head) + "\n\n" + downloads(build)
 
 
 def render_release_footer(build):
-    """Return the part of a release's notes after the changelog."""
+    """Return the part of a release's notes after the changelog, or after the notes written by hand."""
     beast = needs_beast(build)
     dll = dll_note(build)
-    head = ["## Install"] + ([beast] if beast else []) + [INSTALL[0].upper() + INSTALL[1:]] + ([dll] if dll else [])
+    how = install(build)
+    head = ["## Install"] + ([beast] if beast else []) + [how[0].upper() + how[1:]] + ([dll] if dll else [])
     return "\n\n".join(head) + "\n\n" + downloads(build)
 
 

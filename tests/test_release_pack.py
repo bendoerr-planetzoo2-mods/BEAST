@@ -321,7 +321,10 @@ def notes_build(pack):
                        "files": [[f"{pack}/Main.ovl", E]]}]}
 
 
-INSTALL = "close the game, then put the folder from each zip in the game's `Win64\\ovldata` folder."
+def install(pack):
+    return f"close the game, then put the `{pack}` folder from `{pack}-0.1.0.{STAMP}.zip` in the game's `Win64\\ovldata` folder."
+
+
 NEEDS_BEAST = ("**Needs BEAST.** Install BEAST first, from <https://github.com/bendoerr-planetzoo2-mods/BEAST/releases>. "
                "This build was made with BEAST at `bbbbbbb`, so BEAST's test build of `bbbbbbb` is the one that matches.")
 
@@ -339,7 +342,7 @@ class Notes(unittest.TestCase):
     def test_test_notes_exact(self):
         want = ("Test build of `aaaaaaa` from main, pull request #12: \u2728 Add a thing. "
                 "It has not been tried in the game.\n\n"
-                f"**Install:** {INSTALL}\n\n" + tables("BEAST"))
+                f"**Install:** {install('BEAST')}\n\n" + tables("BEAST"))
         self.assertEqual(rp.render_test_notes(notes_build("BEAST"), self.PR), want)
 
     def test_test_notes_without_pr(self):
@@ -347,8 +350,15 @@ class Notes(unittest.TestCase):
         self.assertEqual(got.split("\n")[0], "Test build of `aaaaaaa` from main. It has not been tried in the game.")
 
     def test_release_footer(self):
-        want = f"## Install\n\n{INSTALL[0].upper()}{INSTALL[1:]}\n\n" + tables("BEAST")
+        want = f"## Install\n\nC{install('BEAST')[1:]}\n\n" + tables("BEAST")
         self.assertEqual(rp.render_release_footer(notes_build("BEAST")), want)
+
+    def test_only_the_main_pack_is_for_players(self):
+        build = notes_build("BEAST")
+        build["packs"] += [{**build["packs"][0], "name": name} for name in ("BEASTDebug", "BEASTConsole")]
+        want = install("BEAST") + " You don't need `BEASTDebug` or `BEASTConsole` to play: they're for making mods."
+        self.assertEqual(rp.render_test_notes(build, self.PR).split("\n\n")[1], f"**Install:** {want}")
+        self.assertEqual(rp.render_release_footer(build).split("\n\n")[1], f"C{want[1:]}")
 
     def test_a_dll_is_named(self):
         build = notes_build("GeneLensMaster")
@@ -366,9 +376,9 @@ class Notes(unittest.TestCase):
         mod = notes_build("ZooBreedingMaster")
         test = rp.render_test_notes(mod, self.PR).split("\n\n")
         self.assertEqual(test[1], NEEDS_BEAST)
-        self.assertEqual(test[2], f"**Install:** {INSTALL}")
+        self.assertEqual(test[2], f"**Install:** {install('ZooBreedingMaster')}")
         footer = rp.render_release_footer(mod).split("\n\n")
-        self.assertEqual(footer[:3], ["## Install", NEEDS_BEAST, f"{INSTALL[0].upper()}{INSTALL[1:]}"])
+        self.assertEqual(footer[:3], ["## Install", NEEDS_BEAST, f"C{install('ZooBreedingMaster')[1:]}"])
         self.assertNotIn("Needs BEAST", rp.render_test_notes(notes_build("BEAST"), self.PR))
         self.assertNotIn("Needs BEAST", rp.render_release_footer(notes_build("BEAST")))
 

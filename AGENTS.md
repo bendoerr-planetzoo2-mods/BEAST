@@ -1,6 +1,6 @@
 # Agent guide: BEAST
 
-Read this first. Updated: 2026-12-27.
+Read this first. Updated: 2026-12-29.
 
 ## 1. Bottom line
 
@@ -75,6 +75,6 @@ Read this first. Updated: 2026-12-27.
 | Test the update check | `<venv python> tests\test_check_game_update.py` |
 | Test the pack build (bare-global check, DLL step) | `<venv python> tests\test_build_pack.py C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools\modules\formats\utils\luadec\luac.exe` |
 | Test the release packager | `<venv python> tests\test_release_pack.py` |
-| Cut a release | 1. Bump `VERSION` in `packs/BEAST/Main/beast.core.lua` in a pull request and merge it. 2. Preview: `gh workflow run release.yml -f tag=vX.Y.Z`, then read the run summary. 3. The owner pushes the tag on `main`: `git fetch origin && git tag vX.Y.Z origin/main && git push origin vX.Y.Z` |
+| Cut a release | 1. Bump `VERSION` in `packs/BEAST/Main/beast.core.lua` in a pull request and merge it. The notes list the commits since the last release; to write them by hand, add `docs/release-notes/vX.Y.Z.md`. 2. Preview: `gh workflow run release.yml -f tag=vX.Y.Z`, then read the run summary. 3. The owner pushes the tag on `main`: `git fetch origin && git tag vX.Y.Z origin/main && git push origin vX.Y.Z` |
 
 4.1. CI (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: every tracked Lua file compiled with `luac5.3 -p`, every `tests/test_*.lua` with Lua 5.3, the page tests on Node 22 and 24, `tests/test_build_pack.py` with `luac5.3`, `tests/test_check_game_update.py` and `tests/test_release_pack.py`. It needs no game files. When those pass, it builds the shipped packs on Windows (`.github/workflows/pack.yml`). For a mod with `native/*.pas` that workflow also installs Free Pascal 3.2.2 and runs the mod's own `tests/test_native.py` on the DLL. A push to `main` publishes them as a pre-release, `v<version>.<yymmddhhmmss>`; the version in the game does not change. A pushed tag `vX.Y.Z` publishes a release with notes (`.github/workflows/release.yml`), but only once CI has passed on the tagged commit; it waits up to 20 minutes for a run still going. Dependabot keeps the action pins current (`.github/dependabot.yml`, 14-day cooldown).
