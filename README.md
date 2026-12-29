@@ -56,6 +56,10 @@
 - **A message says BEAST's mods are off.** The game was probably updated, or another mod has replaced the same screen. You can keep playing with the game's own screens.
 - **Found a bug in BEAST?** You can also [open an issue](https://github.com/bendoerr-planetzoo2-mods/BEAST/issues) or talk to me on [Discord](https://discord.gg/xZvnJqwAX9), I'll see the Discord messages long before I see an open GitHub issue.
 
+## Maintenance Commitment
+
+I am committing to maintain BEAST and its four mods for a minimum of 12 months (all of 2027), even if I stop playing. That means I'll make sure they continue to work with each game release, and I'll address issues and help troubleshoot.
+
 That's all you need to play. Everything below is for people who make mods.
 
 ---
