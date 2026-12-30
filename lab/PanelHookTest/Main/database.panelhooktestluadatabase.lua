@@ -9,8 +9,8 @@ local Entry = {
 	AddBEASTMod = function(fnAdd)
 		fnAdd({
 			name = "PanelHookTest",
-			version = "0.1.0",
-			needsBEAST = "1.0",
+			version = "0.2.0",
+			needsBEAST = "1.1",
 			overlay = "PanelHookTest/UI/PanelHookTestUI",
 			hub = { scripts = { "js/mods/panelhooktest/hub.js" } },
 		})

@@ -33,7 +33,7 @@ local table    = global.table
 
 local Core = module(...)
 
-local VERSION  = "1.0.0"
+local VERSION  = "1.1.0"
 local NAME_MAX = 40
 local FIELDS   = { name = true, version = true, needsBEAST = true, overlay = true, hub = true, park = true, onPage = true, tick = true, onWorld = true, store = true, settings = true, pages = true }
 local PAGE_FIELDS = { css = true, scripts = true }

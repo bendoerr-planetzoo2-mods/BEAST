@@ -42,7 +42,7 @@ for _, e in ipairs(oHub.tSent) do
 	end
 end
 check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST log copied by ThirdTest at ") ~= nil
-	and string.find(sClipboard, "\tinfo\tBEAST\tBEAST 1.0.0 booted", 1, true) ~= nil, "the clipboard has the log, one line for each entry")
+	and string.find(sClipboard, "\tinfo\tBEAST\tBEAST " .. Core.VERSION .. " booted", 1, true) ~= nil, "the clipboard has the log, one line for each entry")
 check(sResult ~= nil and string.find(sResult, "^copied %d+ log lines") ~= nil, "the page is told the copy worked: " .. tostring(sResult))
 
 G.done("test_thirdtest")

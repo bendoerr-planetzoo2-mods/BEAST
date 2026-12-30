@@ -6,7 +6,7 @@ G.reset()
 G.start({ "BEAST", "PanelHookTest" })
 local Core = require("BEAST.Core")
 local tRec = Core.Mod("PanelHookTest")
-check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.1.0", "PanelHookTest is registered and ready")
+check(tRec ~= nil and tRec.sStatus == "ready" and tRec.sVersion == "0.2.0", "PanelHookTest is registered and ready")
 check(G.tOverlays.PanelHookTestUI and G.tOverlays.PanelHookTestUI.bMapped, "its overlay is mapped")
 local tList = require("BEAST.Swap").ListFor("hub", "push")
 check(#tList.mods == 1 and tList.mods[1].name == "PanelHookTest" and tList.mods[1].scripts[1] == "js/mods/panelhooktest/hub.js",

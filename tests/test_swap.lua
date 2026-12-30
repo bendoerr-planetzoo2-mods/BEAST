@@ -74,7 +74,7 @@ oHub.tOnReadyCallbacks[1] = (function(fn) return function() tOrder[#tOrder + 1] 
 oHub:_Ready()
 check(table.concat(tOrder, ",") == "BEAST,game", "when the page is ready, BEAST's work runs before the game's: " .. table.concat(tOrder, ","))
 local tLists = sent(oHub, "BEAST_List")
-check(#tLists == 1 and tLists[1].where == "hub" and tLists[1].via == "push" and tLists[1].beast == "1.0.0", "the page gets the list once")
+check(#tLists == 1 and tLists[1].where == "hub" and tLists[1].via == "push" and tLists[1].beast == require("BEAST.Core").VERSION, "the page gets the list once")
 check(names(tLists[1]) == "AlphaMod", "the hub page lists the mods with hub files (" .. names(tLists[1]) .. ")")
 local m = tLists[1].mods[1]
 check(m.version == "0.1.0" and m.css[1] == "css/mods/alpha.css" and m.scripts[1] == "js/mods/alpha/hub.js", "a mod's entry has its version, css and scripts")

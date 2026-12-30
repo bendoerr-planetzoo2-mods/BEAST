@@ -13,12 +13,33 @@
 // after  runs after each update of such a component, but not when it first appears. el is the root element.
 //        It runs often, so it must be fast, and must check whether its work is already done
 // order  lowest first, default 0, then by mod and id
+// sees   optional: gets the component, returns whether it is yours. Needed if others share its root element
 //
 // Append your elements at the end of a container: there the game leaves them alone when it redraws. When a
 // panel closes they are taken out and emptied, so after() has to check for that and build them again.
 //
+// Change what a component draws, before it is on the page:
+//
+//   import { h } from '/js/common/lib/preact.js';
+//   addComponentHook({ mod: 'GeneLensMaster', id: 'genealogy', root: 'GenealogyPopup_root',
+//       sees: component => !!component._geneticsContext,
+//       change(drawn, component) {
+//           const left = find(drawn, 'GenealogyPopup_left');     // your own search through the children
+//           if (!left) return false;
+//           left.children = [...left.children, h(SourceRow)];
+//       } });
+//
+// change  runs each time such a component draws. The first one is reached at its first update, later ones from their
+//         first draw. drawn is a copy of what the game's h() made, { nodeName, attributes, children }, with the
+//         changes of the hooks before yours: edit it in place. Don't push to children, because all nodes without
+//         any share one array. Return false if drawn isn't what you expect, such as after a game update: the hook is
+//         switched off until the page reloads
+//
+// change works only on the game's components that are classes, not on functions. A hook can have after, change or both.
+// change and sees need BEAST 1.1, so your mod's needsBEAST = "1.1".
+//
 // addComponentHook returns false if the hook was refused, and the log says why. A hook that throws 3 times in a
-// row is switched off until the page reloads.
+// row is switched off until the page reloads. What a failed change did to drawn is dropped.
 //
 // Add a button to the zoo's left toolbar:
 //

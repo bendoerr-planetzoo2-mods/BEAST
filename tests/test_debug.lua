@@ -47,7 +47,7 @@ end
 local Log = require("BEAST.Log")
 oHub.tListeners.BEASTDebug_Get[1]("0")
 local t = lastLog()
-check(t ~= nil and t.beast == "1.0.0" and t.debug == "0.2.2", "the answer has BEAST's and BEAST Debug's versions")
+check(t ~= nil and t.beast == Core.VERSION and t.debug == "0.2.2", "the answer has BEAST's and BEAST Debug's versions")
 check(t.seq == Log.Count() and #t.entries == Log.Count() and t.entries[1].n == 1, "the first answer has every log line: " .. tostring(t and #t.entries))
 check(type(t.entries[1].text) == "string" and t.entries[1].level ~= nil and t.entries[1].t ~= nil, "a line has its text, level and time")
 check(#t.packs == 4 and t.packs[1] == "AlphaMod" and t.packs[4] == "Content0", "every loaded pack is listed, the game's too")
@@ -85,7 +85,7 @@ for _, e in ipairs(oHub.tSent) do
 		sResult = e[2]
 	end
 end
-check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 1.0.0, BEAST Debug 0.2.2: copied at ") ~= nil, "the copy starts with its heading")
+check(type(sClipboard) == "string" and string.find(sClipboard, "BEAST " .. Core.VERSION .. ", BEAST Debug 0.2.2: copied at ", 1, true) == 1, "the copy starts with its heading")
 check(string.find(sClipboard, "\nPacks (4): AlphaMod, BEAST, BEASTDebug, Content0\n", 1, true) ~= nil, "the copy has the pack list")
 check(string.find(sClipboard, "\nMod FutureMod : skipped (needs BEAST 1.99.0", 1, true) ~= nil, "the copy has the mods, and why any were skipped")
 check(string.find(sClipboard, "\nMod AlphaMod 0.2.0: ready; hooks: Game.Thing.Advance before: 2 calls; tick: any, budget 0.25 ms: ", 1, true) ~= nil,
@@ -99,7 +99,7 @@ check(sResult ~= nil and string.find(sResult, "^copied %d+ lines") ~= nil, "the 
 G.bNoClock = true
 sClipboard = nil
 oHub.tListeners.BEASTDebug_Copy[1]("copy")
-check(type(sClipboard) == "string" and string.find(sClipboard, "^BEAST 1.0.0, BEAST Debug 0.2.2: copied at %? s") ~= nil,
+check(type(sClipboard) == "string" and string.find(sClipboard, "BEAST " .. Core.VERSION .. ", BEAST Debug 0.2.2: copied at ? s", 1, true) == 1,
 	"the copy works without a game clock: " .. tostring(sClipboard and string.sub(sClipboard, 1, 60)))
 G.bNoClock = false
 
