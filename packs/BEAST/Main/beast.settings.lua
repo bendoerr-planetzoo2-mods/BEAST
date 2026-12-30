@@ -515,11 +515,11 @@ Settings.Reset = function(sOwner)
 	return true
 end
 
--- Handle the settings page's events:
+-- Handle the settings page's events, from the hub or park page (sWhere):
 --   BEAST_SettingsSet    owner<TAB>key<TAB>value
 --   BEAST_SettingsReset  owner
--- The hub page gets BEAST_SettingsDone { owner, op, ok, why } back.
-Settings.PageEvent = function(sEvent, v)
+-- That page gets BEAST_SettingsDone { owner, op, ok, why } back.
+Settings.PageEvent = function(sWhere, sEvent, v)
 	if type(v) ~= "string" then
 		return
 	end
@@ -548,7 +548,7 @@ Settings.PageEvent = function(sEvent, v)
 	end
 	local Swap = need("BEAST.Swap")
 	if Swap ~= nil and Swap.BroadcastTo ~= nil then
-		pcall(Swap.BroadcastTo, "hub", "BEAST_SettingsDone", { owner = sOwner, op = string.gsub(sEvent, "^BEAST_Settings", ""), ok = bOk and true or false, why = sWhy })
+		pcall(Swap.BroadcastTo, sWhere, "BEAST_SettingsDone", { owner = sOwner, op = string.gsub(sEvent, "^BEAST_Settings", ""), ok = bOk and true or false, why = sWhy })
 	end
 end
 

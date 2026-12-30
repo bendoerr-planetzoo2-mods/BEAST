@@ -371,7 +371,7 @@ Swap.OnReady = function(oView, sWhere)
 				end
 				local Settings = need("BEAST.Settings")
 				if Settings ~= nil and Settings.PageEvent ~= nil then
-					Settings.PageEvent(sEvent, v)
+					Settings.PageEvent(sWhere, sEvent, v)
 				end
 			end, oView)
 		end)
