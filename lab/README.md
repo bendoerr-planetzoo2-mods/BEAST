@@ -9,7 +9,7 @@ Small mods for trying BEAST's features in the game. They aren't for players.
 | [`HookTest`](HookTest) | Two mods that hook the same game function |
 | [`ErrorTest`](ErrorTest) | Log the game server's errors |
 | [`PageTest`](PageTest) | Pages of a mod's own, in Trading & Storage and in a zoo, with settings |
-| [`PanelHookTest`](PanelHookTest) | Add to one of the game's own panels |
+| [`PanelHookTest`](PanelHookTest) | Add to one of the game's own panels, and change what another draws |
 | [`ParkFetchTest`](ParkFetchTest) | Read the animals in a zoo |
 | [`ParkTick`](ParkTick) | Run code only while a zoo is open |
 | [`SettingsTest`](SettingsTest) | One setting of each type |

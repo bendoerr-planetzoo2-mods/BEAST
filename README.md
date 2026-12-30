@@ -151,6 +151,7 @@ addRowBadge({
 | Put labels on the rows for animals | `addRowBadge` from `/js/beast/rows.js` |
 | Read the Market, Storage or a zoo's animals | `subscribe` from `/js/beast/data.js` |
 | Add something to one of the game's own panels | `addComponentHook` from `/js/beast/hooks.js` |
+| Change what one of the game's own panels draws | `addComponentHook` with `change` |
 | Add a button to the zoo's toolbar | `addToolbarButton` from `/js/beast/hooks.js` |
 | Open a page of your own | `pages` when you sign up, then `mod.pages.get(name)` |
 | Offer settings, on a page BEAST draws for you | `settings` when you sign up |

@@ -367,7 +367,7 @@ tDisk = G.savePlayer()
 check(tDisk.BEAST.Keeper.v == "2", "the data is saved as the new version")
 check(same(tDisk.BEAST._aside.Keeper.premigrate.record, tPreWant) and tDisk.BEAST._aside.Keeper.first == nil,
 	"the save keeps the old record, and doesn't count it as a bad copy")
-check(string.find(require("BEAST.Store").DataText(), "Before migration Keeper (from v1, BEAST 1.0.0): v1, ", 1, true) ~= nil,
+check(string.find(require("BEAST.Store").DataText(), "Before migration Keeper (from v1, BEAST " .. require("BEAST.Core").VERSION .. "): v1, ", 1, true) ~= nil,
 	"Copy BEAST data copies the old record")
 game({ keeper({ version = 3, migrate = function(t) t.three = true; return t end }) })
 G.loadPlayer(G.deepCopy(tDisk))
@@ -608,7 +608,7 @@ local sData = Store.DataText()
 check(string.find(sData, "BEAST data: 4 keys under tData.BEAST, ", 1, true) ~= nil and string.find(sData, " characters in all (1048576 tested in the game)", 1, true) ~= nil,
 	"Copy BEAST data counts the keys (Keeper, Other, _aside, _last) and the characters: " .. string.sub(sData, 1, 90))
 check(string.find(sData, "\nBEAST's last save before this load: none recorded\n", 1, true) ~= nil
-	and string.find(sData, "BEAST's last save: start 1, load 1, SavePlayer call 1 that start, after the world event none (BEAST 1.0.0)", 1, true) ~= nil,
+	and string.find(sData, "BEAST's last save: start 1, load 1, SavePlayer call 1 that start, after the world event none (BEAST " .. Core.VERSION .. ")", 1, true) ~= nil,
 	"Copy BEAST data shows the last save, and the last one before this load")
 
 -- BEAST warns when its data passes 1 MB, the most tested in the game
@@ -623,7 +623,7 @@ game({ keeper() })
 G.loadPlayer({ BEAST = { Other = string.rep("x", 1048577) } })
 check(G.logHas("store: 1048577 characters under tData.BEAST (at load), more than the 1048576"), "loading over 1 MB gives a warning")
 check(string.find(sData, "Slot Keeper: v1, 15 characters, checksum ok\n{\"shown\"=\"yes\"}", 1, true) ~= nil, "Copy BEAST data shows a slot's text, and that its checksum is right")
-check(string.find(sData, "Set aside Small (first, BEAST 1.0.0): the slot is a string", 1, true) ~= nil, "Copy BEAST data shows the copies that were set aside, and why")
+check(string.find(sData, "Set aside Small (first, BEAST " .. Core.VERSION .. "): the slot is a string", 1, true) ~= nil, "Copy BEAST data shows the copies that were set aside, and why")
 check(string.find(sData, "Slot Other: bad record: the slot is a string", 1, true) ~= nil, "Copy BEAST data shows a key that isn't a record")
 
 local function pageMod(sName, tStore)
@@ -770,7 +770,7 @@ G.loadPlayer({})
 G.advance(1)
 tDisk = G.savePlayer()
 local tLast = tDisk.BEAST._last
-check(type(tLast) == "table" and allStrings(tLast) and tLast.load == "1" and tLast.after == "hub-open" and tLast.beast == "1.0.0",
+check(type(tLast) == "table" and allStrings(tLast) and tLast.load == "1" and tLast.after == "hub-open" and tLast.beast == Core.VERSION,
 	"each save records its load, its number and the last world event")
 tHandles.Keeper.store.Set({ quitting = true })
 G.quit()
@@ -789,7 +789,7 @@ local tQuitDisk = G.savePlayer()
 check(tQuitDisk.BEAST._last.after == "shutdown" and tQuitDisk.BEAST._last.start == "1", "the quit's save is from start 1, after the shutdown")
 game({ keeper() })
 G.loadPlayer(G.deepCopy(tQuitDisk))
-check(G.logHas("store: the last save before this load: start 1, load 1, SavePlayer call 1 that start, after the world event shutdown (BEAST 1.0.0); this is start 2"),
+check(G.logHas("store: the last save before this load: start 1, load 1, SavePlayer call 1 that start, after the world event shutdown (BEAST " .. Core.VERSION .. "); this is start 2"),
 	"the next load logs that record, and counts itself as start 2")
 tHandles.Keeper.store.Set({ last = "after the restart" })
 G.advance(QUIET_FRAMES + 1)

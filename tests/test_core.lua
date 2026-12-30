@@ -36,8 +36,7 @@ end))
 G.start({ "AlphaMod", "BEAST", "Content0", "ZuluMod" })
 local Core = require("BEAST.Core")
 check(names(Core.Mods()) == "AlphaMod,ZuluMod", "packs before and after BEAST register, in order: " .. names(Core.Mods()))
-check(type(api.beast) == "table" and api.beast.version == "1.0.0", "api.beast.version is 1.0.0")
-check(Core.VERSION == "1.0.0", "Core.VERSION is 1.0.0")
+check(type(api.beast) == "table" and api.beast.version == Core.VERSION, "api.beast.version is Core.VERSION")
 check(BEASTState.bBooted == true and BEASTState.nRuns == 1, "BEAST starts once")
 check(beastEntries() == 1, "the game's content list has BEAST once")
 check(G.nExpensive == 0, "no hook returns true, which the game counts as slow")
@@ -46,7 +45,7 @@ check(tZulu.sVersion == "0.2.0" and tZulu.sNeeds == "1.0.0", "versions are store
 check(tZulu.tHub.tCss[1] == "css/mods/zulu.css" and tZulu.tHub.tScripts[1] == "js/mods/zulu/a.js" and tZulu.tPark.tScripts[1] == "js/mods/zulu/b.js",
 	"the mod's hub and park lists are copied")
 check(Core.Mods()[1].tHub == nil and type(tZulu.fnOnPage) == "function", "a mod without a hub table has none, and another mod's onPage is kept")
-check(G.logHas("BEAST 1.0.0 booted") and G.logHas("2 mods registered from 2 AddBEASTMod entries: AlphaMod 1.0.0, ZuluMod 0.2.0"),
+check(G.logHas("BEAST " .. Core.VERSION .. " booted") and G.logHas("2 mods registered from 2 AddBEASTMod entries: AlphaMod 1.0.0, ZuluMod 0.2.0"),
 	"start-up and registration are logged")
 
 G.Main.CallOnContent("Setup")
@@ -96,11 +95,11 @@ local tRule = {
 	{ "1.0.0", nil, nil },
 	{ "1.0", "1.9.5", nil },
 	{ "1.0", "2.0.0", "written for BEAST 1.x; this is BEAST 2.0.0" },
-	{ "1.1", nil, "needs BEAST 1.1.0 or a newer 1.x; this is BEAST 1.0.0" },
-	{ "1.0.1", nil, "needs BEAST 1.0.1 or a newer 1.x" },
+	{ "1.1", "1.0.0", "needs BEAST 1.1.0 or a newer 1.x; this is BEAST 1.0.0" },
+	{ "1.0.1", "1.0.0", "needs BEAST 1.0.1 or a newer 1.x" },
 	{ "1.3", "1.2.0", "needs BEAST 1.3.0 or a newer 1.x" },
-	{ "2", nil, "needs BEAST 2.0.0 or a newer 2.x; this is BEAST 1.0.0" },
-	{ "0.1", nil, "written for BEAST 0.x; this is BEAST 1.0.0" },
+	{ "2", "1.0.0", "needs BEAST 2.0.0 or a newer 2.x; this is BEAST 1.0.0" },
+	{ "0.1", "1.0.0", "written for BEAST 0.x; this is BEAST 1.0.0" },
 	{ "0.1.0", nil, "written for BEAST 0.x" },
 	{ "0", nil, "written for BEAST 0.x" },
 	{ "0.0.9", "0.1.0", nil },
@@ -130,7 +129,7 @@ local tBad = {
 	{ mod("Good", { version = "0.2.0" }), "skipped mod Good: a mod named Good is already registered" },
 	{ mod("BadVersion", { version = 1 }), "skipped mod BadVersion: version is a number" },
 	{ mod("NoNeeds", { needsBEAST = false }), "skipped mod NoNeeds: needsBEAST is a boolean" },
-	{ mod("Needs11", { needsBEAST = "1.1" }), "skipped mod Needs11: needs BEAST 1.1.0 or a newer 1.x" },
+	{ mod("Needs199", { needsBEAST = "1.99" }), "skipped mod Needs199: needs BEAST 1.99.0 or a newer 1.x" },
 	{ mod("NeedsNumber", { needsBEAST = 0.2 }), "skipped mod NeedsNumber: needsBEAST is a number" },
 	{ mod("BadOnPage", { onPage = "x" }), "skipped mod BadOnPage: onPage is a string" },
 	{ mod("BadOverlay", { overlay = 5 }), "skipped mod BadOverlay: overlay is a number" },
