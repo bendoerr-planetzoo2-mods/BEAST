@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createPage, modsLine, ASK_MS, GIVE_UP_MS, LOAD_MS, LINE_MS, VERSION, report as moduleReport, page as modulePage } from '../packs/BEAST/UI/UIGameface/js/beast/beast.js';
 
 function fakePage(scripts = {}, extra = {}) {
@@ -411,4 +412,9 @@ test('when the park closes, its open page closes with the reason "world"', async
     park.deliver('BEAST_World', { event: 'park-close' });
     assert.equal(page.isShown(), false);
     assert.deepEqual(why, ['world']);
+});
+
+test("the page and BEAST's Lua have the same version", () => {
+    const lua = readFileSync(new URL('../packs/BEAST/Main/beast.core.lua', import.meta.url), 'utf8');
+    assert.equal(VERSION, /^local VERSION\s*= "([^"]+)"/m.exec(lua)[1]);
 });

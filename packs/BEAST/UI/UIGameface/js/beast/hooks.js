@@ -31,9 +31,9 @@
 //
 // change  runs each time such a component draws. The first one is reached at its first update, later ones from their
 //         first draw. drawn is a copy of what the game's h() made, { nodeName, attributes, children }, with the
-//         changes of the hooks before yours: edit it in place. Don't push to children, because all nodes without
-//         any share one array. Return false if drawn isn't what you expect, such as after a game update: the hook is
-//         switched off until the page reloads
+//         changes of the hooks before yours: edit it in place. Give a node that you make its children in h(), and
+//         don't push to them: all nodes without any share one array. Return false if drawn isn't what you expect,
+//         such as after a game update: the hook is switched off until the page reloads
 //
 // change works only on the game's components that are classes, not on functions. A hook can have after, change or both.
 // change and sees need BEAST 1.1, so your mod's needsBEAST = "1.1".

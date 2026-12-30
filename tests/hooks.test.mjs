@@ -278,25 +278,36 @@ test('a change stays off components of the same class with another root class', 
     draw(mine);
     draw(mine);
     assert.deepEqual(texts(mine.drawn), ['game', 'GLM']);
-    const other = new Panel({ root: 'Other_root' });
+    const other = new Panel({ root: 'Other_Panel_root' });
     assert.deepEqual(texts(draw(other)), ['game']);
-    other.base = el('Other_root');
+    other.base = el('Other_Panel_root');
     assert.deepEqual(texts(draw(other)), ['game']);
 });
 
-test('nodes that the game draws again come without the last change, and childless ones keep the array they share', () => {
+test('nodes that the game draws again come without the last change', () => {
     const f = fake();
     const { draw, Panel } = screen(f);
     const given = node('div', { className: 'given' }, 'game');
-    const empty = node('div', null);
-    Panel.prototype.render = () => node('div', { className: 'Panel_root' }, given, empty);
+    Panel.prototype.render = () => node('div', { className: 'Panel_root' }, given);
     f.h.addComponentHook({ mod: 'GLM', id: 'row', root: 'Panel_root', change: drawn => { add('GLM')(drawn.children[0]); drawn.children[0].attributes.className += ' on'; } });
     const panel = new Panel();
     for (let i = 0; i < 4; i++) draw(panel);
     assert.deepEqual(panel.drawn.children[0].children, ['game', 'GLM']);
     assert.equal(panel.drawn.children[0].attributes.className, 'given on');
-    assert.equal(panel.drawn.children[1].children, NO_CHILDREN);
     assert.deepEqual(given, node('div', { className: 'given' }, 'game'));
+});
+
+test('a change can push to a node without children, and the others keep the array they share', () => {
+    const f = fake();
+    const { draw, Panel } = screen(f);
+    Panel.prototype.render = () => node('div', { className: 'Panel_root' }, node('div', null), node(Panel, null));
+    f.h.addComponentHook({ mod: 'GLM', id: 'push', root: 'Panel_root', change: drawn => { drawn.children[0].children.push('GLM'); } });
+    f.h.addComponentHook({ mod: 'TCM', id: 'pushAndFail', root: 'Panel_root', change: drawn => { drawn.children[1].children.push('TCM'); throw new Error('boom'); } });
+    const panel = new Panel();
+    for (let i = 0; i < 3; i++) draw(panel);
+    assert.deepEqual(panel.drawn.children[0].children, ['GLM']);
+    assert.equal(panel.drawn.children[1].children, NO_CHILDREN);
+    assert.deepEqual(NO_CHILDREN, []);
 });
 
 test('a component that draws nothing is left alone, and one that is a function is reported', () => {

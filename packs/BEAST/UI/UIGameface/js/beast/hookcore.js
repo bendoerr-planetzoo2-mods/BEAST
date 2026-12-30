@@ -89,11 +89,14 @@ export function createHooks(env) {
     }
 
     // Each change gets a copy, so one that fails leaves nothing behind, and nodes the game draws again, such as children a
-    // component was given, come without the last change. A node without children keeps its array: all of them share
-    // it, and preact redraws a component whose array is new
-    function copy(node) {
+    // component was given, come without the last change. All nodes without children share one array. childless
+    // collects their copies: a change may push to one, and the others get the shared array back, because preact
+    // redraws a component whose array is new
+    function copy(node, childless) {
         if (!node || typeof node !== 'object') return node;
-        return { ...node, attributes: node.attributes && { ...node.attributes }, children: node.children.length ? node.children.map(copy) : node.children };
+        const mine = { ...node, attributes: node.attributes && { ...node.attributes }, children: node.children.map(n => copy(n, childless)) };
+        if (!mine.children.length) childless.push([mine, node.children]);
+        return mine;
     }
 
     // At its first draw a component has no element yet, only the class it gives to what it draws
@@ -108,11 +111,16 @@ export function createHooks(env) {
         for (const h of list) {
             if (h.off || !h.change) continue;
             const next = attempt(h, 'change', component, () => {
-                const mine = copy(drawn);
-                if (h.change(mine, component) !== false) return mine;
-                h.off = true;
-                stats.errors += 1;
-                tell(h.mod, `component hook ${h.id} switched off: its change returned false`);
+                const childless = [];
+                const mine = copy(drawn, childless);
+                if (h.change(mine, component) === false) {
+                    h.off = true;
+                    stats.errors += 1;
+                    tell(h.mod, `component hook ${h.id} switched off: its change returned false`);
+                    return undefined;
+                }
+                for (const [node, shared] of childless) if (!node.children.length) node.children = shared;
+                return mine;
             });
             if (next) drawn = next;
         }
