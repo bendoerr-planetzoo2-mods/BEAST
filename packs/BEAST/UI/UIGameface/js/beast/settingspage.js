@@ -5,7 +5,7 @@
 // max comes back as that limit.
 //
 // In each section, Reset puts back the defaults. Lua answers Reset and each new value with BEAST_SettingsDone, and
-// the section says why if one was refused. Lua sends that only to the hub page, so in a park no reason shows.
+// the section says why if one was refused.
 
 export const PAGE = 'Settings';
 export const TITLE = 'BEAST - Settings';

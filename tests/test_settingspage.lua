@@ -1,7 +1,7 @@
 local G = dofile("tests/standins.lua")
 local check = G.check
 
-local HUB = "coui://UIGameface/Frontend.html"
+local HUB, PARK = "coui://UIGameface/Frontend.html", "coui://UIGameface/HUD.html"
 local FIELDS = {
 	{ key = "priceRule", type = "choice", options = { "recommended", "fixed", "odd;one" }, default = "recommended" },
 	{ key = "recommendedPct", type = "number", default = -3, min = -50, max = 50 },
@@ -17,12 +17,16 @@ local function mod(sName)
 	end)
 end
 
-local function hubPage()
-	package.preload["UI.Controllers.FrontEndUI"] = function() return G.subclass(require("UI2.ViewWrapper")) end
-	local o = require("UI.Controllers.FrontEndUI"):new()
-	o:Init({ sViewName = "FrontEnd", sViewAddress = HUB })
+local function page(sController, sViewName, sAddress)
+	package.preload[sController] = function() return G.subclass(require("UI2.ViewWrapper")) end
+	local o = require(sController):new()
+	o:Init({ sViewName = sViewName, sViewAddress = sAddress })
 	o:_Ready()
 	return o
+end
+
+local function hubPage()
+	return page("UI.Controllers.FrontEndUI", "FrontEnd", HUB)
 end
 
 local function fire(o, sEvent, sLine)
@@ -74,6 +78,20 @@ check(Settings.Get("Tcm", "quiet") == false and done(oHub).ok == false and strin
 	"a value of the wrong type is refused, and the page is told why")
 fire(oHub, "BEAST_SettingsSet", "Tcm\tnope\t1")
 check(done(oHub).ok == false, "an unknown setting is refused")
+
+-- The hub page stays loaded in a park, so only the page that asked may get the answer
+local oPark = page("UI.Controllers.HUDUI", "HUD", PARK)
+oHub.tSent, oPark.tSent = {}, {}
+fire(oPark, "BEAST_SettingsSet", "Tcm\tquiet\tyes")
+check(done(oPark) ~= nil and done(oPark).ok == false and string.find(done(oPark).why, "can't take yes", 1, true) ~= nil,
+	"in a park, the park page is told why a value is refused")
+check(done(oHub) == nil, "the hub page isn't told")
+oPark.tSent = {}
+fire(oPark, "BEAST_SettingsReset", "BEAST2")
+check(done(oPark) ~= nil and done(oPark).op == "Reset" and done(oPark).ok == false, "the park page gets the answer to Reset too")
+oPark.tSent = {}
+fire(oHub, "BEAST_SettingsSet", "Tcm\tquiet\tyes")
+check(done(oHub) ~= nil and done(oPark) == nil, "a value from the hub page is answered there")
 check(table.concat(tHeard, ",") == "recommendedPct=-50,priceRule=odd;one", "the mod hears its changes")
 check(Settings.Dirty() == true and G.nSaveRequests == 0, "the change isn't saved yet")
 G.advance(QUIET_FRAMES + 2)
