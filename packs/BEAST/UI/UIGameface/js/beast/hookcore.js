@@ -71,15 +71,12 @@ export function createHooks(env) {
     }
 
     // part: 'after' or 'change', whose errors are counted apart. Returns what work() does, undefined if it didn't run
-    // or threw. A component that sees() turns down doesn't end a row of errors
+    // or threw. Only the mod's own after() or change() ends a row of errors, not a component that sees() turns down
     function attempt(h, part, component, work) {
         let result;
         const t = env.now();
         try {
-            if (!h.sees || h.sees(component)) {
-                result = work();
-                h.errors[part] = 0;
-            }
+            if (!h.sees || h.sees(component)) result = work();
         } catch (e) {
             fail(h, part, e);
         }
@@ -120,6 +117,7 @@ export function createHooks(env) {
                     return undefined;
                 }
                 for (const [node, shared] of childless) if (!node.children.length) node.children = shared;
+                h.errors.change = 0;
                 return mine;
             });
             if (next) drawn = next;
@@ -127,10 +125,14 @@ export function createHooks(env) {
         return drawn;
     }
 
-    function wrap(component) {
+    function wrap(h, component) {
         const type = Object.getPrototypeOf(component);
         const { render } = type;
-        if (typeof render !== 'function') throw new Error('change works only on components that are classes');
+        if (typeof render !== 'function') {
+            if (!h.toldFunction) tell(h.mod, `component hook ${h.id}: change works only on components that are classes`);
+            h.toldFunction = true;
+            return;
+        }
         wrapped.add(type);
         type.render = function (...args) {
             const drawn = render.apply(this, args);
@@ -148,8 +150,8 @@ export function createHooks(env) {
         const list = listFor(component);
         if (!list || list.length === 0) return;
         for (const h of list) {
-            if (h.change && !h.off && !wrapped.has(Object.getPrototypeOf(component))) attempt(h, 'change', component, () => wrap(component));
-            if (h.after && !h.off) attempt(h, 'after', component, () => h.after(component.base, component));
+            if (h.change && !h.off && !wrapped.has(Object.getPrototypeOf(component))) attempt(h, 'change', component, () => wrap(h, component));
+            if (h.after && !h.off) attempt(h, 'after', component, () => { h.after(component.base, component); h.errors.after = 0; });
         }
     }
 

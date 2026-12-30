@@ -13,7 +13,8 @@
 // after  runs after each update of such a component, but not when it first appears. el is the root element.
 //        It runs often, so it must be fast, and must check whether its work is already done
 // order  lowest first, default 0, then by mod and id
-// sees   optional: gets the component, returns whether it is yours. Needed if others share its root element
+// sees   optional: gets the component, returns whether it is yours. Needed if others share its root element, as the
+//        game's decorators do with what they wrap
 //
 // Append your elements at the end of a container: there the game leaves them alone when it redraws. When a
 // panel closes they are taken out and emptied, so after() has to check for that and build them again.
@@ -39,7 +40,8 @@
 // change and sees need BEAST 1.1, so your mod's needsBEAST = "1.1".
 //
 // addComponentHook returns false if the hook was refused, and the log says why. A hook that throws 3 times in a
-// row is switched off until the page reloads. What a failed change did to drawn is dropped.
+// row is switched off until the page reloads. What a failed change did to drawn is dropped, but not what it did
+// inside an attribute: replace a style object, don't edit it.
 //
 // Add a button to the zoo's left toolbar:
 //

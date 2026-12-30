@@ -310,7 +310,27 @@ test('a change can push to a node without children, and the others keep the arra
     assert.deepEqual(NO_CHILDREN, []);
 });
 
-test('a component that draws nothing is left alone, and one that is a function is reported', () => {
+test('a function component on the same root element is reported once for each hook, and ends no row of errors', () => {
+    const f = fake();
+    const { draw, Panel } = screen(f);
+    f.h.addComponentHook({ mod: 'GLM', id: 'row', root: 'Panel_root', change: add('GLM') });
+    f.h.addComponentHook({ mod: 'TCM', id: 'bad', root: 'Panel_root', change: () => { throw new Error('boom'); } });
+    const modal = { base: el('Panel_root'), render: () => null };
+    const panel = new Panel();
+    for (let i = 0; i < 20; i++) {
+        f.update(modal);
+        draw(panel);
+    }
+    assert.deepEqual(texts(panel.drawn), ['game', 'GLM']);
+    assert.deepEqual(f.reports, [
+        'GLM fail component hook row: change works only on components that are classes',
+        'TCM fail component hook bad: change works only on components that are classes',
+        'TCM fail component hook bad: boom',
+        'TCM fail component hook bad switched off after 3 errors in a row; last: boom',
+    ]);
+});
+
+test('a component that draws nothing is left alone', () => {
     const f = fake();
     const { draw, Panel } = screen(f);
     let calls = 0;
@@ -324,8 +344,7 @@ test('a component that draws nothing is left alone, and one that is a function i
     draw(none);
     assert.equal(draw(none), null);
     assert.equal(calls, 1);
-    f.update({ base: el('Panel_root'), render: () => null });
-    assert.deepEqual(f.reports, ['GLM fail component hook row: change works only on components that are classes']);
+    assert.deepEqual(f.reports, []);
 });
 
 test("a hook's after and change have their own rows of errors", () => {
