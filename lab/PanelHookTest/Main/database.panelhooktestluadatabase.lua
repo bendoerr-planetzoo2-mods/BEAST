@@ -13,6 +13,7 @@ local Entry = {
 			needsBEAST = "1.1",
 			overlay = "PanelHookTest/UI/PanelHookTestUI",
 			hub = { scripts = { "js/mods/panelhooktest/hub.js" } },
+			park = { scripts = { "js/mods/panelhooktest/hub.js" } },
 		})
 	end,
 }

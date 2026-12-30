@@ -11,6 +11,7 @@ check(G.tOverlays.PanelHookTestUI and G.tOverlays.PanelHookTestUI.bMapped, "its 
 local tList = require("BEAST.Swap").ListFor("hub", "push")
 check(#tList.mods == 1 and tList.mods[1].name == "PanelHookTest" and tList.mods[1].scripts[1] == "js/mods/panelhooktest/hub.js",
 	"the hub page's list has its hub script")
-check(#require("BEAST.Swap").ListFor("park", "push").mods == 0, "it has nothing on the park page's list")
+local tPark = require("BEAST.Swap").ListFor("park", "push")
+check(#tPark.mods == 1 and tPark.mods[1].scripts[1] == "js/mods/panelhooktest/hub.js", "the park page's list has the same script")
 
 G.done("panelhooktest")

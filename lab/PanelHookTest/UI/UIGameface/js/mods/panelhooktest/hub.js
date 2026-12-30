@@ -1,5 +1,6 @@
 // Hook "c" throws on every call: BEAST switches it off after three errors, while "a" and "b" keep their chips.
-// "d", "e" and "f" do the same to what the Genealogy screen draws. "f" returns false, so it is off at once.
+// "d", "e" and "f" do the same to what the Genealogy screen draws, which opens only in a zoo. "f" returns false, so it is
+// off at once.
 export const ROOT = 'AnimalStorageInfoPanel_root';
 export const POPUP = 'GenealogyPopup_root';
 export const ACTIONS = '.AnimalStorageInfoPanel_actionButtonsContainer';
