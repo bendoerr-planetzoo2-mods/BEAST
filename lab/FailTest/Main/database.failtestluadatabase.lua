@@ -1,7 +1,7 @@
 -- FailTest: fourteen mods in one pack, each failing in one way, to show that BEAST contains them.
 -- Not for players.
 --
--- FailNeeds     needs BEAST 1.99: skipped, with the reason
+-- FailNeeds     needs one minor above the running BEAST: skipped, with the reason
 -- FailOddUI     its overlay isn't named <Pack>UI: skipped, and the overlay never asked for
 -- FailGonePack  the overlay of a pack that isn't loaded: skipped, and never asked for
 -- FailOnPage    its onPage throws: logged, and the other mods' onPage still run
@@ -30,6 +30,7 @@ local pcall    = global.pcall
 local error    = global.error
 local type     = global.type
 local tostring = global.tostring
+local tonumber = global.tonumber
 local string   = global.string
 local table    = global.table
 
@@ -38,6 +39,12 @@ local Database = module(...)
 local VERSION = "0.2.0"
 local OVERLAY = "FailTest/UI/FailTestUI"
 local HOOKED  = "GameHelpers.ModeHelper"  -- runs every frame in a park
+
+-- one minor above the running BEAST, so FailNeeds is always too new
+local function tooNew()
+	local sMajor, sMinor = string.match(api.beast.version, "^(%d+)%.(%d+)")
+	return sMajor .. "." .. (tonumber(sMinor) + 1)
+end
 
 local function hub(sScript)
 	return { scripts = { "js/mods/failtest/" .. sScript } }
@@ -105,7 +112,7 @@ local BEASTEntry = {
 	AddBEASTMod = function(fnAdd)
 		-- one overlay per mod (BEAST's rule): FailHang maps the pack's overlay, and the
 		-- page then reaches all its scripts; the other mods declare none
-		fnAdd({ name = "FailNeeds", version = VERSION, needsBEAST = "1.99", hub = hub("after.js") })
+		fnAdd({ name = "FailNeeds", version = VERSION, needsBEAST = tooNew(), hub = hub("after.js") })
 		-- overlays BEAST must never ask the game for (a missing file stops it)
 		fnAdd({ name = "FailOddUI", version = VERSION, needsBEAST = "1.0", overlay = "FailTest/UI/FailOtherUI", hub = hub("after.js") })
 		fnAdd({ name = "FailGonePack", version = VERSION, needsBEAST = "1.0", overlay = "FailGone/UI/FailGoneUI", hub = hub("after.js") })
