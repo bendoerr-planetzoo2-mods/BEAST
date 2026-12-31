@@ -11,6 +11,37 @@ G.sWorld = "startscreenglobe"
 G.tPacks = {}           -- api.content.GetLoadedContentPackDebugNames
 G.nExpensive = 0        -- hooks that returned true
 
+-- The running version, read from BEAST's source. Tests sign up with G.NEEDS, so a VERSION bump needs
+-- no test edits. The path is this file's own: the mods load it from their repo, not from BEAST's.
+do
+	local sRoot = string.match(debug.getinfo(1, "S").source, "^@(.-)tests[/\\]standins%.lua$") or ""
+	local sCore = sRoot .. "packs/BEAST/Main/beast.core.lua"
+	for sLine in io.lines(sCore) do
+		local s = string.match(sLine, '^local VERSION%s*=%s*"(%d+%.%d+%.%d+)"%s*$')
+		if s ~= nil then
+			if G.BEAST ~= nil then
+				error("two VERSION lines in " .. sCore)
+			end
+			G.BEAST = s
+		end
+	end
+	if G.BEAST == nil then
+		error("no VERSION line in " .. sCore)
+	end
+	local sMajor, sMinor = string.match(G.BEAST, "^(%d+)%.(%d+)")
+	G.MAJOR, G.MINOR = tonumber(sMajor), tonumber(sMinor)
+	G.NEEDS = G.MAJOR .. ".0"                       -- what every test mod signs up with
+	G.TOO_NEW = G.MAJOR .. "." .. (G.MINOR + 1)      -- one minor above this BEAST: refused
+end
+
+-- A lab file is a real pack and keeps its needsBEAST on disk; the tests load it signed up with G.NEEDS
+function G.labSource(sFile, sSource)
+	if string.sub(sFile, 1, 4) ~= "lab/" then
+		return sSource, 0
+	end
+	return string.gsub(sSource, 'needsBEAST%s*=%s*"[^"]*"', 'needsBEAST = "' .. G.NEEDS .. '"')
+end
+
 function G.check(bOk, sWhat)
 	if bOk then
 		G.nPassed = G.nPassed + 1
@@ -69,7 +100,10 @@ table.insert(package.searchers, 2, function(sName)
 		return "\n\tnot in any test pack"
 	end
 	return function(...)
-		local t = assert(loadfile(sFile))(...)
+		local f = assert(io.open(sFile, "rb"))
+		local sSource = f:read("a")
+		f:close()
+		local t = assert(load((G.labSource(sFile, sSource)), "@" .. sFile))(...)
 		return t or package.loaded[string.lower(sName)]
 	end
 end)

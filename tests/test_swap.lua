@@ -6,15 +6,15 @@ local tPageCalls = {}
 
 local function packs()
 	G.addPack("AlphaMod", G.modPack(function(fnAdd)
-		fnAdd({ name = "AlphaMod", version = "0.1.0", needsBEAST = "1.0", overlay = "AlphaMod/UI/AlphaModUI",
+		fnAdd({ name = "AlphaMod", version = "0.1.0", needsBEAST = G.NEEDS, overlay = "AlphaMod/UI/AlphaModUI",
 			hub = { css = { "css/mods/alpha.css" }, scripts = { "js/mods/alpha/hub.js" } },
 			park = { scripts = { "js/mods/alpha/park.js" } },
 			onPage = function(oView, sWhere) tPageCalls[#tPageCalls + 1] = "Alpha:" .. sWhere end })
 	end))
 	G.addPack("ZuluMod", G.modPack(function(fnAdd)
-		fnAdd({ name = "ZuluMod", version = "0.2", needsBEAST = "1.0", park = { scripts = { "js/mods/zulu/park.js" } },
+		fnAdd({ name = "ZuluMod", version = "0.2", needsBEAST = G.NEEDS, park = { scripts = { "js/mods/zulu/park.js" } },
 			onPage = function() error("zulu onPage broken") end })
-		fnAdd({ name = "GoneMod", version = "0.1", needsBEAST = "1.0", overlay = "ZuluMod/UI/ZuluModUI", hub = { scripts = { "js/mods/gone/a.js" } } })
+		fnAdd({ name = "GoneMod", version = "0.1", needsBEAST = G.NEEDS, overlay = "ZuluMod/UI/ZuluModUI", hub = { scripts = { "js/mods/gone/a.js" } } })
 	end))
 	G.tOverlayRules.ZuluModUI = { bLoadThrows = true }
 end

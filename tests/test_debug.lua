@@ -8,9 +8,9 @@ package.preload["Game.Thing"] = function() return { Advance = function() end } e
 G.addPack("AlphaMod", { AddContentToCall = function(t)
 	table.insert(t, {
 		AddBEASTMod = function(fnAdd)
-			fnAdd({ name = "AlphaMod", version = "0.2.0", needsBEAST = "1.0", hub = { scripts = { "js/mods/alpha/a.js" } },
+			fnAdd({ name = "AlphaMod", version = "0.2.0", needsBEAST = G.NEEDS, hub = { scripts = { "js/mods/alpha/a.js" } },
 				tick = { fn = function() end } })
-			fnAdd({ name = "FutureMod", version = "1.0", needsBEAST = "1.99" })
+			fnAdd({ name = "FutureMod", version = "1.0", needsBEAST = G.TOO_NEW })
 		end,
 		AddBEASTHooks = function(fnAdd)
 			fnAdd({ module = "Game.Thing", func = "Advance", before = function() end })
@@ -18,7 +18,7 @@ G.addPack("AlphaMod", { AddContentToCall = function(t)
 	})
 	table.insert(t, {
 		AddBEASTMod = function(fnAdd)
-			hKeeper = fnAdd({ name = "Keeper", version = "0.1.0", needsBEAST = "1.0", store = { budget = 100 } })
+			hKeeper = fnAdd({ name = "Keeper", version = "0.1.0", needsBEAST = G.NEEDS, store = { budget = 100 } })
 		end,
 	})
 end })
@@ -56,7 +56,7 @@ for _, m in ipairs(t.mods) do
 	tMods[m.name] = m
 end
 check(tMods.AlphaMod and tMods.AlphaMod.status == "ready" and tMods.BEASTDebug and tMods.BEASTDebug.status == "ready", "ready mods are listed")
-check(tMods.FutureMod and tMods.FutureMod.status == "skipped" and string.find(tMods.FutureMod.why, "needs BEAST 1.99.0", 1, true), "skipped mods are listed with the reason")
+check(tMods.FutureMod and tMods.FutureMod.status == "skipped" and string.find(tMods.FutureMod.why, "needs BEAST " .. G.TOO_NEW .. ".0", 1, true), "skipped mods are listed with the reason")
 check(type(t.guard) == "string" and string.find(t.guard, "park guard: ", 1, true) == 1, "the answer has the park guard's state: " .. tostring(t.guard))
 check(t.fetch == "park fetch: idle; mods asking 0; 0 fetches, 0 by a change, 0 dropped", "the answer has the park fetch's state, even before a mod asks for the park's animals: " .. tostring(t.fetch))
 
@@ -87,7 +87,7 @@ for _, e in ipairs(oHub.tSent) do
 end
 check(type(sClipboard) == "string" and string.find(sClipboard, "BEAST " .. Core.VERSION .. ", BEAST Debug 0.2.2: copied at ", 1, true) == 1, "the copy starts with its heading")
 check(string.find(sClipboard, "\nPacks (4): AlphaMod, BEAST, BEASTDebug, Content0\n", 1, true) ~= nil, "the copy has the pack list")
-check(string.find(sClipboard, "\nMod FutureMod : skipped (needs BEAST 1.99.0", 1, true) ~= nil, "the copy has the mods, and why any were skipped")
+check(string.find(sClipboard, "\nMod FutureMod : skipped (needs BEAST " .. G.TOO_NEW .. ".0", 1, true) ~= nil, "the copy has the mods, and why any were skipped")
 check(string.find(sClipboard, "\nMod AlphaMod 0.2.0: ready; hooks: Game.Thing.Advance before: 2 calls; tick: any, budget 0.25 ms: ", 1, true) ~= nil,
 	"the copy has each mod's hooks, how often they ran, and its tick")
 local nKept = #(Log.ReadAll())
