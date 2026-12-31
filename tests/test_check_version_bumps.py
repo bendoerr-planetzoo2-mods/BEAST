@@ -56,6 +56,21 @@ end
 """
 
 
+# On the minor leg, waits for the test to see the patch leg's line.
+WAITS_ON_MINOR = """
+local v = io.open("packs/BEAST/Main/beast.core.lua"):read("a"):match('VERSION%s*=%s*"([%d.]+)"')
+if v == "1.2.0" then
+	local sFlag = os.getenv("BUMP_TEST_FLAG")
+	while io.open(sFlag) == nil do end
+end
+"""
+
+# Bytes that are text in neither UTF-8 nor cp1252.
+NOT_TEXT = """
+io.write("\\129\\255\\n")
+"""
+
+
 def write(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
@@ -185,6 +200,28 @@ class Legs(unittest.TestCase):
         self.assertIn('"1.1.1"', (patch / CORE).read_text(encoding="utf-8"))
         rc, out = run(self.root)
         self.assertEqual(rc, 0, out)
+
+    def test_prints_each_leg_as_it_ends(self):
+        make_repo(self.root, suites={"test_ok.lua": GREEN, "test_wait.lua": WAITS_ON_MINOR})
+        flag = Path(self.tmp.name) / "patch-leg-seen"
+        env = dict(os.environ, BUMP_TEST_FLAG=str(flag))
+        env.pop("PYTHONUNBUFFERED", None)
+        proc = subprocess.Popen([sys.executable, TOOL, "--repo", str(self.root), "--lua", LUA,
+                                 "--legs", "patch,minor", "--timeout", "20"],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+        first = proc.stdout.readline()
+        flag.write_text("")
+        rest = proc.stdout.read()
+        proc.wait()
+        self.assertIn("patch 1.1.1: 2 Lua suites, 0 failed", first, first + rest)
+        self.assertNotIn("timed out", rest, "the patch leg's line came out only when the guard exited")
+        self.assertEqual(proc.returncode, 0, first + rest)
+
+    def test_survives_output_that_is_not_text(self):
+        make_repo(self.root, suites={"test_ok.lua": GREEN, "test_bytes.lua": NOT_TEXT})
+        rc, out = run(self.root, "--legs", "patch")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("patch 1.1.1: 2 Lua suites, 0 failed", out)
 
     def test_leaves_the_tree_untouched(self):
         make_repo(self.root, suites={"test_ok.lua": GREEN, "test_typed.lua": TYPED})

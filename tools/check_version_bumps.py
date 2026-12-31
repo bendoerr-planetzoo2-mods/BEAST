@@ -26,7 +26,7 @@ CORE_RE = re.compile(r'^(local VERSION[ \t]*=[ \t]*")(\d+\.\d+\.\d+)("[ \t]*)$',
 JS_RE = re.compile(r"^(export const VERSION = ')(\d+\.\d+\.\d+)(';[ \t]*)$", re.M)
 PACKS_RE = re.compile(r"^\s*packs:\s*(.+)$", re.M)
 LEGS = ("patch", "minor", "major")
-TIMEOUT = 300
+TIMEOUT = 60  # seconds per suite; a whole suite takes seconds
 TAIL = 20
 
 
@@ -111,17 +111,18 @@ def failure_lines(out):
     return fails or lines[-TAIL:]
 
 
-def run_one(cmd, cwd):
+def run_one(cmd, cwd, timeout=TIMEOUT):
     try:
-        proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT)
+        proc = subprocess.run(cmd, cwd=cwd, capture_output=True, encoding="utf-8", errors="replace",
+                              timeout=timeout)
     except subprocess.TimeoutExpired:
-        return False, [f"timed out after {TIMEOUT} s"]
+        return False, [f"timed out after {timeout} s"]
     if proc.returncode == 0:
         return True, []
     return False, failure_lines(proc.stdout + proc.stderr) + [f"(exit {proc.returncode})"]
 
 
-def run_leg(repo, files, leg, old, new, lua, node):
+def run_leg(repo, files, leg, old, new, lua, node, timeout=TIMEOUT):
     with tempfile.TemporaryDirectory(prefix="beast-bump-") as d:
         copy = Path(d)
         for f in files:
@@ -135,7 +136,7 @@ def run_leg(repo, files, leg, old, new, lua, node):
         suites = sorted(f for f in files if is_lua_suite(f) and (copy / f).is_file())
         failed = []
         for f in suites:
-            ok, detail = run_one([lua, f], copy)
+            ok, detail = run_one([lua, f], copy, timeout)
             if not ok:
                 failed.append((Path(f).stem, detail))
         print(f"{leg} {new}: {len(suites)} Lua suites, {len(failed)} failed: "
@@ -146,7 +147,7 @@ def run_leg(repo, files, leg, old, new, lua, node):
                 print(f"    {line}")
         node_ok = True
         if node:
-            node_ok, detail = run_one([node, "--test", "tests/**/*.test.mjs"], copy)
+            node_ok, detail = run_one([node, "--test", "tests/**/*.test.mjs"], copy, timeout)
             print(f"{leg} {new}: page tests " + ("passed" if node_ok else "FAILED"))
             for line in detail:
                 print(f"    {line}")
@@ -158,6 +159,7 @@ def main(argv):
     p.add_argument("--lua", required=True, help="the Lua 5.3 interpreter")
     p.add_argument("--node", help="node, to run the page tests too")
     p.add_argument("--legs", default=",".join(LEGS), help="which of patch,minor,major (default: all)")
+    p.add_argument("--timeout", type=int, default=TIMEOUT, help=f"seconds per suite (default: {TIMEOUT})")
     p.add_argument("--repo", default=str(Path(__file__).resolve().parents[1]), help="a BEAST checkout")
     args = p.parse_args(argv)
     repo = Path(args.repo)
@@ -188,7 +190,8 @@ def main(argv):
             companions(repo)
         worst = 0
         for leg in legs:
-            worst = max(worst, run_leg(repo, files, leg, old, next_versions(old)[leg], args.lua, args.node))
+            worst = max(worst, run_leg(repo, files, leg, old, next_versions(old)[leg], args.lua, args.node,
+                                       args.timeout))
     except Refused as e:
         print(f"REFUSED: {e}")
         return 2
@@ -197,4 +200,5 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(line_buffering=True)  # each leg's line shows in CI as it ends
     sys.exit(main(sys.argv[1:]))
