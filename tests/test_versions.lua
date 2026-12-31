@@ -52,4 +52,78 @@ for _, t in ipairs(tLab) do
 end
 print("lab: " .. nFiles .. " files, " .. nAll .. " literals mapped")
 
+-- BEAST must accept every pack in its own release. A new major has to edit the companions'
+-- needsBEAST, and this is the check that goes red when it doesn't.
+local function refused(tNames)
+	local tWant, t = {}, {}
+	for _, s in ipairs(tNames) do
+		tWant[s] = true
+	end
+	for _, e in ipairs(Core.Skipped()) do
+		if tWant[e.sName] then
+			t[#t + 1] = e.sName .. ": " .. tostring(e.sWhy)
+		end
+	end
+	return t
+end
+
+local tDirs = {}
+local fRelease = io.open(".github/workflows/release.yml", "rb")
+check(fRelease ~= nil, "release.yml opens")
+if fRelease ~= nil then
+	for sLine in fRelease:lines() do
+		local sList = string.match(sLine, "^%s*packs:%s*(.+)$")
+		if sList ~= nil then
+			for sDir in string.gmatch(sList, "%S+") do
+				tDirs[#tDirs + 1] = sDir
+			end
+			break
+		end
+	end
+	fRelease:close()
+end
+print("release packs: " .. #tDirs .. ": " .. table.concat(tDirs, " "))
+check(#tDirs >= 1, "release.yml lists the packs it ships")
+local tCompanions = {}
+for _, sDir in ipairs(tDirs) do
+	local f = io.open(sDir .. "/Manifest.xml", "rb")
+	check(f ~= nil, sDir .. "/Manifest.xml opens")
+	if f ~= nil then
+		f:close()
+	end
+	if sDir ~= "packs/BEAST" then
+		tCompanions[#tCompanions + 1] = string.match(sDir, "([^/]+)$")
+		G.DIRS[#G.DIRS + 1] = sDir .. "/Main/"
+	end
+end
+print("companion packs: " .. #tCompanions .. ": " .. table.concat(tCompanions, " "))
+check(#tCompanions >= 1, "the release has companion packs")
+
+G.reset()
+local tStart = { "BEAST" }
+for _, s in ipairs(tCompanions) do
+	tStart[#tStart + 1] = s
+end
+tStart[#tStart + 1] = "Content0"
+G.start(tStart)
+Core = require("BEAST.Core")
+local tRefused = refused(tCompanions)
+check(#tRefused == 0, "BEAST " .. Core.VERSION .. " accepts its companion packs; a new BEAST major must also edit this pack's needsBEAST: "
+	.. table.concat(tRefused, "; "))
+for _, s in ipairs(tCompanions) do
+	local tRec = Core.Mod(s)
+	check(tRec ~= nil and tRec.sStatus == "ready", s .. " is ready (" .. tostring(tRec and tRec.sStatus) .. ")")
+end
+
+-- the check can go red: a pack written for 0.x is refused, by name
+G.reset()
+G.addPack("Planted", G.modPack(function(fnAdd)
+	fnAdd({ name = "Planted", version = "0.1.0", needsBEAST = "0.9" })
+end))
+G.start({ "BEAST", "Planted", "Content0" })
+Core = require("BEAST.Core")
+tRefused = refused({ "Planted" })
+check(tRefused[1] ~= nil and string.find(tRefused[1], "Planted: written for BEAST 0.x", 1, true) ~= nil,
+	"a planted 0.x pack is refused by name (" .. tostring(tRefused[1]) .. ")")
+
 G.done("test_versions")
