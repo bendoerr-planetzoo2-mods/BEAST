@@ -141,4 +141,13 @@ tRefused = refused({ "Planted" })
 check(tRefused[1] ~= nil and string.find(tRefused[1], "Planted: written for BEAST 0.x", 1, true) ~= nil,
 	"a planted 0.x pack is refused by name (" .. tostring(tRefused[1]) .. ")")
 
+-- The mods dofile the stand-ins from their own root, so VERSION is read from the stand-ins' path,
+-- never the cwd. Loaded as if from a root that doesn't exist, the read must fail there.
+local fStandins = io.open("tests/standins.lua", "rb")
+local sStandins = fStandins:read("a")
+fStandins:close()
+local bLoaded, sLoadErr = pcall(assert(load(sStandins, "@nowhere/tests/standins.lua")))
+check(not bLoaded and string.find(tostring(sLoadErr), "nowhere/packs/BEAST/Main/beast.core.lua", 1, true) ~= nil,
+	"the stand-ins read VERSION from their own root (" .. tostring(sLoadErr) .. ")")
+
 G.done("test_versions")
