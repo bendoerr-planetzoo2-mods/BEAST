@@ -2,7 +2,7 @@ local G = dofile("tests/standins.lua")
 local check = G.check
 
 local function mod(sName, tMore)
-	local t = { name = sName, version = "0.1.0", needsBEAST = "1.0" }
+	local t = { name = sName, version = "0.1.0", needsBEAST = G.NEEDS }
 	for k, v in pairs(tMore or {}) do
 		t[k] = v
 	end
@@ -41,7 +41,7 @@ check(BEASTState.bBooted == true and BEASTState.nRuns == 1, "BEAST starts once")
 check(beastEntries() == 1, "the game's content list has BEAST once")
 check(G.nExpensive == 0, "no hook returns true, which the game counts as slow")
 local tZulu = Core.Mods()[2]
-check(tZulu.sVersion == "0.2.0" and tZulu.sNeeds == "1.0.0", "versions are stored in full, such as 1.0.0")
+check(tZulu.sVersion == "0.2.0" and tZulu.sNeeds == G.NEEDS .. ".0", "versions are stored in full, such as 1.0.0")
 check(tZulu.tHub.tCss[1] == "css/mods/zulu.css" and tZulu.tHub.tScripts[1] == "js/mods/zulu/a.js" and tZulu.tPark.tScripts[1] == "js/mods/zulu/b.js",
 	"the mod's hub and park lists are copied")
 check(Core.Mods()[1].tHub == nil and type(tZulu.fnOnPage) == "function", "a mod without a hub table has none, and another mod's onPage is kept")
@@ -90,9 +90,10 @@ check(Core.CompareVersions("99999999999.0", "99999999998.9") == 1, "large versio
 check(Core.CompareVersions("0.1", 0.1) == nil, "a version given as a number can't be compared")
 
 local tRule = {
-	{ "1", nil, nil },
-	{ "1.0", nil, nil },
-	{ "1.0.0", nil, nil },
+	{ "1", "1.0.0", nil },
+	{ "1.0", "1.0.0", nil },
+	{ "1.0.0", "1.0.0", nil },
+	{ G.NEEDS, nil, nil },
 	{ "1.0", "1.9.5", nil },
 	{ "1.0", "2.0.0", "written for BEAST 1.x; this is BEAST 2.0.0" },
 	{ "1.1", "1.0.0", "needs BEAST 1.1.0 or a newer 1.x; this is BEAST 1.0.0" },
@@ -129,7 +130,7 @@ local tBad = {
 	{ mod("Good", { version = "0.2.0" }), "skipped mod Good: a mod named Good is already registered" },
 	{ mod("BadVersion", { version = 1 }), "skipped mod BadVersion: version is a number" },
 	{ mod("NoNeeds", { needsBEAST = false }), "skipped mod NoNeeds: needsBEAST is a boolean" },
-	{ mod("Needs199", { needsBEAST = "1.99" }), "skipped mod Needs199: needs BEAST 1.99.0 or a newer 1.x" },
+	{ mod("Needs199", { needsBEAST = G.TOO_NEW }), "skipped mod Needs199: needs BEAST " .. G.TOO_NEW .. ".0 or a newer " .. G.MAJOR .. ".x" },
 	{ mod("NeedsNumber", { needsBEAST = 0.2 }), "skipped mod NeedsNumber: needsBEAST is a number" },
 	{ mod("BadOnPage", { onPage = "x" }), "skipped mod BadOnPage: onPage is a string" },
 	{ mod("BadOverlay", { overlay = 5 }), "skipped mod BadOverlay: overlay is a number" },

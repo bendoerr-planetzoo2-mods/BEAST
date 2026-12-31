@@ -28,14 +28,14 @@ local function game()
 	G.reset()
 	package.preload["Game.Thing"] = function() return buildThing() end
 	package.preload["Game.Other"] = function() return buildThing() end
-	pack("ProfMod", { name = "ProfMod", version = "0.1.0", needsBEAST = "1.0",
+	pack("ProfMod", { name = "ProfMod", version = "0.1.0", needsBEAST = G.NEEDS,
 		tick = { where = "any", budgetMs = 1, fn = function() G.nPerf = G.nPerf + 0.5 end } }, function(fnAdd)
 		fnAdd({ module = "Game.Thing", func = "Advance",
 			before = function() G.nPerf = G.nPerf + 0.3 end,
 			around = function(fnNext, ...) G.nPerf = G.nPerf + 0.2; return fnNext(...) end,
 			after = function() G.nPerf = G.nPerf + 0.1; require("Game.Other").Ping() end })
 	end)
-	pack("NestMod", { name = "NestMod", version = "0.1.0", needsBEAST = "1.0" }, function(fnAdd)
+	pack("NestMod", { name = "NestMod", version = "0.1.0", needsBEAST = G.NEEDS }, function(fnAdd)
 		fnAdd({ module = "Game.Other", func = "Ping", before = function() G.nPerf = G.nPerf + 0.05 end })
 	end)
 	G.start({ "BEAST", "NestMod", "ProfMod" })

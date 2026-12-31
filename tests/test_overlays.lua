@@ -2,7 +2,7 @@ local G = dofile("tests/standins.lua")
 local check = G.check
 
 local function mod(sName, sOverlay)
-	return { name = sName, version = "0.1.0", needsBEAST = "1.0", overlay = sOverlay }
+	return { name = sName, version = "0.1.0", needsBEAST = G.NEEDS, overlay = sOverlay }
 end
 
 local function modsByName()

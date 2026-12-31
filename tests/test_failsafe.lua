@@ -8,7 +8,7 @@ local nHooked = 0
 local function packs()
 	nOnPage, nHooked = 0, 0
 	local Pack = G.modPack(function(fnAdd)
-		fnAdd({ name = "AlphaMod", version = "0.1.0", needsBEAST = "1.0", overlay = "AlphaMod/UI/AlphaModUI",
+		fnAdd({ name = "AlphaMod", version = "0.1.0", needsBEAST = G.NEEDS, overlay = "AlphaMod/UI/AlphaModUI",
 			hub = { scripts = { "js/mods/alpha/hub.js" } }, park = { scripts = { "js/mods/alpha/park.js" } },
 			onPage = function() nOnPage = nOnPage + 1 end })
 	end)

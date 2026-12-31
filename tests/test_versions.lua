@@ -15,7 +15,7 @@ check(string.find(sTooNew, "needs BEAST " .. G.TOO_NEW .. ".0 or a newer " .. G.
 	"G.TOO_NEW " .. G.TOO_NEW .. " is refused as too new (" .. sTooNew .. ")")
 
 -- Lab mods are real packs and keep their literal on disk; the tests load them signed up with G.NEEDS
-local sSample = 'a needsBEAST = "1.1", b needsBEAST="1.0"'
+local sSample = 'a needsBEAST = "9.1", b needsBEAST="9.0"'
 local sMapped, nMapped = G.labSource("lab/X/Main/x.lua", sSample)
 check(sMapped == 'a needsBEAST = "' .. G.NEEDS .. '", b needsBEAST = "' .. G.NEEDS .. '"' and nMapped == 2,
 	"a lab file's needsBEAST literals become G.NEEDS (" .. tostring(sMapped) .. ", " .. tostring(nMapped) .. ")")

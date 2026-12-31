@@ -12,7 +12,7 @@ local QUIET_FRAMES = 4 * 60
 local tHeard = {}
 local function mod(sName)
 	return G.modPack(function(fnAdd)
-		local h = fnAdd({ name = sName, version = "0.1.0", needsBEAST = "1.0", settings = FIELDS, hub = { scripts = { "js/mods/x/x.js" } } })
+		local h = fnAdd({ name = sName, version = "0.1.0", needsBEAST = G.NEEDS, settings = FIELDS, hub = { scripts = { "js/mods/x/x.js" } } })
 		h.settings.OnChange(function(k, v) tHeard[#tHeard + 1] = k .. "=" .. tostring(v) end)
 	end)
 end

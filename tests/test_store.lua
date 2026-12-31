@@ -7,7 +7,7 @@ local tHandles = {}
 local QUIET_FRAMES = 60 * 4  -- Store.QUIET in frames
 
 local function storeMod(sName, tStore, tMore)
-	local t = { name = sName, version = "0.1.0", needsBEAST = "1.0", store = tStore }
+	local t = { name = sName, version = "0.1.0", needsBEAST = G.NEEDS, store = tStore }
 	for k, v in pairs(tMore or {}) do
 		t[k] = v
 	end
@@ -241,7 +241,7 @@ game({
 	storeMod("BadVersion", { version = 0 }),
 	storeMod("BadReady", { onReady = "soon" }),
 	storeMod("Fine", { budget = 4e3 }),
-	{ name = "NoStore", version = "0.1.0", needsBEAST = "1.0" },
+	{ name = "NoStore", version = "0.1.0", needsBEAST = G.NEEDS },
 })
 check(tHandles._aside == false and G.logHas("skipped mod _aside: name must"), "a mod's name can't start with _, because BEAST uses those names")
 check(tHandles.Huge == false and G.logHas("skipped mod Huge: store's budget must be a whole number of characters from 1 to 262144"), "a budget over the limit is refused")
@@ -576,7 +576,7 @@ tDisk = G.savePlayer()
 check(same(tDisk.BEAST.Gone, tOtherDisk.BEAST.Gone) and tDisk.BEAST.NotAMod == "x" and same(tDisk.Settings, { 1, 2, 3 }),
 	"a removed mod's slot, unknown keys and the game's own data stay as they are")
 
-game({ { name = "NoStore", version = "0.1.0", needsBEAST = "1.0" } })
+game({ { name = "NoStore", version = "0.1.0", needsBEAST = G.NEEDS } })
 G.loadPlayer({})
 check(G.savePlayer().BEAST == nil, "if no mod has a store, BEAST adds nothing to the profile")
 
@@ -776,7 +776,7 @@ tHandles.Keeper.store.Set({ quitting = true })
 G.quit()
 tDisk = G.savePlayer()
 check(tDisk.BEAST._last.after == "shutdown" and tDisk.BEAST._last.saves == "2", "a save after the quit records \"shutdown\" as the last event")
-game({ { name = "NoStore", version = "0.1.0", needsBEAST = "1.0" } })
+game({ { name = "NoStore", version = "0.1.0", needsBEAST = G.NEEDS } })
 G.loadPlayer({})
 check(G.savePlayer().BEAST == nil, "if no mod has a store, no record is added to the profile")
 
