@@ -22,6 +22,17 @@ check(sMapped == 'a needsBEAST = "' .. G.NEEDS .. '", b needsBEAST = "' .. G.NEE
 sMapped, nMapped = G.labSource("tests/x.lua", sSample)
 check(sMapped == sSample and nMapped == 0, "a file outside lab/ is loaded as it is")
 
+-- The mapping hides an on-disk need this BEAST refuses, which the game would skip. Allowed: a need
+-- from an older major, which is every lab mod right after a major bump.
+local function labProblem(sNeeds)
+	local sWhy = Core.VersionProblem(sNeeds)
+	if sWhy == nil or string.find(sWhy, "^written for BEAST ") ~= nil then return nil end
+	return sWhy
+end
+check(labProblem(G.TOO_NEW) ~= nil, "a lab need above this BEAST is caught")
+check(labProblem("x") ~= nil, "a lab need that isn't a version is caught")
+check(labProblem((G.MAJOR - 1) .. ".9") == nil, "a lab need from an older major is allowed")
+
 -- FailNeeds computes its own need, one minor above the running BEAST, so it isn't mapped
 local tLab = {
 	{ "lab/ErrorTest/Main/database.errortestluadatabase.lua", 0 },
@@ -47,6 +58,10 @@ for _, t in ipairs(tLab) do
 		local _, nFound = string.gsub(sText, "needsBEAST%s*=", "")
 		local _, n = G.labSource(sFile, sText)
 		check(n == nFound - nComputed, sFile .. ": " .. n .. " of " .. nFound .. " needsBEAST mapped")
+		for sNeeds in string.gmatch(sText, 'needsBEAST%s*=%s*"([^"]*)"') do
+			local sWhy = labProblem(sNeeds)
+			check(sWhy == nil, sFile .. ': needsBEAST "' .. sNeeds .. '" (' .. tostring(sWhy) .. ")")
+		end
 		nFiles, nAll = nFiles + 1, nAll + n
 	end
 end
